@@ -87,7 +87,7 @@ How to record:
 | A question of the data; "write it up"; change or rerun a report; a report table out to Excel | `analysis` |
 | "Note that"; before writing any deck, report or summary | `findings` |
 | New dashboard, change one, port work into one, new data for it, an offline file from it | `dashboard` |
-| Dashboard text across many filters or refreshes | `commentary` |
+| Dashboard text across many filters or refreshes | `dashboard-commentary` |
 | A deck, or a change to one | `presentation` |
 | The user likes a visual, "save that" | `design-librarian` agent |
 | Planning a report, deck or dashboard: which library items fit | `graphic-designer` agent |

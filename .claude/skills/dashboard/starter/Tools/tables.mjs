@@ -1,5 +1,5 @@
 // npm run tables -- --sections <id,id> [--by <filter column,column>] [--out <file>]
-// Scenario tables for the commentary skill: for each section and each scenario (every value of the --by filters
+// Scenario tables for the dashboard-commentary skill: for each section and each scenario (every value of the --by filters
 // that reach it, plus "all"), its data and metrics, the scenario's filters, and already_on_page: the notes a reader
 // already sees on that tab in that scenario (so commentary adds to them instead of repeating them).
 // Default file: Data/.tables/tables-<date-time>-<process id>.json (a new name each run). Prints its path.

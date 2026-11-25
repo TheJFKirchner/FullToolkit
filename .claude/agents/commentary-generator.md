@@ -1,6 +1,6 @@
 ---
 name: commentary-generator
-description: Writes dashboard commentary from small summary tables into one commentary.json (id, commentary, source, optional filters). Given a tables file, each unit's question, scenarios, notes and the path to write. Sees nothing else. Launched by the commentary skill, once for all units and scenarios.
+description: Writes dashboard commentary from small summary tables into one commentary.json (id, commentary, source, optional filters). Given a tables file, each unit's question, scenarios, notes and the path to write. Sees nothing else. Launched by the dashboard-commentary skill, once for all units and scenarios.
 tools: Read, Write
 model: sonnet
 ---

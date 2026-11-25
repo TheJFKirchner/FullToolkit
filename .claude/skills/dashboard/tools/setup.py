@@ -43,7 +43,7 @@ EXAMPLES = [
 ]
 EXAMPLE_COMMENTARY = [
     {"id": "C1", "commentary": ["Revenue follows a December peak each year.", "Growth is steady across the window."],
-     "source": "Example text for the sample data. The commentary skill writes the real file."},
+     "source": "Example text for the sample data. The dashboard-commentary skill writes the real file."},
     {"id": "C1", "filters": {"region": "East"}, "commentary": ["East is the largest region in the sample data."],
      "source": "Example text for the sample data, East only."},
 ]

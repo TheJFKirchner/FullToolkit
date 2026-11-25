@@ -1,4 +1,4 @@
-// Commentary: the optional commentary.json in the dashboard folder (written by the commentary skill).
+// Commentary: the optional commentary.json in the dashboard folder (written by the dashboard-commentary skill).
 //   [{ "id": "C1", "commentary": ["...", "..."], "source": "...", "filters": { "region": "East" } }, ...]
 // One id per unit; each filter scenario repeats the id with its own "filters" (column: value). A section names one
 // id (meta.commentary). Matching is exact: an item shows only when its "filters" equal the filters set to something

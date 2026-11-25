@@ -1,9 +1,9 @@
 ---
-name: commentary
+name: dashboard-commentary
 description: Generated commentary for dashboards that need text across many filter scenarios or on each data refresh, or when the user asks for generated commentary. The commentary-generator subagent writes one commentary.json from small summary tables. Not a default step. Not for reports or decks; their authors write bullets from findings.
 ---
 
-# Commentary
+# Dashboard commentary
 
 - For a dashboard that needs text across many filter scenarios or on each refresh, or when the user asks for generated commentary.
 - Not a default step. Reports and decks do not use it: the author writes bullets directly from findings and results.

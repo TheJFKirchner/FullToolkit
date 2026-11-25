@@ -16,7 +16,7 @@ Each is a folder in `.claude/skills/`. The analysis, presentation and dashboard 
 | [toolbox](.claude/skills/toolbox) | Starts a project: a short talk, the map in the project's `CLAUDE.md`, a plan |
 | [analysis](.claude/skills/analysis) | Explores data in the conversation; a short HTML report when asked, its sections added from the design library |
 | [findings](.claude/skills/findings) | Keeps `findings.md`: cited results against the plan |
-| [commentary](.claude/skills/commentary) | Dashboard text across many filters or refreshes |
+| [dashboard-commentary](.claude/skills/dashboard-commentary) | Dashboard text across many filters or refreshes |
 | [dashboard](.claude/skills/dashboard) | Starts a dashboard or changes one: sections added from the design library, then edited |
 | [presentation](.claude/skills/presentation) | Builds a reveal.js deck; slides and charts added from the design library |
 | [brain-cite](.claude/skills/brain-cite) | Lists the wiki pages worth reading for an ask, in `braincite.md` |
@@ -30,7 +30,7 @@ Each is one file in `.claude/agents/`.
 
 | Agent | What it does |
 | --- | --- |
-| [commentary-generator](.claude/agents/commentary-generator.md) | Writes `commentary.json` for the commentary skill |
+| [commentary-generator](.claude/agents/commentary-generator.md) | Writes `commentary.json` for the dashboard-commentary skill |
 | [design-librarian](.claude/agents/design-librarian.md) | Saves visuals the user likes into the design library, following the library's `ITEM-SHAPE.md` |
 | [graphic-designer](.claude/agents/graphic-designer.md) | Suggests which library items suit a report, deck or dashboard being planned (reads the index only) |
 | [brain-context-analyst](.claude/agents/brain-context-analyst.md), [brain-extractor](.claude/agents/brain-extractor.md), [brain-filer](.claude/agents/brain-filer.md), [brain-promoter](.claude/agents/brain-promoter.md) | Do the reading and writing for the brain skills |
@@ -42,6 +42,8 @@ Each is one file in `.claude/agents/`.
 | [design-library](design-library) | Shared slides, charts, tables, hero cards, animations, layout pieces and themes; open `index.html` to see them all. Its own `CLAUDE.md` has the rules |
 | [brain](brain) | `scripts/wiki_index.py`, which lists every wiki page for the brain agents |
 | [cosmo-overview](cosmo-overview) | A small static website introducing Cosmo; open `index.html` in a browser |
+| [test-wiki](test-wiki) | A made-up sample wiki (team and personal pages, templates, rules, raw documents, session facts and a sample project) for trying the brain skills |
+| [plans](plans) | Build plans not yet carried out |
 
 ## Set up (once per machine)
 

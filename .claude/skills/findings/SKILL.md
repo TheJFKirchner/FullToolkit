@@ -50,7 +50,7 @@ One file, `findings.md`: what the work has established against the project plan,
 
 ## Using findings
 
-- For reports and decks, write the bullets from findings; the commentary skill is only for dashboard text across many filters.
+- For reports and decks, write the bullets from findings; the dashboard-commentary skill is only for dashboard text across many filters.
 - Cite the row number where a finding is used (finding 12).
 - Check As of. Older than the current data: rerun the source, or say the date with the finding.
 - Not in the list and no source: not used.

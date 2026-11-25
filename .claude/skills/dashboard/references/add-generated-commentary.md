@@ -3,7 +3,7 @@
 What this does
 1. `npm run tables` writes small summary tables for chosen sections, one set per filter value (a "scenario"),
    with the notes the reader already sees, to a new file in `Data/.tables/`.
-2. The commentary skill hands that file to the `commentary-generator` agent, which writes `commentary.json` in the
+2. The dashboard-commentary skill hands that file to the `commentary-generator` agent, which writes `commentary.json` in the
    dashboard folder: items with an id (C1, C2 ...), the bullets, their source, and the filter values they are for.
 3. A section shows an item when its `meta` names that id; the page picks the item matching the current filters
    and shows nothing when none matches.
@@ -19,7 +19,7 @@ Step 1: make the tables
   | `--by` | a filter's column from `dashboard.config.json`; one scenario per value, plus "all" |
 
 Step 2: generate the text
-  Use the commentary skill with that file's path; it writes `commentary.json`.
+  Use the dashboard-commentary skill with that file's path; it writes `commentary.json`.
 
 Step 3: show it on the section
   In the section file's `meta`, add the item's id:

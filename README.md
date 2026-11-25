@@ -3,7 +3,8 @@
 A Claude Code workspace with the analysis toolbox and the brain installed. Open a session in this folder and the skills and agents below load by themselves.
 
 - `.claude/` holds the skills and agents. They are the working copies: edit them here.
-- `CLAUDE.md` tells every session how to record facts, which skill to use and where project files go.
+- `CLAUDE.md` tells every session and subagent what is installed, what it needs and where project files go.
+- `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation records facts, uses `braincite.md` and picks a skill. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
 - `design-library/` and `brain/` sit beside `.claude/`, where the skills look for them.
 
 ## Skills
@@ -44,7 +45,7 @@ Each is one file in `.claude/agents/`.
 
 ## Set up (once per machine)
 
-1. In `CLAUDE.md`, fill the two `<...>` places: the wiki root, and a dashboards folder outside OneDrive and every other synced folder.
+1. Fill the two `<...>` places: the wiki root in `.claude/output-styles/main-agent-instructions.md`, and in `CLAUDE.md` a dashboards folder outside OneDrive and every other synced folder.
 2. Install what the skills you use need (table below).
 3. Build the brain index: `python brain/scripts/wiki_index.py "<wiki root>"`. It prints how many pages it listed.
 

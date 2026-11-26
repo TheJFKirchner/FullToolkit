@@ -4,7 +4,7 @@ A Claude Code workspace with the analysis toolbox and the brain installed. Open 
 
 - `.claude/` holds the skills and agents. They are the working copies: edit them here.
 - `CLAUDE.md` tells every session and subagent what is installed, what it needs and where project files go.
-- `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation keeps the session document, uses `braincite.md` and picks a skill. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
+- `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation keeps the session document and `findings.md`, uses `braincite.md` and picks a skill or sub-agent. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
 - `design-library/` and `brain/` sit beside `.claude/`, where the skills look for them.
 
 ## Skills
@@ -13,9 +13,8 @@ Each is a folder in `.claude/skills/`. The analysis, presentation and dashboard 
 
 | Skill | What it does |
 | --- | --- |
-| [toolbox](.claude/skills/toolbox) | Starts a project: a short talk, the map in the project's `CLAUDE.md`, a plan |
+| [work](.claude/skills/work) | The way into any piece of work: interviews you until it is agreed, writes the project's map and plan, then builds it or hands it to the skill below that makes it |
 | [analysis](.claude/skills/analysis) | Explores data in the conversation; a short HTML report when asked, its sections added from the design library |
-| [findings](.claude/skills/findings) | Keeps `findings.md`: cited results against the plan |
 | [dashboard-commentary](.claude/skills/dashboard-commentary) | Dashboard text across many filters or refreshes |
 | [dashboard](.claude/skills/dashboard) | Starts a dashboard or changes one: sections added from the design library, then edited |
 | [presentation](.claude/skills/presentation) | Builds a reveal.js deck; slides and charts added from the design library |
@@ -30,6 +29,9 @@ Each is one file in `.claude/agents/`.
 
 | Agent | What it does |
 | --- | --- |
+| [builder-sonnet](.claude/agents/builder-sonnet.md) | Builds work with several steps that needs judgement: a script, a data asset, a report section |
+| [builder-haiku](.claude/agents/builder-haiku.md) | Does mechanical work with a known answer: a rename, a reformat, the same edit across files |
+| [reader](.claude/agents/reader.md) | Answers one question about a script or a project's files in a few bullets; read-only |
 | [commentary-generator](.claude/agents/commentary-generator.md) | Writes `commentary.json` for the dashboard-commentary skill |
 | [design-librarian](.claude/agents/design-librarian.md) | Saves visuals the user likes into the design library, following the library's `ITEM-SHAPE.md` |
 | [graphic-designer](.claude/agents/graphic-designer.md) | Suggests which library items suit a report, deck or dashboard being planned (reads the index only) |
@@ -77,10 +79,10 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 
 ## First use
 
-1. "New project": toolbox asks a few questions, writes the map and plan.
+1. "New project": work interviews you, then writes the map and plan.
 2. Ask a question of the data: analysis explores in the conversation.
 3. "Write it up": analysis builds a report.
-4. "Add that to the findings": findings records it with its source.
+4. "Add that to the findings": the main conversation adds a row to `findings.md` with its source.
 5. "Save that chart": design-librarian copies it into the design library.
 
 ## Changing the toolkit

@@ -1,6 +1,6 @@
 # Workspace instructions
 
-Read by every session and subagent in this repo. How the main conversation behaves (recording facts, `braincite.md`, which skill to use) is not here: it is the output style `.claude/output-styles/main-agent-instructions.md`, loaded at session start.
+Read by every session and subagent in this repo. How the main conversation behaves (recording facts and findings, `braincite.md`, which skill to use) is not here: it is the output style `.claude/output-styles/main-agent-instructions.md`, loaded at session start.
 
 ## Wikis
 - Team wiki: `test-wiki/team`
@@ -34,6 +34,14 @@ Folders appear only when they hold a file. Other names only if the user asks.
 | `dashboard/` | One dashboard. Its own `Exports/` holds only its offline HTML files |
 | `exports/` | Excel files and other tables handed out |
 | `pipeline/`, `data/` | A data asset |
-| `analytics/` | Code shared by more than one output |
+| `analytics/` | Scripts, one per purpose, and code shared by more than one output |
 
 - Never anywhere: an empty folder, saved query results, intermediate tables, scratch files.
+
+### Scripts
+- One script per purpose: the thing someone asks to have run (the monthly analytics, the weekly analytics, the data load).
+- A script may write several outputs or exports.
+- Split when two parts serve different purposes, run on different schedules, or one would be run without the other.
+- Never split by calculation: not one script for the mean, one for the minimum, one for the maximum.
+- Code two scripts share goes in `analytics/` and both import it.
+- Name a script for its purpose.

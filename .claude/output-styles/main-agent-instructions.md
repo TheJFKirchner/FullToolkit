@@ -17,8 +17,10 @@ These apply to the main conversation only. Install places, needed software and t
 
 Two questions for anything learned, in this order. Both yes: record in both places. Both no: record nothing.
 
+Work on skills, sub-agents or settings records nothing: no findings, no facts, no session document.
+
 1. **Finding?** The work established it (computed, checked or settled) and it bears on a project plan item.
-   - Yes: record it as the `findings` skill says.
+   - Yes: a row in `findings.md` (Findings, below).
    - No plan linked in the project's CLAUDE.md: no findings.
 2. **Fact?** Someone starting other work here would want to know it beforehand.
    - Yes: a Facts line in the session document.
@@ -75,6 +77,33 @@ Rules:
 - Never link a session document from a wiki page.
 - Lines reach the wiki only when the user runs the filing skill. Never start it or suggest it.
 
+### Findings
+
+`findings.md`: one list per project of what the work established against the plan, and where each came from. Not ranked or judged; no approval asked.
+
+- Needs a project plan. Where: the map's "Findings" line. None: beside the plan, and add `- Findings: [findings.md](findings.md)` under the map's "Project plan" line. No file: create it with `# Findings` and the header row.
+
+```markdown
+| # | Finding | Plan item | Source | As of | Added |
+| --- | --- | --- | --- | --- | --- |
+| 1 | May 2026 paid claims were $6.22M, 3.9 times a normal month (months are when claims were paid). | Goal 1: explain the May rise | `reports/may-rise/`: `python run.py s1_monthly`, metrics `may`, `times_normal` | Claims paid to Jun 2026 | 2026-11-16 |
+```
+
+| Part | Rule |
+| --- | --- |
+| Finding | One sentence, one claim, with its figures, period, basis and any caveat |
+| Plan item | The goal it bears on, in the plan's words or id. None, or unsure: leave the finding out and say so in one line |
+| Source | Computed: folder, command, metric or table (row and column). Document: name and date. Person: who, role, who relayed it, date, where, and "not checked against data" |
+| As of | The data's window or cut-off. Blank when it does not depend on data |
+| Added | Today |
+
+- Add when the work produces a result worth quoting later, or the user says "note that". Already listed: skip.
+- No source, no row. Nothing from memory.
+- Append only; numbers continue. An old row is never edited, except to add `See M.` to its Source.
+- New data supports, narrows or contradicts row N: add a row starting `Checks finding N:`, add `See M.` to row N, tell the user in one line.
+- Rerun on new data: one row `Rerun on <data>:` with the new As of, listing the figures that changed (old to new) or "findings N to M unchanged". `See M.` on each row it touches.
+- Using them: reports and decks take their bullets from findings and cite the number (finding 12). As of older than the current data: rerun the source, or give the date. Not listed and no source: not used.
+
 ### Using a project's braincite.md
 
 - Project folder has `braincite.md`: use it instead of browsing the wiki. None yet: run `brain-cite` once the ask is clear.
@@ -92,9 +121,11 @@ Rules:
   - `missing: <what it needed and did not have>`
   - `page <name>: not useful for this` or `page <name>: wrong about <what>`
 
-## Analysis toolbox
+## Work
 
-- Before touching a project, read the `## Map` in its CLAUDE.md. No map: `toolbox` first.
+- A work request (a new item or project, or work on an existing one): the `work` skill first. It interviews the user; nothing is built until they confirm.
+- No interview: a quick question of the data, or a small change to an existing report, dashboard or deck. Straight to its skill.
+- Before touching a project, read the `## Map` in its CLAUDE.md. No map: `work`.
 - A file no skill places (one sent over): its map row, else the project layout in the workspace CLAUDE.md; still unclear, ask in one line.
 - Load the skill before opening anything in a report, dashboard or deck folder; it says what to read.
 - Every number in anything handed out traces to code or a named source, including files no skill makes.
@@ -102,17 +133,27 @@ Rules:
 ### Which skill
 | Request | Use |
 | --- | --- |
-| New project, full rescope, a new kind of output | `toolbox` |
-| A question of the data; "write it up"; change or rerun a report; a report table out to Excel | `analysis` |
-| "Note that"; before writing any deck, report or summary | `findings` |
-| New dashboard, change one, port work into one, new data for it, an offline file from it | `dashboard` |
+| New work item or project, work on an existing one, a rescope, a new kind of output, a script or data pull | `work` |
+| A quick question of the data; "write it up"; change or rerun a report; a report table out to Excel | `analysis` |
+| "Note that"; before writing any deck, report or summary | Findings, above |
+| Change a dashboard, port work into one, new data for it, an offline file from it | `dashboard` |
 | Dashboard text across many filters or refreshes | `dashboard-commentary` |
-| A deck, or a change to one | `presentation` |
+| A change to a deck | `presentation` |
 | The user likes a visual, "save that" | `design-librarian` agent |
 | Planning a report, deck or dashboard: which library items fit | `graphic-designer` agent |
 
+- A new report, dashboard or deck is a work request: `work` first, which hands it to the skill.
+
 ### Subagents
-- Toolkit work stays in this conversation. A subagent only where the loaded skill names one.
+| Need | Use |
+| --- | --- |
+| One question the wiki may answer, with no `braincite.md` entry for it | `brain-context-analyst` |
+| One question about a script or project files you have not read | `reader` |
+| A build with several steps that needs judgement | `builder-sonnet` |
+| Mechanical work with a known answer | `builder-haiku` |
+
+- One question per reader or analyst. Briefs and what to do with a builder's reply: the `work` skill's build page.
+- Otherwise the work stays in this conversation; any other subagent only where the loaded skill names one.
 
 ### Living with an existing orchestrator
 - A skill's gates (brief, answer, slide list, storyboard, plan, sign-off) belong to the user: held in this conversation, never delegated.

@@ -56,7 +56,7 @@ def add_map_line(claude_md: Path, folder: Path, title: str) -> str:
             lines.insert(end, row)
             what = f"map: added {row}"
     else:
-        # no table yet: add it, in the toolbox format, at the end of "## Map" (or a new "## Map")
+        # no table yet: add it, in the work skill's format, at the end of "## Map" (or a new "## Map")
         table = [MAP_HEAD, "| --- | --- |", row]
         head = next((i for i, l in enumerate(lines) if l.strip().lower() == "## map"), None)
         if head is None:

@@ -1,4 +1,4 @@
-# Session capture
+# Session capture, the work skill and builders
 
 Status: built
 Date: 2026-11-25
@@ -170,3 +170,20 @@ Left open:
 - A project folder that gets a `CLAUDE.md` holding only the pointer line may look to the `toolbox` skill like a project that already has a map.
 - Pointer lines carry no source, while `personal/rules.md` asks every statement to end with one.
 - The capture side (the output style) is not yet tried in a real session.
+
+## Later in the same conversation: the work skill, builders and findings
+
+Decided and built directly, without builders, as skill work.
+
+- **One `work` skill replaces `toolbox`.** It is the way into any work request: an overview with two tables, and three pages read only when reached (`grill`, `set-up`, `build`). Rejected: three separate skills, which would each have to hand off to the next by name; and putting the interview into the main agent instructions, which load in every session.
+- **The gate.** The main agent instructions say only that a work request starts with `work` and nothing is built until the user confirms. A quick question of the data, or a small change to an existing report, dashboard or deck, skips it.
+- **Grilling.** The method is the user's own grilling skill, copied into `work/references/grill.md` so the repo does not depend on a personal setup: a design tree worked in rounds, every open question asked at once with a recommended answer.
+- **Two tables in the skill.** Interview templates (kind of work, what to steer toward, settled when) and output templates (output, what it is, what makes it). Both are first drafts for the user to edit.
+- **Work no skill covers.** A script, a data pull or a general analysis is built by the `build` page's rules: the project layout, the Scripts rule, a header comment on every script, a map row with its refresh step.
+- **Scripts rule** (workspace `CLAUDE.md`, so builders read it): one script per purpose, such as the monthly analytics or the weekly analytics; a script may write several outputs; never one script per calculation.
+- **Agents.** `builder-sonnet` (several steps, needs judgement) and `builder-haiku` (mechanical, known answer) return the files they changed, then facts, findings, missing context and page feedback; each carries a short definition of a fact and a finding, and the main conversation decides what is recorded. `reader` (haiku, read-only) answers one question about scripts or project files in bullets with file and line. `brain-context-analyst` gains an answer job: one question, answered from the wiki in bullets naming page and section. No other haiku readers.
+- **Fact definition.** Stays in full in the main agent instructions. Rejected: moving it to the workspace `CLAUDE.md`, once the builders carried their own short version.
+- **Findings.** The `findings` skill is removed; its rules are in the main agent instructions in shorter form, since recording happens all session.
+- **Toolkit work.** Work on skills, sub-agents or settings records no findings, no facts and no session document.
+
+Not tried in a real session: the `work` skill, the two builders, the reader and the analyst's answer job.

@@ -35,7 +35,7 @@ To send a deck: `presentation.html` and `styles.css` (and the licence file, if t
 ## Where decks go
 
 - By default in `decks/<name>/`, beside the project's `CLAUDE.md` (or in the current folder when there is none).
-- The map can override this. The map is the `## Map` section the toolbox skill writes into a project's `CLAUDE.md`; a row whose "Holds" cell starts with "Decks", or a line `Decks: <folder>`, names the decks folder.
+- The map can override this. The map is the `## Map` section the work skill writes into a project's `CLAUDE.md`; a row whose "Holds" cell starts with "Decks", or a line `Decks: <folder>`, names the decks folder.
 
 ## Rules
 

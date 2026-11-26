@@ -32,7 +32,7 @@ reports/claims-review/
 ## Where reports go
 
 - By default in `reports/<name>/` under the folder the work starts from.
-- A project's map (the `## Map` section the toolbox skill writes into a project's `CLAUDE.md`) may name a reports folder; that overrides the default. A project without a map works fine.
+- A project's map (the `## Map` section the work skill writes into a project's `CLAUDE.md`) may name a reports folder; that overrides the default. A project without a map works fine.
 
 ## Rules
 

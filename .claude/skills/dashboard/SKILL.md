@@ -39,7 +39,7 @@ A dashboard is a small web page that reads tables of data and shows them in tabs
 
 - Default: a `dashboard` folder inside the project's folder.
 - Never inside OneDrive or another synced folder: when the project is in one, the dashboard goes in the workspace's dashboards folder, under the project's name (ask where that is if it is not known), and reads the input files by their full path.
-- The map (the `## Map` section the toolbox skill writes into a project's `CLAUDE.md`) may name another place in its `dashboard/` row; when it does, that wins.
+- The map (the `## Map` section the work skill writes into a project's `CLAUDE.md`) may name another place in its `dashboard/` row; when it does, that wins.
 
 ## Rules
 

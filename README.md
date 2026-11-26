@@ -4,17 +4,17 @@ A Claude Code workspace with the analysis toolbox and the brain installed. Open 
 
 - `.claude/` holds the skills and agents. They are the working copies: edit them here.
 - `CLAUDE.md` tells every session and subagent what is installed, what it needs and where project files go.
-- `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation keeps the session document and `findings.md`, uses `braincite.md` and picks a skill or sub-agent. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
+- `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation keeps the session document and `findings.md`, uses `braincite.md`, and plans work and assigns it to sub-agents. It does not read scripts or write code itself. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
 - `design-library/` and `brain/` sit beside `.claude/`, where the skills look for them.
 
 ## Skills
 
-Each is a folder in `.claude/skills/`. The analysis, presentation and dashboard skills hold a short overview `SKILL.md` and one page per action in `references/`.
+Each is a folder in `.claude/skills/`. The reports, presentation and dashboard skills hold a short overview `SKILL.md` and one page per action in `references/`.
 
 | Skill | What it does |
 | --- | --- |
-| [work](.claude/skills/work) | The way into any piece of work: interviews you until it is agreed, writes the project's map and plan, then builds it or hands it to the skill below that makes it |
-| [analysis](.claude/skills/analysis) | Explores data in the conversation; a short HTML report when asked, its sections added from the design library |
+| [work](.claude/skills/work) | The way into any piece of work: interviews you, writes the plan or brief that comes out of it, then assigns each item to a builder sub-agent. Holds the interview and output templates |
+| [reports](.claude/skills/reports) | Builds a short HTML report, its sections added from the design library; changes or reruns one |
 | [dashboard-commentary](.claude/skills/dashboard-commentary) | Dashboard text across many filters or refreshes |
 | [dashboard](.claude/skills/dashboard) | Starts a dashboard or changes one: sections added from the design library, then edited |
 | [presentation](.claude/skills/presentation) | Builds a reveal.js deck; slides and charts added from the design library |
@@ -69,7 +69,7 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 
 | Skill | Needs |
 | --- | --- |
-| analysis | Python with pandas; pyarrow for kept or `.parquet` sources; openpyxl for `.xlsx` sources and Excel exports; Edge or Chrome for screenshots |
+| reports | Python with pandas; pyarrow for kept or `.parquet` sources; openpyxl for `.xlsx` sources and Excel exports; Edge or Chrome for screenshots |
 | dashboard | Node.js; Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas; Edge or Chrome for screenshots |
 | presentation | Node.js; Edge or Chrome for screenshots |
 | design-library | Node.js to save items or rebuild the index |
@@ -80,8 +80,8 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 ## First use
 
 1. "New project": work interviews you, then writes the map and plan.
-2. Ask a question of the data: analysis explores in the conversation.
-3. "Write it up": analysis builds a report.
+2. Ask for some analysis: work agrees a brief with you, then a builder runs it and reports the figures.
+3. "Write it up": reports builds a report.
 4. "Add that to the findings": the main conversation adds a row to `findings.md` with its source.
 5. "Save that chart": design-librarian copies it into the design library.
 

@@ -187,3 +187,17 @@ Decided and built directly, without builders, as skill work.
 - **Toolkit work.** Work on skills, sub-agents or settings records no findings, no facts and no session document.
 
 Not tried in a real session: the `work` skill, the two builders, the reader and the analyst's answer job.
+
+## Later again: orchestration, reports, and what the interview produces
+
+Decided and built directly. Where this section and the one above differ, this one wins.
+
+- **The flow is interview -> plan -> build -> done.** The plan is what the interview produces; build is when the thing is made. The flow is one line in the main agent instructions; the stages are the `work` skill.
+- **The main conversation orchestrates.** It plans in the larger model and assigns every build item to a sub-agent by complexity, so the cheaper models do the building. It does not open scripts or data and does not write code, not even a one-line fix: a "one-line fix" has a habit of becoming fifteen calls in a conversation already full of the interview. It reads the map, the plan, `braincite.md`, the wiki sections it names and sub-agents' replies; it writes the plan or brief, the map, `findings.md` and the session document. This reverses the older lines "toolkit work stays in this conversation" and "never split a small edit across subagents".
+- **Start-up cost, measured.** A scoped `reader` starts at about 10,500 tokens and `builder-haiku` at about 16,700; a general-purpose agent with every tool starts at about 56,700. The old "about 60K each" line was true only of unscoped agents and is removed. Agents list only the tools they need; the builders have Read, Edit, Write, Glob, Grep and Bash.
+- **Output templates are what the interview produces,** not what is being made. Two to start: a project plan (`plan.md` and the map, for a new project or a rescope) and a brief (one request; shown in the conversation and not saved). The brief's core is a table: item, builder, writes in, done when. Each row becomes one sub-agent's instructions.
+- **Interview templates are a table of links to markdown files,** one per kind of interview. It starts empty; the user adds to it.
+- **`analysis` is renamed `reports`** and holds only report-making. Its "explore a question" page is removed: answering a question of the data is ordinary work, and rules such as checking each date basis belong to the wiki page for the metric or method in use.
+- **General analytics is the default build page.** `work/references/analytics.md` is written for builders: a quick look runs inline and saves nothing; anything kept is a script, one per purpose; definitions and methods come from the wiki pages the brief points to; every figure comes from running the script.
+- **Design library.** Its `from: analysis` label on items is left as it is; it records where an item came from.
+

@@ -1,50 +1,40 @@
 # Build
 
-Only after the user has confirmed what the interview agreed.
+Only after the user has confirmed the plan or brief.
 
-## What builds it
+You assign and check. Sub-agents read, write and run. You do not open scripts or data, and you do not write code, not even a one-line fix: a "one-line fix" goes to `builder-haiku`.
 
-- A report, dashboard, dashboard text or deck: load that skill (the "Output templates" table) and follow it. Its own gates stay with the user.
-- Anything else (a script, a data pull, a data asset, a general analysis): the rules below.
+## Assigning
 
-## No skill fits
+- Each row of the brief's table is one sub-agent. Rows that share nothing: launch them together, in one message. A row that waits on another: after it reports.
+- Launch the builder the row names (`builder-haiku` or `builder-sonnet`).
 
-- Files go where the project layout in the workspace `CLAUDE.md` says. No new folder names unless the user asked.
-- Scripts split by purpose, as the Scripts rule in the workspace `CLAUDE.md` says. Agree the split before writing; it is a Choices line in the plan.
-- Each script starts with a short comment: what it is for, what it reads, what it writes, how to run it.
-- Paths inside a script are relative to the project folder, never one person's computer.
-- Every number handed out comes from a script that can be run again. No figures typed in by hand.
-- Run what you built and read its output before saying it is done.
-- Add or update the map row for each new file or folder, ending `Refresh: <one command>` when it will be run again.
-- Leave nothing behind: no scratch files, saved query results, intermediate tables or empty folders.
+Each builder is told:
 
-## Who builds
+- The item and its "done when", word for word from the brief.
+- The folder or file it may write in, and the paths it should read first.
+- The brief's Goal, Reads and Choices lines that bear on it.
+- What page to follow:
+  - A report, dashboard, dashboard text or deck: that skill's path and the one reference page it needs. Never the skill's text.
+  - Anything else: `references/analytics.md` of this skill, by its absolute path.
+- The absolute paths of `braincite.md` and both wikis, when the brief's Wiki line names entries.
 
-| Work | Builder |
-| --- | --- |
-| A few edits, or anything needing the user's eye as it goes | This conversation |
-| Several steps that need judgement: a script, a data asset, a report section | `builder-sonnet` |
-| Mechanical, with a known answer: a rename, a reformat, the same edit across files, "run this and report" | `builder-haiku` |
+Never paste this conversation, a skill's text or file contents into a builder's instructions. Paths, not contents.
 
-- Parts that share no file may go to builders at the same time. Two parts touching one file: one builder, or one after the other.
-
-A builder's brief holds:
-
-- The goal, in a sentence or two, and what done looks like.
-- The folder it may write in, and the files to read first.
-- The skill's path and the one reference page it needs, when a skill applies. Never the skill's text or this conversation.
-- The absolute paths of `braincite.md` and both wikis, when the work needs the wiki.
-- The plan's Choices that bear on it (date basis, periods, thresholds).
+- A skill's own sign-off points (a report's answer, a deck's slide list, a dashboard's storyboard) stay with the user, in this conversation. The builder builds up to the point, reports, and continues when you pass on the user's answer.
 
 ## When a builder reports
 
-- Check it: the files it lists exist where they should, and what it built runs.
-- `fact:` lines: you decide. Append the ones that are facts to the session document.
-- `finding:` lines: you decide. Check the source, then add the row to `findings.md`.
-- `missing:` and `page ...:` lines: handle as the main instructions say.
-- `not done:` lines: finish them here, send them back, or take the decision to the user.
+- `files:` and `ran:` against the row's "done when". Met: tick it off. Not met, or `not done:`: send it back to the same builder with what is missing, or take the decision to the user.
+- Something you need to know about what was built: one `reader`, one question. Do not open the file.
+- `fact:` lines: you decide. The ones that are facts go in the session document.
+- `finding:` lines: you decide. The ones that bear on a plan goal and have a source go in `findings.md`.
+- `missing:` and `page ...:` lines: as the main instructions say.
+- A fix after the user has seen it: a new row, a builder again.
 
-## Closing
+## Done
 
-- The map and plan match what now exists; working choices made along the way are in Choices.
+- Every row's "done when" is met and reported.
+- The map has a row for each new file or folder, with its `Refresh:` step; the plan's Choices hold any working choice made along the way.
+- Tell the user what was made and where, with the figures they asked for and where each comes from.
 - Near the end of the session, the session document's Outcome.

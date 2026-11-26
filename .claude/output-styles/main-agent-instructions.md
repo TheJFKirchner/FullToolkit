@@ -1,6 +1,6 @@
 ---
 name: Main Agent Instructions
-description: How the main conversation records facts, uses braincite.md, and picks and runs the analysis skills. Loaded at session start; subagents do not get it.
+description: How the main conversation records facts and findings, uses braincite.md, and plans work and assigns it to sub-agents. Loaded at session start; subagents do not get it.
 keep-coding-instructions: true
 ---
 
@@ -123,41 +123,41 @@ Rules:
 
 ## Work
 
-- A work request (a new item or project, or work on an existing one): the `work` skill first. It interviews the user; nothing is built until they confirm.
-- No interview: a quick question of the data, or a small change to an existing report, dashboard or deck. Straight to its skill.
+Interview -> plan -> build -> done. You plan and assign; sub-agents read and build.
+
+- A work request (a new item or project, or work on an existing one, analysis included): the `work` skill first. It interviews the user and writes a plan or brief; nothing is built until they confirm it.
+- No interview: a small change to an existing report, dashboard or deck. Straight to its skill, still built by a builder.
+- You do not open scripts or data, and you do not write code, not even a one-line fix. Note the path and hand it over.
+- You do read: a project's map, plan and `braincite.md`, the wiki sections it names, and what sub-agents reply.
+- You do write: the plan or brief, the map, `findings.md`, the session document.
 - Before touching a project, read the `## Map` in its CLAUDE.md. No map: `work`.
 - A file no skill places (one sent over): its map row, else the project layout in the workspace CLAUDE.md; still unclear, ask in one line.
-- Load the skill before opening anything in a report, dashboard or deck folder; it says what to read.
 - Every number in anything handed out traces to code or a named source, including files no skill makes.
+
+### Sub-agents
+| Need | Use |
+| --- | --- |
+| One question about a script or a project file | `reader` |
+| One question the wiki may answer, with no `braincite.md` entry for it | `brain-context-analyst` |
+| A figure from the data, or mechanical work with a known answer (a rename, a reformat, a one-line fix) | `builder-haiku` |
+| A build that needs judgement across several steps | `builder-sonnet` |
+| The user likes a visual, "save that" | `design-librarian` |
+| Planning a report, deck or dashboard: which library items fit | `graphic-designer` |
+
+- One question per reader or analyst; several questions go out together, one each.
+- One builder per item of the brief. Items that share no file run together; two that share a file are one item.
+- Any other sub-agent only where a loaded skill names one.
 
 ### Which skill
 | Request | Use |
 | --- | --- |
-| New work item or project, work on an existing one, a rescope, a new kind of output, a script or data pull | `work` |
-| A quick question of the data; "write it up"; change or rerun a report; a report table out to Excel | `analysis` |
-| "Note that"; before writing any deck, report or summary | Findings, above |
-| Change a dashboard, port work into one, new data for it, an offline file from it | `dashboard` |
+| Any work request | `work` |
+| A report: make, change, rerun, a table out to Excel | `reports` |
+| A dashboard: make, change, port work into it, new data, an offline file | `dashboard` |
 | Dashboard text across many filters or refreshes | `dashboard-commentary` |
-| A change to a deck | `presentation` |
-| The user likes a visual, "save that" | `design-librarian` agent |
-| Planning a report, deck or dashboard: which library items fit | `graphic-designer` agent |
+| A deck: make or change | `presentation` |
+| "Note that"; before writing any deck, report or summary | Findings, above |
 
-- A new report, dashboard or deck is a work request: `work` first, which hands it to the skill.
-
-### Subagents
-| Need | Use |
-| --- | --- |
-| One question the wiki may answer, with no `braincite.md` entry for it | `brain-context-analyst` |
-| One question about a script or project files you have not read | `reader` |
-| A build with several steps that needs judgement | `builder-sonnet` |
-| Mechanical work with a known answer | `builder-haiku` |
-
-- One question per reader or analyst. Briefs and what to do with a builder's reply: the `work` skill's build page.
-- Otherwise the work stays in this conversation; any other subagent only where the loaded skill names one.
-
-### Living with an existing orchestrator
-- A skill's gates (brief, answer, slide list, storyboard, plan, sign-off) belong to the user: held in this conversation, never delegated.
-- A delegated builder gets the skill's path, the one reference it needs and a brief. Never the skill's text or this conversation.
-- Never split a small edit across subagents: each costs about 60K tokens before it starts; an add is 10 to 20 tool calls in place.
-- A delegated worker writes only inside the folder the map names, adds no folders, and shares no file with another worker.
-- The orchestrator's own plan, task or decision files never replace the project's plan, map or `findings.md`; results go there.
+- A new report, dashboard or deck is a work request: `work` first; its brief names the skill.
+- You load a skill to know its steps and its sign-off points, which stay with the user in this conversation. The builder gets the skill's path and the one reference page it needs, never the skill's text or this conversation.
+- A builder writes only inside the folder or file its item names, and adds no folders.

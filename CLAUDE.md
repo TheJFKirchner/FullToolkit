@@ -1,6 +1,6 @@
 # Workspace instructions
 
-Read by every session and subagent in this repo. How the main conversation behaves (recording facts and findings, `braincite.md`, which skill to use) is not here: it is the output style `.claude/output-styles/main-agent-instructions.md`, loaded at session start.
+Read by every session and subagent in this repo. How the main conversation behaves (recording facts and findings, `braincite.md`, planning work and assigning it to sub-agents) is not here: it is the output style `.claude/output-styles/main-agent-instructions.md`, loaded at session start.
 
 ## Wikis
 - Team wiki: `test-wiki/team`

@@ -23,36 +23,37 @@ Interview the user until you both understand the work the same way. This is the 
 - Each round's answers reshape the tree. Recompute the frontier and ask the next round.
 - A question that depends on another still open in this round waits for a later round.
 - Skip any question the request, the map or the plan already answers.
-- Done when the frontier is empty: every branch visited, nothing silently assumed. Then state what was agreed in one short list and ask the user to confirm. Build only on their yes.
+- Done when the frontier is empty: every branch visited, nothing silently assumed.
 
 ## What to cover
 
-Start from the row for this kind of work in the skill's "Interview templates" table, then make sure these are settled:
+An interview template for this kind of work (the skill's table) comes first. Then make sure these are settled:
 
-- What is being made, and which row of "Output templates" it comes out as.
+- What is being made, and what it is for.
 - Who it is for, what it should answer, how we know it worked. "Exploration" is a fine answer.
-- Goals with a date, rise, rate, "material" or "fastest": the date basis (when it happened or when it was paid), the periods compared, any threshold.
-- Data: which sources, and anything live or too large to copy.
-- Scripts: how the work splits by purpose (the Scripts rule in the workspace `CLAUDE.md`).
+- Data: which sources, by path or name, and anything live or too large to copy.
+- How the work breaks into items, and how hard each is: that decides which builder gets it.
+- Scripts: how they split by purpose (the Scripts rule in the workspace `CLAUDE.md`).
 - What is out of scope.
-- An answer nobody has yet: record it as `Open: <question>` in the plan's Choices, and move on.
+- An answer nobody has yet: record it as `Open: <question>` in the plan or brief, and move on.
 
 ## Facts are your job
 
-Decisions are the user's. Facts you look up; never ask the user for one you could find.
+Decisions are the user's. Facts you get looked up; never ask the user for one that can be found.
 
 | Fact about | Get it from |
 | --- | --- |
-| The wiki, where `braincite.md` names a page | Read that section yourself |
+| The wiki, where `braincite.md` names a section | Read that section yourself |
 | The wiki, no entry | One `brain-context-analyst`, given the one question |
-| A script or project file you have not read | One `reader`, given the one question and where to look |
-| Data | Look at it yourself, as `analysis` says |
+| A script, or any project file that is not the map, the plan or `braincite.md` | One `reader`, given the one question and the path |
+| The data itself (a count, a range, what a column holds) | One `builder-haiku`, told to run it, save nothing and reply with the figures |
 
+- You do not open scripts or data yourself. Note the path; send the question.
 - One question per sub-agent. Two questions: two sub-agents, sent together.
 - Do not wait on a lookup: only the questions that depend on it wait. Ask the rest of the frontier now.
 
 ## When it ends
 
-1. A new item, a rescope or a new kind of output: `references/set-up.md` (map and plan).
+1. Write the plan or brief from the output template (the skill's table) and show it. Ask the user to confirm. Build only on their yes.
 2. No `braincite.md` in the project: run `brain-cite`.
 3. Then `references/build.md`.

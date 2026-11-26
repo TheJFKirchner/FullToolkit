@@ -1,53 +1,41 @@
 ---
 name: work
-description: Use for any work request - a new work item or project, or work on an existing one ("new project", "let's work on X", "build a script that ...", "set up this project", "start over on the scope"). Interviews the user until the work is agreed, writes the project's map and plan, then builds it or hands it to the analysis, dashboard or presentation skill. Not for a quick question of the data, or a small change to an existing report, dashboard or deck; those go straight to their skill.
+description: Use for any work request - a new work item or project, or work on an existing one ("new project", "let's work on X", "can we look at ...", "build a script that ...", "start over on the scope"). Interviews the user, writes the plan or brief the interview produces, then assigns the build to sub-agents by complexity. Not for a small change to an existing report, dashboard or deck; that goes straight to its skill.
 ---
 
 # Work
 
-The way into any piece of work. The interview is the gate: nothing is built until the user confirms what was agreed.
+Interview -> plan -> build -> done.
 
-## Stages
+The main conversation plans and assigns; sub-agents read and build. Nothing is built until the user confirms the plan.
 
-| Stage | When | Read |
+| Stage | What happens | Read |
 | --- | --- | --- |
-| Grill | Always, first | `references/grill.md` |
-| Set up | A new item, a rescope, or a new kind of output | `references/set-up.md` |
-| Build | Once the user has confirmed | `references/build.md` |
+| Interview | Grill the user until the work is agreed | `references/grill.md` |
+| Plan | Write what the interview produced, from an output template; the user confirms it | The template's file, below |
+| Build | Hand each item of the plan to a sub-agent | `references/build.md` |
+| Done | Map and plan match what exists; findings recorded; the session document's Outcome written | `references/build.md`, "Done" |
 
 - Existing project: read the `## Map` in its `CLAUDE.md`, its plan and its `braincite.md` before the first question.
 - Read a stage's page when you reach it, not before.
 
 ## Interview templates
 
-Pick the row for the kind of work. A mix: use each row.
+How to steer the interview for one kind of work. A row matches: read its file before the first question and follow it. No row matches: `references/grill.md` alone.
 
-| Kind of work | Steer the interview toward | Settled when |
-| --- | --- | --- |
-| Question of the data | The decision the answer feeds | Question, period, date basis and comparison agreed |
-| Analysis report | Who reads it, what it answers | Audience, goals, periods and thresholds agreed |
-| Script or data pull | What goes in, what comes out | Inputs, outputs, where they land, how it is run |
-| Recurring analytics | What repeats, how often, for whom | Each cadence named, one script per cadence, its refresh step |
-| Data asset | Sources, grain, and who uses it | Sources, grain, keys and users agreed |
-| Dashboard | Who looks, how often, which filters | Audience, tabs, filters and refresh agreed |
-| Deck | The audience and the one message | Audience, message and length agreed |
-| Change to existing work | What changes and what must not | The change, what stays, and what is rerun |
-| Rescope | What changed, who asked, and why | Goals kept, dropped and added; the reason |
+| Kind of work | Template |
+| --- | --- |
+
+- A new template is one file in `references/interviews/`, added as a row here.
 
 ## Output templates
 
-What the work can come out as, and what makes it.
+What the interview produces. Pick one; write it in that form.
 
-| Output | Is | Made by |
+| The interview was about | Produces | Template |
 | --- | --- | --- |
-| Answer in the conversation | Nothing saved | `analysis` |
-| Report | One HTML file per report, in `reports/` | `analysis` |
-| Excel table | A file in `exports/` | `analysis` |
-| Script | One script per purpose | `references/build.md` |
-| Data asset | `pipeline/` code and `data/` it writes | `references/build.md` |
-| Dashboard | Tabs, filters and charts on live data | `dashboard` |
-| Dashboard text | Generated text across filters | `dashboard-commentary` |
-| Deck | A reveal.js slide deck, in `deck/` | `presentation` |
-| Findings | Cited rows in `findings.md` | The main conversation |
+| A new project, or a rescope of one | `plan.md` in the project folder, and the project's map | `references/outputs/project-plan.md` |
+| Anything else: one request, in a project or not | A brief, shown in the conversation and not saved | `references/outputs/brief.md` |
 
-- Anything else: agree its form in the interview, then build it by `references/build.md`.
+- A new project gets both: the project plan first, then a brief for the first thing to build.
+- A new template is one file in `references/outputs/`, added as a row here.

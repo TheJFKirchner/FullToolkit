@@ -13,14 +13,14 @@ Step 1: agree what to build (one message, one yes)
 
 Step 2: create the folder
   The script's path: this page is in `<skill>/references/`; the script is `<skill>/scripts/new_report.py`.
-  So if this page is `C:/work/.claude/skills/analysis/references/make-a-report.md`, the script is
-  `C:/work/.claude/skills/analysis/scripts/new_report.py`. Run it from the project folder (the report goes in
+  So if this page is `C:/work/.claude/skills/reports/references/make-a-report.md`, the script is
+  `C:/work/.claude/skills/reports/scripts/new_report.py`. Run it from the project folder (the report goes in
   `reports/` there):
-    python C:/work/.claude/skills/analysis/scripts/new_report.py may-claims --title "Why paid claims rose in May" --question "Why did paid claims rise in May?" --for "the finance lead" --source claims=data/claims.csv
+    python C:/work/.claude/skills/reports/scripts/new_report.py may-claims --title "Why paid claims rose in May" --question "Why did paid claims rise in May?" --for "the finance lead" --source claims=data/claims.csv
 
   | Part | Where it comes from |
   | --- | --- |
-  | `C:/work/.claude/skills/analysis/scripts/` | this page's folder, with `references` changed to `scripts` |
+  | `C:/work/.claude/skills/reports/scripts/` | this page's folder, with `references` changed to `scripts` |
   | `may-claims` | a short name; put a parent folder before it to choose where (default `reports`) |
   | title, question, reader | the agreed brief |
   | `claims=data/claims.csv` | a name you choose = a file (.csv .tsv .parquet .xlsx .sql); repeat for more |

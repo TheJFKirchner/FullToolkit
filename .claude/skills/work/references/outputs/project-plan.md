@@ -1,15 +1,26 @@
-# Set up
+# Output: project plan
 
-Write what the interview agreed: a map in the project's `CLAUDE.md` and a plan. Show the plan first; the user edits.
+For a new project or a rescope. Two things are written: `plan.md` and the `## Map` in the project's `CLAUDE.md`. Show the plan first; the user edits.
 
-## New item
+## plan.md
 
-1. Propose the fewest folders (table below). The user edits.
-2. Write `plan.md` and the `## Map` section of `CLAUDE.md`, replacing only that section. No `CLAUDE.md`: create it as `# <plan title>`, then the map. A `CLAUDE.md` holding only a `Project page:` line counts as none: keep the line, add the title and the map.
+```markdown
+# Plan: <project>
+- For: <audience>. Success: <how we know it worked>
+- Making: <deliverables>
+## Goals
+1. <question or goal>
+## Choices
+- <working choices: periods, thresholds, assumptions, live sources, how scripts split; Open: <question>>
+```
+
+## Folders
+
+Propose the fewest (table). The user edits.
 
 | Making | Folders, at most |
 | --- | --- |
-| Analysis report | `reports/` (one folder per report, made by `analysis`) |
+| Report | `reports/` (one folder per report, made by `reports`) |
 | Script | `analytics/` |
 | Data asset | `pipeline/`, `data/` |
 | Excel file | `exports/` |
@@ -19,7 +30,9 @@ Write what the interview agreed: a map in the project's `CLAUDE.md` and a plan. 
 - A mix: join the rows. `pipeline/` only when data must be joined or cleaned before more than one deliverable uses it. Other names only if the user asks.
 - Create no folders except `inputs/`: files handed over go there now, unchanged. Live or large sources (a database, a shared file that updates) are not copied; name them in Choices.
 
-## Files
+## Map
+
+Write the `## Map` section of `CLAUDE.md`, replacing only that section. No `CLAUDE.md`: create it as `# <plan title>`, then the map. A `CLAUDE.md` holding only a `Project page:` line counts as none: keep the line, add the title and the map.
 
 ```markdown
 ## Map
@@ -32,19 +45,9 @@ Write what the interview agreed: a map in the project's `CLAUDE.md` and a plan. 
 | `analytics/monthly.py` | Script: monthly analytics. Writes `exports/monthly.xlsx`. Refresh: `python analytics/monthly.py` |
 ```
 
-- The map lists only what exists. Planned deliverables go in Making; whoever makes a file or folder adds its row then (Findings, Design library).
+- The map lists only what exists. Planned deliverables go in Making; a row is added when its file or folder is made.
 - Map and plan use relative or shared paths only, never one person's computer. One exception: a dashboard kept outside a synced project folder (`dashboard`).
 - Anything run again (a report, a script, a dashboard): end its row with `Refresh: <one command or step>`.
-
-```markdown
-# Plan: <project>
-- For: <audience>. Success: <how we know it worked>
-- Making: <deliverables>
-## Goals
-1. <question or goal>
-## Choices
-- <working choices: date basis, periods, thresholds, assumptions, live sources, how scripts split; Open: <question>>
-```
 
 ## Later
 

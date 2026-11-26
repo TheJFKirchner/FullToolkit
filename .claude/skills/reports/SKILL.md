@@ -1,11 +1,11 @@
 ---
-name: analysis
-description: Data analysis in two modes. Explore (the default) answers a question about data in the conversation and saves nothing. Report, only when asked, builds a one-file HTML readout whose sections each hold a calculation, a chart, table, hero card or animation copied from the design library, and words whose figures come from the data. Use for "can you tell me if / where / why ..." questions on data, and to change or rerun a report. Not for standing weekly or monthly views; that is a dashboard.
+name: reports
+description: Build, change or rerun a report - a one-file HTML readout whose sections each hold a calculation, a chart, table, hero card or animation copied from the design library, and words whose figures come from the data. Use for "write it up", "make a report on ...", a change to a report, a rerun on new data, or a report table out to Excel. Not for answering a question of the data without a report, and not for standing weekly or monthly views; that is a dashboard.
 ---
 
-# Analysis
+# Reports
 
-The skill answers questions about data. By default it explores: it tests things in the conversation and saves nothing. When asked for a report, it builds a single HTML page: a headline answer, then one to a few sections, each proving one point with one visual taken from the design library.
+Builds a report: a single HTML page with a headline answer, then one to a few sections, each proving one point with one visual taken from the design library.
 
 ## A finished report folder
 
@@ -45,7 +45,6 @@ reports/claims-review/
 
 | To do this | Read this |
 | --- | --- |
-| Answer a question without making anything | `references/explore-a-question.md` |
 | Start a new report | `references/make-a-report.md` |
 | Add a chart, table or hero card | `references/add-a-chart.md` |
 | Add an animation | `references/add-an-animation.md` |

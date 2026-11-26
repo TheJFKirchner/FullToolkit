@@ -84,7 +84,7 @@ const caseName = (id, v) => `${id.toLowerCase().replace('-', '')}_${v.replace('-
 /* ---------- report: analysis add-section --use ---------- */
 function report() {
   const rep = path.join(tmp, 'report');
-  if (!run('report', 'new report', PY, [path.join(skills, 'analysis', 'scripts', 'new_report.py'), tmp, 'report', '--title', 'Sweep', '--question', 'Can every item be added?', '--source', `data=${csv}`, '--library', __dirname], tmp).ok) return;
+  if (!run('report', 'new report', PY, [path.join(skills, 'reports', 'scripts', 'new_report.py'), tmp, 'report', '--title', 'Sweep', '--question', 'Can every item be added?', '--source', `data=${csv}`, '--library', __dirname], tmp).ok) return;
   ofType('chart', 'table', 'hero card').forEach(id => variants(id).forEach(v => run('report', `${id} ${v}`, PY, ['run.py', 'add-section', caseName(id, v), '--use', id, '--source', 'data', ...slotArgs(noteOf(id), v)], rep)));
   ofType('animation').forEach(id => run('report', `${id} ${addable(id) ? 'animation' : 'refused (expected)'}`, PY, ['run.py', 'add-section', caseName(id, 'anim'), '--use', id, '--source', 'data', ...slotArgs(noteOf(id), 'all')], rep, !addable(id)));
   // a user writes the headline and basis before building

@@ -1305,13 +1305,13 @@ def build(rep, runner: Runner):
 
     page_file = ROOT / "page.html"
     if not page_file.exists():
-        raise Stop("page.html is missing. Copy it from the analysis skill's template/")
+        raise Stop("page.html is missing. Copy it from the reports skill's template/")
     page = page_file.read_text(encoding="utf-8")
     inert = '<script id="host-motion" type="text/x-host-motion">'
     if any(str(x.get("use") or "").startswith("AN-") or x.get("motion") for x in rep.SECTIONS):
         if inert not in page:
             raise Stop("page.html has no host-motion block (it predates animations): copy page.html from the "
-                       "analysis skill's template/, then python run.py theme <id> if the report had a theme")
+                       "reports skill's template/, then python run.py theme <id> if the report had a theme")
         page = page.replace(inert, '<script id="host-motion">', 1)   # played only where a section animates
     else:
         page = re.sub(r'<script id="host-motion" type="text/x-host-motion">[\s\S]*?</script>\n?', "", page, count=1)

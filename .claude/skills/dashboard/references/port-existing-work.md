@@ -1,6 +1,6 @@
 # Move existing work into a dashboard
 
-For notebooks, scripts, SQL, spreadsheets, a Dash or Streamlit app, a finished report (analysis skill) or an older
+For notebooks, scripts, SQL, spreadsheets, a Dash or Streamlit app, a finished report (reports skill) or an older
 dashboard of this kind. The old files are only read, never changed or moved.
 
 What this does

@@ -1,4 +1,4 @@
-"""Run a report section's analytic (the analysis skill's shape) live inside a dashboard section.
+"""Run a report section's analytic (the reports skill's shape) live inside a dashboard section.
 
     from Shared.reuse import from_report
 

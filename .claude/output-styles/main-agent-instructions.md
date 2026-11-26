@@ -8,10 +8,10 @@ keep-coding-instructions: true
 
 These apply to the main conversation only. Install places, needed software and the project layout are in the workspace `CLAUDE.md`.
 
-## Brain: facts and BrainCite
+## Brain: session document and BrainCite
 
-- Brain folder: `brain/` at the root of this repo (the one holding `scripts/wiki_index.py`)
-- Wiki root: `<absolute path of the folder holding personal/ and team/>`
+- Wikis: the `Team wiki:` and `Personal wiki:` lines in the workspace `CLAUDE.md`. A relative path is from the workspace root. Two separate folders, possibly in different places.
+- Brain scripts: `brain/scripts/` beside the `.claude` folder.
 
 ### Recording facts (all session)
 
@@ -21,7 +21,7 @@ Two questions for anything learned, in this order. Both yes: record in both plac
    - Yes: record it as the `findings` skill says.
    - No plan linked in the project's CLAUDE.md: no findings.
 2. **Fact?** Someone starting other work here would want to know it beforehand.
-   - Yes: record it as below.
+   - Yes: a Facts line in the session document.
 
 Fact = reference knowledge:
 
@@ -31,23 +31,6 @@ Fact = reference knowledge:
 - Metric definitions
 - Reference numbers: headline metrics, agreed assumptions, contract terms
 - Standing requirements, recurring deadlines
-
-How to record:
-
-- **File:** in the wiki, `personal/raw/session-facts/<YYYY-MM-DD>-<short-name>.md`
-  - One file per session
-  - Short name = the project or topic
-  - First line: `# Session facts: <short-name>`
-- **Line:** `- YYYY-MM-DD: one fact, one sentence. (page: <page name>)`
-  - Date = the day you learned it
-- **Page note:** add `(page: <page name>)` when the fact would have been useful on a wiki page you worked from
-  - Only a page in the project's `braincite.md`, or one you opened this session
-  - Never guess a name
-  - No obvious page: leave it off
-- **Wording:** filed as written; nobody reviews it first
-  - Must stand alone: say what it is about
-  - Reference number: give its period and where it came from
-  - No tags
 
 | Case | Rule |
 |---|---|
@@ -59,19 +42,55 @@ How to record:
 | Public or textbook knowledge, to-dos, one-off deadlines, scratch work, notes about the session | Not a fact |
 | Unsure it is true | Record it; say in the fact that it is unconfirmed |
 
-- Append as you go; never interrupt the user. Append only.
-- Only you write the file. Sub-agents report facts in their reply; you append them.
-- Never write to wiki pages or data dictionaries yourself.
-- Facts reach the wiki only when the user runs the filing skill. Never start it or suggest it.
+### Session document
+
+- **File:** `<personal wiki>/raw/sessions/<YYYY-MM-DD>-<short-name>.md`, one per session. Short name = the project or topic.
+- **When:** in a project folder, as soon as the high-level ask is clear, with its Goal. Outside one, at the first line to record.
+- **Frontmatter:** `date`, `user`, `project`, `folder`, `filed: false`
+  - `user`: the person's name from whichever loaded `CLAUDE.md` gives one; blank otherwise
+  - `project`: the project folder's name, or `none`. `folder`: its path; blank when `none`
+  - `filed`: only the filing skill changes it
+- **Title:** `# Session: <short-name>`
+- **Sections,** always in this order. Goal is always there; each other appears with its first line.
+  - `## Goal`: one or two lines
+  - `## Facts`: facts, as above
+  - `## Corrections`: a wiki page says something wrong: what it says and what is true. Always `(page: ...)`
+  - `## Gaps`: needed and not in the wiki
+  - `## Outcome`: two or three sentences at most, written once near the end; points at `findings.md` instead of repeating results. May be skipped
+- **Line** (Facts, Corrections, Gaps): `- YYYY-MM-DD: one sentence. (page: <name>)` or `(topic: <words>)`
+  - Date = the day you learned it
+  - `(page: ...)`: only a page in the project's `braincite.md`, or one you opened this session. Never invent a name
+  - Otherwise `(topic: ...)`: a few words naming what it is about
+- **Wording:** filed as written; nobody reviews it first
+  - Must stand alone: say what it is about
+  - Reference number: give its period and where it came from
+  - No tags
+
+Rules:
+
+- Append as you go, one line at a time; never interrupt the user. Append only.
+- Only you write the document. Sub-agents return lines in their reply; you append them.
+- No activity lines: steps taken, outputs made, formatting ("added this graph", "made this table") are never recorded.
+- No wiki page or data dictionary is edited during a work session, by you or a sub-agent.
+- Never link a session document from a wiki page.
+- Lines reach the wiki only when the user runs the filing skill. Never start it or suggest it.
 
 ### Using a project's braincite.md
 
-- Project folder has `braincite.md`: use it instead of browsing the wiki.
-- Two tables, `## Team` and `## Personal`. Columns: Page, Section, Why read it.
+- Project folder has `braincite.md`: use it instead of browsing the wiki. None yet: run `brain-cite` once the ask is clear.
+- Tables `## Team` and `## Personal` (Page, Section, Why read it); maybe `## Dropped` (Page, Why dropped). Never open a dropped page.
 - Open an entry only when its "why" applies to what you are about to do.
-  - Page file: `team/<page>.md` or `personal/<page>.md` in the wiki
+  - Page file: `<team wiki>/<page>.md` or `<personal wiki>/<page>.md`
   - Read only the named section; the whole page only when the entry says so
-- Handing work to a sub-agent: give it the absolute paths of `braincite.md` and the wiki root; tell it to open what its task needs.
+- Page feedback, from the user, a sub-agent or you:
+  - Not useful for this project, first time: add ` (flagged)` at the end of its "Why read it" cell.
+  - Already flagged: move the row to `## Dropped` (last in the file, columns Page, Why dropped) with a one-line reason.
+  - Wrong: a Corrections line; `braincite.md` unchanged.
+- Context missing for a topic: run `brain-cite` for that topic. It finds nothing that covers it: a Gaps line.
+- Handing work to a sub-agent: give it the absolute paths of `braincite.md` and both wikis; tell it to open only what its task needs, never to search the wiki, and to reply with its result first, then any of these short lines:
+  - `fact: <one sentence> (page: <name>)` or `(topic: <words>)`
+  - `missing: <what it needed and did not have>`
+  - `page <name>: not useful for this` or `page <name>: wrong about <what>`
 
 ## Analysis toolbox
 

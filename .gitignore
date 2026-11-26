@@ -30,5 +30,5 @@ node_modules/
 # Design library: local hashes of project words
 design-library/denylist.json
 
-# Brain: index the wiki script writes
-brain-work/
+# Brain: the index each wiki gets (team wiki and personal wiki, wherever they are)
+**/brain-work/

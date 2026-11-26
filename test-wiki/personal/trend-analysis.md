@@ -5,7 +5,7 @@ description: My additions to the team trend-analysis page: small-group handling 
 
 # trend-analysis
 
-Team page: [trend-analysis](../team/trend-analysis.md)
+Team page: [[trend-analysis]]
 
 ## Overview
 
@@ -26,3 +26,5 @@ Pharmacy trend jumps in the month a specialty drug starts for one member; I chec
 ## Notes
 
 I think the three-month exclusion for incomplete months may be too short for one carrier whose payments run slow. #hunch
+
+## Conflicts

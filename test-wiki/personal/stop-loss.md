@@ -5,7 +5,7 @@ description: My additions to the team stop-loss page: lasering, contract-basis c
 
 # stop-loss
 
-Team page: [stop-loss](../team/stop-loss.md)
+Team page: [[stop-loss]]
 
 ## Overview
 

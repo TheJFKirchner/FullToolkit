@@ -5,7 +5,7 @@ description: My additions to the team PMPM page: report-building habits and acco
 
 # pmpm
 
-Team page: [pmpm](../team/pmpm.md)
+Team page: [[pmpm]]
 
 ## Overview
 

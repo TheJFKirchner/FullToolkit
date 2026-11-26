@@ -2,6 +2,10 @@
 
 Read by every session and subagent in this repo. How the main conversation behaves (recording facts, `braincite.md`, which skill to use) is not here: it is the output style `.claude/output-styles/main-agent-instructions.md`, loaded at session start.
 
+## Wikis
+- Team wiki: `test-wiki/team`
+- Personal wiki: `test-wiki/personal`
+
 ## Analysis toolkit
 
 ### Installed

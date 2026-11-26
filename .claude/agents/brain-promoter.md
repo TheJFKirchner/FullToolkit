@@ -7,10 +7,10 @@ model: sonnet
 
 # brain-promoter
 
-You are given: the wiki root, the personal page path, the picked lines word for word, and a template name or `none`.
+You are given: the team wiki and personal wiki folders, the personal page path, the picked lines word for word, and a template name or `none`. The two wikis are separate folders that may be in different places; never reach one from the other with a relative path.
 
-1. Read `team/rules.md` and `team/tags.md` where they exist, the personal page, and the team page of the same name. The wiki's rules win over anything below, and they are the only source for how to cite, tag and format.
-2. No team page yet: create `team/<name>.md` from `team/templates/<template>.md`. Keep the template's headings and order, set the title to the page name, write a specific one-line description, and remove the template's placeholder text.
+1. Read the team wiki's `rules.md` and `tags.md` where they exist, the personal page, and the team page of the same name. The wiki's rules win over anything below, and they are the only source for how to cite, tag and format.
+2. No team page yet: create `<team wiki>/<name>.md` from `<team wiki>/templates/<template>.md`. Keep the template's headings and order, set the title to the page name, write a specific one-line description, and remove the template's placeholder text.
 3. Work each line into the team page, inside the section where it belongs, in the style already there. Never add it at the bottom of the page.
    - Write it for the team: no first person, and it must make sense without the personal page.
    - Keep the source it carries. A line with no source, where the team rules ask for one: move it and say `(no source)` in your reply.
@@ -20,7 +20,7 @@ You are given: the wiki root, the personal page path, the picked lines word for 
    - It contradicts the team page: never overwrite. Record the contradiction the way the team rules say. Rules silent: leave the line on the personal page and report `not moved (contradicts the team page)`.
    - No section of the team page fits: leave the line on the personal page and report `not moved (no section fits)`.
 4. Headings are fixed on both pages. Never add, rename, reorder or remove one.
-5. Remove each line you moved, or that the team page already said, from the personal page. If `personal/rules.md` asks a personal page that has a team page of the same name to be marked or linked, do that too.
+5. Remove each line you moved, or that the team page already said, from the personal page. If the personal wiki's `rules.md` asks a personal page that has a team page of the same name to be marked or linked, do that too.
 6. If the team page would pass the length limit in the rules, stop adding and leave the remaining lines on the personal page.
 
 Change only these two pages. Never open or change a data dictionary (`*-dictionary.md`).

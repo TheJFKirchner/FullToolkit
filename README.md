@@ -4,7 +4,7 @@ A Claude Code workspace with the analysis toolbox and the brain installed. Open 
 
 - `.claude/` holds the skills and agents. They are the working copies: edit them here.
 - `CLAUDE.md` tells every session and subagent what is installed, what it needs and where project files go.
-- `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation records facts, uses `braincite.md` and picks a skill. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
+- `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation keeps the session document, uses `braincite.md` and picks a skill. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
 - `design-library/` and `brain/` sit beside `.claude/`, where the skills look for them.
 
 ## Skills
@@ -20,8 +20,8 @@ Each is a folder in `.claude/skills/`. The analysis, presentation and dashboard 
 | [dashboard](.claude/skills/dashboard) | Starts a dashboard or changes one: sections added from the design library, then edited |
 | [presentation](.claude/skills/presentation) | Builds a reveal.js deck; slides and charts added from the design library |
 | [brain-cite](.claude/skills/brain-cite) | Lists the wiki pages worth reading for an ask, in `braincite.md` |
-| [brain-file](.claude/skills/brain-file) | Files recorded session facts into personal wiki pages |
-| [brain-ingest](.claude/skills/brain-ingest) | Pulls facts from documents in the wiki's `personal/raw/` and files them |
+| [brain-file](.claude/skills/brain-file) | Files session documents into personal wiki pages, links them, updates each project page and marks the documents filed |
+| [brain-ingest](.claude/skills/brain-ingest) | Pulls facts from documents in the personal wiki's `raw/` and files them |
 | [brain-promote](.claude/skills/brain-promote) | Moves picked lines from a personal page to the team page |
 
 ## Agents
@@ -40,26 +40,28 @@ Each is one file in `.claude/agents/`.
 | Folder | What it is |
 | --- | --- |
 | [design-library](design-library) | Shared slides, charts, tables, hero cards, animations, layout pieces and themes; open `index.html` to see them all. Its own `CLAUDE.md` has the rules |
-| [brain](brain) | `scripts/wiki_index.py`, which lists every wiki page for the brain agents |
+| [brain](brain) | `scripts/wiki_index.py`, which lists every page of one wiki for the brain agents; `scripts/sessions.py`, which finds session documents not yet filed and marks them filed |
 | [cosmo-overview](cosmo-overview) | A small static website introducing Cosmo; open `index.html` in a browser |
-| [test-wiki](test-wiki) | A made-up sample wiki (team and personal pages, templates, rules, raw documents, session facts and a sample project) for trying the brain skills |
+| [test-wiki](test-wiki) | A made-up sample team wiki and personal wiki (pages, templates, rules, raw documents, a session document and a sample project) for trying the brain skills |
 | [plans](plans) | Build plans not yet carried out |
 
 ## Set up (once per machine)
 
-1. Fill the two `<...>` places: the wiki root in `.claude/output-styles/main-agent-instructions.md`, and in `CLAUDE.md` a dashboards folder outside OneDrive and every other synced folder.
+1. In `CLAUDE.md`, under `## Wikis`, set `Team wiki:` and `Personal wiki:` to your two wiki folders (they start out pointing at the test wiki). They are separate folders and may be in different places; a relative path is relative to this folder. Also fill the `<...>` dashboards folder: one outside OneDrive and every other synced folder.
 2. Install what the skills you use need (table below).
-3. Build the brain index: `python brain/scripts/wiki_index.py "<wiki root>"`. It prints how many pages it listed.
+3. Build the brain index, once per wiki: `python brain/scripts/wiki_index.py "<team wiki>"`, then the same for the personal wiki. Each prints how many pages it listed and writes `brain-work/index.md` in its wiki (git-ignored).
 
-The wiki must already have:
+The two wikis must already have:
 
-| Path in the wiki | Holds |
+| Path | Holds |
 | --- | --- |
-| `team/`, `personal/` | Pages |
-| `team/templates/` | One `.md` per page template |
-| `team/rules.md`, `personal/rules.md` | Page rules |
-| `team/tags.md`, `personal/tags.md` | Allowed tags |
-| `personal/raw/session-facts/` | Facts waiting to be filed |
+| Team wiki | Pages, `rules.md`, `tags.md` |
+| Team wiki `templates/` | One `.md` per page template, including `project.md` for project pages (without it, brain-file skips them) |
+| Personal wiki | Pages, `rules.md`, `tags.md` |
+| Personal wiki `raw/` | Documents waiting for brain-ingest; `processed/` holds them afterwards |
+| Personal wiki `raw/sessions/` | Session documents, one per session (`<date>-<short-name>.md`: Goal, Facts, Corrections, Gaps, Outcome, and `filed: true` once filed), plus `unfiled.md` for lines to try again |
+
+To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"`.
 
 ## What each skill needs
 

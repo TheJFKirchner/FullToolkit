@@ -25,7 +25,7 @@ Propose the fewest (table). The user edits.
 | Data asset | `pipeline/`, `data/` |
 | Excel file | `exports/` |
 | Dashboard | `dashboard/` (inner folders are made by `dashboard`) |
-| Deck | `deck/` |
+| Deck | `decks/` (one folder per deck, made by `presentation`) |
 
 - A mix: join the rows. `pipeline/` only when data must be joined or cleaned before more than one deliverable uses it. Other names only if the user asks.
 - Create no folders except `inputs/`: files handed over go there now, unchanged. Live or large sources (a database, a shared file that updates) are not copied; name them in Choices.

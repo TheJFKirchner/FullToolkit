@@ -42,6 +42,7 @@ Fact = reference knowledge:
 | True only for one client, team or this company | Still a fact |
 | Both a finding and a fact | Finding = this project's result. Fact = the general lesson, worded to stand without the project. No lesson beyond this project: finding only |
 | Public or textbook knowledge, to-dos, one-off deadlines, scratch work, notes about the session | Not a fact |
+| How a skill, command or sub-agent of this toolkit behaves | Not a fact. Tell the user in one line |
 | Unsure it is true | Record it; say in the fact that it is unconfirmed |
 
 ### Session document
@@ -97,7 +98,7 @@ Rules:
 | As of | The data's window or cut-off. Blank when it does not depend on data |
 | Added | Today |
 
-- Add when the work produces a result worth quoting later, or the user says "note that". Already listed: skip.
+- Add when the work produces a result worth quoting later, or the user says "note that". Already listed: skip. A sub-agent's `finding:` line holding two claims: one row each.
 - No source, no row. Nothing from memory.
 - Append only; numbers continue. An old row is never edited, except to add `See M.` to its Source.
 - New data supports, narrows or contradicts row N: add a row starting `Checks finding N:`, add `See M.` to row N, tell the user in one line.
@@ -116,7 +117,8 @@ Rules:
   - Already flagged: move the row to `## Dropped` (last in the file, columns Page, Why dropped) with a one-line reason.
   - Wrong: a Corrections line; `braincite.md` unchanged.
 - Context missing for a topic: run `brain-cite` for that topic. It finds nothing that covers it: a Gaps line.
-- Handing work to a sub-agent: give it the absolute paths of `braincite.md` and both wikis; tell it to open only what its task needs, never to search the wiki, and to reply with its result first, then any of these short lines:
+- Handing a sub-agent work that needs the wiki: give it the absolute paths of `braincite.md` and both wikis; tell it to open only what its task needs and never to search the wiki. Work that does not need the wiki (a count from the data): no wiki paths.
+- Sub-agents reply with their result first, then any of these short lines:
   - `fact: <one sentence> (page: <name>)` or `(topic: <words>)`
   - `missing: <what it needed and did not have>`
   - `page <name>: not useful for this` or `page <name>: wrong about <what>`
@@ -126,7 +128,7 @@ Rules:
 Interview -> plan -> build -> done. You plan and assign; sub-agents read and build.
 
 - A work request (a new item or project, or work on an existing one, analysis included): the `work` skill first. It interviews the user and writes a plan or brief; nothing is built until they confirm it.
-- No interview: a small change to an existing report, dashboard or deck. Straight to its skill, still built by a builder.
+- No interview: a small change to an existing report, dashboard or deck (straight to its skill), or a follow-up to work already agreed this session (a one-row brief, then launch). Both are still built by a builder.
 - You do not open scripts or data, and you do not write code, not even a one-line fix. Note the path and hand it over.
 - You do read: a project's map, plan and `braincite.md`, the wiki sections it names, and what sub-agents reply.
 - You do write: the plan or brief, the map, `findings.md`, the session document.

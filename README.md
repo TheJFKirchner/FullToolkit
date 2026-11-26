@@ -45,7 +45,7 @@ Each is one file in `.claude/agents/`.
 | [brain](brain) | `scripts/wiki_index.py`, which lists every page of one wiki for the brain agents; `scripts/sessions.py`, which finds session documents not yet filed and marks them filed |
 | [cosmo-overview](cosmo-overview) | A small static website introducing Cosmo; open `index.html` in a browser |
 | [test-wiki](test-wiki) | A made-up sample team wiki and personal wiki (pages, templates, rules, raw documents, a session document and a sample project) for trying the brain skills |
-| [plans](plans) | Build plans not yet carried out |
+| [plans](plans) | Build plans, and the orchestration test: the test to run in a new conversation, its made-up data, and the checks to make afterwards |
 
 ## Set up (once per machine)
 

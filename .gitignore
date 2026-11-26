@@ -32,3 +32,6 @@ design-library/denylist.json
 
 # Brain: the index each wiki gets (team wiki and personal wiki, wherever they are)
 **/brain-work/
+
+# Test runs: output of the tests in plans/
+test-runs/

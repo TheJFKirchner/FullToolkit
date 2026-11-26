@@ -12,12 +12,13 @@ The main conversation plans and assigns; sub-agents read and build. Nothing is b
 | Stage | What happens | Read |
 | --- | --- | --- |
 | Interview | Grill the user until the work is agreed | `references/grill.md` |
-| Plan | Write what the interview produced, from an output template; the user confirms it | The template's file, below |
+| Plan | Draft what the interview produced, from an output template, and show it; files are written once the user confirms | The template's file, below |
 | Build | Hand each item of the plan to a sub-agent | `references/build.md` |
 | Done | Map and plan match what exists; findings recorded; the session document's Outcome written | `references/build.md`, "Done" |
 
 - Existing project: read the `## Map` in its `CLAUDE.md`, its plan and its `braincite.md` before the first question.
 - Read a stage's page when you reach it, not before.
+- A follow-up to work already agreed in this session (one more cut of the same analysis, a fix, a change to what was just built) is not a new interview. Write a one-row brief, say in a line the choices you took, and launch without waiting. Ask only what is a real decision for the user. If it changes a Choice in the plan, update the plan and say so. If it changes the goals or the deliverables, it is not a follow-up: interview.
 
 ## Interview templates
 

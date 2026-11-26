@@ -1,6 +1,6 @@
 ---
 name: presentation
-description: Build or change a slide deck (reveal.js HTML) from existing work - findings, an analysis report, a dashboard, a plan - by copying slides, charts, tables and animations from the design library and filling them with real data. Use for "make a deck / slides / presentation / readout on ...", or to change, restyle or refresh a deck. Not for .pptx, and not for a written report (that is the analysis skill).
+description: Build or change a slide deck (reveal.js HTML) from existing work - findings, an analysis report, a dashboard, a plan - by copying slides, charts, tables and animations from the design library and filling them with real data. Use for "make a deck / slides / presentation / readout on ...", or to change, restyle or refresh a deck. Not for .pptx, and not for a written report (that is the reports skill).
 ---
 
 # Presentation

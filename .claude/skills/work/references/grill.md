@@ -2,6 +2,12 @@
 
 Interview the user until you both understand the work the same way. This is the gate: build nothing before it ends.
 
+## Before the first question
+
+- Existing project: read its map, plan and `braincite.md`.
+- No `braincite.md`, and the ask is clear enough to describe in a few sentences: run `brain-cite` now, not after the interview. Then read the sections it lists that bear on method.
+- Send the lookups you already know you need (what the data files hold) with the first round; do not wait for them.
+
 ## Method
 
 - Map the work as a **design tree**: every decision branches into the decisions that hang off it.
@@ -23,6 +29,8 @@ Interview the user until you both understand the work the same way. This is the 
 - Each round's answers reshape the tree. Recompute the frontier and ask the next round.
 - A question that depends on another still open in this round waits for a later round.
 - Skip any question the request, the map or the plan already answers.
+- A method, definition or threshold the wiki settles is not a question, and not yours to recommend. State it in the plan with the page it came from.
+- The wiki is silent, disagrees with what the user said, or cannot be followed with this data: that is a question for the user, with the wiki's position stated in it.
 - Done when the frontier is empty: every branch visited, nothing silently assumed.
 
 ## What to cover
@@ -49,11 +57,12 @@ Decisions are the user's. Facts you get looked up; never ask the user for one th
 | The data itself (a count, a range, what a column holds) | One `builder-haiku`, told to run it, save nothing and reply with the figures |
 
 - You do not open scripts or data yourself. Note the path; send the question.
+- A data lookup's instructions hold four things and no more: the project folder; the figures wanted, as a list; "run inline, save nothing, change nothing"; and the absolute path of this skill's `references/analytics.md` as the page to follow. No wiki paths unless the figures depend on a wiki definition. No reply format: the builder has it.
 - One question per sub-agent. Two questions: two sub-agents, sent together.
-- Do not wait on a lookup: only the questions that depend on it wait. Ask the rest of the frontier now.
+- Do not wait on a lookup: only the questions that depend on it wait, for the next round. Ask the rest of the frontier now, and say which questions are being held and why.
 
 ## When it ends
 
-1. Write the plan or brief from the output template (the skill's table) and show it. Ask the user to confirm. Build only on their yes.
-2. No `braincite.md` in the project: run `brain-cite`.
+1. Draft the plan or brief from the output template (the skill's table) and show it in the conversation. Ask the user to confirm.
+2. On their yes: write `plan.md` and the map (a project plan only; a brief is never saved). Not before.
 3. Then `references/build.md`.

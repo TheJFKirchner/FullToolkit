@@ -30,7 +30,7 @@ Folders appear only when they hold a file. Other names only if the user asks.
 | Folder | Holds |
 | --- | --- |
 | `inputs/` | Files handed over, unchanged, even when one output uses them. A replacement keeps the name; add `Replaced <date>: <what changed>` to the map's `inputs/` row |
-| `reports/`, `deck/` | One folder per report, per deck |
+| `reports/`, `decks/` | One folder per report, per deck |
 | `dashboard/` | One dashboard. Its own `Exports/` holds only its offline HTML files |
 | `exports/` | Excel files and other tables handed out |
 | `pipeline/`, `data/` | A data asset |

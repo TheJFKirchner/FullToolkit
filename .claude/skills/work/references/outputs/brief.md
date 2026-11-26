@@ -30,5 +30,7 @@ For one request. Shown in the conversation for the user to confirm; not saved as
 - **Writes in:** the one folder or file the item may change. Two items never share a file; if they would, make them one item or give an order.
 - **Done when:** something the builder can run or check and report back, never "looks right".
 - **Order:** items that share nothing run together; say which wait on which.
-- A report, dashboard or deck item also names its skill and the one reference page the builder needs.
+- A report, dashboard or deck item also names its skill and the reference pages the builder needs.
+- A report, dashboard or deck built from results gets its own brief once the results are in and recorded. In this order: load its skill; send `graphic-designer` the points to show, to get library ids; show the user what that skill asks them to sign off, with the ids (a deck's audience, message and slide list); then the brief, on their yes.
+- A follow-up: one row, with the choices you took stated above the table.
 - Inside a project, a request that changes the goals or the deliverables also updates `plan.md` (`project-plan.md`, "Later").

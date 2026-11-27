@@ -36,5 +36,5 @@ Step 3: build and look
   In a rerun project (plan says `Rerun: yes`) the new period, as the plan names it, is a new version: copy the delivered
   `<folder name>.html` into `versions/<period>/<folder name>-<period>.html`, and its takeaways start a new
   `versions/<period>/results.md` (takeaways only, not the report's figures; never added to an earlier version's).
-  A rerun of the same version overwrites that version's copies. An earlier version's files are never touched once delivered.
+  A rerun of the same version, or a wording change to the latest version's report, overwrites that version's copy and records nothing. An earlier version's files are never touched once delivered.
   With `Rerun: in place` nothing is copied: the report is rebuilt where it is.

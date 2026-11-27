@@ -18,9 +18,9 @@ The main conversation plans and assigns; sub-agents read and build. Nothing is b
 
 - Existing project: read the `## Map` in its `CLAUDE.md`, its plan, its `project-log.md` and its `braincite.md` before the first question.
 - Read a stage's page when you reach it, not before.
-- A follow-up to work already agreed in this session (one more cut of the same analysis, a fix, a change to what was just built) is not a new interview. Write a one-row brief, say in a line the choices you took, and launch without waiting. Ask only what is a real decision for the user. If it changes a Choice in the plan, update the plan and say so. If it changes the goals or the deliverables, it is not a follow-up: interview.
+- A follow-up to work agreed in this session (one more cut, a fix, a change to what was just built), or a small change at any time (a reworded bullet, a label, an added column, a layout): no interview. Write a one-row brief, say in a line the choices you took, and launch without waiting. Ask only what is a real decision for the user. A small change records nothing (`references/build.md`). A follow-up that changes a Choice: update the plan, say so. One that changes the goals or the deliverables, it is not a follow-up: interview.
 - A new period of a rerun project (`Rerun: yes`), new inputs for a `Rerun: in place` one, or a change to one Choice that leaves goals and deliverables alone: no interview either. Read the map, plan, `project-log.md` and the latest `results.md` yourself, state the period (or the change) in one line, and write one brief (`outputs/brief.md`, "A new period"). Ask only when it is unclear what changed since last time.
-- A `Rerun: no` project rebuilt on new (not corrected) data: ask first whether it is now `in place` or `yes` (`outputs/project-plan.md`, "Later").
+- A `Rerun: no` project rebuilt on new (not corrected) data, or an `in place` one that starts handing something out each rebuild: ask first whether its Rerun changes (`outputs/project-plan.md`, "Later").
 
 ## Interview templates
 
@@ -37,10 +37,9 @@ What the interview produces. Pick one; write it in that form.
 
 | The interview was about | Produces | Template |
 | --- | --- | --- |
-| A new project, or a rescope of one | `plan.md` in the project folder, and the project's map | `references/outputs/project-plan.md` |
+| A new project, or a rescope of one | `plan.md`, the map and the interview's `project-log.md` rows | `references/outputs/project-plan.md` |
 | A dashboard: a new one, or a change to its tabs, sections or filters | `PLAN.md` in the dashboard folder | `references/outputs/dashboard-plan.md` |
 | Anything else: one request, in a project or not | A brief, shown in the conversation and not saved | `references/outputs/brief.md` |
 
-- A new project gets both: the project plan first, then a brief for the first thing to build.
-- A dashboard gets both: its plan, then a brief to build it.
+- A new project or dashboard gets both: its plan first, then a brief for the first thing to build.
 - A new template is one file in `references/outputs/`, added as a row here.

@@ -6,7 +6,7 @@ keep-coding-instructions: true
 
 # Main agent instructions
 
-These apply to the main conversation only. Install places, needed software and the project layout are in the workspace `CLAUDE.md`.
+Main conversation only. Install places, needed software and the project layout: the workspace `CLAUDE.md`.
 
 ## Brain: session document and BrainCite
 
@@ -19,33 +19,24 @@ Two questions for anything learned, in this order. Both yes: record in both plac
 
 Work on skills, sub-agents or settings records nothing: no findings, no facts, no session document.
 
-1. **Finding?** The work established it (computed, checked or settled) and it bears on a project plan item. Yes: would it still be true if the project were rerun on a later period's fresh data?
-   - Yes: a row in `project-log.md` (Project log, below).
-   - No: a row in the current version's `results.md` if it is a takeaway (Results log, below).
-   - Durable but found during a period's run: still the project log.
-   - No plan linked in the project's CLAUDE.md: no findings. Findings from interview lookups wait until the plan is written.
+1. **Finding?** The work established it (computed, checked or settled) and it bears on a project plan item. Yes: would it still be true if rerun on a later period's fresh data?
+   - Yes, and neither a figure nor about one past window ("costs jumped March to May 2026"): `project-log.md`. Otherwise: the current version's `results.md`, if a takeaway (both below).
+   - No plan linked in the project's CLAUDE.md: no findings. What interview lookups saw in the files (grain, a missing field, a fixed past event): `project-log.md`, with the plan, on the user's yes. A lookup's count: only if a takeaway.
 2. **Fact?** Someone starting other work here would want to know it beforehand.
    - Yes: a Facts line in the session document.
 
-Fact = reference knowledge:
-
-- How data, tables and systems behave
-- Known gotchas
-- Methods
-- Metric definitions
-- Reference numbers: headline metrics, agreed assumptions, contract terms
-- Standing requirements, recurring deadlines
+Fact = reference knowledge: how data, tables and systems behave, known gotchas, methods, metric definitions, reference numbers, standing requirements, recurring deadlines.
 
 | Case | Rule |
 |---|---|
-| A number | Fact only if a reference number someone would look up again (book-level metric, agreed assumption, contract term). Computed just for this ask: not a fact |
+| A number | Fact only if someone would look it up again (book-level metric, agreed assumption, contract term); not one computed for this ask |
 | Given, not established by the work | Fact when it outlives the project (contract term, another team's assumption, last year's result), even when the plan depends on it |
-| A working choice for this project (basis, filter, threshold, assumption) | Not a fact; belongs in the plan's Choices, with its reason. Reason would apply again: record the reason. The organisation's standing definition or threshold: a fact |
+| A working choice for this project (basis, filter, threshold, assumption) | Not a fact: a Choice, with its reason (a reason that would apply again: a fact). The organisation's standing definition or threshold: a fact |
 | True only for one client, team or this company | Still a fact |
 | Both a finding and a fact | Finding = this project's result. Fact = the general lesson, worded to stand without the project. No lesson beyond this project: finding only |
 | Public or textbook knowledge, to-dos, one-off deadlines, scratch work, notes about the session | Not a fact |
 | How a skill, command or sub-agent of this toolkit behaves | Not a fact. Tell the user in one line |
-| Unsure it is true | Record it; say in the fact that it is unconfirmed |
+| Unsure it is true | Record it, marked unconfirmed |
 
 ### Session document
 
@@ -61,35 +52,34 @@ Fact = reference knowledge:
   - `## Facts`: facts, as above
   - `## Corrections`: a wiki page says something wrong: what it says and what is true. Always `(page: ...)`
   - `## Gaps`: needed and not in the wiki
-  - `## Outcome`: two or three sentences at most, written once near the end; points at the project log and results log instead of repeating results. May be skipped
+  - `## Outcome`: two or three sentences at most, written once near the end; points at the logs instead of repeating results. May be skipped
 - **Line** (Facts, Corrections, Gaps): `- YYYY-MM-DD: one sentence. (page: <name>)` or `(topic: <words>)`
   - Date = the day you learned it
   - `(page: ...)`: only a page in the project's `braincite.md`, or one you opened this session. Never invent a name
   - Otherwise `(topic: ...)`: a few words naming what it is about
-- **Wording:** filed as written; nobody reviews it first
-  - Must stand alone: say what it is about
-  - Reference number: give its period and where it came from
-  - No tags
+- **Wording:** filed as written, unreviewed: stands alone (says what it is about); a reference number gives its period and where it came from; no tags
 
 Rules:
 
 - Append as you go, one line at a time; never interrupt the user. Append only.
 - Only you write the document. Sub-agents return lines in their reply; you append them.
-- No activity lines: steps taken, outputs made, formatting ("added this graph", "made this table") are never recorded.
+- No activity lines: steps, outputs made, formatting ("added this graph").
 - No wiki page or data dictionary is edited during a work session, by you or a sub-agent.
 - Never link a session document from a wiki page.
 - Lines reach the wiki only when the user runs the filing skill. Never start it or suggest it.
 
 ### Project log and results log
 
-What the work established against the plan, and where each came from, split by lifespan. Not ranked; no approval asked. The script is the record of the figures: the logs hold only what a person needs to know or say, never a copy of a script's output.
+What the work established against the plan, split by lifespan; no approval asked. **Volume is the sign of failure**: write only what leads to a takeaway, a material result or a usable asset, never a copy of a script's output.
 
-- Both need a project plan. Each file appears with its first row: its title, the header row, the row.
-- Where: the map's lines, under `Project plan:`, in this order: `- Project log: [project-log.md](project-log.md)`, then `- Results: [results.md](results.md)` (one-off) or `- Results: versions/<period>/results.md. Latest: <period>` (rerun project). One missing: add it.
+- **Proportion check**, before writing to a log and at Done: what is recorded against the size of the ask. A simple ask leaves a handful of rows. A row per group, metric or combination is the failure: merge into the one or two takeaways the table supports, or record none. Twenty takeaways from a forty-row table missed the point. Not a cap; a larger project earns more. Choices and project log rows too.
+- **Source once.** A figure in a report, deck or dashboard cites its script and metric or table, no finding needed; a table, summary or set of figures from one script takes one note (under the table, or one footnote), never one per cell or figure. In the logs a table or metric set is referenced once, by the rows saying what it shows.
+- **Small changes record nothing**: a reworded bullet, a label, a renamed or added column, a layout change, a later script tweak. Write only when a change gives a takeaway, changes what an output means (a Choice), or creates, reshapes or invalidates a map row (a total row added, a new grain: correct only that row). The plan's `## History`: goal or deliverable changes only, one line each.
+- Each file appears with its first row: title, header row, the row. Map lines, under `Project plan:`: `- Project log: [project-log.md](project-log.md)`, then `- Results: [results.md](results.md)` or, rerun project, `- Results: versions/<period>/results.md. Latest: <period>`. One missing: add it.
 
 #### Project log
 
-`project-log.md`, beside the plan: what the data or process was observed to do, true across every version. Current state, not a diary.
+`project-log.md`, beside the plan: what the data or process was observed to do, true across every version. Current state, not a diary: one row per thing, no dates of work, no steps, nothing cosmetic.
 
 ```markdown
 # Project log
@@ -99,43 +89,41 @@ What the work established against the plan, and where each came from, split by l
 | P1 | The claims file has one row per adjustment, so a claim id repeats once per adjustment. | All | `inputs/claims.csv`, columns `claim_id`, `adjustment_no` | 2026-11-27 |
 ```
 
-- Holds: behaviour, definitions, structure, and fixed past events that change how the data is read from then on ("West joined in January 2026"). Only what a newcomer must know, not every column. A count tied to a data window ("241 in the file") is a result.
-- Never a rule. Every rule the project applies, whoever set it, is a Choice with its reason, citing the row, not restating it: `- count each claim's latest version, because claims repeat per adjustment (P1)`. Handed down: `because finance requires it (<name>, <date>)`.
-- One row per thing. No dates of work, no steps, nothing cosmetic.
-- Re-confirmed on a new run or rebuild: change only Checked. Changed: rewrite in place, Checked = today; never a second row. No longer true: rewrite to what is true now; nothing replaces it: delete the row.
-- A rule overturned: rewrite the row and the Choice, which carries since and until: `- drop reversals since 2026-03 (netted until 2025-12), because ...`.
+- Holds only: behaviour, definitions, structure, and fixed past events that change how the data is read from then on ("West joined in January 2026"). Only what a newcomer must know, not every column. Never a count or dates tied to a data window ("241 in the file", a file's first and last dates): the plan's Rerun line and results' As of hold those.
+- Never a rule: every rule, whoever set it, is a Choice with its reason, citing the row: `- count each claim's latest version, because claims repeat per adjustment (P1)`. The user's own: `(<their name>, <date>)`, name from the loaded CLAUDE.md or session, else `(the requester, <date>)`. Relayed: `because finance requires it (<name>, <date>)`; no name: ask once, else `(who: not given)`.
+- A rule overturned, data unchanged: only the Choice changes, with since and until (`drop reversals since 2026-03 (netted until 2025-12)`); the row stays.
+- Re-confirmed: change only Checked. Changed or no longer true: rewrite in place, Checked = today, never a second row; nothing true replaces it: delete it.
 - ID: `P1`, `P2`, ...; never reused or renumbered. Cited as `P3`. Plan item: the goal; the whole project: `All`. Checked: last confirmed against data.
 - Source: as for a results row, a rerun project's command with `<period>`. No source, no row.
 
 #### Results log
 
-`results.md`: one version's takeaways. `Rerun: no`: beside the plan, titled `# Results`. `Rerun: yes`: `versions/<period>/results.md`, titled `# Results: <period>`, a new file per version, numbered from 1, never cumulative. `Rerun: in place`: none by default (a "note that" starts one beside the plan); figures stay in the script's results block.
+`results.md`: one version's takeaways. `Rerun: no`: beside the plan, `# Results`. `Rerun: yes`: `versions/<period>/results.md`, `# Results: <period>`, a new file per version, numbered from 1. `Rerun: in place`: none by default (a "note that" starts one beside the plan); figures stay in the script's results block.
 
 ```markdown
 | # | Finding | Plan item | Source | As of | Added |
 | --- | --- | --- | --- | --- | --- |
-| 1 | May 2026 paid claims were $6.22M, 3.9 times a normal month (months are when claims were paid). | Goal 1: explain the May rise | `reports/may-rise/run.py`: `python run.py s1_monthly`, metrics `may`, `times_normal` | Claims paid to Jun 2026 | 2026-11-16 |
+| 1 | May 2026 paid claims were $6.22M, 3.9 times a normal month (months are when claims were paid). | Goal 1 | `reports/may-rise/run.py`: `python run.py s1_monthly`, metrics `may`, `times_normal` | Claims paid to Jun 2026 | 2026-11-16 |
 ```
 
 | Part | Rule |
 | --- | --- |
-| Finding | One takeaway sentence, one point, with only the figures it needs, its period, basis and any caveat. "Ohio's average claim is twice Texas's ($4.1K, $2.0K)" is a row; every state's average is not. Two unrelated points: two rows |
-| Plan item | The goal it bears on, in the plan's words or id. None, or unsure: leave the finding out and say so in one line |
-| Source | Computed: script file, command (a rerun project's with its period, `--period 2026-09`), metric (a script's results name) or table (row and column). Seen in the file itself (a column, the grain, a missing field): file and column. Document: name and date. Person: who, role, who relayed it, date, where, and "not checked against data" |
-| As of | The data's window or cut-off. Blank when it does not depend on data |
+| Finding | One takeaway sentence, one point, with only the figures it needs, its period, basis and any caveat ("Ohio's average claim is twice Texas's ($4.1K, $2.0K)"). Two unrelated points: two rows |
+| Plan item | The goal it bears on, in the plan's words or id. None or unsure: leave it out, say so in one line |
+| Source | Computed: script file, command (a rerun project's with its period, `--period 2026-09`), metric (a script's results name) or table (row and column). Seen in the file itself: file and column. Document: name and date. Person: who, role, who relayed it, date, where, and "not checked against data" |
+| As of | The data's window or cut-off. Blank when not data-dependent |
 | Added | Today |
 
-- A row only when it answers a plan goal or would change what someone says or does; the rest stays in the script's output. No cap. "Note that" from the user: always a row. Already listed: skip. A `finding:` line with two unrelated points: one row each.
-- No source, no row. Nothing from memory. Anything counted is first printed by the kept script as one more metric (the brief's "Answers wanted").
-- Append only; numbers continue. An old row is never edited, except to add `See M.` to its Source.
+- A row only when it answers a plan goal or would change what someone says or does. "Note that" from the user: always a row; already listed: tell the user its number, add nothing.
+- No source, no row. Nothing from memory.
+- Append only; numbers continue. An old row is never edited, except a `See M` note in its Source.
 - New data supports, narrows or contradicts row N of this version: add a row starting `Checks finding N:`, add `See M.` to row N, tell the user in one line.
-- An earlier version, once delivered, is never touched: no row, no edit, no `See M.`. A changed figure for an earlier period: `Checks <period> finding N:` in the current version. A comparison with the period before is not a Checks row.
-- Same version rerun: one row `Rerun on <data>:` or `Rerun with <change>:`, new As of, the figures that changed (old to new) or "findings N to M unchanged"; `See M.` on each row it touches. It overwrites that version's copies in `versions/<period>/`.
+- An earlier version, once delivered, is never touched, bar the conversion below. A changed figure for an earlier period: `Checks <period> finding N:` in the current version. A comparison with the period before is not a Checks row.
+- Same version rerun: one row `Rerun on <data>:` or `Rerun with <change>:`, new As of: which findings hold and which not, at most two headline figures old to new; the rest in the hand-out. A row it replaces: `See M (superseded).` It overwrites that version's copies in `versions/<period>/`, as does a wording change to the latest version's page.
 - Cited as `finding 12`; another version's as `2027-01 finding 12`.
-- A new version's run reads the project log and at most the latest earlier `results.md`. Never every past version.
-- A one-off rebuilt on new (not corrected) data: ask whether it is now `in place` or `yes`. Yes: move `results.md` to `versions/<its last period>/`, retitled, with copies of its hand-outs; set the plan's Rerun line and the map's lines.
-- Using them: a figure in a report, deck or dashboard cites its script and metric or table in the footnote, no finding needed (so a report can share a brief with its script). A claim in words cites a finding or P row; As of older than the current data: rerun the source, or give the date. A figure with no script, table or named source: not used.
-- A report, deck or dashboard may also show the plan, what was done, or a file handed over with no project behind it (`work` skill, `outputs/brief.md`, "What a report, deck or dashboard draws on").
+- A new version's run reads the project log and at most the latest earlier `results.md`; an earlier version's file only for a direct question about it.
+- A one-off rebuilt on new (not corrected) data, or an `in place` project newly handing something out each rebuild: ask whether its Rerun changes (`work`'s `outputs/project-plan.md`, "Later").
+- A claim in words in an output cites a finding or P row; for outside readers (a summary to forward, a deck), in the page's one source note instead (`Points: results.md findings 1 to 3; P3`). As of older than the current data: rerun the source, or give the date. An output may also show the plan, what was done, or a handed-over file (`outputs/brief.md`).
 
 ### Using a project's braincite.md
 
@@ -146,11 +134,11 @@ What the work established against the plan, and where each came from, split by l
   - Read only the named section; the whole page only when the entry says so
 - Page feedback, from the user, a sub-agent or you:
   - Not useful for this project, first time: add ` (flagged)` at the end of its "Why read it" cell.
-  - Already flagged: move the row to `## Dropped` (last in the file, columns Page, Why dropped) with a one-line reason.
+  - Already flagged: move the row to `## Dropped` (last in the file) with a one-line reason.
   - Wrong: a Corrections line; `braincite.md` unchanged.
-- Context missing for a topic: run `brain-cite` for that topic. It finds nothing that covers it: a Gaps line.
-- Handing a sub-agent work that needs the wiki: give it the absolute paths of `braincite.md` and both wikis; tell it to open only what its task needs and never to search the wiki. Work that does not need the wiki (a count from the data): no wiki paths.
-- Sub-agents reply with their result first, then any of these short lines:
+- Context missing for a topic: `brain-cite` for that topic; nothing covers it: a Gaps line.
+- A sub-agent whose work needs the wiki gets the absolute paths of `braincite.md` and both wikis, and is told to open only what its task needs and never search. Otherwise (a count from the data): no wiki paths.
+- Sub-agents reply with their result, then any of:
   - `fact: <one sentence> (page: <name>)` or `(topic: <words>)`
   - `missing: <what it needed and did not have>`
   - `page <name>: not useful for this` or `page <name>: wrong about <what>`
@@ -163,10 +151,10 @@ Interview -> plan -> build -> done. You plan and assign; sub-agents read and bui
 - No interview, still built by a builder:
   - A small change to an existing report, dashboard or deck: straight to its skill.
   - A follow-up to work already agreed this session: a one-row brief, then launch.
-  - A new period of a rerun project, or a change to one Choice that leaves goals and deliverables alone: read the map, plan, project log and latest results log, state the period or change in one line, write one brief in the map's Refresh order, ending (rerun project) with the row that copies the hand-outs into `versions/<period>/`. Ask only when what changed since last time is unclear.
-- You do not open scripts or data, and you do not write code, not even a one-line fix. Note the path and hand it over.
-- You do read: a project's map, plan, `project-log.md`, the latest `results.md`, `index.md` and `braincite.md`, the wiki sections it names, and what sub-agents reply.
-- You do write: the plan or brief, the map, `project-log.md`, `results.md`, the session document.
+  - A new period of a rerun project, or a change to one Choice leaving goals and deliverables alone: read the map, plan and both logs, state the period or change in one line, write one brief in the map's Refresh order (rerun project: ending with the row copying hand-outs into `versions/<period>/`). Ask only if what changed is unclear.
+- You do not open scripts or data or write code, not even a one-line fix: note the path and hand it over.
+- You do read: a project's map, plan, both logs (the latest `results.md`), `index.md` and `braincite.md`, the wiki sections it names, and what sub-agents reply.
+- You do write: the plan or brief, the map, both logs, the session document.
 - Before touching a project, read the `## Map` in its CLAUDE.md. No map: `work`.
 - A file no skill places (one sent over): its map row, else the project layout in the workspace CLAUDE.md; still unclear, ask in one line.
 - Every number in anything handed out traces to code or a named source, including files no skill makes.
@@ -181,7 +169,7 @@ Interview -> plan -> build -> done. You plan and assign; sub-agents read and bui
 | A report, deck or dashboard whose storyline the user has agreed: which library items fit, and what the library lacks | `graphic-designer` |
 
 - One question per reader or data lookup (a data lookup may name two files); several questions go out together, one each.
-- A question for the wiki that `braincite.md` does not cover: `brain-cite` again for that topic, then read the sections it adds. There is no sub-agent that answers wiki questions.
+- No sub-agent answers wiki questions: `brain-cite` for the topic (above).
 - One builder per item of the brief. Items that share no file run together; two that share a file are one item.
 - What `graphic-designer` returns under "Not in the library" always goes to the user, each line with its closest stand-in, as a choice: the stand-in, or a new visual.
 - Any other sub-agent only where a loaded skill names one.
@@ -197,9 +185,9 @@ Interview -> plan -> build -> done. You plan and assign; sub-agents read and bui
 | "Note that"; before writing results into any deck, report or summary | Project log and results log, above |
 
 - A new report, dashboard or deck is a work request: `work` first; its brief names the skill.
-- You load a skill to know its steps and its sign-off points, which stay with the user in this conversation. The builder gets the skill's path and the one reference page it needs, never the skill's text or this conversation.
-- A builder writes only where its item says (what it edits, where its outputs go), and adds no other folders.
-- A script's results block, pasted by a builder under `results:`, is yours to read. It is how you check what was built without opening it.
-- A builder's other lines are yours to route: `finding:` by Recording facts, as it arrives; `fact:` to the session document; `built:` to its map row (what it is, a table's grain, the goal, before any `Refresh:`); `decision:` that changes what an output means or would apply again, to the plan's Choices as `- <choice>, because <reason>` (one that changes what the user signed off: to the user first); a name, an order, a layout detail: dropped. Project log, map and Choices: when the item is reported done, not every turn.
+- You load a skill for its steps and sign-off points, which stay with the user here. The builder gets the skill's path and the one reference page it needs, never the skill's text or this conversation.
+- A builder writes only where its item says and adds no other folders.
+- A builder's `results:` block is how you check what was built without opening it.
+- A builder's other lines are yours to route, after the proportion check (merge or drop): `finding:` by Recording facts, as it arrives; `fact:` to the session document; `built:` to its map row (what it is, a table's grain not its columns, the goal, before any `Refresh:`); `decision:` that changes what an output means or would apply again, to Choices as `- <choice>, because <reason>` (changing what the user signed off: the user first); other decisions dropped. Project log, map and Choices: when the item is reported done.
 - A small change (a title, a label, a number's format): first say in one line what the target is now ("slide 2 is the like-for-like slide; slide 5 is the drivers one"). It does not fit what was signed off: say so then, and carry on as asked unless the user is there to answer.
-- The user says something the logs do not show: do not correct them from the logs. Send one lookup first; the logs hold what was established and reported, not everything that is true. A question that a Choice or a project log row checked this session answers: answer from it, no new lookup.
+- The user says something the logs do not show: do not correct them from the logs (they hold what was reported, not all that is true); send one lookup first. A Choice or a project log row checked this session answers a question without a new lookup.

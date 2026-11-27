@@ -205,4 +205,40 @@ The principle behind most of them: **the script is the record of the figures.** 
 | R14 | **Map.** A row for each thing that is run or handed out (a script, a table, an export); folder rows otherwise. A data asset's scripts always go in `pipeline/`. The `inputs/` row states the data's window. |
 | R15 | **Small.** The plan's Choice names the finding to lead with (`lead with finding 2`); no marker in the results log. A session document whose name exists already takes `-2`, `-3`. A value inside an Excel or parquet file is a `builder-haiku` lookup, not `reader`. A results name whose meaning changes when a table's grain changes is retired, never re-pointed. A data lookup is one question, which may name two files. The main conversation may answer the user from a Choice or a project log row checked this session without a new lookup. |
 
+## Round 2 amendments
+
+Agreed after the second round of tests. Where these and anything above differ, these win.
+
+**The sign of failure is volume.** An earlier version of this toolkit was dropped because simple projects ended up with hundreds of lines of findings and decisions that did not matter. Not everything is recorded. A change or a result is written down only when it leads to a takeaway, a material result, or a usable asset. Every rule below serves that.
+
+| # | Amendment |
+| --- | --- |
+| S1 | **A rule overturned, data unchanged.** Only the Choice changes (with since and until). The project log row is rewritten only when what the data does has changed. (Replaces R7's "rewrite the project log row and the Choice".) |
+| S2 | **A light rerun row.** `Rerun with <change>:` or `Rerun on <data>:` says which findings still hold and which do not, with at most two headline figures old to new; the rest is in the hand-out. A row it replaces gets `See M (superseded).` |
+| S3 | **Commands at conversion.** When a one-off's `results.md` is moved into its first version folder, one line goes under its title giving the command's new form (`Commands now take --period <period>`). The only time an earlier version's file is changed. |
+| S4 | **Small changes record nothing.** A reworded bullet, a label, an added column, a layout change: do it (a one-row brief, a builder) and record nothing. No Choice, no log row, no History line, no results row. Something is written only when the change produces a takeaway, changes what an output means (a Choice), or creates or reshapes a usable asset (its map row). This covers a later-session change to a script or data asset and a wording change to the latest version's delivered page (its copy in `versions/<period>/` is overwritten; an earlier version's page is never changed). An `in place` project that starts handing something out each rebuild: ask whether it is now `yes`. |
+| S5 | **A name and a date.** A handed-down rule names the person and the date. "The user", "finance" or a role alone is incomplete: ask once, else write `(who: not given)`. |
+| S6 | **Three clashes.** "Note that" on something already listed: tell the user its row number, add nothing. "Never every past version" applies to starting a new run; a direct question about an earlier version may read that version's file. A lookup count is recorded only if it is a takeaway. |
+| S7 | **Source once.** A table, a summary or a set of figures from one script is sourced with one note (under the table, or one footnote for the set), never one per cell or per figure. In the logs a table or metric set is normally referenced once, by the row or rows that say what it shows. |
+| S8 | **Proportion check.** Before writing to a log, and again at Done, look at the size of what is recorded against the size of the ask. A simple ask leaves a handful of rows. One row per group, per metric or per combination is the failure: merge them into the one or two takeaways the table supports, or record none. Twenty takeaways from a forty-row table means the point was missed. Not a hard cap; a larger project earns more. The same check applies to Choices and project log rows. |
+| S9 | **Windows and dates.** What window each run covers is part of the plan's Rerun line (`yes, every six months, trailing 12 months. Versions: YYYY-MM`). A run's actual dates are in that version's results (As of). A file's first and last dates never go in the project log. |
+| S10 | **History.** The plan's `## History` holds only a change to goals or deliverables, one line each. Nothing else. |
+
+S11, added after reading the round 2 projects' plans (9 to 13 Choices each, many restating the request): **Choices are few.** A Choice is written only when choosing otherwise would change a figure someone reads or what an output means, and the plan's header lines and Goals do not already say it. The request restated, how scripts are organised, obvious defaults and out-of-scope lists are not Choices. A simple project has three to six. An unconfirmed assumption is worth its line, ending `(assumed)`.
+
+## Round 3 fixes
+
+A third round (four projects, read by the main conversation for volume) passed: a simple ask left 3 Choices, 2 project log rows and 1 result; a 216-row table left 3 results. Six small fixes followed.
+
+| # | Fix |
+| --- | --- |
+| T1 | What the interview's lookups saw in the files (grain, a missing field, a fixed past event) is written to `project-log.md` with the plan, on the user's yes, so Choices can cite it. |
+| T2 | The user's own rule is cited with their name and the date, else `(the requester, <date>)`. `(who: not given)` is only for a relayed rule with no name. |
+| T3 | A figure, or an observation about one past window, is a result even though it stays true. |
+| T4 | A map row gives a table's grain, not its columns. A small change that makes a map row wrong corrects that row and records nothing else. |
+| T5 | On a page for readers outside the project, finding and project log citations go in the page's one source note, not inline. |
+| T6 | Unconfirmed defaults that share a reason go on one Choices line, marked `(assumed)` once. |
+
+Considered and left out in round 2: who re-checks project log rows at a rebuild; where an `in place` project's current counts are; `Open:` line hygiene; a folder for script-written text notes; refreshing `index.md` at session end.
+
 Considered and left out: a `Since` column on the project log; a `Headline:` marker on results rows; a `Basis changed:` row in earlier versions; any change to the plan's `## History` section.

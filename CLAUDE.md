@@ -11,7 +11,8 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Finding: a takeaway the work established that bears on this project's plan; not every figure a script prints.
 - Built: a durable thing created or changed, and what it is for.
 - Decision: a choice made, and why.
-- An item can be more than one; routine activity is none of them.
+- An item can be more than one; routine activity and small changes are none of them.
+- Record little: a table supports one or two takeaways, never one per group, metric or combination; a table or set of figures from one script takes one source note, never one per figure.
 
 ## Analysis toolkit
 

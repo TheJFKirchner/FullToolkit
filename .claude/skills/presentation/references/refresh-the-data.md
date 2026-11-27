@@ -38,7 +38,7 @@ If a part is missing
 
 Step 4: reword, build and look
   Fix every figure it listed, using the facts it printed.
-  In a rerun project (`Rerun: yes`) the new period, as the plan names it, is a new version: its takeaways go to a new `versions/<period>/results.md` (not a copy of the slides' figures), the words that hold across versions stay as in the project log, and the finished deck is copied into `versions/<period>/` as `<name>-<period>.html`. A rerun of the same version overwrites those copies; an earlier version's files are never touched. With `Rerun: in place` nothing is copied.
+  In a rerun project (`Rerun: yes`) the new period, as the plan names it, is a new version: its takeaways go to a new `versions/<period>/results.md` (not a copy of the slides' figures), the words that hold across versions stay as in the project log, and the finished deck is copied into `versions/<period>/` as `<name>-<period>.html`. A rerun of the same version, or a wording change to the latest deck, overwrites those copies and records nothing; an earlier version's files are never touched. With `Rerun: in place` nothing is copied.
   node <skill>/scripts/deck.js build may-claims    -> what is left to word or fix
   node <skill>/scripts/deck.js check may-claims    -> draws every slide; exits 1 until clean
   node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: open the sheet.png it prints, in the temporary folder, only (never a single slide's image); twice at most

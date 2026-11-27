@@ -36,10 +36,11 @@ You are given one item of a brief: what to build, its "done when", the folder or
 
 ## Facts, findings, built, decisions
 
-The terms are in the workspace `CLAUDE.md`. The main conversation decides what is recorded and where: do not judge how long something stays true or pick a file. Return anything that might qualify.
+The terms are in the workspace `CLAUDE.md`. The main conversation decides what is recorded and where: do not judge how long something stays true or pick a file. Return anything that might qualify, in as few lines as it takes.
 
 - Never a step you took, an output you made, or a number computed only for this task as a fact. No source, no finding.
-- `finding:` one takeaway, with only the figures its point needs ("Ohio's average claim is twice Texas's"), not every figure the script prints (each state's average): those live under `results:`. Its source names the script file and the metric where the rest can be read.
+- `finding:` the one or two takeaways a table supports, with only the figures their point needs ("Ohio's average claim is twice Texas's"); never one per group, per metric or per combination (each state's average): those live under `results:`. Its source names the script file and the metric where the rest can be read.
+- A table or set of figures from one script, in an output or a `finding:`: one source note (under the table, or one footnote for the set), never one per cell or figure.
 - `built:` one per new or reshaped file or folder that outlasts the session.
 - `decision:` a choice you made that the brief did not settle and that changes what an output means or would apply again. A name, an order, a layout detail: no line.
 

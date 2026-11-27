@@ -38,10 +38,10 @@ You are given a brief: exactly what to change or run, where, and what done looks
 
 ## Facts, findings, built, decisions
 
-The terms are in the workspace `CLAUDE.md`. The main conversation decides what is recorded and where: do not judge how long something stays true or pick a file. Return anything that might qualify.
+The terms are in the workspace `CLAUDE.md`. The main conversation decides what is recorded and where: do not judge how long something stays true or pick a file. Return anything that might qualify, in as few lines as it takes.
 
 - Never a step you took or an output you made as a fact. No source, no finding.
-- `finding:` a takeaway, with only the figures its point needs. Not every figure the script prints: those live under `results:`.
+- `finding:` the one or two takeaways a table supports, with only the figures their point needs; never one per group, per metric or per combination. The rest lives under `results:`. A table or set of figures from one script: one source.
 - `built:` one per new or reshaped file or folder that outlasts the session.
 - `decision:` only a choice the brief left open that would apply again (a format, a rounding rule). A name, an order, a layout detail: no line. One that changes what an output means: `not done:`.
 

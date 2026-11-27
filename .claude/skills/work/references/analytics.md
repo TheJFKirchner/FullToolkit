@@ -11,7 +11,7 @@ Asked to run something and report the figures (a count, a range, what a column h
 
 ## Anything kept
 
-- It is a script. One script per purpose (the Scripts rule in the workspace `CLAUDE.md`): the monthly analytics is one script, the weekly analytics another. A script may write several outputs. Never one script per calculation.
+- It is a script. One script per purpose (the Scripts rule in the workspace `CLAUDE.md`); it may write several outputs. Never one script per calculation.
 - Where: the folder your instructions name, by the project layout in the workspace `CLAUDE.md`. Scripts in `analytics/`; files handed to people in `exports/`; every table written for something else to read in `data/` (query results, the tables a deck, report or dashboard is filled from); a data asset's scripts and queries in `pipeline/`.
 - Paths inside it are relative to the project folder. Never one person's computer.
 - Inputs are read, never changed.
@@ -36,14 +36,14 @@ hcc_count_all_current = 2
 - First line: the script's name and the data's cut-off.
 - One line per headline number: a short name, `=`, the value as it would be quoted. No ids of people.
 - It holds every answer your instructions list under "Answers wanted", under the name given there, and every count behind them (how many members, claims or rows each figure rests on, per group and period).
-- A name, once printed, is never reused for something else: findings and footnotes cite it. A table's grain changes and a name's meaning with it (per claim to per member): retire the name and print the figure under a new one; never re-point it.
+- A name, once printed, is never reused or re-pointed: findings and footnotes cite it. A grain change alters a name's meaning (per claim to per member): retire it; print the figure under a new name.
 - A column the Choices cut by (division, claim type) has a value the Answers wanted do not cover: print every figure for it that the other values have, under the same naming, and say so under `concern:`.
 
 ## Adding a table for a deck, report or dashboard
 
 Your item is a deck, report or dashboard and it needs a table in a shape the script does not write (a chart's own columns, a CSV where there is only Excel):
 
-- Add one function to the script that writes that table to `data/`, built only from numbers the script already works out. One run of the script then refreshes it.
+- Add one function to the script that writes that table to `data/`, built only from numbers the script already works out.
 - Add only. Never change a calculation, a named choice, an existing output or the results block.
 - Run the script before and after: the results block must read the same. Paste the block from the run after under `results:`, as printed.
 - A number the script does not work out (a new cut, a new measure) is new analysis, not a new shape: stop and report it as `not done:`.
@@ -64,5 +64,5 @@ Your item is a deck, report or dashboard and it needs a table in a shape the scr
 - Leave no scratch files, intermediate tables, or query results that no kept script writes.
 - Paste the results block under `results:`, as printed.
 - "Answers wanted" in your instructions: each is in the block, or has `no figure: <name> - <why>`. None left out, even one that looks unimportant.
-- `finding:` lines: one per takeaway worth saying (a difference, a change, something unexpected), with only the figures its point needs; figures read together are one line (a trend with and without high-cost members). Never one line per figure the block already prints. Two unrelated points: two lines. Each has its period and its source: the script file, the command as run (with `--period` when it takes one), and the results name (or table) that produce it.
+- `finding:` lines: only takeaways worth saying (a difference, a change, something unexpected), each with only the figures its point needs. A table gives one or two, or none: never one line per group, metric, combination or figure the block already prints. Figures read together are one line (a trend with and without high-cost members). Each has its period and its source: the script file, the command as run (with `--period` when it takes one), and the results name (or table) that produce it.
 - For each page on the Metrics line: a `trap:` line for each trap that bears on what you built (the trap in a few words, and how the output avoids it), or `trap: <page>, none apply - <why>`. A page with no line counts as not read. Check every table you write against the traps, not only the headline figure.

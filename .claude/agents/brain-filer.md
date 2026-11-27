@@ -102,7 +102,7 @@ Only for a session document whose `project` is not `none` and that has an Outcom
 1. Template: the team wiki's `templates/project.md`. Missing: write no project page and report `project page skipped (no project template): <project>`.
 2. The page is `<personal wiki>/<project>.md`. Missing: create it from the template, as for any new page. What the project is (two or three lines) comes from the Goal; the work folder is the document's `folder`, as written.
 3. For each document of that project, oldest first:
-   - Add one line at the top of the recent sessions: `- YYYY-MM-DD: <what the session produced, in one sentence>.` with the document's name as its source. Date and name in plain text, never a link. The outcome only: no results, numbers or steps beyond what the Outcome says. Results stay in the project's `findings.md`.
+   - Add one line at the top of the recent sessions: `- YYYY-MM-DD: <what the session produced, in one sentence>.` with the document's name as its source. Date and name in plain text, never a link. The outcome only: no results, numbers or steps beyond what the Outcome says. Results stay in the project's results log.
    - Replace the status line with one line from the newest Outcome. Never add a second status line.
    - Revise what the project is only when the Goal shows the project has changed.
 4. More than about ten recent session lines: move the oldest out and fold them into the short summary of earlier sessions, revising it rather than adding lines.

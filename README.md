@@ -4,7 +4,7 @@ A Claude Code workspace with the analysis toolbox and the brain installed. Open 
 
 - `.claude/` holds the skills and agents. They are the working copies: edit them here.
 - `CLAUDE.md` tells every session and subagent what is installed, what it needs and where project files go.
-- `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation keeps the session document and `findings.md`, uses `braincite.md`, and plans work and assigns it to sub-agents. It does not read scripts or write code itself. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
+- `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation keeps the session document, the project log and the results log, uses `braincite.md`, and plans work and assigns it to sub-agents. It does not read scripts or write code itself. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
 - `design-library/` and `brain/` sit beside `.claude/`, where the skills look for them.
 
 ## Skills
@@ -83,7 +83,7 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 1. "New project": work interviews you, then writes the map and plan.
 2. Ask for some analysis: work agrees a brief with you, then a builder runs it and reports the figures.
 3. "Write it up": reports builds a report.
-4. "Add that to the findings": the main conversation adds a row to `findings.md` with its source.
+4. "Add that to the findings": the main conversation adds a row with its source to `project-log.md` (true in every version) or `results.md` (this version's takeaways; the figures stay in the script's output).
 5. "Save that chart": design-librarian copies it into the design library.
 
 ## Changing the toolkit

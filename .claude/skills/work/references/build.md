@@ -10,6 +10,7 @@ You assign and check. Sub-agents read, write and run. You do not open scripts or
 - In a project, first refresh its index: `python "<this skill>/scripts/project_index.py" "<project folder>"`, then read `index.md`. Every path you hand out comes from it, in full.
 - Each row of the brief's table is one sub-agent. Rows that share nothing: launch them together, in one message. A row that waits on another: after it reports.
 - Launch the builder the row names (`builder-haiku` or `builder-sonnet`).
+- A rerun project (`Rerun: yes`) handing out a period's outputs: the brief's last row copies them into `versions/<period>/` (`outputs/brief.md`). Missing: add it before launching.
 
 Each builder is told:
 
@@ -23,6 +24,8 @@ Each builder is told:
 - What you already know about the data it reads, so it does not explore: each file's full path and columns (from `index.md`), and the values of each column the Choices cut by, with the period covered (from the plan or a lookup already made). Not known: one data lookup first (`grill.md`), not the builder's job.
 - A new dashboard: its plan (`outputs/dashboard-plan.md`), word for word, to the row that makes it.
 - The absolute paths of `braincite.md` and both wikis, when the brief's Wiki line names entries.
+- The path of `project-log.md`, when there is one. A rerun project's new version: also, at most, the latest earlier `results.md`; never every past version.
+- A rerun project's script: that it takes the period as an argument (`analytics.md`), and the period to run.
 
 Never paste this conversation, a skill's text or file contents into a builder's instructions. Paths, not contents. Three exceptions: what the user signed off (a slide list, a dashboard plan, an answer), an answer a lookup gave you, in a line or two, and the columns and values of the data.
 
@@ -43,7 +46,12 @@ Do not restate the reply format; every builder already has it.
 - What was built differs from what the user signed off (fewer figures on a slide, a different chart): that is a question for the user, with what was built instead. Not a note.
 - Something you need to know about what was built: one `reader`, one question. Do not open the file.
 - `fact:` lines: you decide. The ones that are facts go in the session document. A line about how a skill, command or sub-agent of this toolkit behaves is not a fact: pass it to the user in one line as feedback on the toolkit.
-- `finding:` lines: you decide. The ones that bear on a plan goal and have a source go in `findings.md`.
+- `finding:` lines: you decide. Builders over-return; the script is the record of the figures. Keep a line only when it answers a plan goal or would change what someone says or does, or the user said "note that". No cap. Keep the takeaway, not the list: "the average differs greatly between these two states" is a row; every state's average, or the script's p10, median, mean and p90, is not. One sentence with only the figures its point needs; its Source names the script and metric where the rest can be read. No script is written just to record something.
+- A kept finding: would it still be true if the project were rerun next period on fresh data? Yes: `project-log.md`. No: the current version's `results.md` (`Rerun: in place` with no results log: tell the user, unless they ask to keep it). A rule the project applies is a Choice, not a finding.
+- A finding that overturns a project log row: rewrite the row and the Choice resting on it, the Choice with since and until (`outputs/project-plan.md`).
+- `built:` lines: the map row for that file, or its folder's row when the file is neither run nor handed out (`outputs/project-plan.md`, "Map").
+- `decision:` lines: a Choices line, `- <choice>, because <reason>`, only when it changes what an output means or would apply again. A name, an order, a layout detail: drop it. One that changes what the user signed off: ask the user first.
+- Results rows go in as they arrive. The project log, the map and Choices: once the row's "done when" is met, not every turn.
 - `missing:` and `page ...:` lines: as the main instructions say. A `missing:` line that is a decision (the wiki's advice cannot be followed with this data; the wiki has no rule) goes to the user as a question, with what the builder did meanwhile.
 - Something to look at (a deck, a report, a dashboard): give the user the path of the screenshot the builder reports, and pass on anything it said about how the result looks. Judging the look is the user's.
 - A fix after the user has seen it: a new row, a builder again.
@@ -51,7 +59,8 @@ Do not restate the reply format; every builder already has it.
 ## Done
 
 - Every row's "done when" is met and reported.
-- The map has a row for each new file or folder, its "Holds" cell ending `Refresh: <one command>` when it is rerun (the form is in `outputs/project-plan.md`, "Map"); the plan's Choices hold any working choice made along the way.
+- The map has a row for each new thing that is run or handed out, and each new folder: what it is, a table's grain and its goal, ending `Refresh: <one command>` when it is rerun (the form is in `outputs/project-plan.md`, "Map"); the plan's Choices hold any working choice made along the way, with its reason.
+- The project log holds every finding that stays true across versions, each row current. A row a rebuild or new period re-confirmed: only its Checked changes. A rerun project: the map's `Latest:` names this version.
 - The index is refreshed (the command under "Assigning"). A script it prints under "no opening comment": a `builder-haiku` adds the line.
 - Tell the user what was made and where, with the figures they asked for and where each comes from.
 - Near the end of the session, the session document's Outcome.

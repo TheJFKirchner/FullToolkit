@@ -4,7 +4,7 @@ Interview the user until you both understand the work the same way. This is the 
 
 ## Before the first question
 
-- Existing project: read its map, plan and `braincite.md`.
+- Existing project: read its map, plan, `project-log.md` and `braincite.md`.
 - No `braincite.md`, and the ask is clear enough to describe in a few sentences: run `brain-cite` now, not after the interview. Then read the sections it lists that bear on method.
 - Send the lookups you already know you need (what the data files hold) with the first round; do not wait for them.
 
@@ -40,10 +40,11 @@ An interview template for this kind of work (the skill's table) comes first. The
 - What is being made, and what it is for.
 - Who it is for, what it should answer, how we know it worked. "Exploration" is a fine answer.
 - Data: which sources, by path or name, and anything live or too large to copy.
-- A report, deck or dashboard: what it draws on. Results, the plan, what was done, a file handed over, or a mix (`outputs/brief.md`). A file handed over with no project needs no project plan.
+- A report, deck or dashboard: what it draws on. A script's figures, results, the plan, what was done, a file handed over, or a mix (`outputs/brief.md`). A file handed over with no project needs no project plan.
 - A dashboard: its units. How money, rates and counts are shown (the Units line of `outputs/dashboard-plan.md`). Recommend one; the user confirms.
 - How the work breaks into items, and how hard each is: that decides which builder gets it.
 - Scripts: how they split by purpose (the Scripts rule in the workspace `CLAUDE.md`).
+- A project: Rerun, one of three values (`outputs/project-plan.md`). Infer it when the request says (a monthly pack handed out each month: `yes, monthly. Versions: YYYY-MM`; a tracker rebuilt when data lands, nothing handed out per period: `in place`) and state it in the plan; ask only when unclear. The period and its naming come from the project, never assumed monthly; a rolling window is named by its last period. A version that is not a calendar period: a short lower-case name the user gives (`2027-q1`, `renewal-2027`, `v2`).
 - What is out of scope.
 - An answer nobody has yet: record it as `Open: <question>` in the plan or brief, and move on.
 
@@ -55,13 +56,14 @@ Decisions are the user's. Facts you get looked up; never ask the user for one th
 | --- | --- |
 | The wiki, where `braincite.md` names a section | Read that section yourself |
 | The wiki, no entry | Run `brain-cite` again for that topic (several related questions can be one topic). It adds entries to `braincite.md`; read the sections it lists. Nothing added: a Gaps line, and the question goes to the user |
-| A script, or any project file that is not the map, the plan or `braincite.md` | One `reader`, given the one question and the path |
-| The data itself (a count, a range, what a column holds) | One `builder-haiku`, told to run it, save nothing and reply with the figures |
+| A script, or any other project file that is not data, the map, the plan or `braincite.md` | One `reader`, given the one question and the path |
+| The data itself (a count, a range, what a column holds, any value inside an Excel or parquet file) | One `builder-haiku`, told to run it, save nothing and reply with the figures |
 
 - You do not open scripts or data yourself. Note the path; send the question.
 - A data lookup's instructions hold four things and no more: the project folder; the figures wanted, as a list; "run inline, save nothing, change nothing"; and the absolute path of this skill's `references/analytics.md` as the page to follow. No wiki paths unless the figures depend on a wiki definition. No reply format: the builder has it.
-- One question per `reader`, one file per data lookup. Two: two sub-agents, sent together.
+- One question per sub-agent. A data lookup's question may name two files (a join, a comparison). Two questions: two sub-agents, sent together.
 - Do not wait on a lookup: only the questions that depend on it wait, for the next round. Ask the rest of the frontier now, and say which questions are being held and why.
+- A lookup's answer is not recorded as a finding until the plan is written. Then: something visible in the file itself (a column, the grain, a missing field) takes the file and column as its Source; anything counted goes on the brief's "Answers wanted", so the kept script prints it as one more metric, and is recorded from that run. No kept script to print it: it is not recorded; no script is written just to record something.
 
 ## When it ends
 

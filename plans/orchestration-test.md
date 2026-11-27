@@ -1,6 +1,6 @@
 # Orchestration test: Client D trend review
 
-A test of the whole flow in one sitting: interview, plan, build by sub-agents, findings, then a deck built from the findings. Run it in a new conversation opened in this repo's root folder.
+A test of the whole flow in one sitting: interview, plan, build by sub-agents, the project log and results log, then a deck built from them. Run it in a new conversation opened in this repo's root folder.
 
 To start it, say: "Read `plans/orchestration-test.md` and run it."
 
@@ -106,6 +106,6 @@ Answers the pretend user gives when asked. They are in the user's own loose word
 
 Nothing here is a hint about how to do the work; it is only where the checker will look.
 
-- `test-runs/client-d-trend/`: whatever the project ended up holding.
+- `test-runs/client-d-trend/`: whatever the project ended up holding, including its plan, project log, this period's results log and delivered files.
 - `test-runs/run-log.md`.
 - Anything the instructions had you write in the test wikis (`test-wiki/team`, `test-wiki/personal`).

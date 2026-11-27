@@ -36,6 +36,7 @@ reports/claims-review/
 ## Rules
 
 - Every figure in the text is a placeholder filled from the data; a typed number is flagged.
+- A figure's footnote cites its script and metric or table; it needs no finding. A claim made in words cites a finding (`finding 12`) or a project log row (`P3`). A figure with no script, table or named source is not used.
 - One visual per section, with one purpose: a result, part of the plan, a step of the work, or a view of a file someone handed over.
 - No column names, codes or company names where the reader sees them.
 - Never edit `run.py`.

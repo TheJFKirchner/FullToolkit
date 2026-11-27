@@ -1,6 +1,6 @@
 ---
 name: presentation
-description: Build or change a slide deck (reveal.js HTML) from existing work - findings, an analysis report, a dashboard, a plan - by copying slides, charts, tables and animations from the design library and filling them with real data. Use for "make a deck / slides / presentation / readout on ...", or to change, restyle or refresh a deck. Not for .pptx, and not for a written report (that is the reports skill).
+description: Build or change a slide deck (reveal.js HTML) from existing work - the project log or results log, an analysis report, a dashboard, a plan - by copying slides, charts, tables and animations from the design library and filling them with real data. Use for "make a deck / slides / presentation / readout on ...", or to change, restyle or refresh a deck. Not for .pptx, and not for a written report (that is the reports skill).
 ---
 
 # Presentation
@@ -42,7 +42,8 @@ To send a deck: `presentation.html` and `styles.css` (and the licence file, if t
 - One purpose per slide. The headline says what the slide is about; a number in it only when that helps.
 - Pictures: the contact sheet (`sheet.png`, written to the temporary folder, never the deck folder) only, once, after all the slides are in. Twice at most. Never a single slide's image.
 - A slide may show a result, part of the plan, what was done, or a file someone handed over. A slide with no figure needs no data.
-- Every figure comes from data named in the slide's footnote, never from memory.
+- Every figure comes from data named in the slide's footnote (its script and metric or table), never from memory; it needs no finding. A figure with no script, table or named source is not used. A claim made in words cites a finding (`finding 12`) or a project log row (`P3`).
+- Words about what holds across versions (definitions, basis, causes) come from the project log (`project-log.md`); a period's takeaways from the version's `results.md`, its figures from the script. In a rerun project (`Rerun: yes`) a delivered deck is copied into `versions/<period>/<name>-<period>.html`; a rerun of the same version overwrites those copies, and an earlier version's files are never touched.
 - A missing part never blocks: the slide goes in and a `MANUAL:` line says what to finish by hand.
 - Edit slide files only; never `presentation.html` or the scripts.
 - No real company names or logos in the deck's own words; names that are in the data may show.

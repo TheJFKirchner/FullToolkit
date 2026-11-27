@@ -6,6 +6,13 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Team wiki: `test-wiki/team`
 - Personal wiki: `test-wiki/personal`
 
+## Terms
+- Fact: durable knowledge, true beyond this project.
+- Finding: a takeaway the work established that bears on this project's plan; not every figure a script prints.
+- Built: a durable thing created or changed, and what it is for.
+- Decision: a choice made, and why.
+- An item can be more than one; routine activity is none of them.
+
 ## Analysis toolkit
 
 ### Installed
@@ -29,13 +36,14 @@ Folders appear only when they hold a file. Other names only if the user asks.
 
 | Folder | Holds |
 | --- | --- |
-| `inputs/` | Files handed over, unchanged, even when one output uses them. A replacement keeps the name; add `Replaced <date>: <what changed>` to the map's `inputs/` row |
+| `inputs/` | Files handed over, unchanged, even when one output uses them. A replacement keeps the name; add `Replaced <date>: <what changed>` to the map's `inputs/` row, which also states the data's window |
 | `reports/`, `decks/` | One folder per report, per deck |
 | `dashboard/` | One dashboard. Its own `Exports/` holds only its offline HTML files |
 | `exports/` | Files handed out to people: Excel files and other tables. Nothing a script or another output reads |
 | `data/` | Every table a script or query writes for something else to read: query results (parquet), a data asset, the tables a deck, report or dashboard is filled from |
-| `pipeline/` | The scripts and queries of a data asset |
+| `pipeline/` | Every script and query of a data asset, always here |
 | `analytics/` | Scripts, one per purpose, and code shared by more than one output |
+| `versions/` | Rerun projects only. One folder per period: that period's `results.md` and copies of what was handed out, named `<name>-<period>.<ext>`. Working copies stay in their own folders |
 
 - Never anywhere: an empty folder, query results that no kept script or query writes, intermediate tables, scratch files.
 - A file pulled once by hand and not rerun is an input: `inputs/`.
@@ -47,6 +55,8 @@ Folders appear only when they hold a file. Other names only if the user asks.
 - Never split by calculation: not one script for the mean, one for the minimum, one for the maximum.
 - Code two scripts share goes in `analytics/` and both import it.
 - Name a script for its purpose.
+- A rerun project's script takes the period as an argument from the first build.
+- The script is the record of its figures. A figure a finding needs is one more metric in the kept script; no script is written just to record something.
 - Line 1 of every script and query: a comment saying what it is for, 15 words at most. Reads, writes and how to run go on the lines under it.
 
 ### Project index

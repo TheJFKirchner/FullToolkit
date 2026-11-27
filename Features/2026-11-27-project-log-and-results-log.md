@@ -1,0 +1,208 @@
+# Project log and results log
+
+Status: built
+Date: 2026-11-27
+
+`findings.md` is replaced by two records split by lifespan: a project log (what stays true about the project's data and process) and a results log (the answers for one version or period). Decisions stay in the plan's Choices and built things stay in the map, both slightly extended, so no project gains a document beyond the plan, the project log and the results log. Rerun projects keep each period's results and delivered files in a `versions/` folder.
+
+The starting brief is `plans/project-log-and-results-log-redesign.md`. Where this file and the brief differ, this file wins: it records what was agreed after the brief was compared with the toolkit as it stood.
+
+## Assumptions
+
+1. The fact track (session document, filing, wikis) does not change.
+2. The row word stays "finding"; only the document name `findings.md` is retired.
+3. A file appears with its first row. No empty project log or results log is created.
+4. No hooks. Logs are written because the main agent instructions or a skill say so.
+5. Existing projects are not migrated in this request; the repo holds none with a `findings.md`.
+6. Design-library items with "finding" in their name are visual names and are left alone.
+7. Older files under `Features/` and `plans/session-capture-build-plan.md`, `plans/feedback-and-tests.md` are history and are left alone.
+
+## Decisions
+
+| Decision | Reason | Rejected |
+| --- | --- | --- |
+| Decisions stay in `plan.md` Choices, each with its reason | Choices is already their home and is what the user signs off; a second copy would drift | A Decision section in the project log |
+| Built things stay in the map; a row gains the grain and the goal | The map is already current-state and is loaded into every session in the project | A Built list in the project log |
+| The project log holds durable findings only | The one real gap: a project had no place for what stays true about its data | - |
+| The results log keeps the old `findings.md` row format | Decks and reports cite numbered, sourced rows | Free-form results |
+| Results log is append-only; project log is rewritten in place | One is a record of what was reported, the other is state. An overturned project log entry loses its old wording; accepted | A "was: ..." note on rewritten entries |
+| `versions/<period>/` holds the results log and copies of everything handed out that period | The delivered January copy must survive February's rerun | Report only |
+| One routing question added, no "session type" or "promotion" concepts | "Would it still be true if rerun next month on fresh data?" covers both | Naming build and run sessions |
+| Definitions live once, in the workspace `CLAUDE.md` | They were duplicated in both builders and the output style | Definitions in a skill |
+
+## The shared interface
+
+Every builder of this request builds to this section. Names and shapes are fixed.
+
+### Files in a project
+
+| File | Where | Job |
+| --- | --- | --- |
+| `plan.md` | project root | Goals, Choices, History. Unchanged apart from the two additions below |
+| Map | `## Map` in the project's `CLAUDE.md` | What exists and how to refresh it |
+| `project-log.md` | beside the plan | Findings that hold across every version |
+| `results.md` | beside the plan (one-off), or `versions/<period>/results.md` (rerun project) | Findings for one version |
+
+### plan.md additions
+
+- A third header line, after `- Making:`:
+  - `- Rerun: no`
+  - or `- Rerun: yes, <how often>. Versions: <naming>` (for example `- Rerun: yes, monthly. Versions: YYYY-MM`).
+- Every Choices line that is a choice carries its reason: `- <choice>, because <reason>`. `Open: <question>` lines are unchanged.
+- The interview settles Rerun. It infers the answer when it can and asks only when unclear. A version that is not a calendar period takes a short lower-case name the user gives (`2027-q1`, `renewal-2027`, `v2`).
+
+### Map additions
+
+- Lines under `## Map`, in this order, each only once its file exists:
+  - `- Project plan: [plan.md](plan.md)`
+  - `- Project log: [project-log.md](project-log.md)`
+  - one-off: `- Results: [results.md](results.md)`
+  - rerun project: `- Results: versions/<period>/results.md. Latest: <period>`
+- A row for something built says what it is, a table's grain, and the goal it serves, before any `Refresh:`. Example: `| data/inventory.parquet | Data asset: inventory, one row per member per month. Goal 2. Refresh: python pipeline/build_inventory.py |`
+- A rerun project has one row for `versions/`: `| versions/ | One folder per <period>: that period's results.md and copies of what was handed out |`. Version folders are not listed one by one.
+
+### project-log.md
+
+```markdown
+# Project log
+
+| ID | Holds true | Plan item | Source | Checked |
+| --- | --- | --- | --- | --- |
+| P1 | The claims table repeats a claim once per adjustment; the latest version per claim id is the one to count. | Goal 1 | `analytics/monthly.py`: `python analytics/monthly.py`, metric `dup_versions` | 2026-11-27 |
+```
+
+- One row per thing that holds true. Current state, not a diary: no dates of work, no steps taken, nothing cosmetic, nothing that would not matter to someone picking the project up in three months.
+- It changes: rewrite the row in place and set Checked to today. Never add a second row for the same thing.
+- No longer true: rewrite it to say what is true now. Nothing replaces it: delete the row.
+- IDs are `P1`, `P2`, ... and are never reused or renumbered.
+- Source: same rules as a results row. No source, no row.
+- Plan item: the goal it bears on. A data or process discovery that bears on the project as a whole: `All`.
+- Checked: the date it was last confirmed against data.
+- Cited as `P3`.
+
+### results.md
+
+```markdown
+# Results
+
+| # | Finding | Plan item | Source | As of | Added |
+| --- | --- | --- | --- | --- | --- |
+```
+
+- Exactly the old `findings.md`: same columns, same rules (one sentence one point, no source no row, append only, `Checks finding N:` rows, `See M.`).
+- Rerun project: title `# Results: <period>`, file `versions/<period>/results.md`, numbering starts at 1 in each version. Never cumulative across versions.
+- A new version is a new file. Rerunning the same version on corrected data keeps the old `Rerun on <data>:` row rule inside that version's file.
+- Cited as `finding 12`; across versions as `2027-01 finding 12`.
+- A new version's run reads the project log and, at most, the latest earlier `results.md`. Never every past version.
+- A one-off that becomes a rerun project: move `results.md` into the first version folder, set the plan's Rerun line and the map's Results line. Nothing else changes.
+
+### versions/
+
+- Rerun projects only. `versions/<period>/` holds `results.md` and a copy of each file handed out for that period (the report page, the deck, Excel exports).
+- Working copies stay where they are (`reports/<name>/`, `decks/<name>/`, `exports/`) and are rebuilt in place each period.
+- The copies are made when the period's outputs are delivered, by a builder, as a row of the brief.
+- `index.md` shows each version folder as one line (its name and the files in it), not one line per file with detail.
+
+### Routing (main conversation only)
+
+Asked of anything learned, in this order:
+
+1. Finding? The work established it and it bears on a plan item. Yes: would it still be true if the project were rerun next month on fresh data?
+   - Yes: `project-log.md`.
+   - No: the current version's `results.md`.
+2. Fact? Someone starting other work would want to know it beforehand. Yes: a Facts line in the session document.
+
+Both yes: both places, as before. A durable discovery made during a period's run goes to the project log by the same test; it is not left in that period's results.
+
+### Definitions in the workspace CLAUDE.md
+
+Short, for every agent. No routing, no file names:
+
+- Fact: durable knowledge, true beyond this project.
+- Finding: something the work established that bears on this project's plan.
+- Built: a durable thing created or changed, and what it is for.
+- Decision: a choice made, and why.
+- An item can be more than one; routine activity is none of them.
+
+### Builder reply lines
+
+After the result, builders return any of:
+
+- `fact: <one sentence that stands alone> (page: <page>)` or `(topic: <words>)` - unchanged
+- `finding: <one sentence with figures and period> | source: <folder, command, metric or table> | as of: <data cut-off>` - unchanged
+- `built: <path>: <what it is; a table's grain> (goal <N>)` - one per new or reshaped file or folder that outlasts the session
+- `decision: <choice>, because <reason>` - a choice the builder made that the brief did not settle
+
+Builders do not judge lifespan or pick a file. They may over-return. The main conversation routes: `built:` to the map row, `decision:` to the plan's Choices, `finding:` by the routing test, `fact:` to the session document.
+
+### When the logs are written
+
+- A results row: as it arrives, as before.
+- The project log, the map and Choices: when a build item is reported done, not every turn.
+
+## Tasks
+
+### A. Core instructions
+
+- Goal: the definitions, routing and both log formats in the always-loaded instructions; builders return the two new lines and lose their duplicated definitions.
+- Builder: factory-builder, Opus (agent design).
+- Owns: `CLAUDE.md` (workspace root), `.claude/output-styles/main-agent-instructions.md`, `.claude/agents/builder-haiku.md`, `.claude/agents/builder-sonnet.md`, `.claude/agents/brain-filer.md`.
+- Done when:
+  - The workspace `CLAUDE.md` has the short definitions and a `versions/` row in the project layout table.
+  - The output style's "Recording facts" uses the routing above; its Findings section is replaced by project log and results log sections in the formats above; every other mention of `findings.md` in it points at the right log.
+  - Both builders: definitions removed (they rely on `CLAUDE.md`), the two new reply lines added, "never write" lists name `project-log.md` and `results.md`.
+  - `brain-filer.md` names the results log where it named `findings.md`.
+  - No file is longer than before by more than a quarter; terse bullets, written for a model.
+- Runs with: B and C.
+
+### B. The work skill
+
+- Goal: the interview settles Rerun, the plan and map carry the additions, the build step routes the four reply lines, briefs draw on the right log, the index handles `versions/`.
+- Builder: factory-builder, Opus (agent design).
+- Owns: everything under `.claude/skills/work/`.
+- Done when:
+  - `outputs/project-plan.md`: plan template, Choices reasons, map lines and row form as above.
+  - The interview page settles Rerun and version naming, inferring when it can.
+  - `references/build.md`: routes `built:`, `decision:`, `finding:`, `fact:`; Done covers the project log; a rerun project's brief has a row that copies delivered files into `versions/<period>/`.
+  - `references/analytics.md` and `outputs/brief.md`: results come from the version's `results.md` and the project log, cited as above.
+  - `scripts/project_index.py` shows each version folder as one line; its existing behaviour is otherwise unchanged and it runs clean on a sample folder.
+  - No mention of `findings.md` remains under `.claude/skills/work/`.
+- Runs with: A and C.
+
+### C. Other skills and docs
+
+- Goal: every other reader of the old findings file names the right log.
+- Builder: factory-builder, Sonnet.
+- Owns: `.claude/skills/reports/references/rerun-with-new-data.md`, `.claude/skills/presentation/SKILL.md` and its `references/refresh-the-data.md`, `.claude/skills/dashboard-commentary/SKILL.md`, `README.md`, `cosmo-overview/`, `plans/orchestration-test.md`.
+- Done when:
+  - The reports rerun page says where a rerun project's delivered page is copied and that a new version starts a new results log.
+  - The presentation skill and its refresh page name the project log and the version's results log.
+  - `dashboard-commentary` takes its notes (definitions, basis, causes) from the project log, and period figures from the version's results.
+  - `README.md`, the `cosmo-overview/` pages and `plans/orchestration-test.md` describe the two logs where they described findings.
+- Runs with: A and B.
+
+## Round 1 amendments
+
+Agreed after four test projects and two cold-recall checks (feedback in `test-runs/logs-round1/`, not in git). Where an amendment and the text above differ, the amendment wins.
+
+The principle behind most of them: **the script is the record of the figures.** The logs hold only what a person needs to know or say; they never copy a script's output, and no script is written just to record something.
+
+| # | Amendment |
+| --- | --- |
+| R1 | **Project log against Choices.** A project log row says only what the data or process was observed to do. Every rule the project applies, whoever set it, is a Choice in `plan.md` with its reason. A Choice cites the row it rests on instead of restating it (`- count the latest version per claim, because the file repeats a claim per adjustment (P1)`). A rule handed down names who and when (`because finance requires it (<name>, <date>)`). The P1 example above mixes the two and is replaced by a pure observation. |
+| R2 | **What the project log holds.** Behaviour, definitions, structure, and fixed past events that change how the data is read from then on ("West joined in January 2026"). No count tied to a data window ("241 in the file"); that is a result. Not a profile of every column: only what a newcomer must know. Re-confirming a row on a new run changes only Checked. |
+| R3 | **Builder decisions.** A `decision:` line goes to Choices only when it changes what an output means or would apply again. A name, an order, a layout detail: dropped. |
+| R4 | **Three Rerun values.** `- Rerun: no`; `- Rerun: in place` (rebuilt when inputs arrive, nothing handed out per period: no `versions/`, no results log by default, figures live in the script's results block, Checked dates refreshed at a rebuild); `- Rerun: yes, <how often>. Versions: <naming>`. The period and its naming come from the project, never assumed monthly. A rolling window is named by its last period. A one-off later rebuilt on new (not corrected) data: ask whether it is now `in place` or `yes`. |
+| R5 | **New-period lane.** A new period of a rerun project, or a change to one Choice that leaves goals and deliverables alone: no interview. The main conversation reads the map, plan, `project-log.md` and the latest `results.md` itself, states the period in one line, and writes one brief that follows the map's Refresh order and ends with the copy row. It asks only when it is unclear what changed since last time. |
+| R6 | **One-off to rerun.** Move `results.md` into the first version folder, named by the one-off's last period; retitle it `# Results: <period>`; copy the one-off's hand-outs there; set the plan's Rerun line and the map's lines. |
+| R7 | **Overturned rules.** Rewrite the project log row and the Choice. The Choice carries since and until: `- drop reversals since 2026-03 (netted until 2025-12), because ...`. An earlier version's files are never touched once delivered: no row added, no edit, no `See M.` (that applies inside one version only). A changed figure for an earlier period is a row in the current version: `Checks <period> finding N:`. A comparison with the period before is not a Checks row. |
+| R8 | **Same version rerun.** `Rerun on <data>:` or `Rerun with <change>:`. It overwrites that version's copies in `versions/<period>/`. |
+| R9 | **Sources.** A Source names the script file, not only its folder. A rerun project's script takes the period as an argument from the first build, and a results row's Source carries it (`python analytics/monthly.py --period 2026-09`); a project log Source is written with `<period>`. Reproducing an old version after a method change is not promised: the delivered copy is the record. |
+| R10 | **Lookups.** Something visible in the file itself (a column, the grain, a missing field): its source is the file and column. Anything counted: printed by the kept script as one more metric first (the brief's "Answers wanted"). Findings from interview lookups wait until the plan is written. |
+| R11 | **Results are takeaways only.** A row is kept when it answers a plan goal, or would change what someone says or does. Everything else stays in the script's output. No cap. "Note that" from the user always makes a row. A finding is one takeaway sentence with only the figures needed to make its point; its Source names the script and metric where the rest can be read. Applies to every project. |
+| R12 | **What outputs cite.** A figure in a report, deck or dashboard cites its script and metric or table in the footnote; it does not need a finding. A claim made in words cites a finding (`finding 12`) or a project log row (`P3`). A figure with no script, table or named source is not used. A report its script rebuilds can sit in the same brief as the script. |
+| R13 | **Version copies.** Copies carry the period in the file name: `<name>-<period>.<ext>`. The map row of a working file that is copied says `= latest version; rebuilt each period`. |
+| R14 | **Map.** A row for each thing that is run or handed out (a script, a table, an export); folder rows otherwise. A data asset's scripts always go in `pipeline/`. The `inputs/` row states the data's window. |
+| R15 | **Small.** The plan's Choice names the finding to lead with (`lead with finding 2`); no marker in the results log. A session document whose name exists already takes `-2`, `-3`. A value inside an Excel or parquet file is a `builder-haiku` lookup, not `reader`. A results name whose meaning changes when a table's grain changes is retired, never re-pointed. A data lookup is one question, which may name two files. The main conversation may answer the user from a Choice or a project log row checked this session without a new lookup. |
+
+Considered and left out: a `Since` column on the project log; a `Headline:` marker on results rows; a `Basis changed:` row in earlier versions; any change to the plan's `## History` section.

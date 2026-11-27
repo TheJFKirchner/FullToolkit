@@ -22,8 +22,8 @@ Propose the fewest (table). The user edits.
 | --- | --- |
 | Report | `reports/` (one folder per report, made by `reports`) |
 | Script | `analytics/` |
-| Data asset | `pipeline/`, `data/` |
-| Excel file | `exports/` |
+| Data asset, query results, tables a deck, report or dashboard is filled from | `data/` (a data asset's scripts in `pipeline/`) |
+| Excel file or other table handed to people | `exports/` |
 | Dashboard | `dashboard/` (inner folders are made by `dashboard`) |
 | Deck | `decks/` (one folder per deck, made by `presentation`) |
 
@@ -45,9 +45,12 @@ Write the `## Map` section of `CLAUDE.md`, replacing only that section. No `CLAU
 | `analytics/monthly.py` | Script: monthly analytics. Writes `exports/monthly.xlsx`. Refresh: `python analytics/monthly.py` |
 ```
 
+- The map says what each folder is for and how to refresh it. The file-by-file list is `index.md`, generated (workspace `CLAUDE.md`, "Project index"); never list single files in the map that the index already shows.
 - The map lists only what exists. Planned deliverables go in Making; a row is added when its file or folder is made.
 - Map and plan use relative or shared paths only, never one person's computer. One exception: a dashboard kept outside a synced project folder (`dashboard`).
 - Anything run again (a report, a script, a dashboard): end its row with `Refresh: <one command or step>`.
+- A deck, report or dashboard filled from a script's output: its Refresh names the skill and its page, not a command with a path to the toolkit (`Refresh: the presentation skill, refresh-the-data.md`).
+- More than one thing to rerun: add `- Refresh order: <first>, then <next>` under the "Project plan" line (`python analytics/monthly.py`, then the deck `decks/review/`), so a new quarter is one line to follow.
 
 ## Later
 

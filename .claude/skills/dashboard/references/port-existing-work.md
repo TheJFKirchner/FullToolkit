@@ -85,5 +85,5 @@ If something is missing
   - A part the add command could not fill: its MANUAL line says what to do.
 
 Step 5: check and look
-  npm run check, then npm run shot -- <tab> for each tab; compare with the old work's output, figure by figure,
-  with no filter and with one filter value. Add the `dashboard/` row to the project's map.
+  npm run check, then npm run shot -- <tab> once for each tab (twice at most); compare with the old work's output, figure by figure,
+  with no filter. No pictures of filter states. Add the `dashboard/` row to the project's map.

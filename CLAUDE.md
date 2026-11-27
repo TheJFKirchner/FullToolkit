@@ -32,11 +32,13 @@ Folders appear only when they hold a file. Other names only if the user asks.
 | `inputs/` | Files handed over, unchanged, even when one output uses them. A replacement keeps the name; add `Replaced <date>: <what changed>` to the map's `inputs/` row |
 | `reports/`, `decks/` | One folder per report, per deck |
 | `dashboard/` | One dashboard. Its own `Exports/` holds only its offline HTML files |
-| `exports/` | Excel files and other tables handed out |
-| `pipeline/`, `data/` | A data asset |
+| `exports/` | Files handed out to people: Excel files and other tables. Nothing a script or another output reads |
+| `data/` | Every table a script or query writes for something else to read: query results (parquet), a data asset, the tables a deck, report or dashboard is filled from |
+| `pipeline/` | The scripts and queries of a data asset |
 | `analytics/` | Scripts, one per purpose, and code shared by more than one output |
 
-- Never anywhere: an empty folder, saved query results, intermediate tables, scratch files.
+- Never anywhere: an empty folder, query results that no kept script or query writes, intermediate tables, scratch files.
+- A file pulled once by hand and not rerun is an input: `inputs/`.
 
 ### Scripts
 - One script per purpose: the thing someone asks to have run (the monthly analytics, the weekly analytics, the data load).
@@ -45,3 +47,9 @@ Folders appear only when they hold a file. Other names only if the user asks.
 - Never split by calculation: not one script for the mean, one for the minimum, one for the maximum.
 - Code two scripts share goes in `analytics/` and both import it.
 - Name a script for its purpose.
+- Line 1 of every script and query: a comment saying what it is for, 15 words at most. Reads, writes and how to run go on the lines under it.
+
+### Project index
+- `index.md` in a project folder lists every file with what it is: a script's line 1, a table's columns, a page's title.
+- Make or refresh it: `python .claude/skills/work/scripts/project_index.py "<project folder>"`. Never edit it by hand.
+- Looking for a file in a project: read `index.md`. Do not search the folders.

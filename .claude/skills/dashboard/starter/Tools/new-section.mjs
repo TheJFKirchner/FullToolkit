@@ -41,7 +41,9 @@ Writes Src/Sections/sN_NAME.jsx: the library item wired to the table's columns, 
 Src/Sections/index.js. Prints the lines to reword.
 
   --slot SLOT=COL[,COL]   which column fills a slot (the item's data: line in the library index); a number for a
-                          figure (--slot target=80); the column "rows" counts rows
+                          figure (--slot target=80); the column "rows" counts rows. --own html takes several text
+                          columns: --slot label=division,claim_type (one row per combination). Tiles with no label
+                          column take several measures: --slot value=paid_amount,rows (one tile each)
   --agg sum|mean|count    how a number column is added up (default sum)
   --by COL                one line, part or column per value of COL
   --month                 group the date column in the text slot by month (automatic for a daily date);
@@ -53,7 +55,7 @@ Src/Sections/index.js. Prints the lines to reword.
   waterfall (CT-06)       --slot step=GROUP --slot total=AMOUNT builds up to a total; add --compare for a bridge
   --size half, --title "...", --note "first bullet | second", --keep-filter, --report NAME, --library FOLDER
 
-No --slot: the copy plus an analytic stub in Analysis/<tab>.py returning rows with the slot names as columns.`;
+No --slot: the copy plus an analytic stub in Analysis/<tab>.py returning rows with the required slot names as keys.`;
 if (!positional.length || opts.help) {
   console.log(USAGE);
   process.exit(opts.help ? 0 : 1);
@@ -75,7 +77,7 @@ const OWN = {
   },
   html: {
     id: 'own-html', type: 'table', name: 'own html', recipe: '',
-    data: [{ name: 'label', kind: 'text', count: 'one' }, { name: 'value', kind: 'number', count: 'one or more' }],
+    data: [{ name: 'label', kind: 'text', count: 'one or more' }, { name: 'value', kind: 'number', count: 'one or more' }],
     html: '<div class="lib-panel">\n<p class="cap">Caption: the measure and the period</p>\n<table class="lib-table">\n<thead><tr><th class="left" data-slot="label">Label</th><th data-slot="value">Value</th></tr></thead>\n<tbody data-rows>\n<tr><td class="left" data-slot="label">Group A</td><td data-slot="value">60</td></tr>\n</tbody>\n</table>\n<p class="lib-source">Sample values</p>\n</div>',
   },
 };
@@ -210,7 +212,8 @@ const keySlots = textSlots.filter((s, i) => i === 0 || isText(slots[s.name][0]))
 const textValues = textSlots.filter((s) => !keySlots.includes(s)).map((s) => slots[s.name][0]);
 const X = keySlots[0] ? slots[keySlots[0].name][0] : null;
 const xSlot = keySlots[0]?.name ?? null;
-const keys = [...new Set(keySlots.slice(1).map((s) => slots[s.name][0]))].filter((c) => c !== X);
+// more text columns in the first text part (a table with several text columns) group the rows too
+const keys = [...new Set([...(keySlots[0] ? slots[keySlots[0].name].slice(1).filter(isText) : []), ...keySlots.slice(1).map((s) => slots[s.name][0])])].filter((c) => c !== X);
 // how the rows are made when nothing groups them: a figure-only item takes one row; points (a chart whose parts are
 // read as [col, row, part] pairs, or an item with no text part) take the table's rows as they are
 const figureOnly = note.length > 0 && note.every((s) => s.kind === 'figure');
@@ -228,7 +231,9 @@ if (measure && shape !== 'waterfall') {   // the measure goes in the first numbe
   const open = note.find((s) => s.kind === 'number' && !slots[s.name] && s.count !== 'optional' && s.count !== 'any');
   if (open) slots[open.name] = [measure];
 }
+const perMeasure = !X && !layout && !shape && !between && !BY;   // no text column: one row (tile, bar) per measure
 for (const s of note) {   // a slot that takes one column, given several: the first
+  if (perMeasure && s.kind === 'number') continue;
   if (['one', 'optional'].includes(s.count) && s.kind !== 'figure' && slots[s.name] && new Set(slots[s.name]).size > 1) {
     notes.push(`slot ${s.name} takes one column: ${slots[s.name][0]} used, ${slots[s.name].slice(1).join(', ')} ignored`);
     slots[s.name] = [slots[s.name][0]];
@@ -256,7 +261,7 @@ if ((BY || between) && ys.length > 1) {
 const textGiven = note.some((s) => s.kind === 'text' && (slots[s.name] !== undefined));
 const totals = !stub && !X && !layout;   // no text column: one row per measure (label, value), or A, B and the change
 if (totals) {
-  const label = note.find((s) => s.kind === 'text' && s.count === 'one');
+  const label = note.find((s) => s.kind === 'text' && ['one', 'one or more'].includes(s.count));
   const value = note.find((s) => s.kind === 'number' && s.count !== 'any');
   if (label && value && ys.length) {
     slots[label.name] = ['label'];
@@ -289,7 +294,10 @@ if (!stub && !X && !ys.length && !between && !layout) {   // nothing to group by
   stub = true;
   manual.push(['numbers', 'no text or number column was given; make the analytic in Analysis/ return rows with the slot names as columns']);
 }
-if (stub) for (const s of note) if (s.kind !== 'figure') slots[s.name] = [s.name];
+// a stub's slots: the required parts only, each fed by a row key of its own name. An optional part (a tile's note or
+// status) is named in the stub's first line instead: listed in slots it would fail check until the rows carry it
+const optionalParts = stub ? note.filter((s) => s.kind !== 'figure' && !['one', 'one or more'].includes(s.count) && !slots[s.name]).map((s) => s.name) : [];
+if (stub) for (const s of note) if (s.kind !== 'figure' && !optionalParts.includes(s.name)) slots[s.name] = [s.name];
 
 const asked = val('period') ?? (flag('month') ? 'month' : null);
 let period = null;
@@ -311,6 +319,7 @@ const formatOf = (c) => (c === 'rows' ? 'comma' : MONEY.test(c) ? (AGG === 'mean
 const names = {};
 const format = {};
 if (X) names[X] = human(X);
+for (const k of keys) names[k] = human(k);
 for (const c of ys) {
   names[c] = nameOf(c);
   format[c] = formatOf(c);
@@ -501,7 +510,7 @@ if (stub) {
   const need = Object.keys(slots).filter((k) => slots[k] !== null);
   const head = analysisSrc ? '' : `"""${analysisName.replace(/_/g, ' ')}: the analytics for this tab's sections (one function per section)."""\nfrom Shared.registry import section\n`;
   if (analysisSrc && !/from\s+Shared\.registry\s+import[^\n]*\bsection\b/.test(analysisSrc)) analysisSrc = `from Shared.registry import section\n${analysisSrc}`;
-  analysisSrc = `${analysisSrc ? analysisSrc.replace(/\s*$/, '\n') : head}\n\n@section("${id}", tables=[${tables.map((x) => `"${x}"`).join(', ')}])\ndef ${fn}(t):\n    """${title}. Not built yet: return one row per ${isChart ? 'point' : 'row'} with the columns ${need.join(', ')}."""\n    # tables arrive filtered as t.<table> (pandas). ${item.recipe ? `Shaping: ${item.recipe}` : ''}\n    rows = []\n    return {"data": {"rows": rows}, "metrics": {}}\n`;
+  analysisSrc = `${analysisSrc ? analysisSrc.replace(/\s*$/, '\n') : head}\n\n@section("${id}", tables=[${tables.map((x) => `"${x}"`).join(', ')}])\ndef ${fn}(t):\n    """${title}. Not built yet: return one row per ${isChart ? 'point' : 'tile or table row'} with the keys ${need.join(', ')}.${optionalParts.length ? `\n    Optional parts, left out: ${optionalParts.join(', ')}. To use one, return it in every row and add it to slots in\n    Src/Sections/${id}.jsx (${optionalParts[0]}: '${optionalParts[0]}').\n    ` : ''}"""\n    # tables arrive filtered as t.<table> (pandas). ${item.recipe ? `Shaping: ${item.recipe}` : ''}\n    rows = []\n    return {"data": {"rows": rows}, "metrics": {}}\n`;
 }
 
 // ---- a report (optional)

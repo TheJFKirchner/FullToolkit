@@ -6,7 +6,7 @@
  * No dependencies. Images are for checking the deck, not for sending it.
  *
  * Usage: node screenshot.js <deck folder or presentation.html> [<output-dir> or -] [slide-id ...] [--browser <path>]
- * Default output: shots/ in the deck folder.
+ * Default output: the temporary folder, deck-shots/<deck folder name>/. Never the deck folder.
  */
 
 const fs = require('fs');
@@ -41,8 +41,8 @@ function main() {
   if (!fs.existsSync(htmlPath)) { const d = require('./deck.js').resolveDeck(htmlPath); if (d) htmlPath = d; }   // a deck's name: decks/<name>
   if (fs.existsSync(htmlPath) && fs.statSync(htmlPath).isDirectory()) htmlPath = path.join(htmlPath, 'presentation.html');
   if (!fs.existsSync(htmlPath)) { console.error(`STOP: ${htmlPath} not found`); process.exit(1); }
-  // default (no folder, or -): shots/ in the deck folder; for looking, not for sending
-  if (!outDir || outDir === '-') outDir = path.join(path.dirname(path.resolve(htmlPath)), 'shots');
+  // default (no folder, or -): the temporary folder; for looking, never kept with the deck
+  if (!outDir || outDir === '-') outDir = path.join(os.tmpdir(), 'deck-shots', path.basename(path.dirname(path.resolve(htmlPath))));
   const browser = [given, ...BROWSERS].filter(Boolean).find(p => fs.existsSync(p));
   if (!browser) {
     console.error('STOP: no Edge or Chrome found. Pass --browser <path to the browser>, or look at the deck in a browser instead.');

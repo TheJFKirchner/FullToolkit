@@ -6,20 +6,25 @@ You assign and check. Sub-agents read, write and run. You do not open scripts or
 
 ## Assigning
 
+- No project (a file handed over): no index, no map row. Skip the index lines here and under "Done".
+- In a project, first refresh its index: `python "<this skill>/scripts/project_index.py" "<project folder>"`, then read `index.md`. Every path you hand out comes from it, in full.
 - Each row of the brief's table is one sub-agent. Rows that share nothing: launch them together, in one message. A row that waits on another: after it reports.
 - Launch the builder the row names (`builder-haiku` or `builder-sonnet`).
 
 Each builder is told:
 
 - The item and its "done when", word for word from the brief.
-- The folder or file it may write in, and the paths it should read first.
-- The brief's Goal, Reads and Choices lines that bear on it.
+- What it may edit and where its outputs go, from the row, and the paths it should read first.
+- The brief's Goal, Reads and Choices lines that bear on it, and for analysis the "Answers wanted" list, name by name, and the Metrics line.
 - What page to follow:
-  - A report, dashboard, dashboard text or deck: that skill's path and the reference pages it needs, by name (starting a deck needs `make-a-deck.md` and `add-a-slide.md`). Never the skill's text.
+  - A report, dashboard, dashboard text or deck: the full path of each reference page it needs (starting a deck needs `make-a-deck.md` and `add-a-slide.md`). Pages are in the skill's `references/` folder: `<skill folder>/references/<page>.md`. Never a page name alone, never the skill's text.
   - Anything else: `references/analytics.md` of this skill, by its absolute path.
+  - A report, dashboard or deck whose row names a script to add to: both. Give it the script's last results block, word for word, so it can show the block is unchanged.
+- What you already know about the data it reads, so it does not explore: each file's full path and columns (from `index.md`), and the values of each column the Choices cut by, with the period covered (from the plan or a lookup already made). Not known: one data lookup first (`grill.md`), not the builder's job.
+- A new dashboard: its plan (`outputs/dashboard-plan.md`), word for word, to the row that makes it.
 - The absolute paths of `braincite.md` and both wikis, when the brief's Wiki line names entries.
 
-Never paste this conversation, a skill's text or file contents into a builder's instructions. Paths, not contents. Two exceptions: what the user signed off (a slide list, an answer), and an answer a lookup gave you, in a line or two.
+Never paste this conversation, a skill's text or file contents into a builder's instructions. Paths, not contents. Three exceptions: what the user signed off (a slide list, a dashboard plan, an answer), an answer a lookup gave you, in a line or two, and the columns and values of the data.
 
 Do not restate the reply format; every builder already has it.
 
@@ -27,7 +32,15 @@ Do not restate the reply format; every builder already has it.
 
 ## When a builder reports
 
+- A report, deck or dashboard: the order the builder lists under `done:` against the sign-off. Different: send it back, or ask the user.
 - `files:` and `ran:` against the row's "done when". Met: tick it off. Not met, or `not done:`: send it back to the same builder with what is missing, or take the decision to the user.
+- `results:` is yours to read: it is what the script printed. Before recording anything, go down "Answers wanted": each name is in the block or has a `no figure:`. One missing: send it back to the same builder. Read the counts too: a total that is larger than the parts reported (two high-cost members overall, one reported) is a result nobody mentioned.
+- A builder that added to a script: it pastes the block from after its change. Compare it with the one you gave it. Not pasted: ask for it. Different: the analysis was changed; send it back.
+- `trap:` lines: every page on the brief's Metrics line has at least one. A page with none was not read: ask the same builder. Do not count traps.
+- A value the brief's answers did not cover, printed by the builder and flagged under `concern:`: read it like any other answer.
+- A new visual (not from the library): show it to the user and ask once whether to save it to the library. Yes: `design-librarian`.
+- `concern:` lines go to the user at once, in one line each, before the next step. Not at the end.
+- What was built differs from what the user signed off (fewer figures on a slide, a different chart): that is a question for the user, with what was built instead. Not a note.
 - Something you need to know about what was built: one `reader`, one question. Do not open the file.
 - `fact:` lines: you decide. The ones that are facts go in the session document. A line about how a skill, command or sub-agent of this toolkit behaves is not a fact: pass it to the user in one line as feedback on the toolkit.
 - `finding:` lines: you decide. The ones that bear on a plan goal and have a source go in `findings.md`.
@@ -39,5 +52,6 @@ Do not restate the reply format; every builder already has it.
 
 - Every row's "done when" is met and reported.
 - The map has a row for each new file or folder, its "Holds" cell ending `Refresh: <one command>` when it is rerun (the form is in `outputs/project-plan.md`, "Map"); the plan's Choices hold any working choice made along the way.
+- The index is refreshed (the command under "Assigning"). A script it prints under "no opening comment": a `builder-haiku` adds the line.
 - Tell the user what was made and where, with the figures they asked for and where each comes from.
 - Near the end of the session, the session document's Outcome.

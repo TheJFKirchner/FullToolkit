@@ -28,6 +28,7 @@ Step 2 (only when a table needs preparing): a pipeline script
   df = ...   # the query or prep code
   write_dataset("claims_monthly", df, grain="month x region", as_of="2026-10-31", source="Claims warehouse")
   ```
+  Any step that changes the rows before sections read them goes in a script like this, once, never in a section.
   Try it alone: npm run pipeline -- --try claims_monthly.py  -> its columns and row count.
   Build paths from the script's place (`Path(__file__).parent.parent`); never put files in `Data/Current` by hand.
 
@@ -55,5 +56,4 @@ New data later
 
 Step 5: check and look
   npm run check  -> "check OK"; npm run status  -> each table with its columns, type and a sample.
-  npm run shot   -> a picture of the page in Data/.shots/; open it: the header shows the source file's name and
-                    "Data as of"; with sections, a filter appears above them.
+  No picture for this step. It comes once the sections are in: one per tab changed (`add-a-section.md`).

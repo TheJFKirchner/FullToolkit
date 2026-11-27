@@ -113,6 +113,31 @@ def ranges_of(data) -> dict | None:
     return out
 
 
+def text_numbers(data) -> list:
+    """Columns of a section's data rows whose values are numbers typed as text ("1,234.50"): no format reaches them."""
+    rows = data.get("rows") if isinstance(data, dict) else None
+    out = []
+    for r in rows if isinstance(rows, list) else []:
+        for k, v in (r.items() if isinstance(r, dict) else []):
+            if isinstance(v, str) and k not in out and re.fullmatch(r"-?[\d,]*\d(\.\d+)?", v.strip()) and ("," in v or "." in v):
+                out.append(k)
+    return out
+
+
+def text_values(data) -> list | None:
+    """The different text values in a section's data rows (a tile's labels among them): the words a `names` or
+    `format` key may also be. None when there are too many to list."""
+    rows = data.get("rows") if isinstance(data, dict) else None
+    out: dict = {}
+    for r in rows if isinstance(rows, list) else []:
+        for v in (r.values() if isinstance(r, dict) else []):
+            if isinstance(v, str):
+                out[v] = None
+                if len(out) > 300:
+                    return None
+    return list(out)
+
+
 def tidy(v):
     """Round for reading: amounts to cents, small rates to 4 decimals."""
     if isinstance(v, float):
@@ -227,6 +252,8 @@ def main() -> int:
             "metrics": result.get("metrics", {}),
             "columns": columns_of(result.get("data")),
             "ranges": ranges_of(result.get("data")),
+            "textNumbers": text_numbers(result.get("data")),
+            "texts": text_values(result.get("data")),
             "error": result.get("error"),
             "slices": slice_failures(cid, options) if uses_report(cid) and "error" not in result else [],
             "bytes": len(json.dumps(result, separators=(",", ":"))) if "error" not in result else None,

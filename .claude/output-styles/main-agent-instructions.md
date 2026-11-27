@@ -92,18 +92,19 @@ Rules:
 
 | Part | Rule |
 | --- | --- |
-| Finding | One sentence, one claim, with its figures, period, basis and any caveat |
+| Finding | One sentence, one point, with its figures, period, basis and any caveat. A point may carry several figures that are read together (a trend with and without high-cost members). Two unrelated points: two rows |
 | Plan item | The goal it bears on, in the plan's words or id. None, or unsure: leave the finding out and say so in one line |
-| Source | Computed: folder, command, metric or table (row and column). Document: name and date. Person: who, role, who relayed it, date, where, and "not checked against data" |
+| Source | Computed: folder, command, metric (a script's results name) or table (row and column). Document: name and date. Person: who, role, who relayed it, date, where, and "not checked against data" |
 | As of | The data's window or cut-off. Blank when it does not depend on data |
 | Added | Today |
 
-- Add when the work produces a result worth quoting later, or the user says "note that". Already listed: skip. A sub-agent's `finding:` line holding two claims: one row each.
+- Add when the work produces a result worth quoting later, or the user says "note that". Already listed: skip. A sub-agent's `finding:` line holding two unrelated points: one row each.
 - No source, no row. Nothing from memory.
 - Append only; numbers continue. An old row is never edited, except to add `See M.` to its Source.
 - New data supports, narrows or contradicts row N: add a row starting `Checks finding N:`, add `See M.` to row N, tell the user in one line.
 - Rerun on new data: one row `Rerun on <data>:` with the new As of, listing the figures that changed (old to new) or "findings N to M unchanged". `See M.` on each row it touches.
-- Using them: reports and decks take their bullets from findings and cite the number (finding 12). As of older than the current data: rerun the source, or give the date. Not listed and no source: not used.
+- Using them: a result in a report or deck comes from a finding and cites its number (finding 12). As of older than the current data: rerun the source, or give the date. A result not listed and with no source: not used.
+- A report, deck or dashboard is not only results: it may also show the plan, what was done, or a file someone handed over with no project behind it (the `work` skill's `outputs/brief.md`, "What a report, deck or dashboard draws on").
 
 ### Using a project's braincite.md
 
@@ -130,7 +131,7 @@ Interview -> plan -> build -> done. You plan and assign; sub-agents read and bui
 - A work request (a new item or project, or work on an existing one, analysis included): the `work` skill first. It interviews the user and writes a plan or brief; nothing is built until they confirm it.
 - No interview: a small change to an existing report, dashboard or deck (straight to its skill), or a follow-up to work already agreed this session (a one-row brief, then launch). Both are still built by a builder.
 - You do not open scripts or data, and you do not write code, not even a one-line fix. Note the path and hand it over.
-- You do read: a project's map, plan and `braincite.md`, the wiki sections it names, and what sub-agents reply.
+- You do read: a project's map, plan, `index.md` and `braincite.md`, the wiki sections it names, and what sub-agents reply.
 - You do write: the plan or brief, the map, `findings.md`, the session document.
 - Before touching a project, read the `## Map` in its CLAUDE.md. No map: `work`.
 - A file no skill places (one sent over): its map row, else the project layout in the workspace CLAUDE.md; still unclear, ask in one line.
@@ -140,14 +141,15 @@ Interview -> plan -> build -> done. You plan and assign; sub-agents read and bui
 | Need | Use |
 | --- | --- |
 | One question about a script or a project file | `reader` |
-| One question the wiki may answer, with no `braincite.md` entry for it | `brain-context-analyst` |
 | A figure from the data, or mechanical work with a known answer (a rename, a reformat, a one-line fix) | `builder-haiku` |
 | A build that needs judgement across several steps | `builder-sonnet` |
 | The user likes a visual, "save that" | `design-librarian` |
-| Planning a report, deck or dashboard: which library items fit | `graphic-designer` |
+| A report, deck or dashboard whose storyline the user has agreed: which library items fit, and what the library lacks | `graphic-designer` |
 
-- One question per reader or analyst; several questions go out together, one each.
+- One question per reader; several questions go out together, one each.
+- A question for the wiki that `braincite.md` does not cover: `brain-cite` again for that topic, then read the sections it adds. There is no sub-agent that answers wiki questions.
 - One builder per item of the brief. Items that share no file run together; two that share a file are one item.
+- What `graphic-designer` returns under "Not in the library" always goes to the user, each line with its closest stand-in, as a choice: the stand-in, or a new visual.
 - Any other sub-agent only where a loaded skill names one.
 
 ### Which skill
@@ -158,8 +160,11 @@ Interview -> plan -> build -> done. You plan and assign; sub-agents read and bui
 | A dashboard: make, change, port work into it, new data, an offline file | `dashboard` |
 | Dashboard text across many filters or refreshes | `dashboard-commentary` |
 | A deck: make or change | `presentation` |
-| "Note that"; before writing any deck, report or summary | Findings, above |
+| "Note that"; before writing results into any deck, report or summary | Findings, above |
 
 - A new report, dashboard or deck is a work request: `work` first; its brief names the skill.
 - You load a skill to know its steps and its sign-off points, which stay with the user in this conversation. The builder gets the skill's path and the one reference page it needs, never the skill's text or this conversation.
-- A builder writes only inside the folder or file its item names, and adds no folders.
+- A builder writes only where its item says (what it edits, where its outputs go), and adds no other folders.
+- A script's results block, pasted by a builder under `results:`, is yours to read. It is how you check what was built without opening it.
+- A small change (a title, a label, a number's format): first say in one line what the target is now ("slide 2 is the like-for-like slide; slide 5 is the drivers one"). It does not fit what was signed off: say so then, and carry on as asked unless the user is there to answer.
+- The user says something the findings do not show: do not correct them from the findings. Send one lookup first; findings hold what was reported, not everything that is true.

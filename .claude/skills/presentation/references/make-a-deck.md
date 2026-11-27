@@ -9,7 +9,8 @@ What this does
 `<skill>` below is this skill's folder, `.claude/skills/presentation`. Run commands from the project folder.
 
 Step 1: agree the deck and find the library
-  Agree in one message: who it is for, the one message, the slide list (each slide: its headline and a library id).
+  Agree the storyline first: who it is for, the one message, the sections (each: its purpose, how many slides, each slide's purpose).
+  Then the visuals: a library id per slide; where the library has none, a stand-in or a new slide (`make-your-own-slide.md`).
   The library is the first that exists: the folder on the project map's `Design library:` line;
   `design-library` beside `.claude`; `Toolkit Update/design-library`.
   Its lists: `index/slides.md` (slides), `index/charts.md`, `index/tables.md`, `index/hero-cards.md`, `index/animations.md`,
@@ -38,7 +39,4 @@ If a part is missing
   - The folder used is printed. The project map can change the default: a map row whose "Holds" cell starts
     with "Decks", or a line `Decks: <folder>` in the project's `CLAUDE.md`.
 
-Step 3: look
-  node <skill>/scripts/screenshot.js may-claims
-  -> writes decks/may-claims/shots/sheet.png (the empty page until slides are added)
-  Next: add the slides (`add-a-slide.md`).
+Next: add the slides (`add-a-slide.md`). No picture yet: the deck is empty.

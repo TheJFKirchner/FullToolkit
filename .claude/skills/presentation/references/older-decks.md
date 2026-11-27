@@ -6,7 +6,7 @@ What still works
 1. Opening, presenting and sending them, as before.
 2. Theme: `node .claude/skills/presentation/scripts/deck.js theme <deck folder> TH-02` writes a THEME block after the tokens in `styles.css`.
 3. Check: `node .claude/skills/presentation/scripts/deck.js check <deck folder>` lists WORD lines, chart problems, overflow and cut-off labels.
-4. Look: `node .claude/skills/presentation/scripts/screenshot.js <deck folder>` writes `<deck folder>/shots/sheet.png`.
+4. Look: `node .claude/skills/presentation/scripts/screenshot.js <deck folder>` writes `sheet.png` in the temporary folder and prints its path.
 
 What does not
 - `add`, `animate`, `own`, `place`, `refill` and `build` stop and say the deck is older.

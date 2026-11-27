@@ -2608,7 +2608,8 @@ def screenshot(rep, args: list) -> int:
     given = args[0] if args else ""
     if sys.platform == "win32":
         given = re.sub(r"^/([a-zA-Z])/", r"\1:/", given)          # /c/... from Git Bash
-    out = Path(given) if given else ROOT / f"{ROOT.name}_shot.png"
+    out = Path(given) if given else Path(tempfile.gettempdir()) / "report-shots" / f"{ROOT.name}_shot.png"   # never kept with the report
+    out.parent.mkdir(parents=True, exist_ok=True)
     out = out.resolve()
     out.unlink(missing_ok=True)
     profile = tempfile.mkdtemp(prefix="report-shot-")

@@ -36,7 +36,7 @@ const ITEM_ID = /^(CT|TB|HC)-\d{2,}$/;
 const PERIOD = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(\s*'?\d{2,4})?$|^\d{4}[-/]\d{1,2}(-\d{1,2})?$|^q[1-4]\s*'?\d{2,4}$|^\d{4}\s*q[1-4]$|^\d{4}$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 const SAMPLE = /Sample values|Heading: what|Caption: the|What is measured, the period and the basis|"(Group|Measure|Part|Item) [A-Z]"/;
-const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'agg', 'spot', 'library', 'browser', 'by', 'top']);
+const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'at', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'agg', 'spot', 'library', 'browser', 'by', 'top']);
 const BROWSERS = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
@@ -418,6 +418,10 @@ function refreshHost(dir) {
   const next = text.slice(0, a + mark.length) + '\n' + fs.readFileSync(host, 'utf8').trim() + '\n\n' + text.slice(b);
   if (next !== text) fs.writeFileSync(css, next);
 }
+/* A change to one slide rebuilds presentation.html unless --no-build is given: workers changing slides side by side
+   each pass it, and one build runs when every change is in. */
+const NOT_BUILT = 'The deck was not rebuilt (--no-build): run build when every change is in.';
+function rebuild(a, dir) { if (a.opt['no-build']) return NOT_BUILT; build(dir, true); return 'presentation.html rebuilt.'; }
 function build(dir, quiet) {
   const files = slideFiles(dir);
   refreshHost(dir);
@@ -516,6 +520,7 @@ function sampleWording(libFolder, text) {
   });
   return out;
 }
+// A note, not a problem: headlines that hold no digit. Slides with no chart, table or figure of their own (a title, a section divider, a quote) are left out.
 function checkStatic(dir, parts) {
   const out = [], ids = {}, libFolder = findLibrary(dir, null, true);
   parts.forEach(p => {
@@ -1103,12 +1108,22 @@ const BLANK_CHART = `      <div class="chart" data-echart data-spot="chart">
         <script type="application/json">{"xAxis": {"type": "category", "data": []}, "yAxis": {"type": "value"}, "series": []}</script>
       </div>`;
 
-function place(dir, files, after, id, text) {
+function place(dir, files, after, id, text, at) {
   const ids = files.map(f => readSlide(dir, f).id);
   let base = id, n = 2;
   while (ids.includes(id) || files.some(f => f.replace(/^\d+[a-z]?-/, '') === `${id}.html`)) id = `${base}-${n++}`;
   const name = `00-${id}.html`;
   const finalText = text.replace(/<section id="[^"]*"/, `<section id="${id}"`);
+  if (at !== undefined) {   // a fixed number: this slide's file only; no other file is renamed and the deck is not rebuilt
+    const num = Number(at);
+    if (!Number.isInteger(num) || num < 1) stop(`--at takes a slide number (1, 2, ...), not "${at}"`);
+    const taken = fs.readdirSync(path.join(dir, 'slides')).find(f => new RegExp(`^0*${num}[a-z]?-`).test(f));
+    if (taken) stop(`slide number ${num} is taken by slides/${taken}. Nothing was written`);
+    const fixed = `${String(num).padStart(2, '0')}-${id}.html`;
+    try { fs.writeFileSync(path.join(dir, 'slides', fixed), prettyScripts(finalText), { flag: 'wx' }); }
+    catch (e) { stop(`slides/${fixed} already exists. Nothing was written`); }
+    return { file: fixed, id, fixed: num };
+  }
   fs.writeFileSync(path.join(dir, 'slides', name), prettyScripts(finalText));
   const order = files.slice(); order.splice(after + 1, 0, name);
   const done = renumber(dir, order);
@@ -1326,10 +1341,12 @@ function finishAdd(I, a, dir, files, after, section, slideId, itemId, item, src,
   const tidyId = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'slide';
   let want = a.opt.id ? tidyId(a.opt.id) : slug(a.opt.headline || (src && item ? `${item.name} ${src.label.replace(/\.\w+$/, '')}` : (slideId ? getItem(I, slideId).h.name : item.name)));
   if (a.opt.id && want !== a.opt.id) said.unshift(`--id ${a.opt.id} became ${want} (lowercase letters, digits and hyphens).`);
-  const done = place(dir, files, after, want, text);
-  build(dir, true);
+  const done = place(dir, files, after, want, text, a.opt.at);
+  if (!done.fixed) build(dir, true);
   const r = reportLines(dir, done.file);
-  console.log(`Added slides/${done.file} (${from}${src ? `, data from ${src.record}` : ''}), slide ${after + 2} of ${files.length + 1}.`);
+  console.log(done.fixed
+    ? `Added slides/${done.file} (${from}${src ? `, data from ${src.record}` : ''}) as slide ${done.fixed}. No other slide was renumbered and the deck was not rebuilt: run build when every slide is in.`
+    : `Added slides/${done.file} (${from}${src ? `, data from ${src.record}` : ''}), slide ${after + 2} of ${files.length + 1}.`);
   const manual = said.filter(s => /^MANUAL:/.test(s)).map(s => fillTokens(s, dir, done.file, done.id));
   said.filter(s => !/^MANUAL:/.test(s)).forEach(s => console.log(fillTokens(s, dir, done.file, done.id)));
   if (manual.length) console.log(`\n${manual.join('\n')}`);
@@ -1344,10 +1361,12 @@ function cmdOwn(a) {
   const after = a.opt.after === undefined ? files.length - 1 : String(a.opt.after) === '0' ? -1 : findSlide(dir, files, a.opt.after);
   const section = sectionNear(dir, files, after, a.opt.section);
   const text = plainSlide({ id: 'x', section, headline: a.opt.headline, spot: BLANK_CHART, footnote: 'WORD: what is measured, the period. Source: WORD.' });
-  const done = place(dir, files, after, a.opt.id || slug(a.opt.headline || 'own-chart'), text);
-  build(dir, true);
+  const done = place(dir, files, after, a.opt.id || slug(a.opt.headline || 'own-chart'), text, a.opt.at);
+  if (!done.fixed) build(dir, true);
   const r = reportLines(dir, done.file);
-  console.log(`Added slides/${done.file}: a blank slide (headline, chart spot with empty options, commentary), slide ${after + 2} of ${files.length + 1}.`);
+  console.log(done.fixed
+    ? `Added slides/${done.file}: a blank slide, as slide ${done.fixed}. No other slide was renumbered and the deck was not rebuilt: run build when every slide is in.`
+    : `Added slides/${done.file}: a blank slide (headline, chart spot with empty options, commentary), slide ${after + 2} of ${files.length + 1}.`);
   console.log('Write the chart options in its <script type="application/json"> (references/make-your-own-slide.md); or put a table, cards or text in the chart spot instead.');
   console.log(`\nWords to write: edit only these ${r.count} lines of slides/${done.file}:\n${r.hits.join('\n')}`);
   console.log(`\nThen: ${ME} build "${dir}"`);
@@ -1461,9 +1480,9 @@ function cmdAnimate(a) {
   if (item.css && !text.includes(item.css)) text += `<style>\n${item.css}\n</style>\n`;
   if (item.js && !text.includes(item.js)) text += `<script>\n${item.js}\n</script>\n`;
   fs.writeFileSync(p, prettyScripts(text));
-  build(dir, true);
+  const built = rebuild(a, dir);
   const r = reportLines(dir, f);
-  console.log(`slides/${f}: ${anId} is in its ${hit.s} spot (it replaced ${attr(hit.n, 'data-item') || hit.n.tag}).`);
+  console.log(`slides/${f}: ${anId} is in its ${hit.s} spot (it replaced ${attr(hit.n, 'data-item') || hit.n.tag}). ${built}`);
   const sid = readSlide(dir, f).id;
   said.filter(s => !/^MANUAL:/.test(s)).forEach(s => console.log(fillTokens(s, dir, f, sid)));
   const manual = said.filter(s => /^MANUAL:/.test(s));
@@ -1580,8 +1599,8 @@ function cmdRefill(a) {
     }
   });
   if (!n) { console.log('Nothing to refill: no item with data-source in ' + (one ? 'that slide' : 'the deck') + '.'); return; }
-  build(dir, true);
-  console.log(`\nCharts and tables hold the new figures; names, styles and axis settings are as you left them. presentation.html rebuilt.`);
+  const built = rebuild(a, dir);
+  console.log(`\nCharts and tables hold the new figures; names, styles and axis settings are as you left them. ${built}`);
   if (stale.length) { console.log(`\nFigures in the words that matched the old data and no longer do (reword them from the facts above):\n${stale.map(s => '  ' + s).join('\n')}`); process.exitCode = 1; }
   else console.log('No typed figure that matched the old data is out of date; figures worked out by hand (ratios, differences) are not checked.');
 }
@@ -1660,8 +1679,8 @@ function cmdPlace(a) {
   }
   setAttr(grid, 'style', styleText(st)); setAttr(grid, 'data-place', where);
   fs.writeFileSync(p, serialize(tree));
-  build(dir, true);
-  console.log(`slides/${f}: chart ${where === 'full' ? 'full width, commentary under it' : `on the ${where}`}. presentation.html rebuilt.`);
+  const built = rebuild(a, dir);
+  console.log(`slides/${f}: chart ${where === 'full' ? 'full width, commentary under it' : `on the ${where}`}. ${built}`);
 }
 
 /* ---------------------------------------------------------------- new */

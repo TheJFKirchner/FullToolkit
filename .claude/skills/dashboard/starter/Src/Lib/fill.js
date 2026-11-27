@@ -4,14 +4,14 @@
 //   slots:  which column fills which slot of the item: { label: 'region', value: ['paid_amount'] };
 //           '*' = every column not used by another slot; a number = a figure given as is
 //   names:  words the reader sees for a column (legend, table headings): { paid_amount: 'Paid' }
-//   format: number format per column: '$short' ($4.1M), 'short', 'comma', '$comma', 'pct' (12%, values 0-100),
-//           '.1%' (a fraction as a percent), 'month' (2025-06 -> Jun 25), or a pattern like '{value} days'
+//   format: number format per column: '$short' ($4.1M), 'short', 'comma', '$comma', '$cents' ($412.37), 'pct' (12%,
+//           values 0-100), '.1%' (a fraction as a percent), 'month' (2025-06 -> Jun 25), or a pattern like '{value} days'
 // Rules follow the design library's AUTHORING.md, "Adding an item to a project". The chart part runs in Node too
 // (Tools/new-section.mjs writes the first copy with it); the HTML part needs a browser.
 import { FORMATS } from './format.js';
 
 export const SAMPLE_WORDS = ['Sample values', 'What is measured, the period and the basis', 'Heading: what', 'Caption: the'];
-export const FORMAT_NAMES = ['$short', 'short', 'comma', ',', '$comma', '$,', '$', 'pct', 'month'];
+export const FORMAT_NAMES = ['$short', 'short', 'comma', ',', '$comma', '$,', '$', '$cents', 'pct', 'month'];
 export const goodFormat = (s) => FORMAT_NAMES.includes(s) || /^\$?\.\d%$/.test(s) || String(s).includes('{');
 const AXIS_TYPES = ['category', 'value', 'time', 'log'];
 const STATES = /^(good|bad|neutral|over|under|up|down|dn)$/;
@@ -23,7 +23,8 @@ export const pretty = (c) => String(c).replace(/_/g, ' ').replace(/^./, (x) => x
 const abbreviate = (a) => {
   const [div, unit] = a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : a >= 1e3 ? [1e3, 'K'] : [1, ''];
   const n = a / div;
-  return (unit ? n.toFixed(n < 10 ? 1 : 0).replace(/\.0$/, '') : n.toLocaleString('en-US', { maximumFractionDigits: 2 })) + unit;
+  // one decimal at every size, as a note's {m|compact} prints it: a tile and the note beside it must agree ($10.5M)
+  return (unit ? n.toFixed(1).replace(/\.0$/, '') : n.toLocaleString('en-US', { maximumFractionDigits: 2 })) + unit;
 };
 
 /** One value as text in a column's format. */
@@ -40,6 +41,7 @@ export function fmt(v, spec = '') {
   if (/^\.\d%$/.test(rest)) return `${sign}${(a * 100).toFixed(Number(rest[1]))}%`;
   if (rest === 'pct') return `${sign}${a.toLocaleString('en-US', { maximumFractionDigits: a < 10 ? 1 : 0 })}%`;
   if (rest === 'short') return sign + cur + abbreviate(a);
+  if (cur && rest === 'cents') return sign + cur + a.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (rest === 'comma' || rest === ',' || cur) return sign + cur + a.toLocaleString('en-US', { maximumFractionDigits: cur ? 0 : 2 });
   return sign + a.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }

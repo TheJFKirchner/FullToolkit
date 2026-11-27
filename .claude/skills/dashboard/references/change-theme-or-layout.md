@@ -43,4 +43,4 @@ If something is missing
 
 Step 5: check and look
   npm run check   -> "check OK"
-  npm run shot -- overview   -> open the picture: the colours, the gaps and the widths as set.
+  npm run shot -- overview   -> open the picture: the colours, the gaps and the widths as set. One tab is enough; twice at most.

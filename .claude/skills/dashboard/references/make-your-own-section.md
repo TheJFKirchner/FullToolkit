@@ -25,6 +25,15 @@ Step 2: make it
   | `line_of_business`, `rows` | columns of that table; `rows` counts rows; leave both `--slot`s out to let it choose |
   The options of `add-a-section.md` work here too (`--agg`, `--by`, `--month`, `--top`, `--size half` ...).
 
+  A table with several text columns (`--own html` only): list them in `label`, and the numbers in `value`.
+  npm run new-section -- paid_by_group --own html --page overview --tables claims --slot label=division,claim_type,status --slot value=paid_amount,rows
+  -> one row per combination (East, facility, paid), largest first; one heading and one cell per column, made at draw.
+  - It writes `x: 'division', keys: ['claim_type', 'status']` in `meta` and
+    `slots = { label: ['division', 'claim_type', 'status'], value: ['paid_amount', 'rows'] }`.
+  - Another column later: add it to `keys` (text) or `y` (number) in `meta`, and to the same list in `slots`.
+  - The `html` keeps one `<th>` and one `<td>` per part; do not copy them per column.
+  - Headings: `npm run reword -- <id> --name "claim_type=Claim type" --name "rows=Claims"`. `--top 20` keeps the 20 largest rows.
+
 If a part is missing
   - A required part not given, or its column not in the table: made anyway on sample data, with a MANUAL line.
   - An optional part not given: left out, nothing said.
@@ -37,7 +46,7 @@ Step 3: make it your own
   Table or cards: edit `const html`. The element marked `data-rows` repeats its first child once per row;
   `data-slot="label"` puts that part's value in; `data-slot="value@width"` sets a width in %. Use the library's
   classes: lib-panel, lib-table, lib-cards, lib-card, lib-lab, lib-big (the library's `AUTHORING.md` lists them).
-  Words: `meta.title`, `names`, `format`, `note`, `basis`, as in `change-a-section.md`.
+  Words: `npm run reword` (title, note, caption, basis, column names); numbers: `format`. Both in `change-a-section.md`.
 
   Worked example: horizontal bars with a dashed line at their average. The blank's chart is
     xAxis: { slot: "label", type: "category", data: [...] },
@@ -55,6 +64,6 @@ Step 3: make it your own
 
 Step 4: check and look
   npm run check   -> no ERROR; reword what the warnings name
-  npm run shot -- s3_claims_per_lob   (the id: the first word new-section printed)
+  When every section you are adding is in: npm run shot -- overview   (the tab's id; once per tab changed, twice at most)
   -> open the picture; fix any `check` line printed under it
   If the user likes it, save it to the library: `save-a-visual-to-the-library.md`.

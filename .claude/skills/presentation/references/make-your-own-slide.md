@@ -16,7 +16,7 @@ Step 1: add the blank slide
   | --- | --- |
   | `own` | the command for a blank slide |
   | `may-claims` | the deck's name |
-  | `--headline "..."` | optional: the point as a sentence with its number |
+  | `--headline "..."` | optional: what the slide is about; a number only when it helps |
   | `--id avg-claim` | optional: the file name; otherwise made from the headline |
   Optional too: `--after 3` (slide number or id; `0` puts it first), `--section Results` (bottom bar).
 
@@ -59,4 +59,4 @@ If a part is missing
 Step 4: build and look
   node <skill>/scripts/deck.js build may-claims    -> what is left: WORD lines, chart problems
   node <skill>/scripts/deck.js check may-claims    -> draws every slide: overflow, cut-off labels; exits 1 until clean
-  node <skill>/scripts/screenshot.js may-claims    -> open decks/may-claims/shots/sheet.png and look
+  node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: open the sheet.png it prints, in the temporary folder, only (never a single slide's image); twice at most

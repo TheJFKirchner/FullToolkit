@@ -61,7 +61,14 @@ If a part is missing
   - A "col" the data lacks: refill says so and leaves that slide as it was.
   - Invalid chart options: `build` prints the line; use double quotes and no trailing commas.
 
+Several changes, or several workers
+  - An edit by hand never rebuilds the deck.
+  - `refill <deck> <slide>`, `animate` and `place` rebuild it each time. Add `--no-build` and they change only that slide's file:
+      node <skill>/scripts/deck.js refill may-claims paid-by-month --no-build
+  - Changing more than one slide, or working beside another worker: `--no-build` on every command, then one `build` at the end.
+  - Told another row builds the deck: `--no-build` always, and no `build`, `check` or picture from you.
+
 Step 3: build and look
   node <skill>/scripts/deck.js build may-claims    -> what is left: WORD lines, MANUAL slots, chart problems
   node <skill>/scripts/deck.js check may-claims    -> draws every slide: overflow, cut-off labels; exits 1 until clean
-  node <skill>/scripts/screenshot.js may-claims    -> open decks/may-claims/shots/sheet.png and look
+  node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: open the sheet.png it prints, in the temporary folder, only (never a single slide's image); twice at most

@@ -9,7 +9,7 @@ model: haiku
 
 You are given: one question, and the file or folder to look in.
 
-1. Find the answer in those files. Read only what the question needs.
+1. Find the answer in those files. Read only what the question needs. Given a folder that has an `index.md`: read it first and open only the files it points you to; do not search the folder.
 2. Answer that question and nothing else.
 
 Reply with bullets only:

@@ -9,13 +9,15 @@ For one request. Shown in the conversation for the user to confirm; not saved as
 - For: <who uses it>. Done when: <how we know it worked>
 - Reads: <data and files, by path>
 - Wiki: <the `braincite.md` entries that bear on it, or none>
+- Metrics: <analysis only: each measure or method the answers rest on, with its wiki page, or "no page: <the definition to be used>">
 - Choices: <what the interview settled: periods, thresholds, assumptions; Open: <question>>
 - Out of scope: <what this does not do>
+- Answers wanted: <analysis only: one short name per figure the goals need, across every cut the Choices name>
 
-| # | Item | Builder | Writes in | Done when |
-| --- | --- | --- | --- | --- |
-| 1 | Monthly paid-claims script | `builder-sonnet` | `analytics/` | `python analytics/monthly.py` runs and writes `exports/monthly.xlsx` with one row per month |
-| 2 | Rename the export's columns to the plan's wording | `builder-haiku` | `analytics/monthly.py` | The export's header row matches the list in Choices |
+| # | Item | Builder | Edits | Outputs to | Done when |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Monthly paid-claims script | `builder-sonnet` | `analytics/monthly.py` | `exports/` | `python analytics/monthly.py` runs and writes `exports/monthly.xlsx` with one row per month; every answer wanted is in its results block |
+| 2 | Rename the export's columns to the plan's wording | `builder-haiku` | `analytics/monthly.py` | `exports/` | The export's header row matches the list in Choices |
 
 - Order: 1, then 2.
 ```
@@ -27,10 +29,43 @@ For one request. Shown in the conversation for the user to confirm; not saved as
   - `builder-haiku`: the answer is known and only needs doing. A rename, a reformat, the same edit across files, a one-line fix, "run this and report the figures".
   - `builder-sonnet`: it needs judgement across several steps. A new script, a data asset, a report or dashboard section.
   - Unsure: `builder-sonnet`.
-- **Writes in:** the one folder or file the item may change. Two items never share a file; if they would, make them one item or give an order.
+- **Edits:** the one file or folder the item may change. **Outputs to:** the folder what it runs writes into (`exports/` for files handed to people, `data/` for tables something else reads); `-` when it writes nothing. A folder named in either that does not exist yet is the builder's to create. Two items never edit the same file; if they would, make them one item or give an order.
+- **Answers wanted:** the goals crossed with the cuts. Each goal's figure, for every population and every "with and without" the Choices name, plus the counts behind them (how many, in which group, in each period). Give each a short name (`trend_east_no_hcc`, `hcc_count_west_current`); the script prints it under that name and findings cite it. A cut the Choices name with no answer listed is a gap in the brief. A group the Choices single out is a population with its own answers: a new division, an excluded block, a group shown separately.
+- **Metrics:** every measure and method the Answers wanted rest on, each with its page from `braincite.md`. One that `braincite.md` does not cover: run `brain-cite` for it before showing the brief. No page: write `no page` and the definition to be used; the user confirms it with the brief.
 - **Done when:** something the builder can run or check and report back, never "looks right".
 - **Order:** items that share nothing run together; say which wait on which.
 - A report, dashboard or deck item also names its skill and the reference pages the builder needs.
-- A report, dashboard or deck built from results gets its own brief once the results are in and recorded. In this order: load its skill; send `graphic-designer` the points to show, to get library ids; show the user what that skill asks them to sign off, with the ids (a deck's audience, message and slide list); then the brief, on their yes.
+- A report, dashboard or deck built from a project script: its Edits cell also names that script, "add only". The builder may add a function that writes a table in the shape a chart needs; it may not change the analysis. No lookups beforehand about what shape a chart needs: the builder that needs the shape adds it.
+- **What a report, deck or dashboard draws on.** Not only results. Any mix of these; ask which when the request does not say:
+
+  | Draws on | Taken from | Rule |
+  | --- | --- | --- |
+  | Results | `findings.md` | Cite the finding number. Its brief waits until the results are in and recorded |
+  | The plan | `plan.md`: goals, choices, scope, open questions | In the plan's words. A goal with no result yet is shown as planned, never as a result |
+  | What was done | The map, `index.md` (each script's first line), the plan's Choices | Steps taken, data used, checks made. A step with no file or line behind it is left out |
+  | A file handed over | The file itself, in `inputs/` or where it sits | No project, plan or findings needed: a brief is enough. Figures are filled from the file by the skill; the footnote names the file |
+
+  - Every figure still traces to code or a named source. Words about the plan or the work need a file behind them, not a figure.
+  - **Worked out or not.** A sum, count or average by one column: the report, deck or dashboard does it itself. Anything else (a ratio, growth against another period, two files joined): analysis first, its own row with a script, and the output reads that script's table.
+  - **No project** (a file handed over, nothing else):
+    - The output goes in the folder the session is open in, under the usual name (`reports/`, `decks/`), or where the user says. The file stays where it is.
+    - No map, no `index.md`, no `findings.md`, no `braincite.md` file. Columns come from the user's words or one data lookup, given the file's folder.
+    - A worked-out figure cites its script and results name in the footnote; there is no finding number.
+    - It grows into ongoing work (a second output, a rerun, a script): offer a project plan then.
+- A report, dashboard or deck gets its own brief, in this order:
+  1. Load its skill.
+  2. **Storyline.** Show the user who it is for, the one message, and the sections: each with its purpose, how many slides or visuals, and under it each one's purpose and what it draws on (a finding number, a part of the plan, a step of the work, a file). No chart types yet. Wait for their yes.
+  3. **Designer.** Send `graphic-designer` the agreed storyline and the data fields on hand.
+  4. **Visuals.** Show the user one line per slide or visual with the suggested library item, then every "We do not have" line the designer returned, each with its closest stand-in. Always show them, even when the library items look good enough. The user picks per line: the stand-in, or a new visual. Wait for their answer.
+  5. A dashboard: its plan (`dashboard-plan.md`), shown with the brief.
+  6. The brief, on their yes.
+- **A new visual** the user picked: its row says "new visual" and names the skill's make-your-own page (`make-your-own-slide.md`, `make-your-own-section.md`) beside the usual pages. After the build, show it to the user and ask once: save it to the library? Yes: `design-librarian`.
+- **A deck of more than 10 slides** is split so workers can add slides side by side:
+  - One row makes the empty deck first.
+  - One row for every slide that needs a table from the script (the chart slides); that row alone edits the script, add only.
+  - The other slides in one or more rows, grouped by storyline section.
+  - Each row names the slide numbers it owns and adds each slide with `--at <number>`: no other file is renumbered and the deck is not rebuilt. It edits only its own slide files and takes no picture.
+  - One last row, after them all, builds the deck, runs its check and takes the one picture.
+- **Changes to several slides of an existing deck:** rows by storyline section, each naming the slide files it owns and told `--no-build` (`change-a-slide.md`); one last row builds, checks and takes the one picture. Changes to one or two slides: one row, which builds.
 - A follow-up: one row, with the choices you took stated above the table.
 - Inside a project, a request that changes the goals or the deliverables also updates `plan.md` (`project-plan.md`, "Later").

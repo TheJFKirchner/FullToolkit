@@ -51,4 +51,4 @@ If a part is missing
 Step 5: build and look
   node <skill>/scripts/deck.js build may-claims    -> what is left to word or fix
   node <skill>/scripts/deck.js check may-claims    -> draws every slide: overflow, cut-off labels; exits 1 until clean
-  node <skill>/scripts/screenshot.js may-claims    -> open decks/may-claims/shots/sheet.png and look
+  node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: open the sheet.png it prints, in the temporary folder, only (never a single slide's image); twice at most

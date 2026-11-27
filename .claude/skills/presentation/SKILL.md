@@ -17,10 +17,9 @@ decks/<name>/
   host-runtime.js     the library's chart engine, copied in                    never edit
   host-motion.js      the library's animation engine (decks with animations)   never edit
   <font>-OFL.txt      the licence of a theme's font (themes TH-04 to TH-07)    send it with the deck
-  shots/              screenshots from the last look; sheet.png shows them all not sent
 ```
 
-To send a deck: `presentation.html` and `styles.css` (and the licence file, if there is one). It needs internet to open.
+To send a deck: `presentation.html` and `styles.css` (and the licence file, if there is one). It needs internet to open. To send one file that opens with no internet: the `offline-html` skill, `pack` on `presentation.html`; send the `-offline.html` copy.
 
 ## How it works
 
@@ -39,8 +38,10 @@ To send a deck: `presentation.html` and `styles.css` (and the licence file, if t
 
 ## Rules
 
-- Before building, agree in one message: the audience, the one message, and the slide list (each slide's headline and library id). Told "just do it": list what you assumed.
-- One point per slide, stated in its headline as a sentence with its number.
+- Before building, agree the storyline: the audience, the one message, and the sections, each with its purpose, its number of slides and each slide's purpose. No chart types yet. Then agree the visuals: a library id per slide, and for anything the library lacks, a stand-in or a new slide (`references/make-your-own-slide.md`). Told "just do it": list what you assumed.
+- One purpose per slide. The headline says what the slide is about; a number in it only when that helps.
+- Pictures: the contact sheet (`sheet.png`, written to the temporary folder, never the deck folder) only, once, after all the slides are in. Twice at most. Never a single slide's image.
+- A slide may show a result, part of the plan, what was done, or a file someone handed over. A slide with no figure needs no data.
 - Every figure comes from data named in the slide's footnote, never from memory.
 - A missing part never blocks: the slide goes in and a `MANUAL:` line says what to finish by hand.
 - Edit slide files only; never `presentation.html` or the scripts.

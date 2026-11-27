@@ -17,7 +17,6 @@ reports/claims-review/
   page.html              the page shell: theme, spacing settings, library runtime       edit the settings only
   run.py                 the tool that builds the report                                never edit
   claims-review.html     the report itself, rebuilt every time                          never edit
-  claims-review_shot.png the latest screenshot                                          never edit
 ```
 
 ## How it works
@@ -26,7 +25,7 @@ reports/claims-review/
 2. Copy it into the report: the tool writes one section file holding the visual and a calculation.
 3. Point it at the data: the section's wiring says which column fills which part of the visual.
 4. Edit that one file to change words, series, axes, formats or colours.
-5. Build the report and look at its screenshot; data changes need no edits, only a rebuild.
+5. Build the report; when every section is in, look at its one screenshot. Data changes need no edits, only a rebuild.
 6. A visual you like can be saved back to the library.
 
 ## Where reports go
@@ -37,9 +36,10 @@ reports/claims-review/
 ## Rules
 
 - Every figure in the text is a placeholder filled from the data; a typed number is flagged.
-- One visual per section, proving one claim the answer needs.
+- One visual per section, with one purpose: a result, part of the plan, a step of the work, or a view of a file someone handed over.
 - No column names, codes or company names where the reader sees them.
 - Never edit `run.py`.
+- Pictures: `python run.py shot` (written to the temporary folder, never the report folder), once, after all the sections are in. Twice at most.
 
 ## To do this | Read this
 
@@ -54,3 +54,4 @@ reports/claims-review/
 | Rebuild with new data | `references/rerun-with-new-data.md` |
 | Get a section's numbers out (CSV, Excel) | `references/get-numbers-out.md` |
 | Save a visual to the design library | `references/save-a-visual-to-the-library.md` |
+| Send it as one file that opens with no internet | The `offline-html` skill: `pack` on the report's `.html`; send the `-offline.html` copy |

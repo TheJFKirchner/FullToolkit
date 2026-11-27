@@ -41,6 +41,6 @@ If a part is missing
 Step 3: build and look
   node <skill>/scripts/deck.js build may-claims    -> what is left to word or fix
   node <skill>/scripts/deck.js check may-claims    -> draws every slide; exits 1 until clean
-  node <skill>/scripts/screenshot.js may-claims    -> decks/may-claims/shots/sheet.png shows each animation finished
+  node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: the sheet.png it prints (temporary folder) shows each animation finished; twice at most
   Open presentation.html and move to the slide: it plays; going back and forward plays it again; Replay replays it.
   With "reduce motion" set on the computer, it waits for Replay.

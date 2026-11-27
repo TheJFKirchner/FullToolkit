@@ -40,4 +40,4 @@ Step 4: reword, build and look
   Fix every figure it listed, using the facts it printed.
   node <skill>/scripts/deck.js build may-claims    -> what is left to word or fix
   node <skill>/scripts/deck.js check may-claims    -> draws every slide; exits 1 until clean
-  node <skill>/scripts/screenshot.js may-claims    -> open decks/may-claims/shots/sheet.png and look
+  node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: open the sheet.png it prints, in the temporary folder, only (never a single slide's image); twice at most

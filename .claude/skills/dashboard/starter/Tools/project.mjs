@@ -197,7 +197,7 @@ export function validateProject(p) {
   // a brand-new project (no cards yet) is fine: say what's next instead of failing
   if (noData) (noCards ? warnings : errors).push('Data/Current has no tables yet (add write_source lines to Pipeline/sources.py, then npm run pipeline)');
   if (noCards) warnings.push('no sections yet: add one with npm run new-section -- <name>');
-  if (!p.config.dataSource) warnings.push('dashboard.config.json: "dataSource" is empty, so the header names no source; set it (e.g. "Claims extract; months are the month care was given")');
+  if (!p.config.dataSource) warnings.push('dashboard.config.json: "dataSource" is empty, so the line at the bottom of the page names no source; set it (e.g. "Claims extract; months are the month care was given")');
   if (!a.error && p.manifest?.tables && Object.keys(p.manifest.tables).length && !Object.values(p.manifest.tables).some((t) => t.as_of)) {
     warnings.push('no table has an as-of date, so the header shows no "Data as of": load each input file in Pipeline/sources.py with write_source("<table>", "<file>", as_of_from="<date column>"), then npm run pipeline');
   }
@@ -253,7 +253,7 @@ export function validateProject(p) {
     if (left.length) warnings.push(`${where}: still has the library sample's words ("${left.slice(0, 3).map((t) => t.slice(0, 50)).join('", "')}"${left.length > 3 ? ` and ${left.length - 3} more` : ''}); write the real ones`);
     for (const [lo, hi] of sample?.limits ?? []) if (new RegExp(`\\bmin:\\s*${lo}\\b`).test(src) && new RegExp(`\\bmax:\\s*${hi}\\b`).test(src)) warnings.push(`${where}: an axis still has the sample's range (min ${lo}, max ${hi}); delete them so it fits the data`);
     for (const [c, n] of Object.entries(mod.names ?? {})) if (!['base', 'rise', 'fall', 'total', 'key', 'share', 'label', 'value'].includes(c) && typeof n === 'string' && (n === pretty(c) || n === c)) warnings.push(`${where}: names.${c} is "${n}", the column's own words; write what readers call it`);
-    for (const [c, spec] of Object.entries(mod.format ?? {})) if (!goodFormat(spec)) warnings.push(`${where}: format ${c}: "${spec}" is not a known format ($short, short, comma, $comma, pct, .1%, month, or a pattern like '{value} days')`);
+    for (const [c, spec] of Object.entries(mod.format ?? {})) if (!goodFormat(spec)) warnings.push(`${where}: format ${c}: "${spec}" is not a known format ($short, short, comma, $comma, $cents, pct, .1%, month, or a pattern like '{value} days')`);
 
     if (a.error) continue; // Analysis didn't run (e.g. no data yet): its error above says why; section checks would only mislead
     const card = p.cards[meta.id];
@@ -276,9 +276,26 @@ export function validateProject(p) {
       if (/^\$/.test(spec) && top <= 1.5 && top > 0) warnings.push(`${where}: format ${c} is "${spec}" (dollars) but its values stay under 1.5, like fractions; use .1% or comma`);
     }
     if (mod.slots && card.columns) {
-      for (const [slot, v] of Object.entries(mod.slots)) {
-        for (const c of [].concat(v)) {
-          if (typeof c === 'string' && c !== '*' && !/^-?\d+(\.\d+)?$/.test(c) && !card.columns.includes(c)) err(`slots.${slot}: "${c}" is not a column of its data (columns: ${card.columns.join(', ')}). Fix: in Src/Sections/${meta.id}.jsx put one of those columns in slots.${slot}, or write ${slot}: null to show the item's sample data until it is wired`);
+      const isColumn = (c) => typeof c === 'string' && c !== '*' && !/^-?\d+(\.\d+)?$/.test(c);
+      const fromFunction = card.module && card.module !== '(meta)';   // rows written by hand in Analysis/<tab>.py
+      const expected = [...new Set(Object.values(mod.slots).flatMap((v) => [].concat(v)).filter(isColumn))];
+      const missing = expected.filter((c) => !card.columns.includes(c));
+      if (fromFunction && missing.length) {
+        const wrong = Object.entries(mod.slots).filter(([, v]) => [].concat(v).some((c) => missing.includes(c))).map(([k]) => k);
+        err(`the keys of its rows do not match its slots. slots expects the row keys: ${expected.join(', ')}. ${card.function}() in Analysis/${card.module}.py returned rows with the keys: ${card.columns.join(', ')}. Not in the rows: ${missing.join(', ')}. Fix one side: in Analysis/${card.module}.py name the row keys ${expected.join(', ')}; or in Src/Sections/${meta.id}.jsx point slots at the keys the rows have (${wrong.map((k) => `${k}: '<one of ${card.columns.join(', ')}>'`).join(', ')}) and delete from slots a part the rows do not carry`);
+      } else {
+        for (const [slot, v] of Object.entries(mod.slots)) {
+          for (const c of [].concat(v)) {
+            if (isColumn(c) && !card.columns.includes(c)) err(`slots.${slot}: "${c}" is not a column of its data (columns: ${card.columns.join(', ')}). Fix: in Src/Sections/${meta.id}.jsx put one of those columns in slots.${slot}, or write ${slot}: null to show the item's sample data until it is wired`);
+          }
+        }
+      }
+      // names and format are looked up by row key, or by a text value in the rows (a tile's label)
+      if (fromFunction && card.texts) {
+        const known = new Set([...card.columns, ...card.texts]);
+        for (const [what, o] of [['format', mod.format], ['names', mod.names]]) {
+          const stray = Object.keys(o ?? {}).filter((k) => k !== '*' && !known.has(k));
+          if (stray.length) warnings.push(`${where}: ${what} has the key${stray.length > 1 ? 's' : ''} ${stray.join(', ')}, not found in its rows, so ${what === 'format' ? 'that format is never applied' : 'those words never show'}. The rows from ${card.function}() have the keys: ${card.columns.join(', ')}${card.texts.length ? `; and the text values: ${card.texts.slice(0, 12).join(', ')}${card.texts.length > 12 ? ' ...' : ''}` : ''}. Fix: in Src/Sections/${meta.id}.jsx rename the ${what} key to one of those`);
         }
       }
     }
@@ -286,6 +303,8 @@ export function validateProject(p) {
     const md = sectionNote(mod);
     const refs = md ? new Set(p.format.parseRefs(md).map((r) => r.metric)) : new Set();
     if (md) for (const prob of p.format.renderNote(md, metrics).problems) err(`note ${prob}`);
+    if (md) for (const w of p.format.ratioProblems(md, metrics)) warnings.push(`${where}: note ${w}`);
+    for (const c of card.textNumbers ?? []) warnings.push(`${where}: column "${c}" holds numbers typed as text, so its format is not applied (no $ or %): return plain numbers from Python and set format: { ... } in Src/Sections/${meta.id}.jsx`);
     for (const [k, v] of Object.entries(metrics)) {
       if (isNull(v)) warnings.push(`${where}: metric "${k}" is null on unfiltered data${refs.has(k) ? ' (shows "n/a" in the note)' : ''}`);
     }

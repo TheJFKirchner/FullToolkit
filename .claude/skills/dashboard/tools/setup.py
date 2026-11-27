@@ -130,6 +130,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Make a new dashboard from the starter.")
     ap.add_argument("folder", help="the new dashboard folder (created if missing; must be empty)")
     ap.add_argument("--title", default=None, help="dashboard title (default: the folder name)")
+    ap.add_argument("--source", default="", help="where the data comes from, in a few words: the line at the bottom of the page")
     ap.add_argument("--theme", default="TH-01", help="the design library theme id (default TH-01)")
     ap.add_argument("--library", default=None, help="the design library folder, when it is not found by itself")
     ap.add_argument("--keep-examples", action="store_true", help="keep the example sections, sample data and report")
@@ -185,7 +186,7 @@ def main() -> int:
     cfg["title"] = title
     cfg["python"] = python
     if not a.keep_examples:
-        cfg["dataSource"] = ""
+        cfg["dataSource"] = a.source.strip()
         # the example's "region" filter belongs to the sample data; real filters are added once the data is known
         cfg["filters"] = {"_note": "Fast filters: every value is already in the loaded tables, e.g. \"region\": {\"label\": \"Region\", \"column\": \"region\"}. "
                                    "Each lives at one level: no tab/section = the whole dashboard (above the tabs); \"tab\": \"<tab id>\" = that tab; \"section\": \"<section id>\" = that section. "
@@ -232,7 +233,7 @@ def main() -> int:
     say("Next:")
     say("  - data: one write_source line per input file in Pipeline/sources.py, then npm run pipeline")
     say("  - sections: npm run new-section -- <name> --use <library id> --page <tab> --tables <table> --slot <slot>=<column>")
-    say("  - look: npm run shot -- <tab>  (saved in Data/.shots/; or npm run dev; npm run stop)")
+    say("  - look: npm run shot -- <tab>  (saved in the temporary folder; or npm run dev; npm run stop)")
     return 0
 
 

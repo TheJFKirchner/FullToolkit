@@ -32,7 +32,7 @@ A dashboard is a small web page that reads tables of data and shows them in tabs
 3. Copy it in: one command writes one section file.
 4. Point it at a table: each of the item's parts (slots) gets a column.
 5. Edit that file: words, names, formats, colours, extra series.
-6. Check, then look at a screenshot.
+6. Check; when every section is in, look at one picture of each tab changed.
 7. A visual the user likes goes back to the library.
 
 ## Where it goes
@@ -49,6 +49,7 @@ A dashboard is a small web page that reads tables of data and shows them in tabs
 - No column names, codes or company names where readers see them.
 - Never change the user's own files.
 - A part the tool could not fill is marked MANUAL: fix it before showing the user.
+- Pictures: `npm run shot -- <tab>` (written to the temporary folder, never the dashboard folder), once for each tab changed, after all the sections are in. Twice at most. Never one per section. Never filter or dropdown states.
 
 ## To do this, read this
 

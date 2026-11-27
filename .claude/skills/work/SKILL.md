@@ -36,7 +36,9 @@ What the interview produces. Pick one; write it in that form.
 | The interview was about | Produces | Template |
 | --- | --- | --- |
 | A new project, or a rescope of one | `plan.md` in the project folder, and the project's map | `references/outputs/project-plan.md` |
+| A dashboard: a new one, or a change to its tabs, sections or filters | `PLAN.md` in the dashboard folder | `references/outputs/dashboard-plan.md` |
 | Anything else: one request, in a project or not | A brief, shown in the conversation and not saved | `references/outputs/brief.md` |
 
 - A new project gets both: the project plan first, then a brief for the first thing to build.
+- A dashboard gets both: its plan, then a brief to build it.
 - A new template is one file in `references/outputs/`, added as a row here.

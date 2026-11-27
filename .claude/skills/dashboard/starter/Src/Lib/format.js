@@ -108,6 +108,14 @@ export function renderTemplate(template, values = {}) {
   return { segments, problems };
 }
 
+/** {metric|pct}, |pts, |change and |direction take a ratio (0.066 -> "6.6%"). A metric over 2 given to one of them
+ *  is most likely already in percent (6.6 -> "660.0%"): one line per such reference. */
+export function ratioProblems(template, values = {}) {
+  return parseRefs(template)
+    .filter((r) => ['pct', 'pts', 'change', 'direction'].includes(r.format) && isNum(values[r.metric]) && Math.abs(values[r.metric]) > 2)
+    .map((r) => `${r.raw} prints "${r.format === 'direction' ? FORMATS.change(values[r.metric]) : FORMATS[r.format](values[r.metric], r.arg)}": ${r.format} takes a ratio (0.066 prints 6.6%) and "${r.metric}" is ${values[r.metric]}; return the ratio from Python (divide by 100), or write {${r.metric}|num:1}% for a value already in percent`);
+}
+
 /** Split a note into blocks: paragraphs and "- " bullet lists. HTML comments are dropped. */
 export function parseBlocks(markdown) {
   const clean = markdown.replace(/<!--[\s\S]*?-->/g, '').trim();

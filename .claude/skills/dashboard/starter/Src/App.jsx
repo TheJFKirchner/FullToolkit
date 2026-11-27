@@ -233,7 +233,6 @@ function App({ sections, tabs = [], notes, report = null }) {
           title={report?.title ?? config.title}
           audience={report?.audience}
           asOf={asOf}
-          source={hidden.has('source') ? null : config.dataSource || sources.join('; ')}
           staleDays={!report && pulled !== null && pulled > (config.staleDays ?? 7) ? pulled : null}
         />
         {report?.notice && <div className="report-notice" role="note">{report.notice}</div>}
@@ -265,6 +264,10 @@ function App({ sections, tabs = [], notes, report = null }) {
             />
           ))}
         </main>
+        {/* where the data came from: one line at the bottom of the page (dashboard.config.json "dataSource") */}
+        {!hidden.has('source') && (config.dataSource || sources.length > 0) && (
+          <div className="page-source">Source: {config.dataSource || sources.join('; ')}</div>
+        )}
         {report && !hidden.has('footer') && <ReportFooter reportName={report.name} exportDate={report.exportDate} asOf={asOf} />}
       </div>
     </FilterProvider>

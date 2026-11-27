@@ -3,8 +3,9 @@
 // npm run shot -- s8_paid_by_month s8.png
 // Uses the running npm run dev, or starts its own and stops it afterwards (no npm run stop needed). Finds Edge or
 // Chrome in the standard install places or on the path, waits until no section says Loading, crops to the page's
-// height, and prints the file's path, then any drawing faults the page found (text cut off, labels overlapping).
-// Default file: Data/.shots/<tab>-<date-time>.png; a bare out.png also lands in Data/.shots/. For looking, not kept.
+// height, and prints the file's path, then one "check" line per layout fault the page found (text cut off, overlapping
+// or hidden): the section's file, the element, and the one setting to change with a value to try.
+// Default file: <temporary folder>/dashboard-shots/<dashboard>/<tab>-<date-time>.png; a bare out.png also lands there. For looking, not kept.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { ROOT } from './py.mjs';
 
 const RUNNING = path.join(ROOT, 'Data', '.dev.json');
-const SHOTS = path.join(ROOT, 'Data', '.shots');
+const SHOTS = path.join(os.tmpdir(), 'dashboard-shots', path.basename(ROOT));   // never kept with the dashboard
 const args = process.argv.slice(2);
 const filters = Object.fromEntries(args.filter((a) => a.includes('=')).map((a) => a.split(/=(.*)/s).slice(0, 2)));
 const out = args.find((a) => /\.png$/i.test(a));
@@ -84,7 +85,7 @@ if (!page || !(await pageUp(page))) {
 
 const hash = new URLSearchParams({ ...(only ? { only } : {}), ...(tab ? { tab } : {}), ...filters }).toString();
 const url = `${page.replace(/\/$/, '/')}${hash ? `#${hash}` : ''}`;
-// a bare file name goes in Data/.shots/ too (git-ignored); a path with a folder is used as given
+// a bare file name goes in the temporary folder too; a path with a folder is used as given
 const file = path.resolve(out ? (/[\\/]/.test(out) ? out : path.join(SHOTS, out)) : path.join(SHOTS,`${target ?? 'page'}-${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}.png`));
 fs.mkdirSync(path.dirname(file), { recursive: true });
 const base = ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${path.join(SHOTS, '.profile')}`];
@@ -109,11 +110,11 @@ if (started) {
   fs.rmSync(RUNNING, { force: true });
 }
 console.log(fs.existsSync(file) ? `shot: ${file} (${url})` : `shot: the browser wrote no file for ${url}`);
-// drawing faults the page found in library items (text cut off at a chart's edge, labels on top of each other,
-// slots naming a missing column): one line per section
+// faults the page found in library items (text cut off at a chart's edge, labels on top of each other, slots naming
+// a missing column): one line per fault, each saying what to change (Src/Components/Item.jsx writes them)
 const unescape = (t) => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 for (const m of (dom?.stdout ?? '').matchAll(/<section\b[^>]*>/g)) {
   const sid = /\bid="([^"]+)"/.exec(m[0])?.[1];
   const faults = /\bdata-faults="([^"]*)"/.exec(m[0])?.[1];
-  if (sid && faults) console.log(`check ${sid}: ${unescape(faults)}`);
+  if (sid && faults) for (const line of unescape(faults).split(' | ')) console.log(`check ${sid} (Src/Sections/${sid}.jsx): ${line}`);
 }

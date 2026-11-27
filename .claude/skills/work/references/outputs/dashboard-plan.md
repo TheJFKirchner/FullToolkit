@@ -1,0 +1,45 @@
+# Output: dashboard plan
+
+For a new dashboard, or a change to a dashboard's tabs, sections or filters. Saved as `PLAN.md` in the dashboard folder. It is the written form of what the user agreed: nothing in it is new.
+
+```markdown
+# Plan: <title>
+
+- For: <who uses it>
+- Questions: <what it answers, one line each or a short list>
+- Units: <how money, rates and counts are shown: "$ and $K/$M; PMPM in $; trends in % to one decimal">
+- Source line: <where the data comes from, in a few words; shown at the bottom of the page: "Claims extract; months are paid months">
+
+## Data
+| Table | From (file, query or script, by path) | One row is | Columns |
+| --- | --- | --- | --- |
+| claims | `inputs/claims.csv` | a claim header version | claim_id, member_id, claim_type, paid_date, paid_amount |
+
+## Tabs and sections
+| Tab | Section | Answers | Shows (library item, or "new visual") | Reads |
+| --- | --- | --- | --- | --- |
+| Overview | Paid by month | Is paid cost rising? | CT-35 | claims |
+
+## Filters
+| Filter | Column | Applies to | Level (dashboard, tab, section) |
+| --- | --- | --- | --- |
+| Division | division | every section | dashboard |
+
+## Rules to keep
+- <each threshold, exclusion or fixed value the sections apply, with the plan Choice or wiki page it comes from>
+```
+
+## Rules
+
+- **When:** after the storyline and the visuals are agreed (`brief.md`, steps 2 to 4). Show it in the conversation; the user confirms it with the brief.
+- **Who writes the file:**
+  - A new dashboard: the folder does not exist until it is made. Give the plan, word for word, to the row that makes the dashboard; that builder writes `PLAN.md` (`make-a-dashboard.md`).
+  - An existing dashboard: you update `PLAN.md` yourself, on the user's yes, before the brief goes out.
+- **One row per section,** in the order agreed. A section the user chose as a new visual says "new visual".
+- **Data:** columns come from the project's `index.md`. A table a script writes: name the script.
+- **Units** is never blank. Every tile and axis follows it.
+- **Source line** is never blank. No file names or paths in it; the builder passes it when it makes the dashboard.
+- **Rules to keep** holds only what is already in the plan's Choices or the wiki. A new threshold is a question for the user.
+- **Porting old work:** the dashboard skill's `port-existing-work.md` writes this same file with one more column, "Copy from". Use that page instead.
+- **A later change** (a section added, a filter dropped): update the row, never delete history elsewhere; then a brief for the change.
+- Paths are relative to the project folder, or shared. Never one person's computer.

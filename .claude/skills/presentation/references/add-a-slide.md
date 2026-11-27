@@ -43,6 +43,8 @@ Step 3: add it (the commonest request: a chart slide, one line per group)
   | `paid_date`, `paid_amount`, `line_of_business` | column names in the data file or report table |
   | `--headline "..."` | optional: the headline, so it is not left to word |
   Optional too: `--after 3` (slide number or id; `0` puts it first), `--id paid-by-month` (file name), `--section Results` (bottom bar).
+  `--at 5`: for a deck several workers add to at once. The slide is written as number 5 and nothing else is touched: no other file is
+  renumbered, the deck is not rebuilt. It stops if 5 is taken. Use the numbers your instructions give you; `own` takes `--at` too.
 
 When the data needs shaping first
   | Option | Use it when |
@@ -55,6 +57,9 @@ When the data needs shaping first
   | `--spot chart-2` | the slide has two chart spots and the item goes into the second |
   Slots "worked out first": add works them out for CT-02 and CT-24 (sorted, share), CT-08 (low, gap), CT-11 (range: also give `--slot high=<column>`),
   CT-19 (part as %), CT-22 (running), TB-08 (incurred, pmpm), AN-01 and AN-10 (value-number). For any other, put the worked-out figure in your data as a column first.
+  When the figures come from a project script (or its Excel file, which `--data` cannot read): never make that table by hand. Add one function to the
+  script that writes it as a CSV in `data/`, following "Adding a table for a deck, report or dashboard" in the work skill's `references/analytics.md`
+  (your instructions give its path and name the script), then point `--data` at that file.
 
 If a part is missing
   - A required slot with no column (or a worked-out slot add cannot work out): it goes in on placeholder data marked `MANUAL <slot>`, with a MANUAL line.
@@ -73,7 +78,7 @@ Acting on a MANUAL line
 
 Step 4: word it, build and look
   Open the printed file (inside the deck folder: `decks/may-claims/slides/...`) and replace each text that starts `WORD:`, the `WORD:` too.
-  Headline: the point as a sentence with its number. Bullets: what to look at, with its number, and what it means. Footnote: what is measured, the period, the source.
+  Headline: what the slide is about, in a few words or a sentence; a number only when it helps. Bullets: what to look at, with its number, and what it means. Footnote: what is measured, the period, the source.
   node <skill>/scripts/deck.js build may-claims    -> lists what is left: WORD lines, sample wording, MANUAL slots, chart problems
   node <skill>/scripts/deck.js check may-claims    -> draws every slide: overflow, cut-off labels; exits 1 until clean
-  node <skill>/scripts/screenshot.js may-claims    -> open decks/may-claims/shots/sheet.png and look at every slide
+  node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: open the sheet.png it prints, in the temporary folder, only (never a single slide's image); twice at most

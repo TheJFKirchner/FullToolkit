@@ -64,7 +64,7 @@ Step 4: build and look
   python run.py shot
   -> `Report:` the page; `check:` lines are things to fix (sample words left, placeholders, typed numbers, a % or $
      label on numbers that do not suit it: set that column's `FORMAT`);
-     `STOP:` names a file and the fix. Open the screenshot it names and look at the new section.
+     `STOP:` names a file and the fix. Open the screenshot it names and look at the new section, once, when all your sections are in; twice at most.
   `check: report.py ANSWER ...` repeats until `ANSWER` in `report.py` has a `headline` (the answer in one sentence)
   and a `basis` (which date, against what, data through when).
   Then reword the lines `add-section` printed (title, bullets, the line under the chart) in the section file.

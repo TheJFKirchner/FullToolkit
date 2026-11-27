@@ -53,4 +53,4 @@ If a part is missing
 Step 3: build and look
   python run.py report
   python run.py shot
-  -> `check:` lines are things to fix; `STOP:` names the file and the fix. Open the screenshot and look at the section.
+  -> `check:` lines are things to fix; `STOP:` names the file and the fix. Open the screenshot and look at the section, once, when all your sections are in; twice at most.

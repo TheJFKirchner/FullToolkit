@@ -1,0 +1,180 @@
+"""List every file of one project with what it is, in 15 words at most.
+
+Usage:  python project_index.py "<project folder>"
+Writes: <project folder>/index.md  (and prints how many files it listed)
+
+What a file "is" comes from the file itself, never from a hand-kept list:
+  a script or query   its first comment line (or the first line of its docstring)
+  a markdown file     its frontmatter description, else its first heading
+  an HTML file        its <title>, else its first heading
+  a CSV file          its column names
+  an Excel file       its sheet names
+  a parquet file      its column names (only when pyarrow is installed)
+Anything else is listed by path and size alone.
+
+It only lists what is there. It makes no decisions and changes no other file.
+Standard library only.
+"""
+import os
+import re
+import sys
+import zipfile
+
+WORDS = 15                      # longest description, in words
+PER_FOLDER = 40                 # files listed per folder before "and N more"
+SKIP_FOLDERS = ["node_modules", "__pycache__", "shots", "archive", "runs", "dist", "build"]
+SKIP_FILES = ["index.md"]
+HASH = [".py", ".r", ".sh", ".ps1", ".yml", ".yaml", ".toml"]
+SLASH = [".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".css"]
+DASH = [".sql"]
+BATCH = [".cmd", ".bat"]
+SCRIPTS = [".py", ".r", ".sql", ".sh", ".ps1", ".js", ".mjs", ".cjs", ".ts"]   # must open with a comment
+TOOL_FILES = ["host-runtime.js", "host-motion.js"]      # copied-in libraries: no comment expected
+
+
+def head(path, size=8192):
+    with open(path, "rb") as f:
+        return f.read(size).decode("utf-8", errors="replace").lstrip("﻿")
+
+
+def shorten(text):
+    words = re.sub(r"\s+", " ", text).strip().split(" ")
+    if words == [""]:
+        return ""
+    return " ".join(words[:WORDS]) + (" ..." if len(words) > WORDS else "")
+
+
+def first_comment(text, ext):
+    """The first comment line of a script, or the first line of its docstring."""
+    lines = text.splitlines()
+    for number, raw in enumerate(lines):
+        line = raw.strip()
+        if not line or line.startswith("#!") or re.match(r"#.*coding[:=]", line):
+            continue
+        if ext == ".py" and line[:3] in ('"""', "'''"):
+            rest = line[3:].replace('"""', "").replace("'''", "").strip()
+            if rest:
+                return rest
+            for later in lines[number + 1:]:
+                if later.strip():
+                    return later.strip().replace('"""', "").replace("'''", "")
+            return ""
+        if ext in HASH and line.startswith("#"):
+            return line.lstrip("#").strip()
+        if ext in DASH and line.startswith("--"):
+            return line.lstrip("-").strip()
+        if ext in BATCH and re.match(r"(?i)(rem\s|::)", line):
+            return re.sub(r"(?i)^(rem\s|::)\s*", "", line)
+        if ext in BATCH and line.lower().startswith("@echo"):
+            continue
+        if ext in SLASH and line.startswith("//"):
+            return line.lstrip("/").strip()
+        if ext in SLASH and line.startswith("/*"):
+            rest = line.lstrip("/*").replace("*/", "").strip()
+            if rest:
+                return rest
+            for later in lines[number + 1:]:
+                later = later.strip().lstrip("*").replace("*/", "").strip()
+                if later:
+                    return later
+            return ""
+        return ""          # the first real line is code: no opening comment
+    return ""
+
+
+def describe(path, ext):
+    try:
+        if ext in HASH + SLASH + DASH + BATCH:
+            return first_comment(head(path), ext)
+        if ext == ".md":
+            lines = head(path).splitlines()
+            if lines and lines[0].strip() == "---":
+                for line in lines[1:]:
+                    if line.strip() == "---":
+                        break
+                    key, _, value = line.partition(":")
+                    if key.strip() == "description" and value.strip():
+                        return value.strip()
+            for line in lines:
+                if line.startswith("# "):
+                    return line[2:].strip()
+            return ""
+        if ext in [".html", ".htm"]:
+            text = head(path, 65536)
+            for pattern in [r"<title[^>]*>(.*?)</title>", r"<h[123][^>]*>(.*?)</h[123]>"]:
+                match = re.search(pattern, text, re.S | re.I)
+                found = re.sub(r"<[^>]+>", "", match.group(1)).strip() if match else ""
+                if found and not re.fullmatch(r"__\w+__", found):      # a template's placeholder
+                    return found
+            return ""
+        if ext in [".csv", ".tsv", ".txt"] and ext != ".txt":
+            if not os.path.getsize(path):
+                return "(empty file)"
+            first = head(path).splitlines()[0]
+            names = [n.strip().strip('"') for n in first.split("\t" if ext == ".tsv" else ",")]
+            return "columns: " + ", ".join(names[:WORDS]) + (" ..." if len(names) > WORDS else "")
+        if ext in [".xlsx", ".xlsm"]:
+            with zipfile.ZipFile(path) as z:
+                names = re.findall(r'<sheet[^>]*\sname="([^"]+)"', z.read("xl/workbook.xml").decode("utf-8"))
+            return "sheets: " + ", ".join(names[:WORDS]) + (" ..." if len(names) > WORDS else "")
+        if ext == ".parquet":
+            try:
+                import pyarrow.parquet as pq
+            except ImportError:
+                return ""
+            names = pq.read_schema(path).names
+            return "columns: " + ", ".join(names[:WORDS]) + (" ..." if len(names) > WORDS else "")
+    except Exception as problem:                      # an unreadable file is still listed
+        return "(could not read: %s)" % type(problem).__name__
+    return ""
+
+
+def size_of(path):
+    size = os.path.getsize(path)
+    if size < 1024:
+        return "%d B" % size
+    if size < 1024 * 1024:
+        return "%d KB" % round(size / 1024)
+    return "%.1f MB" % (size / 1024 / 1024)
+
+
+def main():
+    if len(sys.argv) != 2 or not os.path.isdir(sys.argv[1]):
+        sys.exit('usage: python project_index.py "<project folder>"')
+    root = os.path.abspath(sys.argv[1])
+    out = ["# Project index: %s" % os.path.basename(root), "",
+           "Every file in this project: path | size | what it is (%d words at most, read from the file)." % WORDS,
+           "Paths are relative to the project folder. Generated by `project_index.py`; never edited by hand.",
+           "Not listed: " + ", ".join("`%s/`" % d for d in SKIP_FOLDERS) + ", folders starting with a dot.", ""]
+    count = 0
+    unnamed = []
+    for folder, subfolders, files in os.walk(root):
+        subfolders[:] = sorted(d for d in subfolders if d not in SKIP_FOLDERS and not d.startswith("."))
+        files = sorted(f for f in files if not (folder == root and f in SKIP_FILES) and not f.startswith("~$"))
+        if not files:
+            continue
+        rel_folder = os.path.relpath(folder, root).replace("\\", "/")
+        out.append("## %s" % ("(project folder)" if rel_folder == "." else rel_folder + "/"))
+        for name in files[:PER_FOLDER]:
+            path = os.path.join(folder, name)
+            ext = os.path.splitext(name)[1].lower()
+            rel = os.path.relpath(path, root).replace("\\", "/")
+            what = shorten(describe(path, ext))
+            if not what and ext in SCRIPTS and name not in TOOL_FILES:
+                what = "(no opening comment)"
+                unnamed.append(rel)
+            out.append("- `%s` | %s%s" % (rel, size_of(path), " | " + what if what else ""))
+            count += 1
+        if len(files) > PER_FOLDER:
+            out.append("- and %d more files" % (len(files) - PER_FOLDER))
+        out.append("")
+    target = os.path.join(root, "index.md")
+    with open(target, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(out))
+    print("index written: %s (%d files)" % (target.replace("\\", "/"), count))
+    if unnamed:
+        print("no opening comment (%d): %s" % (len(unnamed), ", ".join(unnamed)))
+
+
+if __name__ == "__main__":
+    main()

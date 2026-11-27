@@ -34,6 +34,6 @@ If something is missing
 
 Step 4: check and look
   npm run check
-  npm run shot -- s2_paid_by_month lob=Medicare   -> the commentary box under the section (`lob`: the filter's name in dashboard.config.json)
+  npm run shot -- overview   -> the commentary box under the section (the tab's id; once, no filter states)
   After each data refresh, regenerate (steps 1 and 2) and check again. Add "Commentary: C1 on <section>" to the
   `dashboard/` row of the project's map.

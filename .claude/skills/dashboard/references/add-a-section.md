@@ -42,7 +42,10 @@ Step 3: add it. The commonest request, a line by month with one line per group:
   Another: bars per group, two measures:
   npm run new-section -- paid_by_lob --use CT-34 --page overview --tables claims --slot label=line_of_business --slot value=paid_amount,billed_amount
   -> a "numbers:" line saying what it worked out, then "Reword in that file:" with the title, the note, the
-     column names readers will see and the sample text left in the copy. Reword them all.
+     column names readers will see and the sample text left in the copy. Reword them all, in one command:
+     `npm run reword` (`change-a-section.md`, Edit 1).
+  Tiles, one per measure (no label column): npm run new-section -- headline --use HC-15 --page overview --tables claims --slot value=paid_amount,rows
+  -> two tiles, $10M and 7,931. Each tile's unit: `change-a-section.md`, "Tiles".
 
 When the data needs shaping first
   | Option | Use it when |
@@ -78,13 +81,37 @@ Acting on a MANUAL line
   A part with a rule ("Work it out first: high minus low") needs a column holding that result: add it to the table
   in a Pipeline script (`df["range"] = df["high"] - df["low"]`), then name it as above.
 
-If the numbers need more than the options
-  Leave out every `--slot`: the copy is made with a stub function in `Analysis/<tab>.py`; make it return
-  `{"data": {"rows": [...]}, "metrics": {}}` with one column per part name.
+How the numbers reach a section
+  - `meta` in the section file names the table and columns; Python makes the rows from it. Nothing to write.
+  - Each row is one bar, point, table row or tile; its keys are columns.
+  - `slots` says which column fills which part: `slots = { label: 'division', value: ['paid_amount'] }`.
+  - `metrics` are named figures for the note: `{total|compact}`. `npm run status` lists each section's.
+
+If the numbers need more than the options (a ratio, two tables, a rule)
+  Leave out every `--slot`: npm run new-section -- key_figures --use HC-15 --page overview --tables claims
+  -> the copy, and a stub function in `Analysis/<tab>.py`, already tied to the section by its id. Fill it in:
+  ```python
+  @section("s2_key_figures", tables=["claims"])      # the section's id; the tables it reads
+  def key_figures(t):
+      c = t.claims                                    # a pandas table, filters already applied
+      paid, n = float(c["paid_amount"].sum()), len(c)
+      rows = [{"label": "paid", "value": paid}, {"label": "per_claim", "value": paid / n}]
+      return {"data": {"rows": rows}, "metrics": {"paid": paid, "denied": float((c["status"] == "denied").mean())}}
+  ```
+  - The keys of every row must be the names in the section file's `slots`; `names` and `format` use those keys too.
+    Rows of `{"month": "2026-05", "paid": 1200.0}` need `slots = { label: 'month', value: 'paid' }` and `format = { paid: '$short' }`.
+    Not matching: check prints the keys `slots` expects and the keys the rows have.
+  - Numbers stay plain numbers (never text like "1,234.50"); a share is a ratio (0.066, not 6.6). `format` adds $ and %.
+  - An optional part (`note`, `status`; the stub's first lines name them) is left out of `slots`. To use one, return
+    it in every row and add it to `slots`: `note: 'note'`.
+  - A section made with `--slot` can move to a function later: add the same `@section("<its id>", ...)` function.
+  - See the result: python Analysis/check.py --show s2_key_figures   -> its rows and metrics.
 
 Step 4: check and look
   npm run check   -> fix every ERROR; warnings name sample words, column words, MANUAL parts and formats to fix
-  npm run shot -- s1_paid_by_month   (the section id: the first word new-section printed)
-  -> the path of a picture in Data/.shots/; open it. `check` lines under it name text that is cut off,
-     overlapping, hidden, or a label whose format does not suit its numbers.
+  When every section you are adding is in, not after each one:
+  npm run shot -- overview   (the tab's id; once for each tab you changed, twice at most)
+  -> the path of a picture in the temporary folder; open it.
+  A layout fault the picture or a `check` line under it reports: do what its line says (it names the file, the
+  element and the one setting to change). Nothing reported: leave the layout alone.
   Then reword the lines it printed: titles, `names`, the `basis` line (see `change-a-section.md`).

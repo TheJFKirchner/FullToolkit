@@ -11,6 +11,7 @@
     "check": "node Tools/check.mjs",
     "status": "node Tools/status.mjs",
     "new-section": "node Tools/new-section.mjs",
+    "reword": "node Tools/reword.mjs",
     "theme": "node Tools/theme.mjs",
     "show": "node Tools/show.mjs",
     "tables": "node Tools/tables.mjs",

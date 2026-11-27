@@ -256,6 +256,21 @@ Agreed with James after rounds 3 and 4. Where these and anything above differ, t
 
 Round 5 ran these decisions on Sonnet (five projects): structuring 4.0, updating 4.0, routing 3.8, finding again 4.6; no project tripped the volume warning. One fix followed: a new plan has no `## History` heading, and "plan made" is never a History line.
 
+## Round 5 changes
+
+Agreed with James after the Sonnet round.
+
+| # | Change |
+| --- | --- |
+| V1 | **Layout is not a Choice.** What a page or table shows or how it is laid out (which months, which rows, an order) is not a Choice. |
+| V2 | **A changed rule is two short lines.** `- since 2026-09: reversals shown as negative, because finance requires it (Priya Shah, 2026-11-26)` and `- until 2026-08: reversals left out`. Never one long line holding both. (Replaces the single since-and-until line of S1.) |
+| V3 | **Rewrite, do not add.** The main conversation reads the project log before its work. Before adding a row it checks whether a row already covers the subject; if so it rewrites that row. |
+| V4 | **Move, not copy, at conversion.** When a one-off becomes a rerun project, its hand-outs are moved into the first version folder as `<name>-<period>.<ext>`. The one allowed move; the working folder keeps no leftover. |
+| V5 | **Thresholds, within reason.** A threshold or filter is a Choice only when it ends up in something kept: a column of a saved table or a figure in a hand-out. Values tried along the way record nothing. One line per threshold, rewritten in place when it changes; never a second line. |
+| V6 | **Results Source is short.** A computed results row's Source is the script file and its command. No metric names. |
+
+The duplicate between a project log row and a session Facts line stays: it is how something learned about the data reaches other projects. The map and the generated index both stay.
+
 Considered and left out in round 2: who re-checks project log rows at a rebuild; where an `in place` project's current counts are; `Open:` line hygiene; a folder for script-written text notes; refreshing `index.md` at session end.
 
 Considered and left out: a `Since` column on the project log; a `Headline:` marker on results rows; a `Basis changed:` row in earlier versions; any change to the plan's `## History` section.

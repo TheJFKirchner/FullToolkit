@@ -51,33 +51,30 @@ Paths, not contents: never paste this conversation, a skill's text or file conte
 
 Learned: project log or results log. Decided: a Choice. Made: a map row. Nothing else is written.
 
-- **Volume is the failure.** A small change (a reworded bullet, a label, an added column, a layout), even a later one to a script or data asset, records nothing.
+- **Volume is the failure.** A small change (a reworded bullet, a label, an added column, a layout), even a later one to a script or data asset, records nothing, bar a threshold it keeps (Decided, below).
 - A small change that makes a map row wrong (a new grain, a total row added): correct that row only.
 - **Proportion check** before writing a log row or a Choice: a simple ask leaves a handful.
 
 ### Learned (`finding:`)
 
+The main instructions' "Project log and results log" rules apply, and:
+
 - The script is the record of the figures. Keep a finding only when it answers a plan goal or would change what someone says or does.
-- The user said "note that": keep it. Already a row: tell them its number, add nothing.
 - Findings per group, metric or combination (every state's average; p10, median, mean, p90): merge into the one or two takeaways the table supports, or none.
-- A version whose deliverable is a table of figures: one headline row (the figure it leads with, with its basis), then only what differs or changed. Never its cells.
 - Would it still be true if rerun next period on fresh data? Yes, and neither a figure nor about one past window: `project-log.md`. Otherwise: the current version's `results.md`.
 - `in place` with no results log: tell the user, who may ask to keep it.
-- A new project log row: Checked blank. A date only when new data could prove it wrong (`each member has one enrolment span`), never for a grain, a missing column or a past event.
-- `checked:` lines (`checked: P2 holds`): set that row's Checked to today. Nothing else changes the date.
-- The same version rerun (`Rerun on <data>:`, `Rerun with <change>:`): one row, which findings hold and which not, at most two headline figures old to new. A row it replaces gets `See M (superseded).`
-- Results rows go in as they arrive; project log rows once the builder's row is done.
+- Results rows go in as they arrive; project log rows once the builder's row is done. A project log row already covering the subject: rewrite it, never add a second.
 
 ### Decided (`decision:`)
 
 - A Choice, `- <choice>, because <reason>`, only when it changes what an output means or would apply again. Anything else: dropped.
+- A threshold or filter: only when it ends up in a saved table's column or a hand-out's figure. Values tried along the way: nothing. A change rewrites its line.
 - One that changes what the user signed off: ask first.
-- A rule overturned, data unchanged: only the Choice changes, with since and until (`outputs/project-plan.md`).
-- The plan changes only when a goal or a rule changes. Nothing else touches it.
+- A rule overturned from a period on, data unchanged: only the Choice changes, as two lines, since and until (`outputs/project-plan.md`).
 
 ### Made (`built:`)
 
-- Each `built:` line becomes its map row when the builder reports it, without judgement or deliberation (form: `outputs/project-plan.md`, "Map").
+- Each `built:` line becomes its map row when the builder reports it, without judgement (form: `outputs/project-plan.md`, "Map").
 - A file neither run nor handed out: its folder's row.
 
 ## Done
@@ -85,6 +82,6 @@ Learned: project log or results log. Decided: a Choice. Made: a map row. Nothing
 - Every row's "done when" is met and reported.
 - A rerun project: the map's `Latest:` names this version.
 - Refresh the index (the command under "Assigning"). A script it lists under "no opening comment": a `builder-haiku` adds the line.
-- Each `VOLUME WARNING` line it prints: tell the user, then merge or cut Choices and project log rows in place. Results rows are append-only: add no more to that version.
+- Each `VOLUME WARNING` line it prints: tell the user, then merge or cut Choices and project log rows in place; add no more results rows to that version.
 - Tell the user what was made and where, with the figures they asked for and where each comes from.
 - Near the end of the session, the session document's Outcome.

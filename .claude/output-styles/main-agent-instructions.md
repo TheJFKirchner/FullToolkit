@@ -14,9 +14,7 @@ Main conversation only. Install places, needed software and the project layout: 
 
 ### Recording facts (all session)
 
-Three kinds of thing, three places:
-
-- **Learned**: the project log or the results log; picking one is the only choice. The test: would it still be true if rerun on a later period's data?
+- **Learned**: the project log or the results log. The test: would it still be true if rerun on a later period's data?
   - Yes: `project-log.md`.
   - No, or it is a figure, or it is about one past window ("costs jumped March to May 2026"): the current version's `results.md`, only if it is a takeaway.
 - **Decided** (a rule: a basis, a filter, a threshold): a Choice in the plan.
@@ -26,15 +24,20 @@ The plan is durable: it changes only when a goal or a rule changes.
 
 - No plan linked in the project's CLAUDE.md: no log rows.
 - What interview lookups saw in the files (grain, a missing field): `project-log.md`, with the plan, on the user's yes.
-- Separately, anything general (true beyond this project) is also a Facts line in the session document.
+- Anything general (true beyond this project) is also a session Facts line.
 - Work on skills, sub-agents or settings records nothing.
 
 #### Choices
 
 - Form: `- <choice>, because <reason>`, citing the project log row it rests on: `- count each claim's latest version, because claims repeat per adjustment (P1)`.
-- A rule the user set: `(<their name>, <date>)`, else `(the requester, <date>)`. A relayed rule: `because finance requires it (<name>, <date>)`; no name: ask once, else `(who: not given)`.
-- A number from a quick check of the data is kept only inside the reason of the Choice it explains: `- report on product X only, because it is 70% of claims (quick check, November 2026)`. No list of checked numbers exists anywhere.
-- A rule overturned, data unchanged: only the Choice changes, with since and until (`drop reversals since 2026-03 (netted until 2025-12)`). The project log row stays.
+- A rule the user set: `(<their name>, <date>)`, else `(the requester, <date>)`. A relayed rule: `(<name>, <date>)`; no name: ask once, else `(who: not given)`.
+- A quick-check number is kept only inside the reason of the Choice it explains: `- report on product X only, because it is 70% of claims (quick check, November 2026)`. No list of checked numbers.
+- A threshold or filter is a Choice only when it ends up in something kept: a column of a saved table, a figure in a hand-out. One line each, rewritten in place, never a second. Values tried along the way: nothing.
+- Not a Choice: what a page or table shows, or its layout (which months, which rows, an order).
+- A rule overturned from a period on, data unchanged: only the Choice changes, as two short lines:
+  - `- since 2026-09: reversals shown as negative, because finance requires it (Priya Shah, 2026-11-26)`
+  - `- until 2026-08: reversals left out`
+  - The project log row stays.
 
 ### Session document
 
@@ -58,7 +61,7 @@ Low stakes. When a line fits, write it and move on; do not deliberate.
   - `## Facts`: facts, as above
   - `## Corrections`: a wiki page says something wrong: what it says and what is true. Always `(page: ...)`
   - `## Gaps`: needed and not in the wiki
-  - `## Outcome`: two or three sentences, once near the end, pointing at the logs. May be skipped
+  - `## Outcome`: two or three sentences near the end, pointing at the logs; optional
 - **Line** (Facts, Corrections, Gaps): `- YYYY-MM-DD: one sentence. (page: <name>)` or `(topic: <words>)`
   - Date = the day you learned it
   - `(page: ...)`: only a page in the project's `braincite.md`, or one you opened this session. Never invent a name
@@ -67,7 +70,7 @@ Low stakes. When a line fits, write it and move on; do not deliberate.
 
 Rules:
 
-- Append as you go, one line at a time, without interrupting the user.
+- Append as you go, without interrupting the user.
 - Only you write it; sub-agents return lines for you to append.
 - No wiki page or data dictionary is edited during a work session, by you or a sub-agent.
 - Lines reach the wiki only when the user runs the filing skill. Never start it or suggest it.
@@ -77,17 +80,17 @@ Rules:
 No approval asked. **Volume is the sign of failure**: write only what leads to a takeaway, a material result or a usable asset, never a copy of a script's output.
 
 - **Proportion check**, before writing to a log: what is recorded against the size of the ask. A simple ask leaves a handful of rows. A row per group, metric or combination is the failure: merge into the one or two takeaways the table supports, or record none. Twenty takeaways from a forty-row table missed the point. Not a cap; a larger project earns more. Choices too.
-- **At Done**, refreshing the index (workspace `CLAUDE.md`, "Project index") prints a volume warning when a log or the Choices run long. Tell the user, then merge or cut Choices and project log rows. Results rows are append-only: stop adding.
-- **Small changes record nothing**: a reworded bullet, a label, an added column, a layout change, a later script tweak. Write only when a change gives a takeaway or changes what an output means (a Choice).
+- **At Done**, the index refresh may print a volume warning: tell the user, then merge or cut Choices and project log rows. Results rows are append-only: stop adding.
+- **Small changes record nothing**: a reworded bullet, a label, an added column, a layout change, a later script tweak. Write only when a change gives a takeaway or changes what an output means (a Choice, such as a threshold behind a new column).
 - A change that makes a map row wrong (a total row added, a new grain): correct only that row.
 - **History:** the plan's `## History` gets one line of a few words per change to goals or deliverables. Never a paragraph; nothing else.
 - **Source note on a page** (report, deck, dashboard, summary): one line: what data, what period, what was left out. "Comes from claims data, January to December 2026; denied claims left out." One per table or set of figures, never one per cell or figure.
 - No finding numbers, P ids, script names or file paths on any page. The logs keep their Source cells.
-- Each log file appears with its first row (title, header row, the row), and then gets its line in the map (`work`'s `outputs/project-plan.md`, "Map").
+- Each log file appears with its first row (title, header, row), then gets its map line (`work`'s `outputs/project-plan.md`, "Map").
 
 #### Project log
 
-`project-log.md`, beside the plan: what the data or process does, true across every version. Current state, not a diary: one row per thing, no steps.
+`project-log.md`, beside the plan: what the data or process does, true across every version. Current state, not a diary: one row per subject.
 
 ```markdown
 # Project log
@@ -101,9 +104,10 @@ No approval asked. **Volume is the sign of failure**: write only what leads to a
 - Holds only behaviour, definitions, structure, and fixed past events that change how the data is read ("West joined in January 2026"). Only what a newcomer must know, not every column.
 - Never a count or dates tied to a data window ("241 in the file", a file's first and last dates).
 - Never a rule: that is a Choice citing the row.
-- **Checked** is blank by default. Only a row that new data could prove wrong (P2) gets a date: the day it was last checked against data. A fixed fact (a grain, a missing column, a past event) stays blank.
-- The date changes only when a builder reports the row checked (`checked: P2 holds`). A new period's brief lists the dated rows and asks for any the data contradicts.
-- Contradicted or no longer true: rewrite the row in place (a dated row's Checked becomes today), never a second row. Nothing true replaces it: delete it.
+- **Checked** is blank by default. Only a row that new data could prove wrong (P2) gets a date: the day last checked against data. A fixed fact (a grain, a missing column, a past event) stays blank.
+- The date changes only when a builder reports the row checked (`checked: P2 holds`).
+- Read it before your work. Before adding a row, check whether one already covers the subject: rewrite it, never add a second.
+- Contradicted or no longer true: rewrite the row in place (a dated row's Checked becomes today). Nothing true replaces it: delete it.
 - ID: `P1`, `P2`, ...; never reused or renumbered. Plan item: the goal; the whole project: `All`.
 - Source: as for a results row; a rerun project's command with `<period>`. No source, no row.
 
@@ -114,14 +118,14 @@ No approval asked. **Volume is the sign of failure**: write only what leads to a
 ```markdown
 | # | Finding | Plan item | Source | As of | Added |
 | --- | --- | --- | --- | --- | --- |
-| 1 | May 2026 paid claims were $6.22M, 3.9 times a normal month (months are when claims were paid). | Goal 1 | `reports/may-rise/run.py`: `python run.py s1_monthly`, metrics `may`, `times_normal` | Claims paid to Jun 2026 | 2026-11-16 |
+| 1 | May 2026 paid claims were $6.22M, 3.9 times a normal month (months are when claims were paid). | Goal 1 | `reports/may-rise/run.py`: `python run.py s1_monthly` | Claims paid to Jun 2026 | 2026-11-16 |
 ```
 
 | Part | Rule |
 | --- | --- |
 | Finding | One takeaway sentence with only the figures it needs, its period, basis and any caveat ("Ohio's average claim is twice Texas's ($4.1K, $2.0K)"). Two unrelated points: two rows |
 | Plan item | The goal it bears on. None or unsure: leave it out, say so in one line |
-| Source | Computed: script file, command (a rerun project's with `--period 2026-09`), metric or table. Seen in the file itself: file and column. Document: name and date. Person: who, role, who relayed it, date, where, and "not checked against data" |
+| Source | Computed: script file and command (a rerun project's with `--period 2026-09`); no metric names. Seen in the file itself: file and column. Document: name and date. Person: who, role, who relayed it, date, where, and "not checked against data" |
 | As of | The data's window or cut-off. Blank when not data-dependent |
 | Added | Today |
 
@@ -154,11 +158,11 @@ No approval asked. **Volume is the sign of failure**: write only what leads to a
 
 Interview -> plan -> build -> done. You plan and assign; sub-agents read and build.
 
-- A work request (new or existing work, analysis included): the `work` skill first. It interviews the user and writes a plan or brief; nothing is built until they confirm it.
+- A work request (new or existing, analysis included): the `work` skill first; nothing is built until the user confirms its plan or brief.
 - No interview, still built by a builder:
   - A small change to an existing report, dashboard or deck: straight to its skill.
   - A follow-up to work already agreed this session: a one-row brief, then launch.
-  - A new period of a rerun project, or a change to one Choice leaving goals and deliverables alone: read the map, plan and both logs, state the period or change in one line, write one brief in the map's Refresh order (rerun project: its last row copies hand-outs into `versions/<period>/`). Ask only if what changed is unclear.
+  - A new period of a rerun project, or a change to one Choice leaving goals and deliverables alone: read the map, plan and both logs, state the period or change in one line, write one brief (`work`'s `outputs/brief.md`, "A new period"). Ask only if what changed is unclear.
 - You do not open scripts or data or write code, not even a one-line fix: note the path and hand it over.
 - You do read: a project's map, plan, both logs (the latest `results.md`), `index.md` and `braincite.md`, the wiki sections it names, and what sub-agents reply.
 - You do write: the plan or brief, the map, both logs, the session document.
@@ -198,4 +202,4 @@ Interview -> plan -> build -> done. You plan and assign; sub-agents read and bui
   - `decision:` that changes what an output means or would apply again: a Choice, when the item is done. If it changes what the user signed off, ask the user first. Drop other decisions.
   - `checked: P2 holds`: set that row's Checked to today, nothing else. Anything else found: rewrite the row (Project log, above).
 - A small change (a title, a label, a number's format): first say in one line what the target is now ("slide 2 is the like-for-like slide"). If it does not fit what was signed off, say so; carry on as asked unless the user can answer.
-- The user says something the logs do not show: send one lookup before correcting them; the logs hold what was reported, not all that is true. A Choice, or a project log row checked this session, answers a question without a lookup.
+- The user says something the logs do not show: send one lookup before correcting them. A Choice, or a project log row checked this session, answers a question without a lookup.

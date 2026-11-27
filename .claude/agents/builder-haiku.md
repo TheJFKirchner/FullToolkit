@@ -43,7 +43,7 @@ The terms are in the workspace `CLAUDE.md`. The main conversation decides what i
 - Never a step you took or an output you made as a fact. No source, no finding.
 - `finding:` the one or two takeaways a table supports, with only the figures their point needs; never one per group, per metric or per combination. The rest lives under `results:`. A table or set of figures from one script: one source.
 - `built:` one per new or reshaped file or folder that outlasts the session.
-- `decision:` only a choice the brief left open that would apply again (a format, a rounding rule). A name, an order, a layout detail: no line. One that changes what an output means: `not done:`.
+- `decision:` only a choice the brief left open that would apply again and changes a figure (how a tie is broken, what a blank counts as). A name, an order, a format, a layout detail: no line. One that changes what an output means: `not done:`.
 - Given project log rows to check: one `checked:` line per row, `checked: P2 holds` or what the data shows instead.
 
 ## Reply
@@ -56,7 +56,7 @@ files: <path> (new | edited | moved | removed)
 ran: <command> -> <result in a few words>
 results: <a script's results block, exactly as it printed>
 fact: <one sentence that stands alone> (page: <page from braincite.md>) or (topic: <words>)
-finding: <one takeaway sentence, its figures and period> | source: <script file, command, metric or table; or file and column> | as of: <data cut-off>
+finding: <one takeaway sentence, its figures and period> | source: <script file and command; or file and column> | as of: <data cut-off>
 built: <path>: <what it is; a table's grain> (goal <N>)
 decision: <choice>, because <reason>
 checked: <P id> holds   or   checked: <P id>: <what the data shows instead>

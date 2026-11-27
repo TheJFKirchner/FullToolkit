@@ -36,7 +36,7 @@ hcc_count_all_current = 2
 - First line: the script's name and the data's cut-off.
 - One line per headline number: a short name, `=`, the value as it would be quoted. No ids of people.
 - It holds every answer your instructions list under "Answers wanted", under the name given there, and every count behind them (how many members, claims or rows each figure rests on, per group and period).
-- A name, once printed, is never reused or re-pointed: findings cite it. A grain change alters a name's meaning (per claim to per member): retire it; print the figure under a new name.
+- A name, once printed, is never reused or re-pointed: outputs cite it. A grain change alters a name's meaning (per claim to per member): retire it; print the figure under a new name.
 - A column the Choices cut by (division, claim type) has a value the Answers wanted do not cover: print every figure for it that the other values have, under the same naming, and say so under `concern:`.
 
 ## Adding a table for a deck, report or dashboard
@@ -71,5 +71,5 @@ Your item is a deck, report or dashboard and it needs a table in a shape the scr
 - A table gives one or two, or none. Never one per group, metric, combination or figure the block prints.
 - A deliverable that is a table of figures: one headline line (the figure it leads with, with its basis), then only what differs or changed.
 - Figures read together are one line (a trend with and without high-cost members).
-- Each has its period and its source: the script file, the command as run (with `--period` when it takes one), and the results name or table.
+- Each has its period and its source: the script file and the command as run (with `--period` when it takes one). No metric names.
 - For each page on the Metrics line: a `trap:` line for each trap that bears on what you built (the trap in a few words, and how the output avoids it), or `trap: <page>, none apply - <why>`. A page with no line counts as not read. Check every table you write against the traps, not only the headline figure.

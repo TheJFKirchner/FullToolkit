@@ -65,7 +65,7 @@ Decisions are the user's. Facts you get looked up; never ask the user for one th
 - A data lookup's instructions hold four things and no more: the project folder; the figures wanted, as a list; "run inline, save nothing, change nothing"; and the absolute path of this skill's `references/analytics.md` as the page to follow. No wiki paths unless the figures depend on a wiki definition. No reply format: the builder has it.
 - One question per sub-agent. A data lookup's question may name two files (a join, a comparison). Two questions: two sub-agents, sent together.
 - Do not wait on a lookup: only the questions that depend on it wait, for the next round. Ask the rest of the frontier now, and say which questions are being held and why.
-- What a lookup saw in the file itself (grain, a missing field, a fixed past event) that a Choice rests on or a newcomer needs: a `project-log.md` row, with the plan. Source: file and column. Checked: blank.
+- What a lookup saw in the file itself (grain, a missing field, a fixed past event) that a Choice rests on or a newcomer needs: a `project-log.md` row, with the plan. Source: file and column. Checked: blank, or the lookup's date when new data could prove the row wrong.
 - A count from a lookup is kept only inside the reason of the Choice it explains, `(quick check, <month year>)`. No list of checked numbers.
 - A count that is a takeaway: on the brief's "Answers wanted", so the kept script prints it.
 

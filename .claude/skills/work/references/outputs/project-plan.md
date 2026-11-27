@@ -26,13 +26,16 @@ The plan changes only when a goal or a rule (a Choice) changes. Nothing else tou
 - Choices hold the rules the project applies, whoever set them, each with its reason. `Open:` lines have none.
 - Few: a simple project has three to six.
 - A Choice is written only when choosing otherwise would change a figure someone reads or what an output means, and For, Making, Rerun and Goals do not already say it.
-- Not Choices: the request restated ("each claim counted once, because the user asked"), how scripts or files are organised, a default nobody would do differently, an out-of-scope list the user did not rule out by name.
+- Not Choices: the request restated ("each claim counted once, because the user asked"), how scripts or files are organised, what a page or table shows or its layout (which months, which rows, an order), a default nobody would do differently, an out-of-scope list the user did not rule out by name.
+- A threshold or filter is a Choice only when it ends up in something kept: a column of a saved table, a figure in a hand-out. One line each, rewritten in place, never a second. Values tried along the way: nothing.
 - An unconfirmed assumption ends `(assumed)`; several sharing a reason share one line, marked once.
 - A quick-check number is kept only inside the reason of the Choice it explains: `- report on product X only, because it is 70% of claims (quick check, November 2026)`. No list of checked numbers.
 - A Choice resting on a project log row cites the row, not restating it: `- count the latest version per claim, because the file repeats a claim per adjustment (P1)`.
 - A rule the user set: `(<their name>, <date>)`, name from the loaded `CLAUDE.md` or session, else `(the requester, <date>)`.
 - A relayed rule: `- leave out capitation, because finance requires it (<name>, <date>)`. No name given: ask once, else `(who: not given)`.
-- A rule overturned: only the Choice changes, with since and until: `- drop reversals since 2026-03 (netted until 2025-12), because <reason>`; the project log row it rests on stays.
+- A rule overturned from a period on: only the Choice changes, as two short lines; the project log row it rests on stays.
+  - `- since 2026-09: reversals shown as negative, because finance requires it (Priya Shah, 2026-11-26)`
+  - `- until 2026-08: reversals left out`
 - The finding a report or deck leads with is a Choice: `- lead with finding 2, because <reason>`.
 
 ## Folders
@@ -88,7 +91,7 @@ Write the `## Map` section of `CLAUDE.md`, replacing only that section. No `CLAU
 - New kind of output: add it to Making on the user's yes.
 - Rescope: rewrite `plan.md` in place. New goals continue the numbering; never reuse one.
 - Under `## History`, one dated line of a handful of words per change to goals or deliverables: `2027-02-03: goal 2 dropped; goal 4, by region (Ana)`. Never a paragraph. Nothing else goes in History: not "plan made", not a new Choice, not what was built. A new plan has no `## History` heading; add it with its first line.
-- Then rewrite the map. A folder that leaves scope keeps its row as `Old since <date>: <what it held>, not maintained (<reason>)`. Never delete or move files. Match the `CLAUDE.md` title to the plan.
+- Then rewrite the map. A folder that leaves scope keeps its row as `Old since <date>: <what it held>, not maintained (<reason>)`. Never delete or move files, bar the change to `yes` below. Match the `CLAUDE.md` title to the plan.
 - A `Rerun: no` project rebuilt on new (not corrected) data: ask first whether it is now `in place` or `yes`. An `in place` one that starts handing something out each rebuild: whether it is now `yes`.
   - `in place`: set the Rerun line. Its `results.md` stays where it is.
-  - `yes`: first copy the one-off's hand-outs (`<name>-<period>.<ext>`) into the first version folder, named by its last period, before a rerun overwrites them. Then move `results.md` there, retitle it `# Results: <period>`, and add one line under the title: `Commands now take --period <period>` (the only change ever made to an earlier version's file). Set the Rerun line and the map's lines (Results, `versions/` row, `= latest version` on copied rows).
+  - `yes`: move (not copy) the one-off's hand-outs into the first version folder, named by its last period, as `<name>-<period>.<ext>`; nothing is left behind. Move `results.md` there too, retitle it `# Results: <period>`, and add one line under the title: `Commands now take --period <period>` (the only change ever made to an earlier version's file). Set the Rerun line and the map's lines (Results, `versions/` row, `= latest version` on rows rebuilt each period).

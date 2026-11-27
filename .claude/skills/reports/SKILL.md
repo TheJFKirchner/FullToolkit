@@ -36,7 +36,7 @@ reports/claims-review/
 ## Rules
 
 - Every figure in the text is a placeholder filled from the data; a typed number is flagged.
-- Figures cite their script and metric or table in one note for the table, summary or set from that script (the section's basis line), never one per figure or cell; they need no finding and no log row. A claim made in words cites a finding (`finding 12`) or a project log row (`P3`), in the page's one source note when it goes to readers outside the project. A figure with no script, table or named source is not used.
+- Every figure comes from data, never from memory. A section's source note (its basis line) is one simple line: what data, what period, what was left out ("Comes from claims data, January to December 2026; denied claims left out"). One note covers a whole table or set of figures, never one per figure or cell. No finding numbers, log ids, script names or file paths go on a page. A figure with no source is not used.
 - One visual per section, with one purpose: a result, part of the plan, a step of the work, or a view of a file someone handed over.
 - No column names, codes or company names where the reader sees them.
 - Never edit `run.py`.

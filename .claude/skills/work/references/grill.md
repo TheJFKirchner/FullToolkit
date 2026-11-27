@@ -44,7 +44,8 @@ An interview template for this kind of work (the skill's table) comes first. The
 - A dashboard: its units. How money, rates and counts are shown (the Units line of `outputs/dashboard-plan.md`). Recommend one; the user confirms.
 - How the work breaks into items, and how hard each is: that decides which builder gets it.
 - Scripts: how they split by purpose (the Scripts rule in the workspace `CLAUDE.md`).
-- A project: Rerun, one of three values, with the window each run covers (`outputs/project-plan.md`). Infer it when the request says (a review of the last year handed out twice a year: `yes, every six months, trailing 12 months. Versions: YYYY-MM`; a tracker rebuilt when data lands, nothing handed out per period: `in place`) and state it in the plan; ask only when unclear. Never assume monthly. A version that is not a calendar period: a short lower-case name the user gives (`2027-q1`, `renewal-2027`, `v2`).
+- A project: Rerun, one of three values, with the window each run covers (`outputs/project-plan.md`). Infer it when the request says (a tracker rebuilt when data lands, nothing handed out per period: `in place`); ask only when unclear. Never assume monthly.
+- A version that is not a calendar period: a short lower-case name the user gives (`2027-q1`, `renewal-2027`, `v2`).
 - A relayed rule: who set it and the date, not a role (`outputs/project-plan.md`).
 - What is out of scope.
 - An answer nobody has yet: record it as `Open: <question>` in the plan or brief, and move on.
@@ -64,7 +65,9 @@ Decisions are the user's. Facts you get looked up; never ask the user for one th
 - A data lookup's instructions hold four things and no more: the project folder; the figures wanted, as a list; "run inline, save nothing, change nothing"; and the absolute path of this skill's `references/analytics.md` as the page to follow. No wiki paths unless the figures depend on a wiki definition. No reply format: the builder has it.
 - One question per sub-agent. A data lookup's question may name two files (a join, a comparison). Two questions: two sub-agents, sent together.
 - Do not wait on a lookup: only the questions that depend on it wait, for the next round. Ask the rest of the frontier now, and say which questions are being held and why.
-- What a lookup saw in the file itself (grain, a missing field, a fixed past event) that a Choice rests on or a newcomer needs: a `project-log.md` row (Source: file and column), with the plan. A count: only if a takeaway, on the brief's "Answers wanted" so the kept script prints it; no kept script, not recorded. No script is written just to record something.
+- What a lookup saw in the file itself (grain, a missing field, a fixed past event) that a Choice rests on or a newcomer needs: a `project-log.md` row, with the plan. Source: file and column. Checked: blank.
+- A count from a lookup is kept only inside the reason of the Choice it explains, `(quick check, <month year>)`. No list of checked numbers.
+- A count that is a takeaway: on the brief's "Answers wanted", so the kept script prints it.
 
 ## When it ends
 

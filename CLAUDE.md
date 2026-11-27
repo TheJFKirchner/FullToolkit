@@ -12,7 +12,9 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Built: a durable thing created or changed, and what it is for.
 - Decision: a choice made, and why.
 - An item can be more than one; routine activity and small changes are none of them.
-- Record little: a table supports one or two takeaways, never one per group, metric or combination; a table or set of figures from one script takes one source note, never one per figure.
+- Record little: a table supports one or two takeaways, never one per group, metric or combination.
+- A source note on a page is one line: what data, what period, what was left out ("Comes from claims data, January to December 2026; denied claims left out"). One per table or set of figures, never one per figure.
+- No finding numbers, project log ids, script names or file paths on any page.
 
 ## Analysis toolkit
 

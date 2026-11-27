@@ -13,6 +13,12 @@ What a file "is" comes from the file itself, never from a hand-kept list:
 Anything else is listed by path and size alone.
 Each folder directly under versions/ (a rerun project's periods) is one line: its name and its file names.
 
+It also counts the rows of the project's records and prints one VOLUME WARNING line
+to the terminal (never into index.md) per file over its limit below:
+  project-log.md and each results.md (root and versions/*/)   table rows, header excluded
+  plan.md                                                     "- " lines under ## Choices, not "- Open:"
+All under their limits: nothing extra is printed.
+
 It only lists what is there. It makes no decisions and changes no other file.
 Standard library only.
 """
@@ -21,7 +27,10 @@ import re
 import sys
 import zipfile
 
-WORDS = 15                      # longest description, in words
+MAX_RESULTS = 10                # results rows in one version's results.md
+MAX_PROJECT_LOG = 10            # rows in project-log.md
+MAX_CHOICES = 8                 # Choices lines in plan.md
+WORDS = 15                     # longest description, in words
 PER_FOLDER = 40                 # files listed per folder before "and N more"
 SKIP_FOLDERS = ["node_modules", "__pycache__", "shots", "archive", "runs", "dist", "build"]
 SKIP_FILES = ["index.md"]
@@ -150,6 +159,55 @@ def files_in(folder):
     return names
 
 
+def read_lines(path):
+    with open(path, "rb") as f:
+        return f.read().decode("utf-8", errors="replace").lstrip("﻿").splitlines()
+
+
+def table_rows(path):
+    """Rows of the markdown tables in a file: header rows and separator rows not counted."""
+    lines = [line.strip() for line in read_lines(path)]
+    separator = re.compile(r"^\|[\s:|-]+\|?$")
+    rows = 0
+    for number, line in enumerate(lines):
+        if not line.startswith("|") or separator.match(line):
+            continue
+        following = lines[number + 1] if number + 1 < len(lines) else ""
+        if not separator.match(following):        # a header row is followed by its separator
+            rows += 1
+    return rows
+
+
+def choices(path):
+    """The '- ' lines under '## Choices' in plan.md, leaving out '- Open:' lines."""
+    count, inside = 0, False
+    for line in read_lines(path):
+        if line.startswith("## "):
+            inside = line[3:].strip().lower() == "choices"
+        elif inside and line.startswith("- ") and not line[2:].strip().lower().startswith("open:"):
+            count += 1
+    return count
+
+
+def volume_warnings(root):
+    """One line per record file over its limit, for the terminal only."""
+    checks = [("project-log.md", table_rows, MAX_PROJECT_LOG, "project log rows"),
+              ("results.md", table_rows, MAX_RESULTS, "results rows"),
+              ("plan.md", choices, MAX_CHOICES, "Choices")]
+    versions = os.path.join(root, VERSIONS)
+    if os.path.isdir(versions):
+        for name in sorted(os.listdir(versions)):
+            checks.append((VERSIONS + "/" + name + "/results.md", table_rows, MAX_RESULTS, "results rows"))
+    lines = []
+    for rel, counter, limit, what in checks:
+        path = os.path.join(root, rel)
+        if os.path.isfile(path):
+            found = counter(path)
+            if found > limit:
+                lines.append("VOLUME WARNING: %s has %d %s, more than %d" % (rel, found, what, limit))
+    return lines
+
+
 def main():
     if len(sys.argv) != 2 or not os.path.isdir(sys.argv[1]):
         sys.exit('usage: python project_index.py "<project folder>"')
@@ -197,6 +255,8 @@ def main():
     print("index written: %s (%d files)" % (target.replace("\\", "/"), count))
     if unnamed:
         print("no opening comment (%d): %s" % (len(unnamed), ", ".join(unnamed)))
+    for line in volume_warnings(root):
+        print(line)
 
 
 if __name__ == "__main__":

@@ -36,7 +36,7 @@ hcc_count_all_current = 2
 - First line: the script's name and the data's cut-off.
 - One line per headline number: a short name, `=`, the value as it would be quoted. No ids of people.
 - It holds every answer your instructions list under "Answers wanted", under the name given there, and every count behind them (how many members, claims or rows each figure rests on, per group and period).
-- A name, once printed, is never reused or re-pointed: findings and footnotes cite it. A grain change alters a name's meaning (per claim to per member): retire it; print the figure under a new name.
+- A name, once printed, is never reused or re-pointed: findings cite it. A grain change alters a name's meaning (per claim to per member): retire it; print the figure under a new name.
 - A column the Choices cut by (division, claim type) has a value the Answers wanted do not cover: print every figure for it that the other values have, under the same naming, and say so under `concern:`.
 
 ## Adding a table for a deck, report or dashboard
@@ -55,7 +55,10 @@ Your item is a deck, report or dashboard and it needs a table in a shape the scr
 - Before using a measure, open the page the Metrics line in your instructions names for it: its Traps and the section that defines it. A measure you use that the Metrics line does not name: `missing: no page named for <measure>`, and give the definition you used under `done:`.
 - A choice your instructions do not settle (a period, a threshold, a filter): take the plainest one, say so under `done:`, and make it one named value near the top of the script.
 - Every figure you report comes from running the script. Nothing typed in by hand, nothing from memory.
-- `project-log.md`, when your instructions give it: what holds true about this project's data and process, cited as `P3`. Follow it; a row your data contradicts: say so under `finding:`. A `results.md` they give: an earlier version's results, cited as `2027-01 finding 12`, to compare against. Read no other version. Never write to either.
+- `project-log.md`, when given: what holds true about this project's data. Follow it. A row your data contradicts: say so under `finding:`.
+- Asked to check its dated rows: one line each, `checked: P2 holds`, or what the data shows under `finding:`.
+- A `results.md`, when given: an earlier version's, to compare against. Read no other version.
+- Never write to either.
 
 ## Before you reply
 
@@ -64,5 +67,9 @@ Your item is a deck, report or dashboard and it needs a table in a shape the scr
 - Leave no scratch files, intermediate tables, or query results that no kept script writes.
 - Paste the results block under `results:`, as printed.
 - "Answers wanted" in your instructions: each is in the block, or has `no figure: <name> - <why>`. None left out, even one that looks unimportant.
-- `finding:` lines: only takeaways worth saying (a difference, a change, something unexpected), each with only the figures its point needs. A table gives one or two, or none: never one line per group, metric, combination or figure the block already prints. Figures read together are one line (a trend with and without high-cost members). Each has its period and its source: the script file, the command as run (with `--period` when it takes one), and the results name (or table) that produce it.
+- `finding:` lines: only takeaways worth saying (a difference, a change, something unexpected), each with only the figures its point needs.
+- A table gives one or two, or none. Never one per group, metric, combination or figure the block prints.
+- A deliverable that is a table of figures: one headline line (the figure it leads with, with its basis), then only what differs or changed.
+- Figures read together are one line (a trend with and without high-cost members).
+- Each has its period and its source: the script file, the command as run (with `--period` when it takes one), and the results name or table.
 - For each page on the Metrics line: a `trap:` line for each trap that bears on what you built (the trap in a few words, and how the output avoids it), or `trap: <page>, none apply - <why>`. A page with no line counts as not read. Check every table you write against the traps, not only the headline figure.

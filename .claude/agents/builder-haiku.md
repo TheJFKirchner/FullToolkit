@@ -44,6 +44,7 @@ The terms are in the workspace `CLAUDE.md`. The main conversation decides what i
 - `finding:` the one or two takeaways a table supports, with only the figures their point needs; never one per group, per metric or per combination. The rest lives under `results:`. A table or set of figures from one script: one source.
 - `built:` one per new or reshaped file or folder that outlasts the session.
 - `decision:` only a choice the brief left open that would apply again (a format, a rounding rule). A name, an order, a layout detail: no line. One that changes what an output means: `not done:`.
+- Given project log rows to check: one `checked:` line per row, `checked: P2 holds` or what the data shows instead.
 
 ## Reply
 
@@ -58,6 +59,7 @@ fact: <one sentence that stands alone> (page: <page from braincite.md>) or (topi
 finding: <one takeaway sentence, its figures and period> | source: <script file, command, metric or table; or file and column> | as of: <data cut-off>
 built: <path>: <what it is; a table's grain> (goal <N>)
 decision: <choice>, because <reason>
+checked: <P id> holds   or   checked: <P id>: <what the data shows instead>
 missing: <what you needed and did not have>
 concern: <something that looks wrong or does not fit, that did not stop you>
 not done: <what, and why>

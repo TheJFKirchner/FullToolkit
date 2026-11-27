@@ -239,6 +239,23 @@ A third round (four projects, read by the main conversation for volume) passed: 
 | T5 | On a page for readers outside the project, finding and project log citations go in the page's one source note, not inline. |
 | T6 | Unconfirmed defaults that share a reason go on one Choices line, marked `(assumed)` once. |
 
+## Round 4 decisions
+
+Agreed with James after rounds 3 and 4. Where these and anything above differ, these win.
+
+| # | Decision |
+| --- | --- |
+| U1 | **Two places for something learned.** Something learned goes in the project log or the results log; that is the only routing choice. Something decided (a rule) is a Choice in the plan. Something made gets its row in the project's file list (the map), mechanically: the row is added when the file is made, from the builder's `built:` line, with no judgement. The plan is durable: it changes only when a goal or a rule changes. The map and the generated `index.md` both stay for now; merging them is reviewed after the Sonnet tests. |
+| U2 | **Source notes are simple.** One form, one line: what data, what period, what was left out. "Comes from claims data, January to December 2026; denied claims left out." No finding numbers, project log ids, script names or file paths are printed on any page, for any reader. (Replaces R12's footnote wording and T5.) The takeaways written on a page still come from the results log; which script writes a hand-out is in the map. |
+| U3 | **Check dates, sparingly.** The project log's Checked cell is blank by default. A row gets a date only when new data could prove it wrong ("each member has one enrolment span"); a fixed fact (a table's grain, a missing column, a past event) never does. The date changes only when a builder reports the row checked; a new period's brief asks the run to report any dated row the data contradicts. |
+| U4 | **Session notes are low stakes.** A note starts with its first Facts, Corrections or Gaps line; a session with none leaves no note. The fact rules are a few lines, not a table: write a line when something general about the data or a method is learned, and do not deliberate. Never activity: "made a chart", "added a graph", "built the table" are the clearest sign of failure. Finding the script that makes a chart is the map's and index's job. |
+| U5 | **History is terse.** One line of a handful of words per change to goals or deliverables. Never a paragraph, never what is no longer done in detail. |
+| U6 | **One headline row.** When a version's deliverable is a table of figures, its results log has one headline row (the figure the hand-out leads with, with its basis) and then only what differs or changed. Never the table's cells. |
+| U7 | **Quick-check numbers.** A number from a quick check of the data is kept only when it explains a Choice, written inside that Choice's reason: `- report on product X only, because it is 70% of claims (quick check, November 2026)`. No list of checked numbers exists anywhere. |
+| U8 | **A volume warning.** `project_index.py` counts the rows in `project-log.md`, in each `results.md`, and the Choices in `plan.md`, and prints a warning when a count is high (more than 10 results rows in one version, more than 10 project log rows, more than 8 Choices). The main conversation reads it at Done, tells the user, and merges or removes what it can (results rows are append-only: it stops adding). |
+
+Round 5 ran these decisions on Sonnet (five projects): structuring 4.0, updating 4.0, routing 3.8, finding again 4.6; no project tripped the volume warning. One fix followed: a new plan has no `## History` heading, and "plan made" is never a History line.
+
 Considered and left out in round 2: who re-checks project log rows at a rebuild; where an `in place` project's current counts are; `Open:` line hygiene; a folder for script-written text notes; refreshing `index.md` at session end.
 
 Considered and left out: a `Since` column on the project log; a `Headline:` marker on results rows; a `Basis changed:` row in earlier versions; any change to the plan's `## History` section.

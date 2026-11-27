@@ -40,9 +40,11 @@ The terms are in the workspace `CLAUDE.md`. The main conversation decides what i
 
 - Never a step you took, an output you made, or a number computed only for this task as a fact. No source, no finding.
 - `finding:` the one or two takeaways a table supports, with only the figures their point needs ("Ohio's average claim is twice Texas's"); never one per group, per metric or per combination (each state's average): those live under `results:`. Its source names the script file and the metric where the rest can be read.
-- A table or set of figures from one script, in an output or a `finding:`: one source note (under the table, or one footnote for the set), never one per cell or figure.
+- A source note on a page: one line saying what data, what period and what was left out, one per table or set of figures (workspace `CLAUDE.md`, Terms). No finding numbers, project log ids, script names or file paths on a page.
+- A table or set of figures from one script, in a `finding:`: one source, never one per cell or figure.
 - `built:` one per new or reshaped file or folder that outlasts the session.
 - `decision:` a choice you made that the brief did not settle and that changes what an output means or would apply again. A name, an order, a layout detail: no line.
+- Given project log rows to check: one `checked:` line per row, `checked: P2 holds` or what the data shows instead.
 
 ## Reply
 
@@ -58,6 +60,7 @@ fact: <one sentence that stands alone> (page: <page from braincite.md>) or (topi
 finding: <one takeaway sentence, its figures and period> | source: <script file, command, metric or table; or file and column> | as of: <data cut-off>
 built: <path>: <what it is; a table's grain> (goal <N>)
 decision: <choice>, because <reason>
+checked: <P id> holds   or   checked: <P id>: <what the data shows instead>
 no figure: <an answer the brief wanted> - <why there is none>
 trap: <page>, <the trap in a few words>: <how the output avoids it>   or   trap: <page>, none apply - <why>
 missing: <what you needed and did not have>

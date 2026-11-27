@@ -43,25 +43,48 @@ Paths, not contents: never paste this conversation, a skill's text or file conte
 - What was built differs from what the user signed off (fewer figures on a slide, a different chart): ask the user, saying what was built instead; not a note.
 - Something to know about what was built: one `reader`, one question.
 - `fact:` lines: facts go in the session document. One about how this toolkit's skills, commands or sub-agents behave is toolkit feedback for the user, in one line.
-- **Volume is the failure.** Write only a takeaway (a log row), a change to what an output means (a Choice), or a usable asset created or reshaped (its map row). A small change (a reworded bullet, a label, a renamed or added column, a layout), even a later one to a script or data asset, records nothing: no Choice, no log row, no History line; one making a map row wrong (a total row added, a new grain) corrects only that row.
-- **Proportion check** before writing: what is recorded against the size of the ask. A simple ask leaves a handful of rows. Not a cap; a larger project earns more. Choices and project log rows too.
-- `finding:` lines: the script is the record of the figures. Keep one only when it answers a plan goal, would change what someone says or does, or the user said "note that" (already a row: tell them its number, add nothing). Lines per group, metric or combination (every state's average; p10, median, mean, p90) merge into the one or two takeaways the table supports, or none. One sentence with only the figures its point needs; its Source, the script and metric holding the rest.
-- Kept: would it still be true if rerun next period on fresh data? Yes, and neither a figure nor about one past window: `project-log.md`. Otherwise: the current version's `results.md` (`in place` with no results log: tell the user, who may ask to keep it). A rule the project applies is a Choice.
-- A rule overturned, data unchanged: only the Choice changes, with since and until; the project log row stays (`outputs/project-plan.md`).
-- The same version rerun (`Rerun on <data>:`, `Rerun with <change>:`): one row, which findings hold and which not, at most two headline figures old to new; the rest in the hand-out. A row it replaces gets `See M (superseded).`
-- `built:` lines: the map row for that file, or its folder's row when the file is neither run nor handed out (`outputs/project-plan.md`, "Map").
-- `decision:` lines: a Choices line, `- <choice>, because <reason>`, only when it changes what an output means or would apply again; anything else is dropped. One that changes what the user signed off: ask first.
-- Results rows go in as they arrive; a builder's project log rows, the map and Choices once the row's "done when" is met.
 - `missing:` and `page ...:` lines: as the main instructions say. A `missing:` line that is a decision (the wiki's advice cannot be followed with this data; the wiki has no rule) goes to the user as a question, with what the builder did meanwhile.
 - Something to look at: give the user the screenshot path the builder reports and anything it said about the look. Judging the look is the user's.
 - A fix after the user has seen it: a new row, a builder again.
 
+## Recording
+
+Learned: project log or results log. Decided: a Choice. Made: a map row. Nothing else is written.
+
+- **Volume is the failure.** A small change (a reworded bullet, a label, an added column, a layout), even a later one to a script or data asset, records nothing.
+- A small change that makes a map row wrong (a new grain, a total row added): correct that row only.
+- **Proportion check** before writing a log row or a Choice: a simple ask leaves a handful.
+
+### Learned (`finding:`)
+
+- The script is the record of the figures. Keep a finding only when it answers a plan goal or would change what someone says or does.
+- The user said "note that": keep it. Already a row: tell them its number, add nothing.
+- Findings per group, metric or combination (every state's average; p10, median, mean, p90): merge into the one or two takeaways the table supports, or none.
+- A version whose deliverable is a table of figures: one headline row (the figure it leads with, with its basis), then only what differs or changed. Never its cells.
+- Would it still be true if rerun next period on fresh data? Yes, and neither a figure nor about one past window: `project-log.md`. Otherwise: the current version's `results.md`.
+- `in place` with no results log: tell the user, who may ask to keep it.
+- A new project log row: Checked blank. A date only when new data could prove it wrong (`each member has one enrolment span`), never for a grain, a missing column or a past event.
+- `checked:` lines (`checked: P2 holds`): set that row's Checked to today. Nothing else changes the date.
+- The same version rerun (`Rerun on <data>:`, `Rerun with <change>:`): one row, which findings hold and which not, at most two headline figures old to new. A row it replaces gets `See M (superseded).`
+- Results rows go in as they arrive; project log rows once the builder's row is done.
+
+### Decided (`decision:`)
+
+- A Choice, `- <choice>, because <reason>`, only when it changes what an output means or would apply again. Anything else: dropped.
+- One that changes what the user signed off: ask first.
+- A rule overturned, data unchanged: only the Choice changes, with since and until (`outputs/project-plan.md`).
+- The plan changes only when a goal or a rule changes. Nothing else touches it.
+
+### Made (`built:`)
+
+- Each `built:` line becomes its map row when the builder reports it, without judgement or deliberation (form: `outputs/project-plan.md`, "Map").
+- A file neither run nor handed out: its folder's row.
+
 ## Done
 
 - Every row's "done when" is met and reported.
-- The map has a row for each new thing that is run or handed out, and each new folder (the form: `outputs/project-plan.md`, "Map"). Choices hold the choices made along the way that change what an output means.
-- Project log rows are current; one a rebuild or new period re-confirmed changes only its Checked. A rerun project: the map's `Latest:` names this version.
-- The proportion check again: Choices and project log rows merged or cut in place. Results rows are append-only: checked before writing.
-- The index is refreshed (the command under "Assigning"). A script it prints under "no opening comment": a `builder-haiku` adds the line.
+- A rerun project: the map's `Latest:` names this version.
+- Refresh the index (the command under "Assigning"). A script it lists under "no opening comment": a `builder-haiku` adds the line.
+- Each `VOLUME WARNING` line it prints: tell the user, then merge or cut Choices and project log rows in place. Results rows are append-only: add no more to that version.
 - Tell the user what was made and where, with the figures they asked for and where each comes from.
 - Near the end of the session, the session document's Outcome.

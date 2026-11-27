@@ -30,7 +30,7 @@ For one request. Shown in the conversation for the user to confirm; not saved as
   - `builder-sonnet`: it needs judgement across several steps. A new script, a data asset, a report or dashboard section.
   - Unsure: `builder-sonnet`.
 - **Edits:** the one file or folder the item may change. **Outputs to:** the folder what it runs writes into (`exports/` for files handed to people, `data/` for tables something else reads); `-` when it writes nothing. A folder named in either that does not exist yet is the builder's to create. Two items never edit the same file; if they would, make them one item or give an order.
-- **Answers wanted:** the goals crossed with the cuts. Each goal's figure, for every population and every "with and without" the Choices name, plus the counts behind them (how many, in which group, in each period). Give each a short name (`trend_east_no_hcc`, `hcc_count_west_current`); the script prints it under that name and footnotes and findings cite it. A cut the Choices name with no answer listed is a gap in the brief. A group the Choices single out is a population with its own answers: a new division, an excluded block, a group shown separately. Also each count an interview lookup found that is a takeaway (`grill.md`).
+- **Answers wanted:** the goals crossed with the cuts. Each goal's figure, for every population and every "with and without" the Choices name, plus the counts behind them (how many, in which group, in each period). Give each a short name (`trend_east_no_hcc`, `hcc_count_west_current`); the script prints it under that name. A cut the Choices name with no answer listed is a gap in the brief. A group the Choices single out is a population with its own answers: a new division, an excluded block, a group shown separately. Also each count an interview lookup found that is a takeaway (`grill.md`).
 - **Metrics:** every measure and method the Answers wanted rest on, each with its page from `braincite.md`. One that `braincite.md` does not cover: run `brain-cite` for it before showing the brief. No page: write `no page` and the definition to be used; the user confirms it with the brief.
 - **Done when:** something the builder can run or check and report back, never "looks right".
 - **Order:** items that share nothing run together; say which wait on which.
@@ -40,16 +40,18 @@ For one request. Shown in the conversation for the user to confirm; not saved as
 
   | Draws on | Taken from | Rule |
   | --- | --- | --- |
-  | Figures | The project's script: its results block, or a table it writes to `data/` | One source note per table or set of figures (under it, or one footnote), never one per cell or figure. No finding needed. A report its script rebuilds: same brief, its row after the script's |
-  | Results | `results.md`; a rerun project: this version's `versions/<period>/results.md` | A claim in words cites `finding 12` (another version's: `2027-01 finding 12`). Its row waits for that finding |
-  | What holds true | `project-log.md`: definitions, data basis, causes that hold across versions | A claim in words cites `P3` |
+  | Figures | The project's script: its results block, or a table it writes to `data/` | No finding needed. A report its script rebuilds: same brief, its row after the script's |
+  | Results | `results.md`; a rerun project: this version's `versions/<period>/results.md` | In words. Its row waits for the finding it uses |
+  | What holds true | `project-log.md`: definitions, data basis, causes that hold across versions | In words |
   | The plan | `plan.md`: goals, choices, scope, open questions | In the plan's words. A goal with no result yet is shown as planned, never as a result |
   | What was done | The map, `index.md` (each script's first line), the plan's Choices | Steps taken, data used, checks made. A step with no file or line behind it is left out |
-  | A file handed over | The file itself, in `inputs/` or where it sits | A brief is enough (**No project**, below). Figures are filled from the file by the skill; the footnote names the file |
+  | A file handed over | The file itself, in `inputs/` or where it sits | A brief is enough (**No project**, below). Figures are filled from the file by the skill |
 
-  - On a page for outside readers (a summary to forward, a deck), those citations go in its one source note, not inline (`Points: results.md findings 1 to 3; P3`).
+  - This table is for the builder, not the page.
+  - A page's source note is one line: what data, what period, what was left out. `Comes from claims data, January to December 2026; denied claims left out.`
+  - No finding numbers, `P` ids, script or metric names or file paths on any page, for any reader.
   - A new version compares with, at most, the latest earlier `results.md`; an earlier version's file only when asked about it.
-  - A figure with no script, table or named source is not used. Words about the plan or the work need a file behind them, not a figure.
+  - A figure with no script, table or named source is not used.
   - **Worked out or not.** A sum, count or average by one column: the report, deck or dashboard does it itself. Anything else (a ratio, growth against another period, two files joined): analysis first, its own row with a script, and the output reads that script's table.
   - **No project** (a file handed over, nothing else):
     - The output goes in the folder the session is open in, under the usual name (`reports/`, `decks/`), or where the user says; the file stays put.
@@ -57,7 +59,7 @@ For one request. Shown in the conversation for the user to confirm; not saved as
     - It grows into ongoing work (a second output, a rerun, a script): offer a project plan then.
 - A report, dashboard or deck gets its own brief, or rows in its script's brief when the script rebuilds it, in this order:
   1. Load its skill.
-  2. **Storyline.** Show the user who it is for, the one message, and the sections: each with its purpose, how many slides or visuals, and under it each one's purpose and what it draws on (a script's metric or table, a finding number or project log ID, a part of the plan, a step of the work, a file). No chart types yet. Wait for their yes.
+  2. **Storyline.** Show the user who it is for, the one message, and the sections: each with its purpose, how many slides or visuals, and under it each one's purpose and what it draws on (the table above). No chart types yet. Wait for their yes.
   3. **Designer.** Send `graphic-designer` the agreed storyline and the data fields on hand.
   4. **Visuals.** Show the user one line per slide or visual with the suggested library item, then every "We do not have" line the designer returned, each with its closest stand-in. Always show them, even when the library items look good enough. The user picks per line: the stand-in, or a new visual. Wait for their answer.
   5. A dashboard: its plan (`dashboard-plan.md`), shown with the brief.
@@ -71,6 +73,10 @@ For one request. Shown in the conversation for the user to confirm; not saved as
   - One last row, after them all, builds the deck, runs its check and takes the one picture.
 - **Changes to several slides of an existing deck:** rows by storyline section, each naming the slide files it owns and told `--no-build` (`change-a-slide.md`); one last row builds, checks and takes the one picture. Changes to one or two slides: one row, which builds.
 - **A rerun project handing out a period's outputs:** one last row, `builder-haiku`, after the rows that make them, copies each file handed out (the report page, the deck, Excel exports) into `versions/<period>/` as `<name>-<period>.<ext>`. The same version rerun, or a small change to the latest version's page, overwrites that version's copies; an earlier version's are never changed.
-- **A new period** (or new inputs, or one changed Choice; `SKILL.md`): the period or change stated above the table. A changed Choice: first the row that changes the script. Then one row per step of the map's Refresh order, in that order. A rerun project ends with the copy row.
+- **A new period** (or new inputs, or one changed Choice; `SKILL.md`): the period or change stated above the table. Rows, in order:
+  - A changed Choice: the row that changes the script.
+  - One row per step of the map's Refresh order.
+  - A rerun project: the copy row, last.
+  - The run's row also reports on each project log row with a Checked date: `checked: P2 holds`, or what it found.
 - A follow-up: one row, with the choices you took stated above the table.
 - Inside a project, a request that changes the goals or the deliverables also updates `plan.md` (`project-plan.md`, "Later").

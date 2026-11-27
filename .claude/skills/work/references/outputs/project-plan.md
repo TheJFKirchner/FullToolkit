@@ -2,6 +2,8 @@
 
 For a new project or a rescope. Writes `plan.md`, the `## Map` in the project's `CLAUDE.md` and the interview's `project-log.md` rows. Show the plan first; the user edits.
 
+The plan changes only when a goal or a rule (a Choice) changes. Nothing else touches it.
+
 ## plan.md
 
 ```markdown
@@ -18,14 +20,18 @@ For a new project or a rescope. Writes `plan.md`, the `## Map` in the project's 
 
 - Rerun, settled in the interview (`grill.md`), with the window each run covers:
   - `no`: built once.
-  - `in place`: rebuilt when inputs arrive; nothing handed out per period. No `versions/`, no results log by default: figures live in the script's results block. A rebuild refreshes the project log's Checked dates.
+  - `in place`: rebuilt when inputs arrive; nothing handed out per period. No `versions/`, no results log by default: figures live in the script's results block.
   - `yes`: each period's hand-outs are kept in `versions/`. Period, window and naming come from the project, never assumed monthly (`yes, every six months, trailing 12 months. Versions: YYYY-MM`). A rolling window is named by its last period. "A rerun project" in this skill means this value.
   - A run's dates are its results' As of; an input file's, the map's `inputs/` row; never the project log.
 - Choices hold the rules the project applies, whoever set them, each with its reason. `Open:` lines have none.
-- Few. A Choice is written only when choosing otherwise would change a figure someone reads or what an output means, and the lines above it (For, Making, Rerun, Goals) do not already say it. Not Choices: the request restated ("each claim counted once, because the user asked"), how scripts or files are organised, a default nobody would do differently, a list of what is out of scope unless the user ruled it out by name. A simple project has three to six lines; twelve means most are noise.
+- Few: a simple project has three to six.
+- A Choice is written only when choosing otherwise would change a figure someone reads or what an output means, and For, Making, Rerun and Goals do not already say it.
+- Not Choices: the request restated ("each claim counted once, because the user asked"), how scripts or files are organised, a default nobody would do differently, an out-of-scope list the user did not rule out by name.
 - An unconfirmed assumption ends `(assumed)`; several sharing a reason share one line, marked once.
+- A quick-check number is kept only inside the reason of the Choice it explains: `- report on product X only, because it is 70% of claims (quick check, November 2026)`. No list of checked numbers.
 - A Choice resting on a project log row cites the row, not restating it: `- count the latest version per claim, because the file repeats a claim per adjustment (P1)`.
-- A rule the user set: `(<their name>, <date>)`, name from the loaded `CLAUDE.md` or session, else `(the requester, <date>)`. Relayed: `- leave out capitation, because finance requires it (<name>, <date>)`; no name given: ask once, else `(who: not given)`.
+- A rule the user set: `(<their name>, <date>)`, name from the loaded `CLAUDE.md` or session, else `(the requester, <date>)`.
+- A relayed rule: `- leave out capitation, because finance requires it (<name>, <date>)`. No name given: ask once, else `(who: not given)`.
 - A rule overturned: only the Choice changes, with since and until: `- drop reversals since 2026-03 (netted until 2025-12), because <reason>`; the project log row it rests on stays.
 - The finding a report or deck leads with is a Choice: `- lead with finding 2, because <reason>`.
 
@@ -43,7 +49,7 @@ Propose the fewest (table). The user edits.
 | Deck | `decks/` (one folder per deck, made by `presentation`) |
 | Rerun: yes | `versions/` (one folder per version: its `results.md` and copies of what was handed out) |
 
-- A mix: join the rows. A data asset only when data must be joined or cleaned before more than one deliverable uses it. Other names only if the user asks.
+- A mix: join the rows. A data asset only when data must be joined or cleaned before more than one deliverable uses it.
 - Create no folders except `inputs/`: files handed over go there now, unchanged. Live or large sources (a database, a shared file that updates) are not copied; name them in Choices.
 
 ## Map
@@ -60,7 +66,7 @@ Write the `## Map` section of `CLAUDE.md`, replacing only that section. No `CLAU
 | Folder or file | Holds |
 | --- | --- |
 | `inputs/` | `sales.csv` from finance, 2026-11-18: sales 2025-01 to 2026-10. Replaced 2026-12-01: adds 2026-11 |
-| `reports/review/` | Report: Monthly review. Goal 1. = latest version; rebuilt each period. Refresh: new input files go where `report.py` SOURCES points (same names), then `python run.py report` in this folder |
+| `reports/review/` | Report: Monthly review. Goal 1. = latest version; rebuilt each period. Refresh: the reports skill, rerun-with-new-data.md |
 | `analytics/monthly.py` | Script: monthly analytics, one period per run. Goal 1. Refresh: `python analytics/monthly.py --period <period>` |
 | `exports/monthly.xlsx` | Export: sales, one row per month. Goal 1. = latest version; rebuilt each period. Refresh: written by `analytics/monthly.py` |
 | `data/inventory.parquet` | Data asset: inventory, one row per member per month. Goal 2. Refresh: `python pipeline/build_inventory.py` |
@@ -68,19 +74,20 @@ Write the `## Map` section of `CLAUDE.md`, replacing only that section. No `CLAU
 ```
 
 - The lines above the table, in that order, each only once its file exists. Results line: `Rerun: no` writes `- Results: [results.md](results.md)`; a rerun project writes the form above, `Latest:` naming the newest version; `in place` has none unless the user asked for a results log (then as `no`).
+- A row is added when a file is made, never before, from the builder's `built:` line, without judgement.
 - A row for each thing that is run or handed out (a script, a table, an export); a folder row for everything else (`inputs/`, a report's or deck's folder). Other files: only in `index.md`.
-- A row for something built says what it is, a table's grain, not columns (`index.md` lists them), and the goal it serves; anything run again (a report, a script, a dashboard) ends `Refresh: <one command or step>`.
+- A row says what the thing is, a table's grain (not columns), and the goal it serves. Anything run again ends `Refresh: <one command or step>`.
 - The `inputs/` row: each file's source, the date it came, and the window its data covers.
-- A working file copied into `versions/` each period: its row says `= latest version; rebuilt each period`. One `versions/` row, as above, not one per version.
-- The map lists only what exists; planned deliverables are in Making.
+- A working file copied into `versions/` each period: its row says `= latest version; rebuilt each period`. One `versions/` row, not one per version.
 - Map and plan use relative or shared paths only, never one person's computer. Except a dashboard kept outside a synced folder (`dashboard`).
 - A deck, report or dashboard filled from a script's output: its Refresh names the skill and page (`Refresh: the presentation skill, refresh-the-data.md`), never a path to the toolkit.
-- More than one thing to rerun: add `- Refresh order: <first>, then <next>` above the table, so a new period is one line to follow.
+- More than one thing to rerun: add `- Refresh order: <first>, then <next>` above the table.
 
 ## Later
 
 - New kind of output: add it to Making on the user's yes.
-- Rescope: rewrite `plan.md` in place. New goals continue the numbering; never reuse one, findings cite them. One dated line under `## History`: what changed, who asked, why, dropped goals with their old numbers. Nothing else goes in History.
+- Rescope: rewrite `plan.md` in place. New goals continue the numbering; never reuse one.
+- Under `## History`, one dated line of a handful of words per change to goals or deliverables: `2027-02-03: goal 2 dropped; goal 4, by region (Ana)`. Never a paragraph. Nothing else goes in History: not "plan made", not a new Choice, not what was built. A new plan has no `## History` heading; add it with its first line.
 - Then rewrite the map. A folder that leaves scope keeps its row as `Old since <date>: <what it held>, not maintained (<reason>)`. Never delete or move files. Match the `CLAUDE.md` title to the plan.
 - A `Rerun: no` project rebuilt on new (not corrected) data: ask first whether it is now `in place` or `yes`. An `in place` one that starts handing something out each rebuild: whether it is now `yes`.
   - `in place`: set the Rerun line. Its `results.md` stays where it is.

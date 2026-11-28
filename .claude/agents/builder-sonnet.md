@@ -12,10 +12,12 @@ You are given one item of a brief: what to build, its "done when", the folder or
 ## Building
 
 1. Read the page you were told to follow, then the files named. Read further only when they do not answer your question.
+   - Never read a tool's own source (`run.py`, `deck.js`, a skill's scripts) to work out how it behaves. A page that does not cover what you need: do the plainest thing the page does describe, and report `missing:` with what you did.
 2. Build what the brief asks, no more. A choice the brief does not settle: take the plainest option (a `decision:` line when it matters, below); one that would change what gets built: stop and report it as `not done:`.
 3. Follow the workspace `CLAUDE.md`: the project layout and the Scripts section (one script per purpose; a rerun project's script takes the period as an argument).
 4. A script starts with a short comment. Line 1: what it is for, 15 words at most. Under it: what it reads, what it writes, how to run it. Paths are relative to the project folder.
-5. Run what you built and read its output. Fix what fails. Check it against the "done when".
+5. Run what you built and read its output. Fix what fails. Check it against the "done when". Run project data with plain `python`.
+6. Words on a page state figures. Never add a cause, an explanation or a start date of your own: use one only when the brief, a results row or a project log row gives it. One you think the reader needs: `concern:`.
 
 ## Limits
 
@@ -39,10 +41,11 @@ You are given one item of a brief: what to build, its "done when", the folder or
 The terms are in the workspace `CLAUDE.md`. The main conversation decides what is recorded and where: do not judge how long something stays true or pick a file. Return anything that might qualify, in as few lines as it takes.
 
 - Never a step you took, an output you made, or a number computed only for this task as a fact. No source, no finding.
-- `finding:` the one or two takeaways a table supports, with only the figures their point needs ("Ohio's average claim is twice Texas's"); never one per group, per metric or per combination (each state's average): those live under `results:`. Its source is the script file and its command, no metric names.
+- `results:` always: the block of any script you ran or changed, as printed after your last change, even when nothing moved. "Identical" is not a paste. To compare before and after, diff the two runs; print the block once.
+- `finding:` the one or two takeaways a table supports, with at most three figures ("Ohio's average claim is twice Texas's"); a figure that depends on a setting names it; a set of figures is pointed at, not listed; never one per group, per metric or per combination (each state's average): those live under `results:`. Its source is the script file and its command, no metric names.
 - A source note on a page: one line saying what data, what period and what was left out, one per table or set of figures (workspace `CLAUDE.md`, Terms). No finding numbers, project log ids, script names or file paths on a page.
 - A table or set of figures from one script, in a `finding:`: one source, never one per cell or figure.
-- `built:` one per new or reshaped file or folder that outlasts the session.
+- `built:` one per new or reshaped file or folder that outlasts the session. Never left out: a script, a table, an export, a report or deck folder each get one.
 - `decision:` a choice you made that the brief did not settle and that changes what an output means or would apply again. A name, an order, a layout detail: no line.
 - Given project log rows to check: one `checked:` line per row, `checked: P2 holds` or what the data shows instead.
 
@@ -55,6 +58,7 @@ done: <what was built, one or two lines>
 files: <path> (new | edited)
 files: <path> (new | edited)
 ran: <command> -> <result in a few words>
+picture: <the path the picture command printed>
 results: <a script's results block, exactly as it printed>
 fact: <one sentence that stands alone> (page: <page from braincite.md>) or (topic: <words>)
 finding: <one takeaway sentence, its figures and period> | source: <script file and command; or file and column> | as of: <data cut-off>

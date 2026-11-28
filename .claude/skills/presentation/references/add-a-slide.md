@@ -55,6 +55,13 @@ When the data needs shaping first
   | `--top 8` | only the first N rows (tables keep 8 unless told) |
   | `--format $short` | $7.5M; `$0` whole dollars ($1,209); `0` whole numbers; `,` with decimals; `%` percents |
   | `--spot chart-2` | the slide has two chart spots and the item goes into the second |
+  Each `add` makes one new slide and fills one spot. Two different charts on one slide is not one command:
+    1. Add the two-spot slide with the first chart:  add <deck> CH-06 CT-20 --data ... --slot ...
+    2. Add the second chart as a slide of its own, straight after:  add <deck> CT-02 --data ... --slot ...
+    3. In the first slide's file, replace the whole element holding `data-spot="chart-2"` with the second slide's `<div data-item=...>` block
+       (it carries its own data script), set that block's `data-spot` to `chart-2`, then delete the second slide's file.
+    4. Build and check. Say under `decision:` that the slide was put together by hand.
+  Prefer two slides when the storyline allows it; do not read `deck.js` to find another way.
   Slots "worked out first": add works them out for CT-02 and CT-24 (sorted, share), CT-08 (low, gap), CT-11 (range: also give `--slot high=<column>`),
   CT-19 (part as %), CT-22 (running), TB-08 (incurred, pmpm), AN-01 and AN-10 (value-number). For any other, put the worked-out figure in your data as a column first.
   When the figures come from a project script (or its Excel file, which `--data` cannot read): never make that table by hand. Add one function to the

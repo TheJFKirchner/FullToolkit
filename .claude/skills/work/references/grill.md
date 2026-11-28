@@ -29,7 +29,8 @@ Interview the user until you both understand the work the same way. This is the 
 - Each round's answers reshape the tree. Recompute the frontier and ask the next round.
 - A question that depends on another still open in this round waits for a later round.
 - Skip any question the request, the map or the plan already answers.
-- A method, definition or threshold the wiki settles is not a question, and not yours to recommend. State it in the plan with the page it came from.
+- A method, definition or threshold the wiki settles is not a question, and not yours to recommend. State it in the plan with the page it came from. A default the wiki lets someone change is still the default: state it, do not ask.
+- What the user tells you is taken as true. Never send a lookup to test it; if a lookup made for another reason contradicts it, say so.
 - The wiki is silent, disagrees with what the user said, or cannot be followed with this data: that is a question for the user, with the wiki's position stated in it.
 - Done when the frontier is empty: every branch visited, nothing silently assumed.
 
@@ -38,6 +39,7 @@ Interview the user until you both understand the work the same way. This is the 
 An interview template for this kind of work (the skill's table) comes first. Then make sure these are settled:
 
 - What is being made, and what it is for.
+- Scope: what the project covers and what is out, in the user's words (the plan's Scope line, not Choices).
 - Who it is for, what it should answer, how we know it worked. "Exploration" is a fine answer.
 - Data: which sources, by path or name, and anything live or too large to copy.
 - A report, deck or dashboard: what it draws on (`outputs/brief.md`). A file handed over with no project needs no project plan.

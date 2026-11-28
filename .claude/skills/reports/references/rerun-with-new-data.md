@@ -6,6 +6,8 @@ What this does
 2. Every figure in the words and every visual refills from the new data; the words themselves do not change.
 3. A source listed in `KEEP` is read from its saved copy in `data/` unless you ask for a fresh pull.
 
+The report has a `production-guide.md` (a finalized report): follow that file; it holds this report's own steps and what to watch for.
+
 Step 1: put the new data where the report reads it
   Replace the file a source points at (same name, same columns), or change its path in `report.py` SOURCES.
   Paths are relative to the report folder. A slow query kept in `data/`: add `--refresh` to the build.

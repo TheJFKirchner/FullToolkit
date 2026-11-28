@@ -1294,7 +1294,7 @@ def build(rep, runner: Runner):
 
     # footer
     srcs = "".join(f"<li><b>{html.escape(pretty(n))}</b>: "
-                   + (f"{html.escape(u['from'])}, " if not u['from'].endswith("()") else "") + f"{u['rows']:,} rows"
+                   + f"{u['rows']:,} rows"
                    + (f", {html.escape(u['note'])}" if u["note"] else "") + "</li>"
                    for n, u in runner.src.used.items()) or "<li>none read</li>"
     footer = ('<h3>How this was made</h3><div class="foot-grid">'

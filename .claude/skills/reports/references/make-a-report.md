@@ -5,7 +5,7 @@ What this does
    `reports/<name>/` under the folder you run it from.
 2. Fills `report.py` with the title, question, reader and sources, and notes where the design library is.
 3. Copies the library's page runtime and, if asked, a theme into `page.html`.
-4. With `--map`, adds one line for the new folder to the project map (the `## Map` section in the project's `CLAUDE.md`).
+4. With `--map`, adds one line for the new folder to the project map (the `## Map` section in the project's `CLAUDE.md`). The main conversation completes that row (what it is for, its goal); report the row under `built:`.
 
 Step 1: agree what to build (one message, one yes)
   The question, who reads it, the answer in a sentence, and one line per section (its point, its visual).
@@ -25,7 +25,7 @@ Step 2: create the folder
   | title, question, reader | the agreed brief |
   | `claims=data/claims.csv` | a name you choose = a file (.csv .tsv .parquet .xlsx .sql); repeat for more |
   | `--map <project>/CLAUDE.md` | only if the project has a map; it may name the reports folder to use |
-  | `--theme TH-02` | optional: a theme id from the library's `index/themes.md` |
+  | `--theme TH-02` | optional: a theme id from the library's `index/themes.md`; leave it out (or `default`) for the standard look |
 
   A `.sql` source also needs a `run_query(sql)` function in `report.py`; ask how this machine connects and never
   write a password or connection string into the project.
@@ -37,7 +37,9 @@ Step 3: see the data (in the new folder)
 Step 4: write the answer and add sections
   In `report.py`: `ANSWER` needs a `headline` (one sentence) and a `basis` (which date, against what, data through
   when). Figures are placeholders like `{section_name.metric:$short}`.
-  Then add one section per point: see `add-a-chart.md`.
+  Then add one section per point: see `add-a-chart.md`. Words that carry a figure or a name from the data (a month, a group):
+  `change-a-section.md`, lines 8 and 9 of its section layout (TITLE and BULLETS placeholders).
+  The page's "How this was made" footer is written by the tool and names each source by its label and row count only. Leave it.
 
 If a part is missing
   No sections yet: the report still builds as a page shell, with a `check:` line.

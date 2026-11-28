@@ -14,7 +14,7 @@ Each is a folder in `.claude/skills/`. The reports, presentation and dashboard s
 | Skill | What it does |
 | --- | --- |
 | [work](.claude/skills/work) | The way into any piece of work: interviews you, writes the plan or brief that comes out of it, then assigns each item to a builder sub-agent. Holds the interview and output templates |
-| [reports](.claude/skills/reports) | Builds a short HTML report, its sections added from the design library; changes or reruns one |
+| [reports](.claude/skills/reports) | Builds a short HTML report, its sections added from the design library; changes or reruns one; writes a production guide for a finished report |
 | [dashboard-commentary](.claude/skills/dashboard-commentary) | Dashboard text across many filters or refreshes |
 | [dashboard](.claude/skills/dashboard) | Starts a dashboard or changes one: sections added from the design library, then edited |
 | [presentation](.claude/skills/presentation) | Builds a reveal.js deck; slides and charts added from the design library |

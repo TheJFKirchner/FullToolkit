@@ -30,7 +30,7 @@ Read it by section. The source of every line in it is the document's file name w
 | Facts | Each line is a fact to file. |
 | Corrections | Each line says a page is wrong. Handle it as below. |
 | Gaps | Never file. Copy each line into your reply as a `gap:` line. |
-| Outcome | Read only for the project page. |
+| Summary (older documents: Outcome) | What the session did. Read only for the project page; never file it as a fact. |
 
 - A line ends with `(page: <name>)`, the page worked from when it was noted, or `(topic: <words>)`, what it is about when no page was known.
 - A line from `unfiled.md`: its source is the `(from: ...)` name. Treat it as a correction when it says a page is wrong, otherwise as a fact.
@@ -97,16 +97,16 @@ A connection line (rule 2, rule 3 and the project page's connections section) sa
 
 ## Project page
 
-Only for a session document whose `project` is not `none` and that has an Outcome. Any other document leaves the project page alone. In a split run, only when you were told to write the project pages.
+Only for a session document whose `project` is not `none` and that has a Summary (older documents: an Outcome). Any other document leaves the project page alone. In a split run, only when you were told to write the project pages.
 
 1. Template: the team wiki's `templates/project.md`. Missing: write no project page and report `project page skipped (no project template): <project>`.
 2. The page is `<personal wiki>/<project>.md`. Missing: create it from the template, as for any new page. What the project is (two or three lines) comes from the Goal; the work folder is the document's `folder`, as written.
 3. For each document of that project, oldest first:
-   - Add one line at the top of the recent sessions: `- YYYY-MM-DD: <what the session produced, in one sentence>.` with the document's name as its source. Date and name in plain text, never a link. The outcome only: no results, numbers or steps beyond what the Outcome says. Results stay in the project's results log.
-   - Replace the status line with one line from the newest Outcome. Never add a second status line.
+   - Add one line at the top of the recent sessions: `- YYYY-MM-DD: <what the session produced, in one sentence>.` with the document's name as its source. Date and name in plain text, never a link. The outcome only: no results, numbers or steps beyond what the Summary says. Results stay in the project's results log.
+   - Replace the status line with one line from the newest Summary. Never add a second status line.
    - Revise what the project is only when the Goal shows the project has changed.
 4. More than about ten recent session lines: move the oldest out and fold them into the short summary of earlier sessions, revising it rather than adding lines.
-5. The link rules apply, the mention step included. Its connections section points at the pages in that project's `braincite.md` that exist, as plain pointers unless the Goal or Outcome says how the project uses them.
+5. The link rules apply, the mention step included. Its connections section points at the pages in that project's `braincite.md` that exist, as plain pointers unless the Goal or Summary says how the project uses them.
 6. It follows the wiki's rules like any personal page: sources, tags, length. Near the length limit: fold more sessions into the summary.
 
 ## Writing

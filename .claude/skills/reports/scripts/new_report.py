@@ -35,8 +35,7 @@ def add_map_line(claude_md: Path, folder: Path, title: str) -> str:
         return f"note: {claude_md.name} not found; add the map line yourself"
     lines = claude_md.read_text(encoding="utf-8").splitlines()
     rel = Path(os.path.relpath(folder, claude_md.parent)).as_posix()
-    row = (f"| `{rel}/` | Report: {title.replace('|', '/')}. Refresh: new input files go where `report.py` "
-           f"SOURCES points (same names), then `python run.py report` in this folder |")
+    row = f"| `{rel}/` | Report: {title.replace('|', '/')}. Refresh: the reports skill, rerun-with-new-data.md |"
     start = next((i for i, l in enumerate(lines) if l.strip().startswith(MAP_HEAD)), None)
     if start is not None:
         end = start + 1
@@ -98,7 +97,7 @@ def dress_page(page: Path, lib, theme) -> str:
         text = re.sub(rf'(<{tag} id="{ident}">\n)[\s\S]*?(\n</{tag}>)', lambda m: m.group(1) + body + m.group(2),
                       text, count=1)
     page.write_text(text, encoding="utf-8")
-    if not theme:
+    if not theme or theme.lower() == "default":
         return ""
     r = subprocess.run([sys.executable, str(page.parent / "run.py"), "theme", theme, "--library", str(lib)],
                        capture_output=True, text=True, encoding="utf-8", cwd=page.parent)

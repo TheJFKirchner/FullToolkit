@@ -25,6 +25,8 @@ Every script has the same five parts, in this order:
 4. The outputs. Each table handed out is a table in the script first; an Excel file is put together from those tables.
 5. The results block: the last thing the script prints, and only printed, never saved.
 
+Everything that reads, writes or prints runs under `if __name__ == "__main__":`, so the script's functions can be imported without rewriting its outputs.
+
 ```
 == results: trend_review, claims paid to 2026-09 ==
 pmpm_all_prior = 400.55
@@ -45,7 +47,7 @@ Your item is a deck, report or dashboard and it needs a table in a shape the scr
 
 - Add one function to the script that writes that table to `data/`, built only from numbers the script already works out.
 - Add only. Never change a calculation, a named choice, an existing output or the results block.
-- Run the script before and after: the results block must read the same. Paste the block from the run after under `results:`, as printed.
+- Run the script before and after and diff the two runs: the results block must read the same. Paste the block from the run after under `results:`, as printed, once. "Identical" is not a paste.
 - A number the script does not work out (a new cut, a new measure) is new analysis, not a new shape: stop and report it as `not done:`.
 - Never make the table by hand, and never keep it in the deck, report or dashboard folder.
 
@@ -67,7 +69,7 @@ Your item is a deck, report or dashboard and it needs a table in a shape the scr
 - Leave no scratch files, intermediate tables, or query results that no kept script writes.
 - Paste the results block under `results:`, as printed.
 - "Answers wanted" in your instructions: each is in the block, or has `no figure: <name> - <why>`. None left out, even one that looks unimportant.
-- `finding:` lines: only takeaways worth saying (a difference, a change, something unexpected), each with only the figures its point needs.
+- `finding:` lines: only takeaways worth saying (a difference, a change, something unexpected), each with at most three figures. A figure that depends on a setting names it ("at a 100,000 threshold"). A set of figures is pointed at ("per-state averages are in `exports/state-costs.xlsx`"), never listed.
 - A table gives one or two, or none. Never one per group, metric, combination or figure the block prints.
 - A deliverable that is a table of figures: one headline line (the figure it leads with, with its basis), then only what differs or changed.
 - Figures read together are one line (a trend with and without high-cost members).

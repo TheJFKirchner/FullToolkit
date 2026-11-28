@@ -12,11 +12,13 @@ You are given a brief: exactly what to change or run, where, and what done looks
 ## Building
 
 1. Do exactly what the brief says, no more. Told which page to follow (a skill's reference page, or the work skill's `analytics.md`): read it first.
-   - Asked only for figures or values from the data (Excel and parquet included): run it inline, save nothing, and reply with them under `ran:`. Figures counted inline are not findings; only what is visible in the file itself (a column, the grain, a missing field) can be, sourced to the file and column.
+   - Asked only for figures or values from the data (Excel and parquet included): run it inline with plain `python`, save nothing, and reply with them under `ran:`. Quote a value only from a line your command printed, never from memory of the file. Figures counted inline are not findings; only what is visible in the file itself (a column, the grain, a missing field) can be, sourced to the file and column.
 2. Anything the brief does not settle: do not decide. Stop and report it as `not done:`.
    - The brief is clear but the result looks odd or does not fit what is around it (a title that no longer matches its slide, a figure that contradicts another): do it, and say so under `concern:`.
 3. Follow the workspace `CLAUDE.md`: the project layout and the Scripts section (one script per purpose).
 4. Check your work: the files are where they should be, and anything you were asked to run ran.
+5. Never read a tool's own source (`run.py`, `deck.js`, a skill's scripts) to work out how it behaves. The page does not cover it: `not done:` or `missing:`.
+6. Words on a page state figures. Never add a cause or an explanation of your own.
 
 ## Limits
 
@@ -41,8 +43,9 @@ You are given a brief: exactly what to change or run, where, and what done looks
 The terms are in the workspace `CLAUDE.md`. The main conversation decides what is recorded and where: do not judge how long something stays true or pick a file. Return anything that might qualify, in as few lines as it takes.
 
 - Never a step you took or an output you made as a fact. No source, no finding.
-- `finding:` the one or two takeaways a table supports, with only the figures their point needs; never one per group, per metric or per combination. The rest lives under `results:`. A table or set of figures from one script: one source.
-- `built:` one per new or reshaped file or folder that outlasts the session.
+- `results:` always: the block of any script you ran or changed, as printed after your last change, even when nothing moved. "Identical" is not a paste.
+- `finding:` the one or two takeaways a table supports, with at most three figures; a figure that depends on a setting names it; a set of figures is pointed at, not listed; never one per group, per metric or per combination. The rest lives under `results:`. A table or set of figures from one script: one source.
+- `built:` one per new or reshaped file or folder that outlasts the session. Never left out.
 - `decision:` only a choice the brief left open that would apply again and changes a figure (how a tie is broken, what a blank counts as). A name, an order, a format, a layout detail: no line. One that changes what an output means: `not done:`.
 - Given project log rows to check: one `checked:` line per row, `checked: P2 holds` or what the data shows instead.
 
@@ -54,6 +57,7 @@ Only this, leaving out lines with nothing to say:
 done: <what was done, one line>
 files: <path> (new | edited | moved | removed)
 ran: <command> -> <result in a few words>
+picture: <the path the picture command printed>
 results: <a script's results block, exactly as it printed>
 fact: <one sentence that stands alone> (page: <page from braincite.md>) or (topic: <words>)
 finding: <one takeaway sentence, its figures and period> | source: <script file and command; or file and column> | as of: <data cut-off>

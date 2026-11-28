@@ -10,6 +10,7 @@ The plan changes only when a goal or a rule (a Choice) changes. Nothing else tou
 # Plan: <project>
 - For: <audience>. Success: <how we know it worked>
 - Making: <deliverables>
+- Scope: <what the project covers; what is out>
 - Rerun: <no | in place, <window> | yes, <how often>, <window>. Versions: <naming>>
 ## Goals
 1. <question or goal>
@@ -24,9 +25,12 @@ The plan changes only when a goal or a rule (a Choice) changes. Nothing else tou
   - `yes`: each period's hand-outs are kept in `versions/`. Period, window and naming come from the project, never assumed monthly (`yes, every six months, trailing 12 months. Versions: YYYY-MM`). A rolling window is named by its last period. "A rerun project" in this skill means this value.
   - A run's dates are its results' As of; an input file's, the map's `inputs/` row; never the project log.
 - Choices hold the rules the project applies, whoever set them, each with its reason. `Open:` lines have none.
-- Few: a simple project has three to six.
-- A Choice is written only when choosing otherwise would change a figure someone reads or what an output means, and For, Making, Rerun and Goals do not already say it.
-- Not Choices: the request restated ("each claim counted once, because the user asked"), how scripts or files are organised, what a page or table shows or its layout (which months, which rows, an order), a default nobody would do differently, an out-of-scope list the user did not rule out by name.
+- Scope holds what defines the project when it is set up: the population, the line of business, the client, what is out. "Medical claims only" is Scope. So is a rule about what may not be shown that changes no figure ("no customer names anywhere"), with who set it and when. A Scope line is never also a Choice.
+- No count. A Choice is a pick between real alternatives, written only when choosing otherwise would change a figure someone reads or what an output means, and For, Making, Scope, Rerun and Goals do not already say it.
+- Never join unrelated rules into one line; each rule someone handed down keeps its own line.
+- The team's standard method is one line naming its wiki pages (`- the standard paid cost per member method (wiki: pmpm, member-months)`), not one line per rule it contains.
+- A rule given with no reason: `- <rule> (<who>, <date>)`. Never invent a because.
+- Not Choices: the request restated ("each claim counted once, because the user asked"), how scripts or files are organised, what a page or table shows or its layout (which months, which rows, an order), a default nobody would do differently, anything about scope (the Scope line).
 - A threshold or filter is a Choice only when it ends up in something kept: a column of a saved table, a figure in a hand-out. One line each, rewritten in place, never a second. Values tried along the way: nothing.
 - An unconfirmed assumption ends `(assumed)`; several sharing a reason share one line, marked once.
 - A quick-check number is kept only inside the reason of the Choice it explains: `- report on product X only, because it is 70% of claims (quick check, November 2026)`. No list of checked numbers.
@@ -83,15 +87,16 @@ Write the `## Map` section of `CLAUDE.md`, replacing only that section. No `CLAU
 - The `inputs/` row: each file's source, the date it came, and the window its data covers.
 - A working file copied into `versions/` each period: its row says `= latest version; rebuilt each period`. One `versions/` row, not one per version.
 - Map and plan use relative or shared paths only, never one person's computer. Except a dashboard kept outside a synced folder (`dashboard`).
-- A deck, report or dashboard filled from a script's output: its Refresh names the skill and page (`Refresh: the presentation skill, refresh-the-data.md`), never a path to the toolkit.
+- A deck, report or dashboard filled from a script's output: its Refresh names the skill and page (`Refresh: the presentation skill, refresh-the-data.md`), never a path to the toolkit. A finalized report: `Refresh: reports/<name>/production-guide.md`, the steps file that `finalize-a-report.md` writes.
 - More than one thing to rerun: add `- Refresh order: <first>, then <next>` above the table.
 
 ## Later
 
 - New kind of output: add it to Making on the user's yes.
 - Rescope: rewrite `plan.md` in place. New goals continue the numbering; never reuse one.
+- A change of grain to an existing table is not a rescope: correct its map row and the Choices that name the old grain. No History line.
 - Under `## History`, one dated line of a handful of words per change to goals or deliverables: `2027-02-03: goal 2 dropped; goal 4, by region (Ana)`. Never a paragraph. Nothing else goes in History: not "plan made", not a new Choice, not what was built. A new plan has no `## History` heading; add it with its first line.
-- Then rewrite the map. A folder that leaves scope keeps its row as `Old since <date>: <what it held>, not maintained (<reason>)`. Never delete or move files, bar the change to `yes` below. Match the `CLAUDE.md` title to the plan.
+- Then rewrite the map. A folder that leaves scope keeps its row as `Old since <date>: <what it held>, not maintained (<reason>)`. Never delete or move files, with two exceptions: `results.md` at the change to `yes` below, and a table or script the user had replaced (remove it and drop its map row). Match the `CLAUDE.md` title to the plan.
 - A `Rerun: no` project rebuilt on new (not corrected) data: ask first whether it is now `in place` or `yes`. An `in place` one that starts handing something out each rebuild: whether it is now `yes`.
   - `in place`: set the Rerun line. Its `results.md` stays where it is.
-  - `yes`: move (not copy) the one-off's hand-outs into the first version folder, named by its last period, as `<name>-<period>.<ext>`; nothing is left behind. Move `results.md` there too, retitle it `# Results: <period>`, and add one line under the title: `Commands now take --period <period>` (the only change ever made to an earlier version's file). Set the Rerun line and the map's lines (Results, `versions/` row, `= latest version` on rows rebuilt each period).
+  - `yes`: copy the one-off's hand-outs into the first version folder, named by its last period, as `<name>-<period>.<ext>`; the working copies stay where they are. Move (not copy) `results.md` there, retitle it `# Results: <period>`, and add one line under the title: `Commands now take --period <period>` (the only change ever made to an earlier version's file). Set the Rerun line and the map's lines (Results, `versions/` row, `= latest version` on rows rebuilt each period).

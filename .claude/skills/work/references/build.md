@@ -35,7 +35,7 @@ Paths, not contents: never paste this conversation, a skill's text or file conte
 - A report, deck or dashboard: the order the builder lists under `done:` against the sign-off. Different: send it back, or ask the user.
 - `files:` and `ran:` against the row's "done when". Met: tick it off. Not met, or `not done:`: back to the same builder with what is missing, or the decision to the user.
 - `results:`, what the script printed: before recording anything, each name in "Answers wanted" is in the block or has a `no figure:`; one missing: back to the same builder. Read the counts too: a total larger than the parts reported (two high-cost members overall, one reported) is a result nobody mentioned.
-- A builder that added to a script pastes the block from after its change: compare it with yours. Not pasted: ask. Different: the analysis was changed; send it back.
+- A builder that ran or changed a script pastes the block from after its change, even when nothing moved: compare it with yours. Not pasted ("identical" is not a paste): ask. A kept file with no `built:` line: ask. Different: the analysis was changed; send it back.
 - `trap:` lines: every page on the brief's Metrics line has at least one. A page with none was not read: ask the same builder. Do not count traps.
 - A value the brief did not cover, flagged under `concern:`: read it like any other answer.
 - A new visual (not from the library): show the user and ask once whether to save it to the library; yes: `design-librarian`.
@@ -44,13 +44,14 @@ Paths, not contents: never paste this conversation, a skill's text or file conte
 - Something to know about what was built: one `reader`, one question.
 - `fact:` lines: facts go in the session document. One about how this toolkit's skills, commands or sub-agents behave is toolkit feedback for the user, in one line.
 - `missing:` and `page ...:` lines: as the main instructions say. A `missing:` line that is a decision (the wiki's advice cannot be followed with this data; the wiki has no rule) goes to the user as a question, with what the builder did meanwhile.
-- Something to look at: give the user the screenshot path the builder reports and anything it said about the look. Judging the look is the user's.
+- Something to look at: give the user the picture path the builder reports (`picture:`) and anything it said about the look. Judging the look is the user's.
 - A fix after the user has seen it: a new row, a builder again.
 
 ## Recording
 
 Learned: project log or results log. Decided: a Choice. Made: a map row. Nothing else is written.
 
+- **Scope is not a Choice.** What defines the project goes on the plan's Scope line.
 - **Volume is the failure.** A small change (a reworded bullet, a label, an added column, a layout), even a later one to a script or data asset, records nothing, bar a threshold it keeps (Decided, below).
 - A small change that makes a map row wrong (a new grain, a total row added): correct that row only.
 - **Proportion check** before writing a log row or a Choice: a simple ask leaves a handful.
@@ -62,7 +63,7 @@ The main instructions' "Project log and results log" rules apply, and:
 - The script is the record of the figures. Keep a finding only when it answers a plan goal or would change what someone says or does.
 - Findings per group, metric or combination (every state's average; p10, median, mean, p90): merge into the one or two takeaways the table supports, or none.
 - Would it still be true if rerun next period on fresh data? Yes, and neither a figure nor about one past window: `project-log.md`. Otherwise: the current version's `results.md`.
-- `in place` with no results log: tell the user, who may ask to keep it.
+- `in place` with no results log: tell the user, who may ask to keep it. With one: a rebuild still adds no row unless it contradicts a noted finding.
 - Results rows go in as they arrive; project log rows once the builder's row is done. A project log row already covering the subject: rewrite it, never add a second.
 
 ### Decided (`decision:`)
@@ -82,6 +83,7 @@ The main instructions' "Project log and results log" rules apply, and:
 - Every row's "done when" is met and reported.
 - A rerun project: the map's `Latest:` names this version.
 - Refresh the index (the command under "Assigning"). A script it lists under "no opening comment": a `builder-haiku` adds the line.
-- Each `VOLUME WARNING` line it prints: tell the user, then merge or cut Choices and project log rows in place; add no more results rows to that version.
+- Each `VOLUME WARNING` line it prints, here or at any other refresh: tell the user in that reply, then merge or cut project log rows in place; add no more results rows to that version. Choices are not counted.
+- A report the user calls final: one `builder-sonnet` with the reports skill's `finalize-a-report.md`; its map row's Refresh then names `production-guide.md`.
 - Tell the user what was made and where, with the figures they asked for and where each comes from.
-- Near the end of the session, the session document's Outcome.
+- At the end of the session, the session document's Summary: what was done and which logs hold it.

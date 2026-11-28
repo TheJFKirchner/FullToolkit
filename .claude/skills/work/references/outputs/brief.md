@@ -28,13 +28,15 @@ For one request. Shown in the conversation for the user to confirm; not saved as
 - **Builder, by how hard the item is:**
   - `builder-haiku`: the answer is known and only needs doing. A rename, a reformat, the same edit across files, a one-line fix, "run this and report the figures".
   - `builder-sonnet`: it needs judgement across several steps. A new script, a data asset, a report or dashboard section.
+  - A rebuild with no change expected, a copy, or a change to one named value in a script: `builder-haiku`.
   - Unsure: `builder-sonnet`.
 - **Edits:** the one file or folder the item may change. **Outputs to:** the folder what it runs writes into (`exports/` for files handed to people, `data/` for tables something else reads); `-` when it writes nothing. A folder named in either that does not exist yet is the builder's to create. Two items never edit the same file; if they would, make them one item or give an order.
 - **Answers wanted:** the goals crossed with the cuts. Each goal's figure, for every population and every "with and without" the Choices name, plus the counts behind them (how many, in which group, in each period). Give each a short name (`trend_east_no_hcc`, `hcc_count_west_current`); the script prints it under that name. A cut the Choices name with no answer listed is a gap in the brief. A group the Choices single out is a population with its own answers: a new division, an excluded block, a group shown separately. Also each count an interview lookup found that is a takeaway (`grill.md`).
 - **Metrics:** every measure and method the Answers wanted rest on, each with its page from `braincite.md`. One that `braincite.md` does not cover: run `brain-cite` for it before showing the brief. No page: write `no page` and the definition to be used; the user confirms it with the brief.
 - **Done when:** something the builder can run or check and report back, never "looks right".
 - **Order:** items that share nothing run together; say which wait on which.
-- A report, dashboard or deck item also names its skill and the reference pages the builder needs.
+- A report, dashboard or deck item also names its skill and the reference pages the builder needs. A new report always gets `make-a-report.md`, `add-a-chart.md` and `change-a-section.md`.
+- Words on a page state figures. A cause, an explanation or a start date goes on a page only when a results row, a project log row or the user gives it; say which in the row.
 - A report, dashboard or deck built from a project script: its Edits cell also names that script, "add only". The builder may add a function that writes a table in the shape a chart needs; it may not change the analysis. No lookups beforehand about what shape a chart needs: the builder that needs the shape adds it.
 - **What a report, deck or dashboard draws on.** Any mix of these; ask which when the request does not say:
 
@@ -61,7 +63,7 @@ For one request. Shown in the conversation for the user to confirm; not saved as
   1. Load its skill.
   2. **Storyline.** Show the user who it is for, the one message, and the sections: each with its purpose, how many slides or visuals, and under it each one's purpose and what it draws on (the table above). No chart types yet. Wait for their yes.
   3. **Designer.** Send `graphic-designer` the agreed storyline and the data fields on hand.
-  4. **Visuals.** Show the user one line per slide or visual with the suggested library item, then every "We do not have" line the designer returned, each with its closest stand-in. Always show them, even when the library items look good enough. The user picks per line: the stand-in, or a new visual. Wait for their answer.
+  4. **Visuals.** Show the user one line per slide or visual with the suggested library item, then each "We do not have" line the designer returned for a slide or section in the agreed storyline, with its closest stand-in. Always show those, even when the library items look good enough. One for a visual nobody asked for: leave it out. The user picks per line: the stand-in, or a new visual. Wait for their answer.
   5. A dashboard: its plan (`dashboard-plan.md`), shown with the brief.
   6. The brief, on their yes.
 - **A new visual** the user picked: its row says "new visual" and names the skill's make-your-own page (`make-your-own-slide.md`, `make-your-own-section.md`) beside the usual pages (`build.md` asks about saving it).
@@ -74,9 +76,12 @@ For one request. Shown in the conversation for the user to confirm; not saved as
 - **Changes to several slides of an existing deck:** rows by storyline section, each naming the slide files it owns and told `--no-build` (`change-a-slide.md`); one last row builds, checks and takes the one picture. Changes to one or two slides: one row, which builds.
 - **A rerun project handing out a period's outputs:** one last row, `builder-haiku`, after the rows that make them, copies each file handed out (the report page, the deck, Excel exports) into `versions/<period>/` as `<name>-<period>.<ext>`. The same version rerun, or a small change to the latest version's page, overwrites that version's copies; an earlier version's are never changed.
 - **A new period** (or new inputs, or one changed Choice; `SKILL.md`): the period or change stated above the table. Rows, in order:
-  - A changed Choice: the row that changes the script.
+  - A changed Choice: the row that changes the script, or the output the Choice touches, at its place in the Refresh order.
+  - Corrected inputs for a rerun project: the run's row also runs each delivered period, the latest last, and reports whether its headline figure moved.
+  - An `in place` project: the run's row notes the old table's totals before rebuilding and gives them beside the new.
   - One row per step of the map's Refresh order.
   - A rerun project: the copy row, last.
   - The run's row also reports on each project log row with a Checked date: `checked: P2 holds`, or what it found.
-- A follow-up: one row, with the choices you took stated above the table.
+- A follow-up or small change: the short form. The one row and a line of the choices you took; the other lines only where they differ from the plan. The row's "Done when" goes to the builder word for word; anything more the builder needs is listed under the table as "Notes", so the user sees what the builder gets.
+- A small change to the latest version's page: the row that makes it also overwrites that version's copy.
 - Inside a project, a request that changes the goals or the deliverables also updates `plan.md` (`project-plan.md`, "Later").

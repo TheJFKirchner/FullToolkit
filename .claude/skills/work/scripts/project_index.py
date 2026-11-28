@@ -16,7 +16,7 @@ Each folder directly under versions/ (a rerun project's periods) is one line: it
 It also counts the rows of the project's records and prints one VOLUME WARNING line
 to the terminal (never into index.md) per file over its limit below:
   project-log.md and each results.md (root and versions/*/)   table rows, header excluded
-  plan.md                                                     "- " lines under ## Choices, not "- Open:"
+Choices in plan.md are not counted.
 All under their limits: nothing extra is printed.
 
 It only lists what is there. It makes no decisions and changes no other file.
@@ -29,7 +29,6 @@ import zipfile
 
 MAX_RESULTS = 10                # results rows in one version's results.md
 MAX_PROJECT_LOG = 10            # rows in project-log.md
-MAX_CHOICES = 8                 # Choices lines in plan.md
 WORDS = 15                     # longest description, in words
 PER_FOLDER = 40                 # files listed per folder before "and N more"
 SKIP_FOLDERS = ["node_modules", "__pycache__", "shots", "archive", "runs", "dist", "build"]
@@ -178,22 +177,10 @@ def table_rows(path):
     return rows
 
 
-def choices(path):
-    """The '- ' lines under '## Choices' in plan.md, leaving out '- Open:' lines."""
-    count, inside = 0, False
-    for line in read_lines(path):
-        if line.startswith("## "):
-            inside = line[3:].strip().lower() == "choices"
-        elif inside and line.startswith("- ") and not line[2:].strip().lower().startswith("open:"):
-            count += 1
-    return count
-
-
 def volume_warnings(root):
     """One line per record file over its limit, for the terminal only."""
     checks = [("project-log.md", table_rows, MAX_PROJECT_LOG, "project log rows"),
-              ("results.md", table_rows, MAX_RESULTS, "results rows"),
-              ("plan.md", choices, MAX_CHOICES, "Choices")]
+              ("results.md", table_rows, MAX_RESULTS, "results rows")]
     versions = os.path.join(root, VERSIONS)
     if os.path.isdir(versions):
         for name in sorted(os.listdir(versions)):

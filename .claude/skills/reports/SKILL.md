@@ -53,6 +53,7 @@ reports/claims-review/
 | Draw a visual the library does not have | `references/make-your-own-section.md` |
 | Change the theme, spacing or where a visual sits | `references/change-theme-or-layout.md` |
 | Rebuild with new data | `references/rerun-with-new-data.md` |
+| Finalize a report: write its production guide | `references/finalize-a-report.md` |
 | Get a section's numbers out (CSV, Excel) | `references/get-numbers-out.md` |
 | Save a visual to the design library | `references/save-a-visual-to-the-library.md` |
 | Send it as one file that opens with no internet | The `offline-html` skill: `pack` on the report's `.html`; send the `-offline.html` copy |

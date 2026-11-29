@@ -4,17 +4,22 @@ html:not(.dv-off) .section, html:not(.dv-off) .dv-host, html:not(.dv-off) .dv-un
 .dv-pill {
   position: absolute; top: 3px; right: 4px;   /* just inside its piece's top-right corner */ z-index: 30; margin: 0; padding: 1px 7px; border: 0; border-radius: 9px;
   background: #0f172a; color: #e5e7eb; font: 500 10px/16px ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0;
-  opacity: 0.55; cursor: pointer; white-space: nowrap; min-height: 0; text-transform: none;
+  opacity: 0; cursor: pointer; white-space: nowrap; min-height: 0; text-transform: none;
 }
 .section:not(.bare) > .dv-pill { top: 7px; right: 8px; }   /* inside the card, clear of its top bar */
 .section.bare > .dv-pill { top: 12px; right: 12px; }   /* inside the item's own panel */
 .dv-host > .dv-pill { top: 0; right: 0; }
-.section:hover > .dv-pill, .dv-host:hover > .dv-pill, .dv-unit:hover > .dv-pill, .dv-pill:hover { opacity: 1; }
+/* hidden until the mouse is over the piece or the label, and while its card is pinned; opacity only, so nothing shifts */
+.section:hover > .dv-pill, .dv-host:hover > .dv-pill, .dv-unit:hover > .dv-pill, .dv-pill:hover, .dv-pill.on, .dv-pill:focus-visible { opacity: 1; }
 html.dv-off .dv-pill, html.dv-off .dv-card { display: none; }
-.dv-unit { background: rgba(220, 38, 38, 0.13); padding: 8px 10px; margin-top: 8px; }
-html.dv-off .dv-unit { background: none; padding: 0; }
+.dv-unit { padding: 8px 10px; margin-top: 8px; }   /* the unit's bullets carry the red (or the orange once checked) */
+html.dv-off .dv-unit { padding: 0; }
+html:not(.dv-off) .dv-f { background: rgba(22, 163, 74, 0.12); }
 html:not(.dv-off) .dv-w { background: rgba(220, 38, 38, 0.13); }
 html:not(.dv-off) .dv-t { background: rgba(220, 38, 38, 0.30); text-decoration: underline; text-decoration-color: #dc2626; }
+html:not(.dv-off) .dv-w[data-dv-ck] { background: rgba(245, 158, 11, 0.20); }
+html:not(.dv-off) .dv-t[data-dv-ck] { background: rgba(245, 158, 11, 0.45); text-decoration-color: #d97706; }
+html:not(.dv-off) .dv-bullet { cursor: text; }
 html:not(.dv-off) .dv-calc { text-decoration: underline dotted; text-underline-offset: 3px; }
 html:not(.dv-off) .dv-flash { outline: 2px solid #dc2626; outline-offset: 2px; }
 /* a part's name on hover: S5.title, S5.chart, S5.note, S5.basis */
@@ -37,3 +42,17 @@ html:not(.dv-off) [data-dev-part]:hover::after {
 .dv-card-head { font-weight: 700; margin-bottom: 4px; }
 .dv-card-row { margin: 2px 0; overflow-wrap: anywhere; }
 .dv-card-row b { color: #93c5fd; font-weight: 600; margin-right: 4px; }
+/* the tick at the end of a sentence on hover (fixed, so nothing shifts) */
+.dv-tick {
+  position: fixed; z-index: 45; width: 18px; height: 18px; padding: 0; border: 1px solid #b45309; border-radius: 4px; background: #fff; color: #b45309;
+  font: 700 12px/16px ui-monospace, Consolas, monospace; cursor: pointer; min-height: 0;
+}
+.dv-tick.checked { background: #f59e0b; color: #fff; }
+.dv-parts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; pointer-events: auto; }
+.dv-part { border: 0; border-radius: 8px; padding: 0 7px; background: #334155; color: #e5e7eb; font: inherit; cursor: pointer; min-height: 0; }
+.dv-part:hover { background: #475569; }
+.dv-edit { width: 100%; box-sizing: border-box; resize: none; field-sizing: content; min-height: 1.6em; font: inherit; color: inherit; border: 1px solid #94a3b8; border-radius: 3px; padding: 1px 4px; background: #fff; }
+.dv-edit-bar { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 12px; color: #475569; }
+.dv-edit-bar button { border: 0; border-radius: 4px; padding: 2px 10px; background: #0f172a; color: #fff; cursor: pointer; font: inherit; min-height: 0; }
+.dv-edit-msg { margin-top: 6px; padding: 4px 8px; border-radius: 4px; background: #fef3c7; color: #78350f; font-size: 12px; }
+html.dv-off .dv-tick { display: none; }

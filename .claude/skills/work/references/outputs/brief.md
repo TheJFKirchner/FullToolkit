@@ -62,8 +62,12 @@ For one request. Shown in the conversation for the user to confirm; not saved as
 - A report, dashboard or deck gets its own brief, or rows in its script's brief when the script rebuilds it, in this order:
   1. Load its skill.
   2. **Storyline.** Show the user who it is for, the one message, and the sections: each with its purpose, how many slides or visuals, and under it each one's purpose and what it draws on (the table above). No chart types yet. Wait for their yes.
-  3. **Designer.** Send `graphic-designer` the agreed storyline and the data fields on hand.
-  4. **Visuals.** Show the user one line per slide or visual with the suggested library item, then each "We do not have" line the designer returned for a slide or section in the agreed storyline, with its closest stand-in. Always show those, even when the library items look good enough. One for a visual nobody asked for: leave it out. The user picks per line: the stand-in, or a new visual. Wait for their answer.
+  3. **Advisor.** Send `design-advisor` the agreed storyline and the data fields on hand, table by table; for each field that could become a filter, roughly how many values it holds (from `index.md`, the plan or one data lookup).
+  4. **Visuals.** Show the user, in this order, and wait for their answer:
+     - One line per slide or visual with the recommended library item.
+     - Each "You could also" option, as a choice to take or leave. Never build one unasked, and never drop one because the recommendation looks good enough.
+     - The "Linking" lines: each control with the field it would use and the visuals it would change, and for a report or dashboard the mastheads and shells that would suit. The user picks which controls, which masthead and shell, and which visuals go on which page or tab; the advisor does not decide that.
+     - Each "We do not have" line for a slide or section in the agreed storyline, with its starting point. Always show those. One for a visual nobody asked for: leave it out. The user picks per line: the starting point as it is, or a new visual built from it.
   5. A dashboard: its plan (`dashboard-plan.md`), shown with the brief.
   6. The brief, on their yes.
 - **A new visual** the user picked: its row says "new visual" and names the skill's make-your-own page (`make-your-own-slide.md`, `make-your-own-section.md`) beside the usual pages (`build.md` asks about saving it).

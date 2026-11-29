@@ -9,6 +9,7 @@ For a new dashboard, or a change to a dashboard's tabs, sections or filters. Sav
 - Questions: <what it answers, one line each or a short list>
 - Units: <how money, rates and counts are shown: "$ and $K/$M; PMPM in $; trends in % to one decimal">
 - Source line: <where the data comes from, in a few words; shown at the bottom of the page: "Claims extract; months are paid months">
+- Page top and layout: <the masthead and shell the user picked, by id: "MH-04 compact bar, SH-03 tabs"; left blank, the dashboard takes those two>
 
 ## Data
 | Table | From (file, query or script, by path) | One row is | Columns |
@@ -21,9 +22,9 @@ For a new dashboard, or a change to a dashboard's tabs, sections or filters. Sav
 | Overview | Paid by month | Is paid cost rising? | CT-35 | claims |
 
 ## Filters
-| Filter | Column | Applies to | Level (dashboard, tab, section) |
-| --- | --- | --- | --- |
-| Division | division | every section | dashboard |
+| Filter | Column | Kind (control) | Applies to | Level (dashboard, tab, section) |
+| --- | --- | --- | --- | --- |
+| Division | division | choice (CL-05) | every section | dashboard |
 
 ## Rules to keep
 - <each threshold, exclusion or fixed value the sections apply, with the plan Choice or wiki page it comes from>
@@ -37,6 +38,7 @@ For a new dashboard, or a change to a dashboard's tabs, sections or filters. Sav
   - An existing dashboard: you update `PLAN.md` yourself, on the user's yes, before the brief goes out.
 - **One row per section,** in the order agreed. A section the user chose as a new visual says "new visual".
 - **Data:** columns come from the project's `index.md`. A table a script writes: name the script.
+- **Filters:** Kind is one of choice, multi, dates, search, toggle, period, with the control the user picked from the advisor's "Linking" lines (the dashboard skill's `add-data-and-filters.md` lists them).
 - **Units** is never blank. Every tile and axis follows it.
 - **Source line** is never blank. No file names or paths in it; the builder passes it when it makes the dashboard.
 - **Rules to keep** holds only what is already in the plan's Choices or the wiki. A new threshold is a question for the user.

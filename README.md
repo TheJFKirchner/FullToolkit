@@ -36,7 +36,7 @@ Each is one file in `.claude/agents/`.
 | [reader](.claude/agents/reader.md) | Answers one question about a script or a project's files in a few bullets; read-only |
 | [commentary-generator](.claude/agents/commentary-generator.md) | Writes `commentary.json` for the dashboard-commentary skill |
 | [design-librarian](.claude/agents/design-librarian.md) | Saves visuals the user likes into the design library, following `.claude/skills/design-library-maintenance/references/item-shape.md` |
-| [graphic-designer](.claude/agents/graphic-designer.md) | Suggests which library items suit a report, deck or dashboard being planned (reads the index only) |
+| [design-advisor](.claude/agents/design-advisor.md) | Advises on the visuals for a planned report, deck or dashboard: the library item for each point, other ways to show it, controls that could link the visuals, and a starting point for anything the library lacks (reads the index only; the user decides) |
 | [brain-context-analyst](.claude/agents/brain-context-analyst.md), [brain-extractor](.claude/agents/brain-extractor.md), [brain-filer](.claude/agents/brain-filer.md), [brain-promoter](.claude/agents/brain-promoter.md) | Do the reading and writing for the brain skills |
 
 ## Other folders

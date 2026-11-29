@@ -33,6 +33,7 @@
     '#dev-panel .warn{margin-top:4px;border-top:1px solid #5b7189;padding-top:4px;max-height:180px;overflow:auto;white-space:normal}',
     '#dev-tip{position:fixed;display:none;padding:4px 8px;max-width:420px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}',
     '#dev-tip.pinned{pointer-events:auto;user-select:text;-webkit-user-select:text;cursor:text}',
+    '#dev-tip .dev-spotbtn{font:inherit;color:inherit;background:transparent;border:1px solid #5b7189;border-radius:3px;padding:0 5px;margin:2px 2px 0 0;cursor:pointer}#dev-tip .dev-spotbtn:hover{background:#1c3a63}',
     '#dev-tip b{color:#9fc5ff;font-weight:600}',
     '#dev-tip .ln{margin-top:2px;word-break:break-word}',
     '#dev-bar{position:fixed;display:none;padding:4px 8px;gap:4px 8px;align-items:center;flex-wrap:wrap;box-sizing:border-box;width:max-content}'
@@ -130,6 +131,7 @@
     if (y + h > innerHeight - 6) y = Math.max(6, e.clientY - h - 14);
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   }
+  function refOf(sm, head) { return head + ', deck ' + sm.deck + ', file ' + sm.path; }
   function showCard(sm) {
     tip.innerHTML = '';
     var t = el('div'); t.innerHTML = '<b>' + esc(sm.label) + '</b>'; tip.appendChild(t);
@@ -165,7 +167,11 @@
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t.closest) return;
     var pill = t.closest('.dev-pill');
-    if (pill) { copy(pill._slide.label); showCard(pill._slide); var d = el('div', 'ln'); d.innerHTML = '<b>copied</b>'; tip.appendChild(d); if (pinPill) pinPill.classList.remove('dev-pin'); pinned = true; pinPill = pill; pill.classList.add('dev-pin'); tip.classList.add('pinned'); place(e); e.stopPropagation(); return; }
+    var sb = t.closest('.dev-spotbtn');
+    if (sb) { copy(sb._text); var cd = tip.querySelector('.dev-copied'); if (cd) cd.innerHTML = '<b>copied</b>: ' + esc(sb._text); e.stopPropagation(); return; }
+    if (pill) { var sm0 = pill._slide; copy(refOf(sm0, sm0.label)); showCard(sm0); var d = el('div', 'ln dev-copied'); d.innerHTML = '<b>copied</b>: ' + esc(refOf(sm0, sm0.label)); tip.appendChild(d); var sr = el('div', 'ln');
+      var seen = {}; sm0.spots.forEach(function (sp) { var k = sp.name + '#' + sp.nth; if (seen[k]) return; seen[k] = 1; var txt = refOf(sm0, short(sm0.label) + '.' + sp.name + ' \u00b7 ' + sm0.label.split(' \u00b7 ')[1]); var b = el('button', 'dev-spotbtn', sp.name + (sp.nth ? ' #' + (sp.nth + 1) : '')); b._text = txt; sr.appendChild(b); sr.appendChild(document.createTextNode(' ')); });
+      tip.appendChild(sr); if (pinPill) pinPill.classList.remove('dev-pin'); pinned = true; pinPill = pill; pill.classList.add('dev-pin'); tip.classList.add('pinned'); place(e); e.stopPropagation(); return; }
     if (pinned && !t.closest('#dev-tip')) unpin();
     var spot = t.closest('[data-dev-edit]');
     if (spot && !document.body.classList.contains('dev-off')) startEdit(spot, e);

@@ -4198,8 +4198,15 @@ class Dev:
             for i, name in enumerate(names, 1):
                 toks[o + name + c] = f"{kind}{i}"
         cards = json.dumps(self.cards, ensure_ascii=False).replace("</", "<\\/")
+        base = ROOT.name   # the file as the project sees it; without a project, from the report folder's parent
+        if self.proj is not None:
+            base = Path(os.path.relpath(ROOT, self.proj)).as_posix()
+            base = "" if base == "." else base
+        refs = json.dumps({"report": ROOT.name, "files": {l: (base + "/" if base else "") + f for l, f in self.pieces}},
+                          ensure_ascii=False).replace("</", "<\\/")
         dev_js = (f'<script>window.__DV = {{token: "__DVTOKEN__", build: "{self.build_id}", checked: __DVCHECKED__}};</script>\n'
-                  f'<script type="application/json" id="dv-cards">{cards}</script>\n<script>\n{DEV_JS}</script>\n')
+                  f'<script type="application/json" id="dv-cards">{cards}</script>\n'
+                  f'<script type="application/json" id="dv-refs">{refs}</script>\n<script>\n{DEV_JS}</script>\n')
         page = page.replace("</head>", f'<style id="dev-style">\n{DEV_CSS}</style>\n</head>', 1)
         i = page.rfind("</body>")
         page = page[:i] + dev_js + page[i:] if i >= 0 else page + dev_js
@@ -4734,6 +4741,10 @@ html.dv-off #dv-tick { display: none !important; }
   background: #111827; color: #f3f4f6; padding: 10px 12px; border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .4); pointer-events: none;
   user-select: text; }
 #dv-card.dv-pinned { pointer-events: auto; outline: 1px solid #60a5fa; }
+#dv-card .dv-parts { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+#dv-card .dv-part { font: 11px ui-monospace, Menlo, Consolas, monospace; background: #374151; color: #e5e7eb; border: 1px solid #6b7280; border-radius: 3px; padding: 1px 6px; cursor: pointer; }
+#dv-card .dv-part:hover { background: #4b5563; }
+#dv-card .dv-part.dv-copied { background: #166534; }
 #dv-card .dv-ct { font-weight: 700; margin-bottom: 6px; color: #fff; }
 #dv-card .dv-cr { display: flex; gap: 8px; margin: 3px 0; }
 #dv-card .dv-ck { flex: 0 0 82px; color: #9ca3af; }
@@ -4746,6 +4757,13 @@ DEV_JS = r"""
 (function () {
   var DV = window.__DV || {}, R = document.documentElement, CARDS = {};
   try { CARDS = JSON.parse(document.getElementById('dv-cards').textContent); } catch (e) {}
+  var REFS = { report: '', files: {} };
+  try { REFS = JSON.parse(document.getElementById('dv-refs').textContent); } catch (e) {}
+  // what a click copies: "S5.chart · paid-by-month, report <name>, file <path>" (a label alone: "S5 · paid-by-month, ...")
+  function refLine(label, part) {
+    var tail = label.indexOf(' \u00b7 ') >= 0 ? label.slice(label.indexOf(' \u00b7 ')) : '';
+    return (part ? part + tail : label) + ', report ' + REFS.report + ', file ' + (REFS.files[label] || '');
+  }
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
@@ -4803,9 +4821,21 @@ DEV_JS = r"""
   // the source card
   var card = mk('div'); card.id = 'dv-card'; document.body.appendChild(card);
   var pinned = null;
-  function fillCard(label) {
+  function fillCard(label, parts) {
     card.textContent = '';
     card.appendChild(mk('div', 'dv-ct', label));
+    if (parts) {
+      var host = (qa('.dv-pill').filter(function (p) { return p.getAttribute('data-dv-label') === label; })[0] || {}).parentNode, seen = {}, row = mk('div', 'dv-parts');
+      qa('[data-dv-part]', host).forEach(function (e) {
+        var n = e.getAttribute('data-dv-part');
+        if (e.closest('[data-dv-host]') !== host || seen[n]) return;
+        seen[n] = 1;
+        var b = mk('button', 'dv-part', n.indexOf(label.split(' ')[0] + '.') === 0 ? n.slice(label.split(' ')[0].length + 1) : n); b.type = 'button'; b.title = 'Copy ' + n;
+        b.onclick = function () { copyText(refLine(label, n), b); };
+        row.appendChild(b);
+      });
+      if (row.childNodes.length) card.appendChild(row);
+    }
     (CARDS[label] || []).forEach(function (r) {
       var row = mk('div', 'dv-cr'); row.appendChild(mk('div', 'dv-ck', r[0])); row.appendChild(mk('div', 'dv-cv', r[1])); card.appendChild(row);
     });
@@ -4821,16 +4851,50 @@ DEV_JS = r"""
   function hideCard(force) {
     if (pinned && !force) return;
     pinned = null; card.classList.remove('dv-pinned'); card.style.display = 'none';
+    qa('.dv-pill.dv-on').forEach(function (p) { p.classList.remove('dv-on'); });   // a label stays shown only while its card is pinned
   }
   function copyText(t, pill) {
-    function done() { if (pill) { pill.classList.add('dv-copied'); setTimeout(function () { pill.classList.remove('dv-copied'); }, 700); } }
+    function done() {
+      if (!pill) return;
+      var was = pill.textContent; pill.classList.add('dv-copied'); pill.textContent = 'copied';
+      setTimeout(function () { pill.classList.remove('dv-copied'); pill.textContent = was; }, 700);
+    }
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(done, fallback); } else fallback();
     function fallback() {
       var ta = mk('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
       try { document.execCommand('copy'); } catch (e) {} ta.remove(); done();
     }
   }
+  // the tick: one floating button, moved to the end of the sentence under the mouse (it never takes room on the page)
+  var tick = mk('button', null, '\u2713'); tick.id = 'dv-tick'; tick.type = 'button'; document.body.appendChild(tick);
+  var tickKey = null;
+  function hideTick() { tick.style.display = 'none'; tickKey = null; }
+  function showTick(el) {
+    var k = el.getAttribute('data-dv-s'), g = qa('[data-dv-s="' + k + '"]'), rs = g[g.length - 1].getClientRects();
+    if (!rs.length) { hideTick(); return; }
+    var r = rs[rs.length - 1];
+    tickKey = k; tick.classList.toggle('dv-on', isChecked(el)); tick.title = isChecked(el) ? 'Checked: click to uncheck' : 'Mark as checked';
+    tick.style.display = 'block'; tick.style.left = Math.min(r.right + 1, innerWidth - 22) + 'px'; tick.style.top = (r.top + r.height / 2 - 9) + 'px';
+  }
+  function toggleCheck() {
+    var el = tickKey && qa('[data-dv-s="' + tickKey + '"]')[0]; if (!el) return;
+    var on = !isChecked(el);
+    fetch('/check', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-Token': DV.token },
+                      body: JSON.stringify({ piece: pieceOf(el), fp: el.getAttribute('data-dv-fp'), on: on }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) { var t = mk('div'); t.id = 'dv-toast'; t.appendChild(mk('div', 'dv-warn', j.error || 'Not saved.')); t.onclick = function () { t.remove(); }; document.body.appendChild(t); t.style.display = 'block'; return; }
+        CHK = j.checked || {}; paintChecked(); paintCounts(); showTick(el);
+      })
+      .catch(function () {});
+  }
+  tick.onmousedown = function (e) { e.preventDefault(); };
+  window.addEventListener('scroll', hideTick, true);
   document.addEventListener('mousemove', function (e) {
+    if (e.target !== tick) {
+      var sn = e.target.closest && e.target.closest('[data-dv-s]');
+      if (sn && marksOn() && !cur) { if (tickKey !== sn.getAttribute('data-dv-s')) showTick(sn); } else hideTick();
+    }
     var pill = e.target.closest && e.target.closest('.dv-pill');
     if (pill && marksOn()) {
       tip.style.display = 'none';
@@ -4885,7 +4949,7 @@ DEV_JS = r"""
     var mode = unit.getAttribute('data-dv-mode') || (li && li.getAttribute('data-dv-mode')) || 'py';
     var lis = list ? qa(':scope > li', unit) : [unit];
     cur = { unit: unit, list: !!list, saved: unit.innerHTML, mode: mode, count: lis.length };
-    unit.classList.add('dv-editing'); tip.style.display = 'none';
+    unit.classList.add('dv-editing'); tip.style.display = 'none'; hideTick();
     lis.forEach(function (e) {
       qa('*', e).forEach(function (x) {
         if (!x.classList.contains('dv-s') && !x.classList.contains('dv-typed') && !x.classList.contains('dv-fig') && !x.hasAttribute('data-dv-md')) x.setAttribute('data-dv-o', '1');
@@ -4999,11 +5063,12 @@ DEV_JS = r"""
   document.addEventListener('click', function (e) {
     var pill = e.target.closest && e.target.closest('.dv-pill');
     if (pill) {
-      var lb = pill.getAttribute('data-dv-label'); copyText(lb, pill);
-      pinned = lb; fillCard(lb); card.style.display = 'block'; card.classList.add('dv-pinned'); card.setAttribute('data-l', lb); placeCard(e.clientX, e.clientY);
+      var lb = pill.getAttribute('data-dv-label'); copyText(refLine(lb), pill);
+      pill.classList.add('dv-on'); pinned = lb; fillCard(lb, true); card.style.display = 'block'; card.classList.add('dv-pinned'); card.setAttribute('data-l', lb); placeCard(e.clientX, e.clientY);
       e.stopPropagation(); return;
     }
     if (pinned && !(e.target.closest && e.target.closest('#dv-card'))) hideCard(true);
+    if (e.target === tick) { e.preventDefault(); e.stopPropagation(); toggleCheck(); return; }
     if (cur || (e.target.closest && e.target.closest('#dv-corner, .dv-bar, #dv-toast'))) return;
     if (e.target.closest && e.target.closest('[data-dv-id]')) { e.preventDefault(); startEdit(e.target, e.clientX, e.clientY); }
   }, true);

@@ -1,0 +1,133 @@
+// Dev page only: endpoints for checked marks (dev-checked.json), commentary edits (commentary.json) and copied references.
+// Reads/writes: dev-checked.json and the commentary list of one item of commentary.json, in the dashboard folder; nothing else.
+// Used by vite.config.js with apply: 'serve', so a build (served or offline page) never has it. Same-origin requests on localhost only.
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT, readJsonFile } from './py.mjs';
+import { projectFolder } from './devcard.mjs';
+
+const CHECKED = path.join(ROOT, 'dev-checked.json');
+const COMMENTARY = path.join(ROOT, 'commentary.json');
+
+const send = (res, code, body) => { res.statusCode = code; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };
+
+/** Refuse another host or origin. A POST must carry its own origin and a JSON body (a plain form post cannot). */
+function allowed(req, res, post) {
+  const host = req.headers.host ?? '';
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(host.replace(/:\d+$/, ''))) { send(res, 403, { error: 'refused: not a local host' }); return false; }
+  const origin = req.headers.origin;
+  if (origin ? origin !== `http://${host}` : post) { send(res, 403, { error: 'refused: another origin' }); return false; }
+  const site = req.headers['sec-fetch-site'];
+  if (site && !['same-origin', 'none'].includes(site)) { send(res, 403, { error: 'refused: another origin' }); return false; }
+  if (post && !/^application\/json/i.test(req.headers['content-type'] ?? '')) { send(res, 415, { error: 'refused: JSON only' }); return false; }
+  return true;
+}
+const body = (req) => new Promise((resolve, reject) => {
+  let s = '';
+  req.on('data', (c) => { s += c; if (s.length > 2e6) { reject(new Error('too large')); req.destroy(); } });
+  req.on('end', () => { try { resolve(JSON.parse(s)); } catch { reject(new Error('not JSON')); } });
+});
+
+// ---- checked marks: { "S1": ["8-hex fingerprint", ...], "C1": [...] }
+const sectionNumbers = () => {
+  try { return fs.readdirSync(path.join(ROOT, 'Src', 'Sections')).map((f) => /^s(\d+)_.*\.jsx$/.exec(f)?.[1]).filter(Boolean).map(Number); } catch { return []; }
+};
+function cleanChecked(o) {
+  const out = {};
+  const nums = sectionNumbers();
+  for (const k of Object.keys(o && typeof o === 'object' ? o : {}).sort()) {
+    if (!/^[A-Za-z]{1,3}\d{0,4}$/.test(k) || !Array.isArray(o[k])) continue;
+    const n = /^S(\d+)$/.exec(k)?.[1];
+    if (n && !nums.includes(Number(n))) continue;   // a section that no longer exists
+    const fps = [...new Set(o[k].filter((f) => typeof f === 'string' && /^[0-9a-f]{8}$/.test(f)))].sort();
+    if (fps.length) out[k] = fps;
+  }
+  return out;
+}
+const readChecked = () => { try { return cleanChecked(JSON.parse(fs.readFileSync(CHECKED, 'utf8'))); } catch { return {}; } };
+
+// ---- commentary.json: find the byte span of one item's "commentary" list, replace only that
+function scan(text) {
+  let i = 0;
+  const ws = () => { while (i < text.length && /\s/.test(text[i])) i++; };
+  const str = () => { i++; while (i < text.length && text[i] !== '"') { if (text[i] === '\\') i++; i++; } i++; };
+  const val = () => {
+    ws();
+    const start = i;
+    if (text[i] === '{') {
+      i++; const members = []; ws();
+      if (text[i] === '}') i++;
+      else for (;;) { ws(); const ks = i; str(); const key = JSON.parse(text.slice(ks, i)); ws(); i++; members.push({ key, v: val() }); ws(); if (text[i] === ',') { i++; continue; } i++; break; }
+      return { t: 'o', start, end: i, members };
+    }
+    if (text[i] === '[') {
+      i++; const items = []; ws();
+      if (text[i] === ']') i++;
+      else for (;;) { items.push(val()); ws(); if (text[i] === ',') { i++; continue; } i++; break; }
+      return { t: 'a', start, end: i, items };
+    }
+    if (text[i] === '"') { str(); return { t: 's', start, end: i }; }
+    while (i < text.length && !/[,\]}\s]/.test(text[i])) i++;
+    return { t: 'p', start, end: i };
+  };
+  return val();
+}
+const setOnly = (f) => JSON.stringify(Object.entries(f ?? {}).filter(([, v]) => String(v) !== 'All').map(([k, v]) => [k, String(v)]).sort());
+
+function saveCommentary({ id, filters, commentary, base }) {
+  if (typeof id !== 'string' || !Array.isArray(commentary) || !commentary.every((l) => typeof l === 'string')) return [400, { error: 'bad request' }];
+  let text;
+  try { text = fs.readFileSync(COMMENTARY, 'utf8'); } catch { return [404, { error: 'commentary.json not found' }]; }
+  if (text !== base) return [409, { error: 'commentary.json changed on disk since the page read it' }];
+  const data = JSON.parse(text);
+  const list = Array.isArray(data) ? data : data.items;
+  const root = scan(text);
+  const arr = Array.isArray(data) ? root : root.members.find((m) => m.key === 'items')?.v;
+  const at = list.findIndex((it) => it && it.id === id && Array.isArray(it.commentary) && setOnly(it.filters) === setOnly(filters));
+  if (at < 0) return [404, { error: `no item ${id} with those filters` }];
+  const member = arr.items[at].members.find((m) => m.key === 'commentary');
+  const old = text.slice(member.v.start, member.v.end);
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  let next;
+  if (!commentary.length) next = '[]';
+  else if (old.includes('\n') && member.v.items.length) {
+    const ind = /([ \t]*)$/.exec(text.slice(member.v.start + 1, member.v.items[0].start))[1];
+    const close = /([ \t]*)\]$/.exec(old)[1];
+    next = `[${eol}${commentary.map((l) => ind + JSON.stringify(l)).join(`,${eol}`)}${eol}${close}]`;
+  } else next = `[${commentary.map((l) => JSON.stringify(l)).join(old.includes('", "') ? ', ' : ',')}]`;
+  fs.writeFileSync(COMMENTARY, text.slice(0, member.v.start) + next + text.slice(member.v.end));
+  return [200, { ok: true }];
+}
+
+/** What a copied reference names: the dashboard (its title, else its folder) and the folder as the project sees it. */
+function refInfo() {
+  let title = '';
+  try { title = String(readJsonFile(path.join(ROOT, 'dashboard.config.json')).title ?? '').trim(); } catch { /* no config */ }
+  const project = projectFolder();
+  const rel = project ? path.relative(project, ROOT).split(path.sep).join('/') : '';
+  return { name: title || path.basename(ROOT), base: rel || path.basename(ROOT) };
+}
+
+export function devEdit() {
+  const route = (server, url, handler, post) => server.middlewares.use(url, async (req, res) => {
+    try {
+      if (req.method !== (post ? 'POST' : 'GET')) return send(res, 405, { error: 'method not allowed' });
+      if (!allowed(req, res, post)) return undefined;
+      return await handler(req, res);
+    } catch (e) { return send(res, 400, { error: e.message }); }
+  });
+  return {
+    name: 'dev-edit',
+    apply: 'serve',
+    configureServer(server) {
+      route(server, '/__dev/ref', (req, res) => send(res, 200, refInfo()), false);
+      route(server, '/__dev/checked', (req, res) => send(res, 200, readChecked()), false);
+      route(server, '/__dev/save-checked', async (req, res) => {
+        const next = cleanChecked((await body(req)).checked);
+        if (Object.keys(next).length || fs.existsSync(CHECKED)) fs.writeFileSync(CHECKED, `${JSON.stringify(next, null, 2)}\n`);
+        send(res, 200, next);
+      }, true);
+      route(server, '/__dev/commentary', async (req, res) => { const [code, out] = saveCommentary(await body(req)); send(res, code, out); }, true);
+    },
+  };
+}

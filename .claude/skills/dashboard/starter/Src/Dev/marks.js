@@ -2,12 +2,19 @@
 // came from. Segment: { text, calc?: { metric, format } } (a placeholder filled from data), { text, code: true } (text a
 // function in code made) or { text } (wording). Returns pieces to draw: { text, cls, title, w, t, missing }.
 //   w on the first piece of each written sentence, t on each typed figure: what the corner counts.
+//   f on each piece of a formula sentence (green); s on each piece of a sentence that can be checked: its fingerprint.
 // a number in the words with its sign or unit ($8.5M, -6.0%, 30 days, 12 percent); not the digits inside a name (Q3,
 // COVID-19, s1_paid), not a bare year (1900 to 2099)
 const TYPED = /(?:(?<!\w)[-+])?(?<![\w.,$]|[A-Za-z_]-)\$?\d+(?:,\d{3})*(?:\.\d+)?(?:%|[KMB]\b|\s(?:percent|points?|pts|bps|days?|weeks?|months?|years?)\b)?/g;
 const YEAR = /^(?:19|20)\d\d$/;
 // a point that does not end a sentence: after these words or dotted letters (e.g., i.e., U.S.)
 const NOT_END = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|No|vs|approx|(?:[A-Za-z]\.)+[A-Za-z])$/i;
+/** A short fingerprint of a text (FNV-1a, 8 hex): what dev-checked.json keeps instead of the words. */
+export const fingerprint = (text) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+};
 const MARK = /([^]*)([\s\S]*?)/g;
 const STRAY = /[]/g;
 
@@ -60,6 +67,20 @@ export function markBlock(nodes, leadIn = -1) {
     if (s.calc || s.code) continue;
     for (const m of s.text.matchAll(TYPED)) if (!YEAR.test(m[0])) typed.push({ from: s.start + m.index, to: s.start + m.index + m[0].length });
   }
+  // a sentence can be checked when it holds no calculated figure, or holds a typed figure; its fingerprint is its words
+  // with each calculated figure as its metric, so a filter or a data change does not change it
+  for (const se of sentences) {
+    let words = '';
+    for (const s of flat) {
+      const a = Math.max(s.start, se.from);
+      const b = Math.min(s.start + s.text.length, se.to);
+      if (a >= b) continue;
+      words += s.calc ? `{${s.calc.metric}}` : whole.slice(a, b);
+    }
+    se.words = words.replace(/\s+/g, ' ').trim();
+    se.fp = fingerprint(se.words);
+    se.check = !se.calc || typed.some((x) => x.from >= se.from && x.to <= se.to);
+  }
   const out = nodes.map(() => []);
   const firstDone = new Set();
   for (const s of flat) {
@@ -75,12 +96,14 @@ export function markBlock(nodes, leadIn = -1) {
       const se = sentences.find((x) => a >= x.from && b <= x.to);
       const cls = [];
       let title; let w = false; let t = false;
+      const f = !!se?.calc;
       if (s.calc) {
         cls.push('dv-calc');
+        if (f) cls.push('dv-f');
         title = s.calc.format === 'made by code' ? `Calculated: ${s.calc.metric}, made by code`
           : s.calc.format === 'figure spot' ? `Calculated: ${s.calc.metric}, figure spot` : `Calculated: metric ${s.calc.metric}, format ${s.calc.format}`;
       } else if (s.code) {
-        cls.push('dv-code');
+        cls.push('dv-code', 'dv-f');
         title = 'Made by code';
       } else {
         if (typed.some((x) => a >= x.from && b <= x.to)) { cls.push('dv-t'); title = 'Typed figure: a number typed into the words, not filled from data'; t = true; }
@@ -89,8 +112,9 @@ export function markBlock(nodes, leadIn = -1) {
           title = title ?? 'Written sentence: no calculated figure in it';
           if (!firstDone.has(se)) { firstDone.add(se); w = true; }
         }
+        if (f && !t) cls.push('dv-f');
       }
-      out[s.ni].push({ text, cls: cls.join(' '), title, w, t });
+      out[s.ni].push({ text, cls: cls.join(' '), title, w, t, s: se?.check ? se.fp : undefined });
     }
   }
   return out;

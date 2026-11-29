@@ -1893,7 +1893,7 @@ function devPage(dir, opt) {
   const mine = deckRows(dir, proj, rows, files.map(f => readSlide(dir, f).id));
   const slides = files.map((f, i) => {
     const text = fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), id = readSlide(dir, f).id;
-    return { id, file: f, version: fileVersion(text), label: slideLabel(i, id, f), card: slideCard(dir, proj, rows, f, text, built, mine),
+    return { id, file: f, version: fileVersion(text), label: slideLabel(i, id, f), deck: path.basename(dir), path: path.relative(proj || path.dirname(dir), path.join(dir, 'slides', f)).split(path.sep).join('/'), card: slideCard(dir, proj, rows, f, text, built, mine),
       spots: spotsOf(text).map(s => ({ name: s.name, nth: s.nth, kind: s.kind, editable: s.editable, reason: s.reason })),
       warnings: problems.filter(p => p.startsWith(`slides/${f}`)) };
   });

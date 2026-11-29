@@ -8,7 +8,8 @@ import { filterLabel, sectionLabel, shortLabel } from '../Lib/labels.js';
 import { parseBlocks, parseRefs, renderTemplate } from '../Lib/format.js';
 import Commentary from '../Components/Commentary.jsx';
 import { trackWords } from '../Lib/words.js';
-import { markBlock, splitMarkers, strip, stripTags } from './marks.js';
+import { ITEMS } from '../Lib/commentary.js';
+import { fingerprint, markBlock, splitMarkers, strip, stripTags } from './marks.js';
 import './dev.css';
 
 // words.js tags the figures it prints only inside track(): around a section's headline, note and text item, whose
@@ -35,21 +36,31 @@ const copy = (text) => {
 
 const shown = (v) => (typeof v === 'number' ? String(+v.toPrecision(6)) : String(v));
 
-/** The label pill, top-right of its piece. lines(): the card's [name, text] rows (may be async-filled by `load`). */
+// What a click on a label copies: `S5 · paid-by-lob, dashboard <name>, file <path>`; a part button: `S5.chart · paid-by-lob, ...`
+let refInfo = { name: '', base: '' };
+const loadRef = fetch('/__dev/ref').then((r) => r.json()).then((r) => { if (r?.name) refInfo = r; }).catch(() => { /* the dev server only */ });
+const refLine = (head, file) => `${head}, dashboard ${refInfo.name}, file ${refInfo.base ? `${refInfo.base}/` : ''}${file}`;
+const partHead = (label, part) => { const [short, ...rest] = label.split(' · '); return `${short}.${part}${rest.length ? ` · ${rest.join(' · ')}` : ''}`; };
+
+/** The label pill, top-right of its piece. lines(): the card's [name, text] rows (may be async-filled by `load`);
+ *  file: the piece's file inside the dashboard folder; parts(): its part names, shown as buttons on the pinned card. */
 let hover = null;   // the label under the mouse: a card whose lines arrive after the mouse has left is dropped
-function Pill({ label, lines }) {
+function Pill({ label, lines, file, parts }) {
   const [copied, setCopied] = useState(false);
+  const card = useCard();
+  const pinned = !!card?.pinned && card.label === label;
   const open = async (e, pinned) => {
-    const base = { x: e.clientX, y: e.clientY, pinned: pinned || (store.card?.label === label && store.card.pinned), label };
+    const base = { x: e.clientX, y: e.clientY, pinned: pinned || (store.card?.label === label && store.card.pinned), label, file, parts: base_parts() };
     const got = await lines();
     if (base.pinned || hover === label) setCard({ ...base, lines: got });
   };
+  const base_parts = () => { try { return [...new Set(parts?.() ?? [])]; } catch { return []; } };
   return (
-    <button type="button" className="dv-pill" data-dv-label=""
+    <button type="button" className={`dv-pill${pinned ? ' on' : ''}`} data-dv-label=""
       onMouseEnter={(e) => { hover = label; if (!store.card?.pinned) open(e, false); }}
       onMouseMove={(e) => { if (store.card && !store.card.pinned && store.card.label === label) setCard({ ...store.card, x: e.clientX, y: e.clientY }); }}
       onMouseLeave={() => { hover = null; if (!store.card?.pinned) setCard(null); }}
-      onClick={(e) => { e.stopPropagation(); copy(label); setCopied(true); setTimeout(() => setCopied(false), 900); open(e, true); }}>
+      onClick={(e) => { e.stopPropagation(); loadRef.then(() => copy(refLine(label, file))); copy(refLine(label, file)); setCopied(true); setTimeout(() => setCopied(false), 900); open(e, true); }}>
       {copied ? 'copied' : label}
     </button>
   );
@@ -57,6 +68,8 @@ function Pill({ label, lines }) {
 
 function Card() {
   const c = useCard();
+  const [done, setDone] = useState('');
+  useEffect(() => { if (done) { const t = setTimeout(() => setDone(''), 900); return () => clearTimeout(t); } return undefined; }, [done]);
   useEffect(() => {
     const away = (e) => { if (store.card?.pinned && !e.target.closest?.('.dv-card, .dv-pill')) setCard(null); };
     document.addEventListener('mousedown', away);
@@ -70,6 +83,13 @@ function Card() {
       <div className="dv-card-head">{c.label}{c.pinned ? ' (pinned, click elsewhere to close)' : ''}</div>
       {c.lines.length === 0 && <div className="dv-card-row">nothing to show</div>}
       {c.lines.map(([k, v], i) => <div className="dv-card-row" key={i}><b>{k}</b> <span>{v}</span></div>)}
+      {c.pinned && c.parts?.length > 0 && (
+        <div className="dv-card-row dv-parts"><b>Parts</b>
+          {c.parts.map((p) => (
+            <button type="button" key={p} className="dv-part" onClick={(e) => { e.stopPropagation(); copy(refLine(partHead(c.label, p), c.file)); setDone(p); }}>{done === p ? 'copied' : p}</button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -77,7 +97,7 @@ function Card() {
 // ---- text marks
 function Pieces({ pieces }) {
   return pieces.map((p, i) => (p.missing ? <mark key={i} className="missing">{p.text}</mark> : p.cls
-    ? <span key={i} className={p.cls} title={p.title} {...(p.w ? { 'data-dv-w': '' } : {})} {...(p.t ? { 'data-dv-t': '' } : {})}>{p.text}</span>
+    ? <span key={i} className={p.cls} title={p.title} {...(p.w ? { 'data-dv-w': '' } : {})} {...(p.t ? { 'data-dv-t': '' } : {})} {...(p.s ? { 'data-dv-s': p.s } : {})}>{p.text}</span>
     : <span key={i}>{p.text}</span>));
 }
 /** segments of one text: placeholders from the filler, marker-tagged words, the rest wording (code: made by code) */
@@ -168,6 +188,7 @@ function markHtml(root) {
         s.className = p.cls; s.title = p.title ?? ''; s.textContent = p.text;
         if (p.w) s.setAttribute('data-dv-w', '');
         if (p.t) s.setAttribute('data-dv-t', '');
+        if (p.s) s.setAttribute('data-dv-s', p.s);
         frag.append(s);
       }
       n.replaceWith(frag);

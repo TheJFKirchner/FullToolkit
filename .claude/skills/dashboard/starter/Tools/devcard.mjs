@@ -8,7 +8,7 @@ import { ROOT, readJsonFile } from './py.mjs';
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 
 /** The project folder: the nearest folder above the dashboard holding a CLAUDE.md (null when none). */
-function projectFolder() {
+export function projectFolder() {
   for (let d = path.dirname(ROOT); ; d = path.dirname(d)) {
     if (fs.existsSync(path.join(d, 'CLAUDE.md'))) return d;
     if (path.dirname(d) === d) return null;

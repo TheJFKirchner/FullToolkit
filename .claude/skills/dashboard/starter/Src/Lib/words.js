@@ -6,51 +6,47 @@
 // Numbers: money and counts print their size only (the words carry the sign); signed and rate keep the sign.
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);
 const NA = 'n/a';
-// Dev page only: with `tracking.on` the figures and switching words below come back wrapped in marker characters
-// (\uE000 name \uE001 text \uE002) so the page can tell what code filled from what was typed. Off everywhere else.
-export const tracking = { on: false };
-const calc = (name, fn) => (...a) => { const t = fn(...a); return tracking.on ? `\uE000${name}\uE001${t}\uE002` : t; };
 
 /** $555 (size only; the words carry the sign). */
-const money_ = (v) => (ok(v) ? `$${Math.round(Math.abs(v)).toLocaleString('en-US')}` : NA);
+export let money = (v) => (ok(v) ? `$${Math.round(Math.abs(v)).toLocaleString('en-US')}` : NA);
 /** $412.37 */
-const cents_ = (v) => (ok(v) ? `$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : NA);
+export let cents = (v) => (ok(v) ? `$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : NA);
 /** $35.0B, $913.2M, $45K (size only) */
-const compact_ = (v) => {
+export let compact = (v) => {
   if (!ok(v)) return NA;
   const a = Math.abs(v);
   return a >= 1e9 ? `$${(a / 1e9).toFixed(1)}B` : a >= 1e6 ? `$${(a / 1e6).toFixed(1)}M` : a >= 1e3 ? `$${Math.round(a / 1e3)}K` : `$${Math.round(a)}`;
 };
 /** 5.3 million, 913,200 (a count) */
-const number_ = (v) => (!ok(v) ? NA : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)} million` : Math.round(v).toLocaleString('en-US'));
-
+export let number = (v) => (!ok(v) ? NA : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)} million` : Math.round(v).toLocaleString('en-US'));
+export let people = number;
 /** A ratio as a rate: 6.3%, or -1.0% when it falls. */
-const rate_ = (v, d = 1) => (ok(v) ? `${v < 0 ? '-' : ''}${(Math.abs(v) * 100).toFixed(d)}%` : NA);
+export let rate = (v, d = 1) => (ok(v) ? `${v < 0 ? '-' : ''}${(Math.abs(v) * 100).toFixed(d)}%` : NA);
 /** A ratio with its sign: +6.3%, -1.0%. */
-const signed_ = (v, d = 1) => (ok(v) ? `${v < 0 ? '-' : '+'}${(Math.abs(v) * 100).toFixed(d)}%` : NA);
+export let signed = (v, d = 1) => (ok(v) ? `${v < 0 ? '-' : '+'}${(Math.abs(v) * 100).toFixed(d)}%` : NA);
 /** A ratio's size only: 6.3% (the words carry the direction). */
-const pct_ = (v, d = 1) => (ok(v) ? `${(Math.abs(v) * 100).toFixed(d)}%` : NA);
+export let pct = (v, d = 1) => (ok(v) ? `${(Math.abs(v) * 100).toFixed(d)}%` : NA);
 /** A difference of two ratios: 5.5 points (size only). */
-const pts_ = (v, d = 1) => (ok(v) ? `${(Math.abs(v) * 100).toFixed(d)} points` : NA);
+export let pts = (v, d = 1) => (ok(v) ? `${(Math.abs(v) * 100).toFixed(d)} points` : NA);
 /** The same, short: 5.5 pts */
-const ptsShort_ = (v, d = 1) => (ok(v) ? `${(Math.abs(v) * 100).toFixed(d)} pts` : NA);
+export let ptsShort = (v, d = 1) => (ok(v) ? `${(Math.abs(v) * 100).toFixed(d)} pts` : NA);
 
 /** above / below / level with, with a band either side that counts as level. */
-const side_ = (v, band = 0) => (v > band ? 'above' : v < -band ? 'below' : 'level with');
+export let side = (v, band = 0) => (v > band ? 'above' : v < -band ? 'below' : 'level with');
 /** more / less */
-const moreLess_ = (v) => (v >= 0 ? 'more' : 'less');
+export let moreLess = (v) => (v >= 0 ? 'more' : 'less');
 /** higher / lower */
-const higher_ = (v) => (v >= 0 ? 'higher' : 'lower');
+export let higher = (v) => (v >= 0 ? 'higher' : 'lower');
 /** up / down */
-const upDown_ = (v) => (v >= 0 ? 'up' : 'down');
+export let upDown = (v) => (v >= 0 ? 'up' : 'down');
 /** faster than / slower than / at the same pace as */
-const pace_ = (v, band = 0.0005) => (v > band ? 'faster than' : v < -band ? 'slower than' : 'at the same pace as');
+export let pace = (v, band = 0.0005) => (v > band ? 'faster than' : v < -band ? 'slower than' : 'at the same pace as');
 /** rose / fell / held level (a ratio; band in ratio terms) */
-const rose_ = (v, band = 0.0005) => (v > band ? 'rose' : v < -band ? 'fell' : 'held level');
+export let rose = (v, band = 0.0005) => (v > band ? 'rose' : v < -band ? 'fell' : 'held level');
 /** rising / falling / flat */
-const rising_ = (v, band = 0.0005) => (v > band ? 'rising' : v < -band ? 'falling' : 'flat');
+export let rising = (v, band = 0.0005) => (v > band ? 'rising' : v < -band ? 'falling' : 'flat');
 /** speeding up / slowing / holding steady: a rate now against the same rate before (band in ratio terms). */
-const speed_ = (now, then, band = 0.002) => (now - then > band ? 'speeding up' : then - now > band ? 'slowing' : 'holding steady');
+export let speed = (now, then, band = 0.002) => (now - then > band ? 'speeding up' : then - now > band ? 'slowing' : 'holding steady');
 
 /** 1st, 2nd, 3rd, 4th, 11th, 22nd */
 export const ordinal = (n) => {
@@ -69,7 +65,7 @@ export const list = (xs) => {
   return a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
 };
 /** First letter capital. */
-export const cap = (s) => (s ? String(s).replace(/^((?:\uE000[^\uE001]*\uE001)*)([\s\S])/, (_, mark, c) => mark + c.toUpperCase()) : s);
+export let cap = (s) => (s ? String(s)[0].toUpperCase() + String(s).slice(1) : s);
 /** "12 of 51", or "all 12" when every one is. */
 export const of = (n, total) => (n === total ? `all ${total}` : `${n} of ${total}`);
 
@@ -93,22 +89,18 @@ export const fig = (text, n = 1) => `<span data-spot="figure${n > 1 ? `-${n}` : 
 export const plain = (html) => String(html ?? '').replace(/<[^>]+>/g, '').replace(/&#183;/g, '·').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
   .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 
-// the figures and switching words, tagged for the dev page (see `tracking`)
-export const money = calc('w.money', money_);
-export const cents = calc('w.cents', cents_);
-export const compact = calc('w.compact', compact_);
-export const number = calc('w.number', number_);
-export const rate = calc('w.rate', rate_);
-export const signed = calc('w.signed', signed_);
-export const pct = calc('w.pct', pct_);
-export const pts = calc('w.pts', pts_);
-export const ptsShort = calc('w.ptsShort', ptsShort_);
-export const side = calc('w.side', side_);
-export const moreLess = calc('w.moreLess', moreLess_);
-export const higher = calc('w.higher', higher_);
-export const upDown = calc('w.upDown', upDown_);
-export const pace = calc('w.pace', pace_);
-export const rose = calc('w.rose', rose_);
-export const rising = calc('w.rising', rising_);
-export const speed = calc('w.speed', speed_);
-export const people = number;
+// Dev page only (Src/Dev/kit.jsx calls this once; nothing else does, so the served and offline pages hold the plain
+// helpers above). While state.on is set, the figures and switching words come back wrapped in marker characters
+// (\uE000 name \uE001 text \uE002), so the dev page can tell what code filled from what was typed.
+let tracked = false;
+export function trackWords(state) {
+  if (tracked) return;
+  tracked = true;
+  const tag = (name, fn) => (...a) => { const t = fn(...a); return state.on ? `\uE000w.${name}\uE001${t}\uE002` : t; };
+  [money, cents, compact, number, rate, signed, pct, pts, ptsShort] = [tag('money', money), tag('cents', cents), tag('compact', compact),
+    tag('number', number), tag('rate', rate), tag('signed', signed), tag('pct', pct), tag('pts', pts), tag('ptsShort', ptsShort)];
+  [side, moreLess, higher, upDown, pace, rose, rising, speed] = [tag('side', side), tag('moreLess', moreLess), tag('higher', higher),
+    tag('upDown', upDown), tag('pace', pace), tag('rose', rose), tag('rising', rising), tag('speed', speed)];
+  people = number;
+  cap = (s) => (s ? String(s).replace(/^((?:\uE000[^\uE001]*\uE001)*)([\s\S])/, (_, mark, c) => mark + c.toUpperCase()) : s);   // past a marker
+}

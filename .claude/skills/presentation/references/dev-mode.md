@@ -25,7 +25,7 @@ Step 2: read the page
   | `Written sentences: 7`, `Typed figures: 3` | counts; click one to jump to the next, on whatever slide it is |
   Not marked: the footnote, chart text, the section name in the kicker, figure spots.
   The source card lists, when the tool can read it: File, Library item (`data-from`), Data (`data-source` and its last-changed date, or "no data"), Source line (the footnote), `finding N` rows, Built (when the page was built). Period and Figures are never shown for a deck: the tool does not know a slide's period, and ties no figure in the words to data.
-  `finding N`: the project's results log (`results.md` beside the project's `CLAUDE.md`, or the latest `versions/<period>/results.md`) read when the page is built. A row shows on a slide only when its Source cell names the slide's `data-source` file (or the report and section the slide was filled from). No log, or no match: no line. Never matched on wording.
+  `finding N`: the project's results log (`results.md` beside the project's `CLAUDE.md`, or the latest `versions/<period>/results.md`) read when the page is built. A row shows on a slide only when its Source cell names the slide's `data-source` file (or the report and section the slide was filled from), or names the deck's folder (`decks/<name>`) and the slide's id. A row naming the deck's folder and no slide id shows on every slide as `This deck's findings: finding N`. No log, or no match: no line. Never matched on wording.
 
 Step 3: reword by clicking
   Click a headline, a bullet list or a text spot (not the footnote, not the chart). Save: the Save button or Ctrl+Enter. Cancel: Esc.
@@ -34,6 +34,7 @@ Step 3: reword by clicking
   - A spot holding other markup the editor cannot keep is read-only; hover says to ask for the change by label.
   - Save puts only that spot's inner text into the slide file. Every other byte stays: chart JSON, attributes, comments, other spots. The deck is rebuilt, the page reloads on the same slide, and the build's warnings for that slide show in the top-centre panel.
   - A number typed into the words is saved as typed and shows as a typed figure.
+  - A slide file changed since the page loaded (a hand edit, another tab): the save is refused and the page says to reload. Nothing is written.
 
 Find the file from a label
   node <skill>/scripts/deck.js list may-claims

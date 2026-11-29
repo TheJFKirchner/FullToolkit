@@ -27,6 +27,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const http = require('http');
 const { pathToFileURL } = require('url');
 
 const SKILL = path.join(__dirname, '..');
@@ -40,7 +41,7 @@ const spotFor = (itemId, spots) => ['chart', 'table', 'figure'].map(k => spots.f
 const PERIOD = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(\s*'?\d{2,4})?$|^\d{4}[-/]\d{1,2}(-\d{1,2})?$|^q[1-4]\s*'?\d{2,4}$|^\d{4}\s*q[1-4]$|^\d{4}$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 const SAMPLE = /Sample values|Heading: what|Caption: the|What is measured, the period and the basis|"(Group|Measure|Part|Item) [A-Z]"/;
-const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'at', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'agg', 'spot', 'library', 'browser', 'by', 'top']);
+const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'at', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'agg', 'spot', 'library', 'browser', 'by', 'top', 'port']);
 const BROWSERS = [   // Chrome first: hidden Edge writes no picture on some machines
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
@@ -51,7 +52,9 @@ const BROWSERS = [   // Chrome first: hidden Edge writes no picture on some mach
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
   '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   '/usr/bin/microsoft-edge',
+  ...(() => { try { return fs.readdirSync('/opt/pw-browsers').filter(d => /^chromium/.test(d)).flatMap(d => ['chrome-linux', 'chrome-linux64'].map(x => path.join('/opt/pw-browsers', d, x, 'chrome'))); } catch (e) { return []; } })(),   // Playwright's Chromium, when that is all there is
 ];
+const SANDBOX = process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : [];   // a browser started as root needs it
 /* The wording the report, deck and dashboard checks warn on: the design library's support/wording.json, or this copy of
    it when no library is found. Phrases and patterns are case-insensitive regular expressions (a dot is any character). */
 const WORDING = {
@@ -455,9 +458,9 @@ function refreshHost(dir) {
    each pass it, and one build runs when every change is in. */
 const NOT_BUILT = 'The deck was not rebuilt (--no-build): run build when every change is in.';
 function rebuild(a, dir) { if (a.opt['no-build']) return NOT_BUILT; build(dir, true); return 'presentation.html rebuilt.'; }
-function build(dir, quiet) {
+/* The deck's page and its parts, from the slide files. Writes nothing (build writes the page; dev serves it with dev marks). */
+function render(dir) {
   const files = slideFiles(dir);
-  refreshHost(dir);
   const rt = path.join(dir, 'host-runtime.js'), mo = path.join(dir, 'host-motion.js');
   if (!fs.existsSync(rt)) stop(`${rt} is missing and no design library was found to copy it from`);
   const parts = files.map(f => splitSlide(fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), f));
@@ -476,6 +479,11 @@ function build(dir, quiet) {
     maps: fs.existsSync(path.join(dir, 'maps')) ? fs.readdirSync(path.join(dir, 'maps')).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(dir, 'maps', f), 'utf8').trim()) : [],
     slides: parts.map(p => `<!-- slides/${p.file} -->\n${p.section}`).join('\n\n'),
   });
+  return { html, parts, files };
+}
+function build(dir, quiet) {
+  refreshHost(dir);
+  const { html, parts, files } = render(dir);
   fs.writeFileSync(path.join(dir, 'presentation.html'), html);
   const problems = checkStatic(dir, parts);
   if (quiet) return problems;

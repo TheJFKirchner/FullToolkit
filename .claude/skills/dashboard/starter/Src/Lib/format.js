@@ -86,8 +86,9 @@ export function parseRefs(template) {
   });
 }
 
-/** Render one template string with metric values -> { segments: [{ text, missing? }], problems: [string] }. */
-export function renderTemplate(template, values = {}) {
+/** Render one template string with metric values -> { segments: [{ text, missing? }], problems: [string] }.
+ *  track (dev page only): each segment a placeholder filled also carries calc: { metric, format }. */
+export function renderTemplate(template, values = {}, track = false) {
   const segments = [];
   const problems = [];
   let last = 0;
@@ -104,7 +105,9 @@ export function renderTemplate(template, values = {}) {
     else if (!(ref.format in FORMATS)) fail(`unknown format "${ref.format}"`);
     else {
       try {
-        segments.push({ text: FORMATS[ref.format](values[ref.metric], ref.arg) });
+        const seg = { text: FORMATS[ref.format](values[ref.metric], ref.arg) };
+        if (track) seg.calc = { metric: ref.metric, format: ref.arg ? `${ref.format}:${ref.arg}` : ref.format };
+        segments.push(seg);
       } catch (e) {
         fail(e.message);
       }

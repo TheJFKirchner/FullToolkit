@@ -101,7 +101,7 @@ SECTION_ATTRS = {"TITLE": "title", "BULLETS": "bullets", "CHART": "chart", "HTML
                  "BASIS": "basis", "KPIS": "kpis", "LAYOUT": "layout", "EXPORT": "export", "HEIGHT": "height",
                  "DESCRIPTION": "description", "USE": "use", "DATA": "data", "SLOTS": "slots", "NAMES": "names",
                  "FORMAT": "format", "CSS": "css", "SCRIPT": "script",
-                 "MOTION": "motion"}
+                 "MOTION": "motion", "SCRIPTS": "scripts"}
 
 
 def load_sections(rep) -> dict:
@@ -958,6 +958,44 @@ def _apply_slot(n, row, m: dict, in_head: bool, f: Fill):
             h_set(n, "style", "; ".join(st) + ";" if st else None)
 
 
+DRAW_JSON_RE = re.compile(r'(<script type="application/draw\+json"[^>]*>)([\s\S]*?)(</script>)')
+
+
+def fill_draw(o, f: Fill) -> dict:
+    """A freeform item's data (the library's item.js fillDraw): {names, figures, rows}, every row keyed by slot name from
+    SLOTS, names from NAMES. The data it holds now gives the shape: a column slot is a key of names (a list when it takes
+    several columns), a figure a key of figures."""
+    t = o if isinstance(o, dict) else {}
+    names0 = t.get("names") if isinstance(t.get("names"), dict) else {}
+    figs0 = t.get("figures") if isinstance(t.get("figures"), dict) else {}
+    rows0 = t.get("rows") if isinstance(t.get("rows"), list) else []
+    first = rows0[0] if rows0 and isinstance(rows0[0], dict) else {}
+    slots = [k for k in dict.fromkeys(list(names0) + list(first)) if k not in figs0]
+
+    def many(k):
+        return isinstance(names0.get(k), list) or isinstance(first.get(k), list)
+    names, figures, out = {}, {}, []
+    for k in slots:
+        cols = f.smap.get(k) or []
+        for c in cols:
+            f.need(c)
+        names[k] = [f.label(c) for c in cols] if many(k) else (f.label(cols[0]) if cols else None)
+    for k in figs0:
+        cols = f.smap.get(k) or []
+        figures[k] = f.figure(cols[0]) if cols else None
+    for r in f.rows:
+        row = {}
+        for k in slots:
+            cols = f.smap.get(k) or []
+            if many(k):
+                row[k] = [r.get(c) for c in cols]
+            elif cols:
+                row[k] = r.get(cols[0])
+        if any((any(x is not None for x in v) if isinstance(v, list) else v is not None) for v in row.values()):
+            out.append(row)
+    return {"names": names, "figures": figures, "rows": out}
+
+
 def fill_html(markup: str, f: Fill, text=None, collapse: bool = False) -> str:
     """The block with its rows and slots filled. text(s): fills free text (not in slots or scripts).
     collapse: keep one row (the template) for writing into a section file."""
@@ -966,6 +1004,11 @@ def fill_html(markup: str, f: Fill, text=None, collapse: bool = False) -> str:
         fill_chart(o, f, first=True, column_names=True)
         js = json.dumps(jsonable(o), ensure_ascii=False, separators=(",", ":"))
         return m.group(1) + js.replace("</", "<\\/") + m.group(3)
+
+    def drawing(m):   # a freeform item's data, keyed by slot name; its draw function (SCRIPT) draws it
+        js = json.dumps(jsonable(fill_draw(json.loads(m.group(2)), f)), ensure_ascii=False, separators=(",", ":"))
+        return m.group(1) + js.replace("</", "<\\/") + m.group(3)
+    markup = DRAW_JSON_RE.sub(drawing, markup)
     markup = re.sub(r'(<script type="application/json"[^>]*>)([\s\S]*?)(</script>)', records, markup)
     tree = h_parse(markup)
 
@@ -1246,7 +1289,7 @@ def build(rep, runner: Runner):
 
     # sections
     secs_html, contents, method, exported = [], [], [], []
-    item_css, item_js = [], []
+    item_css, item_js, item_libs = [], [], []
     for i, sec in enumerate(rep.SECTIONS, 1):
         res = runner.run(sec["analytic"])
         where = f"sections/{sec['file']}"
@@ -1270,6 +1313,10 @@ def build(rep, runner: Runner):
         for part, store in ((sec.get("css"), item_css), (sec.get("script"), item_js)):
             if part and str(part).strip() not in store:
                 store.append(str(part).strip())
+        libs = sec.get("scripts") or []   # a freeform item's drawing library: its pinned files, loaded once by the page
+        if isinstance(libs, str) or not all(isinstance(u, str) and re.match(r"^https://[^\s\"'<>]+$", u) for u in libs):
+            raise Stop(f"{where}: SCRIPTS is a list of script addresses (https://...), as the library item gave them")
+        item_libs += [u for u in libs if u not in item_libs]
         links = []
         for t in sec.get("export") or []:
             if t not in res["tables"]:
@@ -1321,6 +1368,7 @@ def build(rep, runner: Runner):
     lib = ROOT / "echarts.min.js"
     echarts = ("<script>" + lib.read_text(encoding="utf-8").replace("</script", "<\\/script") + "</script>"
                if lib.exists() else f'<script src="{ECHARTS_CDN}"></script>')
+    echarts += "".join(f'\n<script src="{html.escape(u, quote=True)}"></script>' for u in item_libs)
     toc = (f'<nav class="contents"><div class="label">In this report</div>{"".join(contents)}</nav>'
            if len(contents) >= 3 else "")
     today = dt.date.today()
@@ -2257,7 +2305,23 @@ def _library_section(rep, runner, name, sid, df, a):
     L += [f'LAYOUT = "{layout}"   # side, flip (visual left), above or below the text', "",
           f"# {item_id} {c['name']}, copied from the design library. Edit freely; data lists refill at every build."]
     edit = ["TITLE", "BASIS", "NAMES"]
-    if kind == "chart" or (kind == "animation" and c["html"].count("data-echart") == 1):
+    if c.get("draw"):   # a freeform item: its drawing (data keyed by slot name, refilled at every build) and its draw function
+        block = c["html"].strip()
+        tree = h_parse(block[block.index(">") + 1:block.rindex("</div>")].strip("\n"))
+        bnode = next((k for k in h_elements(tree) if k["tag"] == "p" and h_has_class(k, "basis")), None)
+        basis = html.unescape(re.sub(r"<[^>]+>", "", "".join(h_serialize(x) for x in bnode["children"]))).strip() if bnode else ""
+        tree["children"] = [x for x in tree["children"] if x is not bnode]
+        sample = DRAW_JSON_RE.search(h_serialize(tree))
+        first = fill_draw(json.loads(sample.group(2)), fill) if sample else {"names": {}, "figures": {}}
+        shape_js = json.dumps(jsonable({"names": first["names"], "figures": first["figures"], "rows": []}), ensure_ascii=False)
+        body = DRAW_JSON_RE.sub(lambda m: m.group(1) + shape_js + m.group(3), h_serialize(tree)).strip()
+        L.append("# The drawing: its rows refill from DATA at every build, keyed by slot name; SCRIPT below draws them.")
+        L.append("HTML = " + py_block(body))
+        L.append(f"BASIS = {q(basis)}   # the line under the chart")
+        if c.get("scripts"):
+            L.append(f"SCRIPTS = {py_lit(c['scripts'])}   # its drawing library ({c.get('library')}), loaded once by the page")
+        edit.append("SCRIPT")
+    elif kind == "chart" or (kind == "animation" and c["html"].count("data-echart") == 1):
         parts = split_chart_block(c["html"])
         opt = parts["chart"]
         before = [(x.get("type"), x.get("slot")) for x in (opt.get("series") or []) if isinstance(x, dict)]

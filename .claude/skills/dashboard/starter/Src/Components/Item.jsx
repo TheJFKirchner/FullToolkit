@@ -18,7 +18,7 @@ import {
 } from 'echarts/components';
 import { LabelLayout } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
-import { codeFormats, fillChart, fillHtml } from '../Lib/fill.js';
+import { codeFormats, fillChart, fillDraw, fillHtml } from '../Lib/fill.js';
 import { renderTemplate } from '../Lib/format.js';
 import { currentTheme } from '../Lib/theme.js';
 
@@ -31,6 +31,19 @@ echarts.use([
 ]);
 
 const text = (t, metrics) => renderTemplate(String(t ?? ''), metrics ?? {}).segments.map((s) => s.text).join('');
+
+/** A freeform item's drawing library (its pinned script files from the design library), loaded at run time once per
+ *  page and shared by every section that draws with it. Resolves when all have loaded, in order. */
+const loading = {};
+function loadScripts(urls = []) {
+  return urls.reduce((ready, url) => ready.then(() => (loading[url] ??= new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = url;
+    s.onload = ok;
+    s.onerror = () => { delete loading[url]; fail(new Error(`could not load ${url} (no internet?)`)); };
+    document.head.appendChild(s);
+  }))), Promise.resolve());
+}
 
 /** Every category label shows: all of them, wrapped to the room each has, turned when they still do not fit.
  *  Only on axes whose labels the section has not set itself (axisLabel.interval, width or rotate). */
@@ -237,14 +250,54 @@ function note(el, problems) {
  * chart: ECharts option with "slot" marks; html: the item's HTML block; css, script: its own styles and script.
  * rows: the section's data rows; slots, names, format: the wiring (Src/Lib/fill.js); metrics: for {metric|format} in basis and html.
  * keyHtml: a hand-written legend under the chart; basis: the line under it; height: the chart's height in px.
+ * A freeform item (any drawing library) gives draw instead of chart or html: draw(el, data, theme) empties el and draws
+ * data ({ names, figures, rows }, rows keyed by slot name; template gives its shape) with the page theme's resolved tokens;
+ * scripts: its library's files, loaded once. It is called again at every data or filter change, theme change and resize.
  */
-export default function Item({ use, chart, html, css, script, rows, slots, names, format, metrics, keyHtml, basis, height }) {
+export default function Item({ use, chart, html, css, script, rows, slots, names, format, metrics, keyHtml, basis, height, draw, template, scripts }) {
   const wiring = useMemo(() => ({ slots, names, format }), [slots, names, format]);
   const todo = Object.entries(slots ?? {}).filter(([, v]) => v === null).map(([k]) => k);   // MANUAL: not filled yet
   const box = useRef(null);
   const wrap = useRef(null);
   const instance = useRef(null);
+  const drawBox = useRef(null);
   const missing = !Array.isArray(rows);
+  const themeName = currentTheme()?.name;
+
+  useLayoutEffect(() => {   // a freeform item: its draw function, with this draw's rows keyed by slot name
+    const el = drawBox.current;
+    if (!draw || missing || !el) return undefined;
+    let gone = false;
+    let frame = 0;
+    if (!el._holder) {
+      el._holder = document.createElement('div');
+      el._holder.className = 'draw-holder';
+      el._holder.style.cssText = 'position:absolute;inset:0;';
+      el.appendChild(el._holder);
+    }
+    const filled = fillDraw(template, rows, wiring);
+    el.dataset.rows = String(filled.data.rows.length);   // what was drawn, for a quick look (npm run shot, the browser)
+    const run = () => {
+      if (gone) return;
+      try {
+        draw(el._holder, filled.data, window.ItemHost.drawTheme(el));
+        note(el, filled.problems);
+      } catch (e) {
+        note(el, [...filled.problems, `the draw function failed: ${e.message}. Fix: edit function draw in the section file`]);
+      }
+    };
+    loadScripts(scripts).then(run, (e) => note(el, [e.message]));
+    let size = '';
+    const ro = new ResizeObserver(() => {   // a new size: draw again (once it settles)
+      const now = `${el.clientWidth}x${el.clientHeight}`;
+      if (now === size) return;
+      size = now;
+      clearTimeout(frame);
+      frame = setTimeout(() => loadScripts(scripts).then(run, () => {}), 60);
+    });
+    ro.observe(el);
+    return () => { gone = true; clearTimeout(frame); ro.disconnect(); };
+  }, [draw, template, scripts, rows, wiring, missing, themeName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     if (!chart || missing) return undefined;
@@ -311,7 +364,8 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
     <div data-item={use} style={style} ref={wrap}>
       {css && <style>{css}</style>}
       {chart && <div className="chart" data-echart="" ref={box} />}
-      {chart && keyHtml && <div className="key" dangerouslySetInnerHTML={{ __html: keyHtml }} />}
+      {draw && <div className="chart" data-draw={use} ref={drawBox} />}
+      {(chart || draw) && keyHtml && <div className="key" dangerouslySetInnerHTML={{ __html: keyHtml }} />}
       {filled && <div className="item-html" dangerouslySetInnerHTML={{ __html: filled.html }} />}
       {basis && <p className="basis">{text(basis, metrics)}</p>}
       {todo.length > 0 && <p className="item-todo">Not filled yet: {todo.join(', ')}. This part shows the library's sample data until it is set in the section file.</p>}

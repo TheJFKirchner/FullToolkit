@@ -24,7 +24,7 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 
 ## Rules for every item
 
-- One item = one HTML file in its type folder, `<id>-<name>.html`, that renders by itself (ECharts from its CDN is the only outside file).
+- One item = one HTML file in its type folder, `<id>-<name>.html`, that renders by itself (ECharts from its CDN is the only outside file; a freeform chart may also load the pinned files of its library, listed in `LIBRARIES` in `design-library/support/item.js`).
 - Header block at the top: `id`, `type`, `name`, `purpose` (one sentence), `from` (the skill or kit it came from); charts, tables and hero cards add `data` (the data note) and, when the data must be shaped first, `recipe`.
 - Ids: two capitals, a hyphen, two digits; never changed, never reused (`retired-ids.txt`). Slides by group (FR EX LV CH CP BD UN DE BK); CT chart, TB table, HC hero card, AN animation, LY layout, MH masthead, SH shell, CL control, TH theme.
 - Colours and fonts only as tokens (`var(--blue)`, `var(--good)`, `var(--body-font)` ...), so every item takes any theme. No company names, except the imported themes TH-04 to TH-07, named by the owner.
@@ -39,6 +39,7 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 | --- | --- |
 | Save a visual the user liked | Launch the `design-librarian` agent with the source files. Never by hand |
 | Write an item by hand | `node .claude/skills/design-library-maintenance/scripts/save-item.js new <chart\|table\|hero-card\|animation\|layout\|masthead\|shell\|control\|slide> --name <name>`, then fill it as `references/authoring.md` says |
+| Write a chart in another library | `node .claude/skills/design-library-maintenance/scripts/save-item.js new chart --freeform <d3\|chartjs\|plotly\|vega-lite\|svg> --name <name>` writes a working shell; then replace its drawing, sample and data note together (`references/authoring.md`, "By type"; the contract: `design-library/support/using-items.md`, "Freeform items") |
 | Add a theme | `node .claude/skills/design-library-maintenance/scripts/save-item.js theme --from TH-01 --name <name>`, then edit its tokens (list: `design-library/support/using-items.md`, "Tokens"; embedded fonts: `references/authoring.md`) |
 | Rename an item, change its purpose or recipe | `save-item.js rename <id> <new-name>`, `purpose <id> "<sentence>."`, `recipe <id> "<line>"`. Never rename a file by hand |
 | Retire an item | Delete its file, add its id to `retired-ids.txt`, rebuild |
@@ -55,9 +56,9 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 `node .claude/skills/design-library-maintenance/scripts/build-index.js`
 
 - Writes, never to be edited by hand: `gallery.html`, `support/index.md`, `support/index/`, `support/host.css`, and the shared blocks inside every item.
-- Fails on: a bad id or name, a missing purpose, an outside file, a hard-coded colour or font; a chart, table or hero card without a data note whose slots are all marked; a chart block holding more than its options, key and basis line, or printing over 6 KB; a slide without its spots; an animation without valid `attaches:` and `fits:` lines; and in saved items a date, over 6 points or a word recorded from the source (`denylist.json`, hashed).
+- Fails on: a bad id or name, a missing purpose, an outside file, a hard-coded colour or font; a chart, table or hero card without a data note whose slots are all marked; a chart block holding more than its options, key and basis line, or printing over 6 KB; a slide without its spots; an animation without valid `attaches:` and `fits:` lines; and in saved items a date, over 6 points or a word recorded from the source (`denylist.json`, hashed); a freeform chart whose sample does not match its data note, whose draw function is not registered under its id, that holds a colour, font or sample word of its own, draws with a library it does not load, or prints over 12 KB.
 - Each message and its fix: `references/item-shape.md`, section 4.
-- Each item's library (`ECharts`, `HTML/CSS`, ...) is detected from what the item draws with, never typed, and written into the index lines and the gallery. A new charting library: add its row to `LIBRARIES` in `design-library/support/item.js`.
+- Each item's library (`ECharts`, `HTML/CSS`, ...) is detected from what the item draws with, never typed, and written into the index lines and the gallery. A new charting library: add its row to `LIBRARIES` in `design-library/support/item.js`, with its pinned urls.
 - `--skip MH,SH` leaves items with those id prefixes untouched and lists their problems without failing: for when someone else is part-way through writing them.
 
 ## Add-test

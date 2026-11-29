@@ -14,7 +14,9 @@
  *   node support/item.js theme <TH id> [--json] [--fonts]
  *                                              the theme's tokens as a :root block (--fonts adds its embedded font)
  *
- * Also a module: require('<library>/support/item.js') gives get, items, themeOf, fill, fillChart, fillHtml, swap, parseNote, scopeCss, parse, serialize.
+ * Also a module: require('<library>/support/item.js') gives get, items, themeOf, fill, fillChart, fillHtml, fillDraw, swap, parseNote, scopeCss, parse, serialize.
+ * A freeform item (any drawing library; one draw function): --json adds draw: true and scripts (the pinned library files a
+ * page loads once, from LIBRARIES below); fill puts the rows into its data keyed by slot name (fillDraw).
  */
 
 const fs = require('fs');
@@ -121,7 +123,7 @@ function get(id) {
   return it;
 }
 const blockOf = text => { const a = text.indexOf('<!-- ITEM:START -->'), b = text.indexOf('<!-- ITEM:END -->'); return a === -1 || b === -1 ? '' : text.slice(a + 19, b).trim(); };
-const compactJson = html => html.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, a, j, b) => { try { return a + JSON.stringify(JSON.parse(j)) + b; } catch (e) { return m; } });
+const compactJson = html => html.replace(/(<script type="application\/(?:json|draw\+json)"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, a, j, b) => { try { return a + JSON.stringify(JSON.parse(j)) + b; } catch (e) { return m; } });
 /* Every selector of an item's own CSS, prefixed with [data-item="<id>"], so two items never share a class by accident. */
 function scopeCss(css, id) {
   const pre = `[data-item="${id}"]`;
@@ -158,6 +160,7 @@ function copyOf(it) {
     out.attaches = h.attaches || ''; out.fits = h.fits || '';
     if (js) out.js = `ItemMotion.attach('${id}', function (document, window, ItemEngine, addEventListener) {\n${js}\n});`;
   }
+  if (isFreeform(block)) { out.draw = true; out.scripts = scriptsOf(it); }   // a freeform item: its own draw function, and the library files a page loads once
   if (h.type === 'slide') { out.html = block; out.spots = spotsOf(block); }
   else if (h.type === 'theme') { out.html = ''; }
   else out.html = `<div data-item="${id}">\n${block}\n</div>`;
@@ -169,14 +172,28 @@ const spotsOf = html => { const s = []; walk(parse(html), n => { const v = attr(
    One row per library: `uses` is tested on what a project copies (the block, the item's own CSS and script),
    `loads` on the item's script tags (every item loads the ECharts CDN for the engine, so that tag alone means nothing).
    An item matching no row is plain HTML/CSS. To recognise another library, add a row here; build-index.js shows it
-   in the index lines and the gallery, and `--json` carries it. */
+   in the index lines and the gallery, and `--json` carries it.
+   `urls`: the pinned script files a freeform item (support/using-items.md) may load for that library, in load order. They are the
+   only outside files the build allows besides the ECharts CDN, and `--json` lists the ones an item loads as `scripts` (a host page
+   carries each once). A row without urls needs nothing loaded (ECharts comes with every page; SVG is the browser's own). */
 const LIBRARIES = [
   { name: 'ECharts', uses: [/\bdata-echart\b/, /\becharts\.(init|getInstanceByDom|graphic)\b/] },
-  { name: 'D3', uses: [/\bd3\.(select|selectAll|scale\w*|axis\w*|line|area|arc|pie|stack|geo\w*)\b/], loads: [/\/d3(@[\d.]+)?(\/dist)?\/d3(\.min)?\.js/i] },
-  { name: 'Plotly', uses: [/\bPlotly\.(newPlot|react|plot)\b/], loads: [/plotly[\w.-]*\.js/i] },
-  { name: 'Chart.js', uses: [/\bnew\s+Chart\s*\(/], loads: [/\/chart\.js(@[\d.]+)?\//i] },
-  { name: 'Vega-Lite', uses: [/\bvegaEmbed\s*\(/], loads: [/vega-embed/i] }
+  { name: 'D3', uses: [/\bd3\.(select|selectAll|create|scale\w*|axis\w*|line|area|arc|pie|stack|geo\w*|force\w*)\b/], loads: [/\/d3(@[\d.]+)?(\/dist)?\/d3(\.min)?\.js/i],
+    urls: ['https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js'] },
+  { name: 'Plotly', uses: [/\bPlotly\.(newPlot|react|plot)\b/], loads: [/plotly[\w.-]*\.js/i],
+    urls: ['https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js'] },
+  { name: 'Chart.js', uses: [/\bnew\s+Chart\s*\(/], loads: [/\/chart\.js(@[\d.]+)?\//i],
+    urls: ['https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js'] },
+  { name: 'Vega-Lite', uses: [/\bvegaEmbed\s*\(/], loads: [/vega-embed/i],
+    urls: ['https://cdn.jsdelivr.net/npm/vega@5.30.0/build/vega.min.js', 'https://cdn.jsdelivr.net/npm/vega-lite@5.21.0/build/vega-lite.min.js', 'https://cdn.jsdelivr.net/npm/vega-embed@6.26.0/build/vega-embed.min.js'] },
+  { name: 'SVG', uses: [/['"]http:\/\/www\.w3\.org\/2000\/svg['"]/] }   // drawn by hand in the draw function: nothing to load
 ];
+const LIBRARY_URLS = LIBRARIES.flatMap(l => l.urls || []);
+/* The library script files an item loads (its <script src> tags that are a LIBRARIES url), in the table's order. */
+function scriptsOf(it) {
+  const srcs = [...it.text.matchAll(/<script\b[^>]*\bsrc\s*=\s*"([^"]*)"/g)].map(m => m[1]);
+  return LIBRARY_URLS.filter(u => srcs.includes(u));
+}
 const PLAIN_LIBRARY = 'HTML/CSS';
 function libraryOf(it) {
   const own = [blockOf(it.text), (it.text.match(/<style id="item-css">([\s\S]*?)<\/style>/) || [])[1] || '', (it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1] || ''].join('\n');
@@ -339,8 +356,34 @@ function fillHtml(html, rows, map) {
   return serialize(tree);
 }
 function isHead(tree, node) { let found = false; walk(tree, n => { if (n.tag === 'thead') walk(n, x => { if (x === node) found = true; }); }); return found; }
-/* A block: charts get their JSON filled, everything else its HTML slots. */
+/* ---------- freeform items: one draw function, its data keyed by slot name (support/using-items.md) ----------
+   The block holds <div class="chart" data-draw="<id>"><script type="application/draw+json">{ names, figures, rows }</script></div>.
+   names: every column slot, the words for its column (a list for a slot taking several columns); figures: every figure slot,
+   its value (null when given none); rows: one object per data row, keyed by slot name (a list for a slot taking several
+   columns). The draw function never sees a project's column names. */
+const DRAW_JSON = /(<script type="application\/draw\+json"[^>]*>)([\s\S]*?)(<\/script>)/g;
+const isFreeform = block => /<div\b[^>]*\bclass="chart\b[^"]*"[^>]*\bdata-draw="|<div\b[^>]*\bdata-draw="[^"]*"[^>]*\bclass="chart\b/.test(block || '');
+const drawCell = v => (isEmpty(v) ? null : num(v));
+/* template: the data the copy holds now (the item's sample, or an earlier fill): its names and figures give the shape.
+   label(column): the words for a column (default: the column name); fig(column): a figure's value (default: as fill). */
+function fillDraw(template, rows, map, label = c => c, fig = c => figure(rows, c)) {
+  const t = template && typeof template === 'object' ? template : {}, names0 = t.names || {}, figs0 = t.figures || {};
+  const first = (Array.isArray(t.rows) && t.rows[0]) || {};
+  const slots = [...new Set(Object.keys(names0).concat(Object.keys(first)))].filter(k => !(k in figs0));
+  const many = k => Array.isArray(names0[k]) || Array.isArray(first[k]);
+  const names = {}, figures = {};
+  slots.forEach(k => { const cols = map[k] || []; names[k] = many(k) ? cols.map(label) : cols.length ? label(cols[0]) : null; });
+  Object.keys(figs0).forEach(k => { const cols = map[k] || []; figures[k] = cols.length ? fig(cols[0]) : null; });
+  const out = (rows || []).map(r => {
+    const o = {};
+    slots.forEach(k => { const cols = map[k] || []; if (many(k)) o[k] = cols.map(c => drawCell(r[c])); else if (cols.length) o[k] = drawCell(r[cols[0]]); });
+    return o;
+  }).filter(o => Object.values(o).some(v => (Array.isArray(v) ? v.some(x => x !== null) : v !== null)));
+  return { names, figures, rows: out };
+}
+/* A block: charts get their JSON filled, everything else its HTML slots; a freeform item its data. */
 function fill(html, rows, map, warn = []) {   // warn collects the series left out for want of a column
+  html = html.replace(DRAW_JSON, (m, a, j, b) => a + JSON.stringify(fillDraw(JSON.parse(j), rows, map)).replace(/<\//g, '<\\/') + b);
   html = html.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, a, j, b) => a + JSON.stringify(fillChart(JSON.parse(j), rows, map, warn)) + b);
   return /data-(slot|rows)/.test(html) ? fillHtml(html, rows, map) : html;
 }
@@ -438,11 +481,100 @@ function markedSlots(block) {
 }
 function slotProblems(h, block) {
   if (!h.data) return ['no data note ("data: label (text, one); value (number, one or more)", support/using-items.md)'];
+  if (isFreeform(block)) return drawSlotProblems(h, block);
   const out = [], note = parseNote(h.data), names = note.filter(s => s.name).map(s => s.name), marked = markedSlots(block);
   note.filter(s => s.bad).forEach(s => out.push(`data note: "${s.bad}" is not "<name> (<text|number|figure>, <one|one or more|optional|any>)"`));
   names.filter((n, i) => names.indexOf(n) !== i).forEach(n => out.push(`data note: slot ${n} named twice`));
   names.filter(n => !marked.has(n)).forEach(n => out.push(`slot ${n} is in the data note but marked nowhere in the block`));
   [...marked].filter(n => !names.includes(n)).forEach(n => out.push(`slot ${n} is marked in the block but not in the data note`));
+  return out;
+}
+
+/* ---------- checks for a freeform item (build-index.js) ---------- */
+const FREE_LIMIT = 12 * 1024;   // what item.js prints for a freeform chart (its draw function included); an engine chart stays under 6 KB
+const drawSample = block => { const m = (block || '').match(/<script type="application\/draw\+json"[^>]*>([\s\S]*?)<\/script>/); return m ? m[1] : null; };
+/* The block: the drawing (div.chart[data-draw="<id>"] holding only its data), an optional key, the basis line. */
+function drawBlockProblems(block, id) {
+  const out = [], tree = parse(block);
+  const isDraw = n => hasClass(n, 'chart') && attr(n, 'data-draw') !== null;
+  const ok = n => isDraw(n) || hasClass(n, 'key') || (n.tag === 'p' && hasClass(n, 'basis'));
+  tree.children.forEach(c => {
+    if (typeof c === 'string') { if (c.trim()) out.push(`text outside the drawing, key and basis line: "${c.trim().slice(0, 40)}"`); return; }
+    if (c.comment || ok(c)) return;
+    if (c.tag === 'div' && !isDraw(c) && elements(c).every(ok) && elements(c).some(isDraw)) return;   // one wrapper holding the drawing and its key
+    out.push(`<${c.tag}${attr(c, 'class') ? ` class="${attr(c, 'class')}"` : ''}> is not the drawing, its key or its basis line`);
+  });
+  const draws = [];
+  walk(tree, n => { if (isDraw(n)) draws.push(n); });
+  if (!draws.length) out.push(`no drawing (<div class="chart" data-draw="${id}">) in the block`);
+  if (draws.length > 1) out.push('more than one drawing (div.chart[data-draw]) in the block; a freeform item draws one');
+  draws.forEach(d => {
+    if (attr(d, 'data-draw') !== id) out.push(`data-draw="${attr(d, 'data-draw')}" must be the item's own id: data-draw="${id}"`);
+    const kids = elements(d);
+    if (kids.length !== 1 || kids[0].tag !== 'script' || attr(kids[0], 'type') !== 'application/draw+json') out.push('the drawing holds only its sample data, <script type="application/draw+json">{ "names", "figures", "rows" }</script>; the draw function goes in <script id="item-js">');
+  });
+  return out;
+}
+/* The sample data against the data note: names has every column slot (a list when it takes several columns), figures every
+   figure slot, every row every column slot (an optional one may be null), values of the right kind; nothing extra. */
+function drawSlotProblems(h, block) {
+  const out = [], note = parseNote(h.data), good = note.filter(s => s.name);
+  note.filter(s => s.bad).forEach(s => out.push(`data note: "${s.bad}" is not "<name> (<text|number|figure>, <one|one or more|optional|any>)"`));
+  const names = good.map(s => s.name);
+  names.filter((n, i) => names.indexOf(n) !== i).forEach(n => out.push(`data note: slot ${n} named twice`));
+  const raw = drawSample(block);
+  if (raw === null) return out.concat(['no sample data (<script type="application/draw+json">) in the drawing']);
+  let d;
+  try { d = JSON.parse(raw); } catch (e) { return out.concat([`sample data does not parse (${e.message}); fix the JSON: double quotes, no trailing commas, no functions`]); }
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return out.concat(['sample data must be one object: { "names": {...}, "figures": {...}, "rows": [...] }']);
+  const rows = d.rows, nm = d.names || {}, fg = d.figures || {};
+  if (!Array.isArray(rows) || !rows.length || !rows.every(r => r && typeof r === 'object' && !Array.isArray(r))) out.push('sample data needs "rows": a list of objects, one per row, keyed by slot name');
+  if (typeof nm !== 'object' || Array.isArray(nm)) out.push('"names" must be an object: { "<slot>": "<words for its column>" }');
+  if (typeof fg !== 'object' || Array.isArray(fg)) out.push('"figures" must be an object: { "<figure slot>": <value> }');
+  const list = Array.isArray(rows) ? rows.filter(r => r && typeof r === 'object') : [];
+  const many = s => s.count === 'one or more' || s.count === 'any';
+  const kindOk = (s, v) => v === null || (s.kind === 'number' ? typeof v === 'number' : typeof v === 'string' || typeof v === 'number');
+  good.forEach(s => {
+    if (s.kind === 'figure') {
+      if (!(s.name in fg)) out.push(`figure slot ${s.name} is not in the sample's "figures"; add "${s.name}": <a made-up value>`);
+      if (s.name in nm || list.some(r => s.name in r)) out.push(`figure slot ${s.name} is in "names" or the rows; a figure goes only in "figures"`);
+      return;
+    }
+    if (!(s.name in nm)) out.push(`slot ${s.name} has no entry in the sample's "names"; add "${s.name}": ${many(s) ? '["<words for each column>"]' : '"<words for its column>"'}`);
+    else if (many(s) !== Array.isArray(nm[s.name])) out.push(many(s) ? `names.${s.name} must be a list of words, one per column (${s.name} takes ${s.count} columns)` : `names.${s.name} must be one text, not a list (${s.name} takes ${s.count} column)`);
+    const need = s.count === 'one' || s.count === 'one or more';
+    const missing = list.findIndex(r => !(s.name in r));
+    if (missing !== -1 && (need || list.every(r => !(s.name in r)))) out.push(`row ${missing + 1} of the sample has no "${s.name}"; every row gives every slot in the data note${need ? '' : ' (an optional one may be null)'}`);
+    list.forEach((r, i) => {
+      if (!(s.name in r)) return;
+      const v = r[s.name];
+      if (many(s) !== Array.isArray(v)) out.push(`row ${i + 1}: ${s.name} must be ${many(s) ? 'a list, one value per column' : 'one value, not a list'}`);
+      else if ((Array.isArray(v) ? v : [v]).some(x => !kindOk(s, x))) out.push(`row ${i + 1}: ${s.name} holds ${JSON.stringify(v)}, not ${s.kind === 'number' ? 'numbers' : 'text'}`);
+    });
+  });
+  const extra = [...new Set(Object.keys(nm).concat(Object.keys(fg), ...list.map(r => Object.keys(r))))].filter(k => !names.includes(k));
+  extra.forEach(k => out.push(`"${k}" is in the sample but not in the data note; add ${k} (<kind>, <count>) to the note, or take it out of the sample`));
+  return [...new Set(out)];
+}
+/* The item's script: the draw function registered under the item's id, drawing from its arguments only. */
+const COLOUR_WORDS = 'white|black|red|green|blue|gr[ae]y|navy|orange|teal|silver|yellow|purple|steelblue|tomato|gold|pink|brown|cyan|magenta|maroon|olive|lime|aqua|fuchsia|crimson|coral|salmon|indigo|violet|khaki|lavender|beige|ivory|tan|orchid|plum|darkgr[ae]y|lightgr[ae]y|whitesmoke|gainsboro';
+function drawScriptProblems(js, id, block) {
+  const out = [], code = (js || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const reg = new RegExp(`\\(\\s*window\\.ItemDraw\\s*=\\s*window\\.ItemDraw\\s*\\|\\|\\s*\\{\\s*\\}\\s*\\)\\s*\\[\\s*(['"])${id}\\1\\s*\\]\\s*=\\s*function\\b`);
+  if (!reg.test(code)) out.push(`no draw function registered for ${id} in <script id="item-js">: (window.ItemDraw = window.ItemDraw || {})['${id}'] = function (el, data, theme) { ... }`);
+  const colour = code.match(new RegExp(`(['"\`])(${COLOUR_WORDS})\\1`, 'i'));
+  if (colour) out.push(`hard-coded colour "${colour[2]}" in the draw function; use a theme value (theme.blue, theme.muted, theme.series[0] ...)`);
+  const font = code.match(/\bfamily\s*:\s*(['"`])([^'"`]*)\1/) || code.match(/['"]font-family['"]\s*[:,]\s*(['"`])([^'"`]*)\1/) || code.match(/\.font\s*=\s*(['"])([^'"]*)\1/) || code.match(/\bfontFamily\s*[:=]\s*(['"`])([^'"`]*)\1/);
+  if (font && !/var\(--[a-z-]*font\)/.test(font[2])) out.push(`hard-coded font "${font[2]}" in the draw function; use theme.bodyFont or theme.headingFont`);
+  // the sample's words in the draw function: it would draw them over a filled copy
+  let d = null; try { d = JSON.parse(drawSample(block) || 'null'); } catch (e) { /* the sample check reports it */ }
+  const words = new Set();
+  const add = v => { if (typeof v === 'string' && v.trim().length >= 4 && /[a-z]{2}/i.test(v)) words.add(v.trim()); else if (Array.isArray(v)) v.forEach(add); };
+  if (d && typeof d === 'object') { Object.values(d.names || {}).forEach(add); (Array.isArray(d.rows) ? d.rows : []).forEach(r => r && typeof r === 'object' && Object.values(r).forEach(add)); }
+  const keys = d && typeof d === 'object' ? Object.keys(Object.assign({}, d.names, d.figures, ...(Array.isArray(d.rows) ? d.rows : []))) : [];
+  keys.forEach(k => words.delete(k));   // a slot name ('value') is how the code reads a row, not sample text
+  const echo = [...words].find(w => new RegExp(`(['"\`])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`).test(code));
+  if (echo) out.push(`the draw function holds the sample text "${echo}"; draw it from data.rows or data.names, never from the sample`);
   return out;
 }
 
@@ -486,6 +618,7 @@ function text(c) {
   if (c.attaches) out.push(`attaches: ${c.attaches}`);
   if (c.fits) out.push(`fits: ${c.fits}`);
   if (c.spots) out.push(`spots: ${c.spots.join(' ')}`);
+  if (c.scripts && c.scripts.length) out.push(`scripts: ${c.scripts.join(' ')}`);
   if (c.css) out.push('css:', c.css);
   if (c.js) out.push('js:', c.js);
   out.push('html:', c.html);
@@ -558,5 +691,6 @@ function cli() {
 const printed = it => text(copyOf(it));
 
 module.exports = { LIB, TYPES, DEFAULT_THEME, LIBRARIES, PLAIN_LIBRARY, libraryOf, readHeader, items, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, fill, fillChart, fillHtml, check, swap, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, readRows, SLOT, SPOT,
-  markSpots, slideProblems, chartBlockProblems, slotProblems, markedSlots, printed, scriptEchoes };
+  markSpots, slideProblems, chartBlockProblems, slotProblems, markedSlots, printed, scriptEchoes,
+  LIBRARY_URLS, scriptsOf, isFreeform, fillDraw, drawSample, drawBlockProblems, drawSlotProblems, drawScriptProblems, FREE_LIMIT };
 if (require.main === module) cli();

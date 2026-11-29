@@ -94,6 +94,13 @@ recipe: target: the overall figure the bars are read against
 | `"..." comes from the project it was copied from` | Step 8, for that word. |
 | `hard-coded colour ...` / `hard-coded font ...` / `font shorthand without a font token` | Step 2. |
 | `loads "..." from outside the item` | Remove that `src` / `href` / `url(...)`. |
+| `no drawing (<div class="chart" data-draw="ID">) in the block` / `data-draw="X" must be the item's own id` | Freeform chart: restore the drawing div with the item's id. |
+| `slot X has no entry in the sample's "names"` / `row N of the sample has no "X"` / `"X" is in the sample but not in the data note` / `figure slot X is not in the sample's "figures"` | Make the sample match the data note: every column slot in `names` and in every row (a list for `one or more`), every figure in `figures`. |
+| `no draw function registered for ID ...` | Register it exactly as the message shows. |
+| `hard-coded colour/font ... in the draw function` | Use `theme.blue`, `theme.series[0]`, `theme.bodyFont` ... |
+| `the draw function holds the sample text "..."` | Read it from `data.rows` or `data.names`. |
+| `draws with X but does not load it` | Use the pinned url from `LIBRARIES` in `design-library/support/item.js`, or add the library's row there. |
+| `... a freeform chart stays under 12 KB` | Shorten the draw function or the sample. |
 | `no purpose sentence` | `node .claude/skills/design-library-maintenance/scripts/save-item.js purpose <id> "<sentence>."` |
 | `a recipe without a data note` | Add the data note, or delete the recipe line. |
 

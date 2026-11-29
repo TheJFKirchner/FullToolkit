@@ -18,7 +18,11 @@
  * Charts, tables and hero cards fail without a data note whose slots are all marked in the block; a chart
  * block holding anything but its options, key and basis line, or printing over 6 KB from support/item.js; a slide
  * without its spots (every chart and piece of text marked data-spot). Items saved by the librarian (all but this skill's original-samples.txt) also fail
- * on a date, on more than 6 data points, and on any word this skill's denylist.json recorded from their source. Not checked for colours: the tokens block, a theme's JSON block,
+ * on a date, on more than 6 data points, and on any word this skill's denylist.json recorded from their source.
+ * A freeform chart (div.chart[data-draw]: any library, one draw function) is checked instead for: its block (the drawing, a key,
+ * the basis line), its sample data against the data note (names, figures, rows by slot name), its draw function registered under
+ * its id with no colour or font of its own and none of the sample's words, the library it draws with loaded from the pinned urls in
+ * support/item.js LIBRARIES (the only other outside files allowed), and printing under 12 KB. Not checked for colours: the tokens block, a theme's JSON block,
  * an embedded SOURCE block (older saved items had one) and HTML comments. No other exceptions.
  */
 
@@ -83,7 +87,22 @@ all.forEach(it => {
   // what a project copies: data note and slots (charts, tables, hero cards), a bare chart block, slide spots (support/using-items.md)
   const block = I.blockOf(it.text);
   if (/^(chart|table|hero card)$/.test(h.type)) I.slotProblems(h, block).forEach(p => say(it, p));
-  if (h.type === 'chart') {
+  const free = I.isFreeform(block);   // a freeform chart: any drawing library, one draw function (support/using-items.md)
+  const ownJs = (it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1] || '';
+  if (free && h.type !== 'chart') say(it, 'a drawing (div.chart[data-draw]) belongs only in a chart item; a freeform item is type chart');
+  if (h.type === 'chart' && free) {
+    I.drawBlockProblems(block, h.id).forEach(p => say(it, p));
+    I.drawScriptProblems(ownJs, h.id, block).forEach(p => say(it, p));
+    const size = Buffer.byteLength(I.printed(it));
+    if (size > I.FREE_LIMIT) say(it, `node support/item.js prints ${(size / 1024).toFixed(1)} KB for it; a freeform chart stays under ${I.FREE_LIMIT / 1024} KB (its draw function included)`);
+    // the library it draws with is loaded, from its pinned urls (support/item.js LIBRARIES)
+    const srcs = [...it.text.matchAll(/<script\b[^>]*\bsrc\s*=\s*"([^"]*)"/g)].map(m => m[1]);
+    const own = [block, ownJs].join('\n');
+    I.LIBRARIES.filter(l => l.urls && (l.uses || []).some(r => r.test(own))).forEach(l => {
+      const lack = l.urls.filter(u => !srcs.includes(u));
+      if (lack.length) say(it, `draws with ${l.name} but does not load it: add ${lack.map(u => `<script src="${u}"></script>`).join(' ')} in the head`);
+    });
+  } else if (h.type === 'chart') {
     I.chartBlockProblems(block).forEach(p => say(it, p));
     const size = Buffer.byteLength(I.printed(it));
     if (size > 6144) say(it, `node support/item.js prints ${(size / 1024).toFixed(1)} KB for it; a chart stays under 6 KB`);
@@ -108,9 +127,14 @@ all.forEach(it => {
     if (!lic || !fs.existsSync(path.join(S.LIB, 'items', 'themes', lic))) say(it, 'an embedded font needs its licence file named in its block (themes/<file>.txt) and present in items/themes/');
     text = text.replace(fb[0], '');
   }
-  // nothing from outside the file but ECharts
+  // nothing from outside the file but ECharts (and, in a freeform chart, the pinned library files in support/item.js LIBRARIES)
   const refs = [...text.matchAll(/\b(?:src|href)\s*=\s*"([^"]*)"|(?<![A-Za-z])url\(([^)]*)\)|@import|<link\b/g)];   // url( in CSS, not createObjectURL(
-  refs.forEach(m => { const v = m[1] || m[2] || m[0]; if (v !== S.ECHARTS && !/^#/.test(v)) say(it, `loads "${v}" from outside the item; only the ECharts CDN is allowed`); });
+  refs.forEach(m => {
+    const v = m[1] || m[2] || m[0];
+    if (v === S.ECHARTS || /^#/.test(v)) return;
+    if (free && h.type === 'chart') { if (!(m[1] && I.LIBRARY_URLS.includes(v))) say(it, `loads "${v}" from outside the item; a freeform chart loads only the ECharts CDN and the pinned library files listed in support/item.js LIBRARIES (a new library: add its row there)`); }
+    else say(it, `loads "${v}" from outside the item; only the ECharts CDN is allowed`);
+  });
   // colours and fonts only through tokens
   const body = text
     .replace(/<style id="tokens">[\s\S]*?<\/style>/, '')
@@ -124,12 +148,18 @@ all.forEach(it => {
   if (named) say(it, `hard-coded colour "${named[1]}"; use a token`);
   const font = body.match(/font-family\s*:\s*([^;}"]*)/i) || body.match(/"fontFamily"\s*:\s*"([^"]*)"/);
   if (font && !/var\(--/.test(font[1])) say(it, `hard-coded font "${font[1].trim()}"; use var(--body-font) or var(--heading-font)`);
-  const short = [...body.matchAll(/[{;\s]font\s*:\s*([^;}]*)/g)].find(m => !/var\(--[a-z-]*font\)/.test(m[1]) && m[1].trim() !== 'inherit');   // font: inherit is allowed
+  const cssOnly = free ? body.replace(/<script id="item-js">[\s\S]*?<\/script>/, '') : body;   // a draw function's `font: {...}` is code (its fonts: drawScriptProblems)
+  const short = [...cssOnly.matchAll(/[{;\s]font\s*:\s*([^;}]*)/g)].find(m => !/var\(--[a-z-]*font\)/.test(m[1]) && m[1].trim() !== 'inherit');   // font: inherit is allowed
   if (short) say(it, `font shorthand without a font token: "${short[1].trim()}"`);
 
   // Saved items (not the hand-made originals): no dates, at most 6 points, no word from the project copied
   if (originals.includes(h.id)) return;
-  const all = text.replace(/<style id="(tokens|deck-css|kit-css)">[\s\S]*?<\/style>/g, '').replace(/<script id="item-engine">[\s\S]*?<\/script>/, '').replace(S.ECHARTS, '');
+  let all = text.replace(/<style id="(tokens|deck-css|kit-css)">[\s\S]*?<\/style>/g, '').replace(/<script id="item-engine">[\s\S]*?<\/script>/, '').replace(S.ECHARTS, '');
+  if (free) {
+    I.LIBRARY_URLS.concat('http://www.w3.org/2000/svg').forEach(u => { all = all.split(u).join(''); });   // a pinned version number or the SVG namespace is not a date
+    let d = null; try { d = JSON.parse(I.drawSample(block) || 'null'); } catch (e) { /* the sample check reports it */ }
+    if (d && Array.isArray(d.rows) && d.rows.length > 6) say(it, `${d.rows.length} sample rows; sample data is 4 to 6 rows`);
+  }
   const date = all.match(/\b(?:19|20)\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+'?\d{2}\b/i);
   if (date) say(it, `date "${date[0]}": a saved item carries no dates; use plain month names or "Group A"`);
   for (const m of it.text.matchAll(/<script type="application\/json">([\s\S]*?)<\/script>/g)) {
@@ -171,6 +201,7 @@ const md = ['# Design library index', '',
   '- Into a project: `node support/item.js <id>` prints its block, data note, recipe and own CSS (never the engine); `node support/item.js fill <id> --data <file> --slot <name>=<column>` puts real columns in.',
   '- `node support/item.js theme <TH id>` prints a theme\'s tokens; `node support/item.js shot <id>` takes a picture; `node support/item.js swap <slide id> <chart id>` puts a chart in a slide\'s chart spot.',
   '- The page carries `support/host.css` and `support/host-runtime.js` once, and `support/host-motion.js` when it has an animation.',
+  '- A freeform chart (library `D3`, `Chart.js`, `SVG` ...) draws with its own draw function; `node support/item.js <id>` prints its `scripts:` (library files the page loads once). The skills add it like any chart.',
   '- Each skill adds by id, then you edit the file: reports `python run.py add-section NAME --use <id> --source SRC --slot ...`; presentation `deck.js add <deck> <id> [<chart id>]`; dashboard `npm run new-section -- NAME --use <id> ...`.',
   '- See every item in every theme: open `gallery.html`. Detail: `support/using-items.md`.', ''];
 order.forEach(t => md.push(...section(t)));

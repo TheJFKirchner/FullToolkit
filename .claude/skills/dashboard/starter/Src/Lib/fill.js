@@ -470,6 +470,38 @@ function expandColumns(parent, f, keep) {
   for (const c of [...parent.children]) if (!['SCRIPT', 'STYLE'].includes(c.tagName)) expandColumns(c, f, keep && !c.hasAttribute('data-rows') && c.tagName !== 'THEAD');
 }
 
+// ---- freeform items (any drawing library; one draw function): their data keyed by slot name
+/** The data a freeform item's draw function gets: { names, figures, rows }, every row keyed by slot name (never by
+ *  column), names in the reader's words (`names` wiring). template: the copy's data shape ({ names, figures, rows: [] });
+ *  a column slot is a key of its names (a list when it takes several columns), a figure a key of its figures. Runs at
+ *  every draw, so a filter change redraws with the filtered rows. Returns { data, problems }. */
+export function fillDraw(template, rows, wiring) {
+  const f = new Fill(rows, wiring);
+  const t = template && typeof template === 'object' ? template : {};
+  const names0 = t.names ?? {};
+  const figs0 = t.figures ?? {};
+  const first = (Array.isArray(t.rows) && t.rows[0]) || {};
+  const slots = [...new Set([...Object.keys(names0), ...Object.keys(first)])].filter((k) => !(k in figs0));
+  const many = (k) => Array.isArray(names0[k]) || Array.isArray(first[k]);
+  const cols = (k) => (f.todo.has(k) ? [] : (f.smap[k] ?? []).filter((c) => f.need(c)));
+  for (const k of f.todo) f.problems.push(`slot ${k} is not filled yet: it draws nothing (MANUAL)`);
+  const names = {};
+  const figures = {};
+  for (const k of slots) names[k] = many(k) ? cols(k).map((c) => f.label(c)) : cols(k).length ? f.label(cols(k)[0]) : null;
+  for (const k of Object.keys(figs0)) figures[k] = (f.smap[k] ?? []).length ? f.figure(f.smap[k][0]) : null;
+  const cell = (v) => (v === undefined || v === '' ? null : v);
+  const out = f.rows.map((r) => {
+    const o = {};
+    for (const k of slots) {
+      const cs = cols(k);
+      if (many(k)) o[k] = cs.map((c) => cell(r[c]));
+      else if (cs.length) o[k] = cell(r[cs[0]]);
+    }
+    return o;
+  }).filter((o) => Object.values(o).some((v) => (Array.isArray(v) ? v.some((x) => x !== null) : v !== null)));
+  return { data: { names, figures, rows: out }, problems: [...new Set(f.problems)] };
+}
+
 /** How many series (not axes, not followers) each slot marks in a chart option. */
 export function seriesPerSlot(o) {
   const out = {};

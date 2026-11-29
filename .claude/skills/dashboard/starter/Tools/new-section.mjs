@@ -91,7 +91,8 @@ if (val('own')) {
   item = itemJs(findLibrary(val('library')), [id, '--json'])[0];
   if (!item) fail(`no item ${id} in the library`);
 }
-const isChart = item.type === 'chart';
+const isDraw = Boolean(item.draw);   // a freeform item: any drawing library, one draw function (no ECharts option)
+const isChart = item.type === 'chart' && !isDraw;
 const note = item.data ?? [];
 const kindOf = Object.fromEntries(note.map((s) => [s.name, s]));
 // slots the recipe gives a rule for ("low: the smaller of start and end"): they must be worked out first
@@ -387,10 +388,27 @@ let keyHtml = null;
 let basis = null;
 let html = null;
 const block = String(item.html).replace(/^\s*<div data-item="[^"]*">\s*/, '').replace(/\s*<\/div>\s*$/, '');
-if (isChart) {
-  option = JSON.parse(/<script type="application\/json">([\s\S]*?)<\/script>/.exec(block)?.[1] ?? '{}');
+let template = null;
+let drawJs = null;
+if (isChart || isDraw) {
   keyHtml = /<div class="key"[^>]*>([\s\S]*?)<\/div>/.exec(block)?.[1]?.trim() ?? null;
   basis = decode(/<p class="basis"[^>]*>([\s\S]*?)<\/p>/.exec(block)?.[1] ?? '') || null;
+}
+if (isChart) {
+  option = JSON.parse(/<script type="application\/json">([\s\S]*?)<\/script>/.exec(block)?.[1] ?? '{}');
+} else if (isDraw) {
+  // the data's shape (every slot, a list where a slot takes several columns; figures); its rows are filled at every draw
+  const sample = JSON.parse(/<script type="application\/draw\+json">([\s\S]*?)<\/script>/.exec(block)?.[1] ?? '{}');
+  template = {
+    names: Object.fromEntries(Object.entries(sample.names ?? {}).map(([k, v]) => [k, Array.isArray(v) ? [] : null])),
+    figures: Object.fromEntries(Object.keys(sample.figures ?? {}).map((k) => [k, null])),
+    rows: [],
+  };
+  // the item's registration becomes this file's own function: (window.ItemDraw ...)['CT-38'] = function (...) -> function draw(...)
+  const reg = /\(\s*window\.ItemDraw\s*=\s*window\.ItemDraw\s*\|\|\s*\{\s*\}\s*\)\s*\[\s*['"][A-Z]{2}-\d{2,}['"]\s*\]\s*=\s*function\s*\w*\s*\(/;
+  const js = String(item.js ?? '').trim();
+  drawJs = reg.test(js) ? js.replace(reg, 'function draw(').replace(/\}\s*;\s*$/, '}')
+    : `${js}\nconst draw = (el, data, theme) => window.ItemDraw?.['${item.id}']?.(el, data, theme);`;
 } else {
   html = block.replace(/(<div class="lib-panelhead">\s*<div>)\s*<h2>[\s\S]*?<\/h2>/, '$1');   // the section's title is the heading
 }
@@ -440,23 +458,26 @@ function sectionFile(noteLines) {
   ].filter(Boolean).join(', ');
   const visual = isChart
     ? `const chart = ${jsOf(option)};`
-    : `const html = ${tl(html)};`;
+    : isDraw
+      ? `// The data draw gets: { names, figures, rows }, every row keyed by slot name. This is its shape; the rows are filled\n// from the section's data at every draw (each filter change), with names in the words set above.\nconst template = ${jsOf(template)};\n// Its drawing library (${item.library}), loaded once by the page.\nconst scripts = ${list(item.scripts ?? [])};\n\n${drawJs}`
+      : `const html = ${tl(html)};`;
   const extras = [
     keyHtml ? `const keyHtml = ${tl(keyHtml)};` : null,
     item.css ? `const css = ${tl(item.css)};` : null,
-    item.js ? `const script = ${tl(item.js)};` : null,
+    item.js && !isDraw ? `const script = ${tl(item.js)};` : null,
   ].filter(Boolean);
   const props = [
-    `use="${item.id}"`, isChart ? 'chart={chart}' : 'html={html}', keyHtml ? 'keyHtml={keyHtml}' : null, item.css ? 'css={css}' : null,
-    item.js ? 'script={script}' : null, basis !== null ? 'basis={basis}' : null,
+    `use="${item.id}"`, isChart ? 'chart={chart}' : isDraw ? 'draw={draw} template={template} scripts={scripts}' : 'html={html}', keyHtml ? 'keyHtml={keyHtml}' : null, item.css ? 'css={css}' : null,
+    item.js && !isDraw ? 'script={script}' : null, basis !== null ? 'basis={basis}' : null,
   ].filter(Boolean).join(' ');
+  const libName = isChart ? 'echarts' : isDraw ? String(item.library ?? 'other').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'other' : 'none';
   return `// ${title}: ${item.id} ${item.name}, ${val('own') ? 'a blank item' : 'copied from the design library'}. Change anything in this file.
 // The numbers are worked out in Python ${stub ? `by its analytic in Analysis/${analysisName}.py` : 'from the meta (tables, x, y, agg ...)'}. At every draw the
-// data lists in the ${isChart ? 'chart' : 'html'} below are refilled; names, colours, labels and axis settings stay as written.
+${isDraw ? '// rows go to function draw below (it is called again at every filter change); the drawing is yours to edit.' : `// data lists in the ${isChart ? 'chart' : 'html'} below are refilled; names, colours, labels and axis settings stay as written.`}
 ${item.recipe ? `// Shaping (the library's recipe): ${item.recipe}\n` : ''}import Item from '../Components/Item.jsx';
 
 export const meta = {
-  id: '${id}', title: ${q(title)}${tab ? `, tab: '${tab}'` : ''}, use: '${item.id}', library: '${isChart ? 'echarts' : 'none'}'${val('size') === 'half' ? ", size: 'half'" : ''},
+  id: '${id}', title: ${q(title)}${tab ? `, tab: '${tab}'` : ''}, use: '${item.id}', library: '${libName}'${val('size') === 'half' ? ", size: 'half'" : ''},
   description: ${q(desc)},
   ${numbers},
 };

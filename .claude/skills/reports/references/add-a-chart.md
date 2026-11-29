@@ -68,3 +68,8 @@ Step 4: build and look
   `check: report.py ANSWER ...` repeats until `ANSWER` in `report.py` has a `headline` (the answer in one sentence)
   and a `basis` (which date, against what, data through when).
   Then reword the lines `add-section` printed (title, bullets, the line under the chart) in the section file.
+
+A chart in another library
+  A freeform chart (its index line says `library: D3`, `Chart.js`, `SVG` ...) is added with the same command. The section file
+  then holds its draw function as ordinary code to edit (`SCRIPT`); `SCRIPTS` lists its library files, which the page
+  loads once, from the internet.

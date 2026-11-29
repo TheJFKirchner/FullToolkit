@@ -7,6 +7,7 @@ One line per item: id, type, name, purpose, the drawing library it uses (`EChart
 - Into a project: `node support/item.js <id>` prints its block, data note, recipe and own CSS (never the engine); `node support/item.js fill <id> --data <file> --slot <name>=<column>` puts real columns in.
 - `node support/item.js theme <TH id>` prints a theme's tokens; `node support/item.js shot <id>` takes a picture; `node support/item.js swap <slide id> <chart id>` puts a chart in a slide's chart spot.
 - The page carries `support/host.css` and `support/host-runtime.js` once, and `support/host-motion.js` when it has an animation.
+- A freeform chart (library `D3`, `Chart.js`, `SVG` ...) draws with its own draw function; `node support/item.js <id>` prints its `scripts:` (library files the page loads once). The skills add it like any chart.
 - Each skill adds by id, then you edit the file: reports `python run.py add-section NAME --use <id> --source SRC --slot ...`; presentation `deck.js add <deck> <id> [<chart id>]`; dashboard `npm run new-section -- NAME --use <id> ...`.
 - See every item in every theme: open `gallery.html`. Detail: `support/using-items.md`.
 
@@ -93,6 +94,9 @@ One line per item: id, type, name, purpose, the drawing library it uses (`EChart
 - CT-35 | chart | plain-line | Use for one or more measures over time: plain lines, each named at its end, no highlight. | library: ECharts | data: label (text, one); value (number, one or more)
 - CT-36 | chart | plain-stacked-bars | Use to show how parts make up a total across groups or periods: plain stacked bars, one colour per part, a legend naming them. | library: ECharts | data: label (text, one); part (number, one or more)
 - CT-37 | chart | plain-scatter | Use to show how two measures move together across items: plain dots on two value axes, each dot named. | library: ECharts | data: x (number, one); y (number, one); name (text, one)
+- CT-38 | chart | dot-swarm | Use to show how single values spread within and across a few groups (cost per member by unit, scores by team): every value is a dot in its group's lane, with each lane's median marked and an optional reference line. | library: D3 | data: label (text, one); value (number, one); group (text, optional); target (figure, optional)
+- CT-39 | chart | radar-profile | Use to compare the profile of one or two groups across five to eight measures on a common scale (scores, ratings, indexed results): one spoke per measure, one outline per group, the first outline leading. | library: Chart.js | data: axis (text, one); value (number, one or more)
+- CT-40 | chart | waffle-share | Use to show how one whole splits into a few parts (members by plan type, spend by category) so each share reads as a count of 100 squares: a 10 by 10 grid filled part by part, largest first, with a legend giving each share. | library: SVG | data: label (text, one); value (number, one)
 
 ## Tables (`items/tables/`)
 

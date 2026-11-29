@@ -14,6 +14,9 @@
  * Decks also: every slide alone, a chart swapped into each slide with a chart spot, a chart given to each slide
  * without one, each animation as its own slide. Reports: every addable animation too.
  * Result: PASS (added, no MANUAL: line), MANUAL (added, with a MANUAL: line to edit by hand), FAIL (refused or broke).
+ * Freeform charts (any drawing library, one draw function) run the same cases, then are checked where they landed: the
+ * report's built section and the deck's slide hold rows keyed by slot name, the page loads the library files once, the
+ * dashboard section hands its draw function to Item and its rows carry every column its slots name.
  */
 
 const fs = require('fs');
@@ -84,16 +87,49 @@ function run(tgt, label, exe, argv, cwd, refuse) {
 }
 const caseName = (id, v) => `${id.toLowerCase().replace('-', '')}_${v.replace('-', '_')}`;
 
+/* ---------- freeform items (any drawing library, one draw function): what was added must draw ----------
+   An add that passes is checked once more where it landed: its data (application/draw+json) holds rows keyed by slot
+   name, the page loads its library files, and the dashboard section carries its draw function. A miss turns the case
+   into a FAIL with the reason. */
+const isFree = id => !!I.copyOf(I.get(id)).draw;
+const scriptsOf = id => I.copyOf(I.get(id)).scripts || [];
+function drawProblems(text) {   // every drawing's data in a piece of HTML: parses, has rows, every row keyed by slot name
+  const out = [], found = [...text.matchAll(/<script type="application\/draw\+json"[^>]*>([\s\S]*?)<\/script>/g)];
+  if (!found.length) return ['no drawing data (application/draw+json) where the item went'];
+  found.forEach(m => {
+    let d; try { d = JSON.parse(m[1]); } catch (e) { out.push(`drawing data does not parse: ${e.message}`); return; }
+    if (!Array.isArray(d.rows) || !d.rows.length) out.push('drawing data has no rows');
+    else if (!d.names || d.rows.some(r => Object.keys(r).some(k => !(k in d.names)))) out.push('drawing rows are not keyed by slot name');
+  });
+  return out;
+}
+function failCase(res, why) { if (!res || res.status === 'FAIL') return; res.status = 'FAIL'; res.why = `freeform: ${why}`.slice(0, 200); say(res); }
+
 /* ---------- report: analysis add-section --use ---------- */
 function report() {
   const rep = path.join(tmp, 'report');
   if (!run('report', 'new report', PY, [path.join(skills, 'reports', 'scripts', 'new_report.py'), tmp, 'report', '--title', 'Sweep', '--question', 'Can every item be added?', '--source', `data=${csv}`, '--library', S.LIB], tmp).ok) return;
-  ofType('chart', 'table', 'hero card').forEach(id => variants(id).forEach(v => run('report', `${id} ${v}`, PY, ['run.py', 'add-section', caseName(id, v), '--use', id, '--source', 'data', ...slotArgs(noteOf(id), v)], rep)));
+  const free = {};   // case name -> its result, for the freeform check after the build
+  ofType('chart', 'table', 'hero card').forEach(id => variants(id).forEach(v => { const r = run('report', `${id} ${v}`, PY, ['run.py', 'add-section', caseName(id, v), '--use', id, '--source', 'data', ...slotArgs(noteOf(id), v)], rep); if (isFree(id)) free[caseName(id, v)] = { id, res: r.res }; }));
   ofType('animation').forEach(id => run('report', `${id} ${addable(id) ? 'animation' : 'refused (expected)'}`, PY, ['run.py', 'add-section', caseName(id, 'anim'), '--use', id, '--source', 'data', ...slotArgs(noteOf(id), 'all')], rep, !addable(id)));
   // a user writes the headline and basis before building
   const rp = path.join(rep, 'report.py');
   fs.writeFileSync(rp, fs.readFileSync(rp, 'utf8').replace('"headline": "",', '"headline": "Every item can be added.",').replace('"basis": "",', '"basis": "Made-up data, six months.",'));
-  run('report', 'build (run.py report)', PY, ['run.py', 'report'], rep);
+  const built = run('report', 'build (run.py report)', PY, ['run.py', 'report'], rep);
+  if (built.ok && Object.keys(free).length) {   // each freeform section of the built page: its rows, and its library loaded once
+    const page = fs.readFileSync(path.join(rep, 'report.html'), 'utf8');
+    const order = [...fs.readFileSync(rp, 'utf8').matchAll(/"(s\d+_[a-z0-9_]+)"/g)].map(m => m[1]);
+    const parts = page.split(/<section class="sec" id="s\d+">/).slice(1);
+    Object.entries(free).forEach(([name, c]) => {
+      if (c.res.status === 'FAIL') return;
+      const at = order.findIndex(s => s.replace(/^s\d+_/, '') === name);
+      if (at === -1 || !parts[at]) return failCase(c.res, 'its section is not in the built report');
+      const p = drawProblems(parts[at]);
+      if (p.length) return failCase(c.res, p.join('; '));
+      const lack = scriptsOf(c.id).filter(u => (page.match(new RegExp(`<script src="${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, 'g')) || []).length !== 1);
+      if (lack.length) failCase(c.res, `the built page does not load ${lack.join(', ')} exactly once`);
+    });
+  }
   if (shots) run('report', 'shot', PY, ['run.py', 'shot'], rep);
 }
 
@@ -104,12 +140,27 @@ function deck() {
   const add = (label, a, refuse) => run('deck', label, process.execPath, [js, ...a], tmp, refuse);
   const slides = ofType('slide'), withChart = slides.filter(id => I.spotsOf(I.blockOf(I.get(id).text)).includes('chart'));
   slides.forEach(id => add(`${id} alone`, ['add', d, id]));
-  ofType('chart', 'table', 'hero card').forEach(id => variants(id).forEach(v => add(`${id} ${v}`, ['add', d, id, '--data', csv, ...slotArgs(noteOf(id), v)])));
+  const free = [];   // freeform cases: [id, result, slide file], checked after the build
+  ofType('chart', 'table', 'hero card').forEach(id => variants(id).forEach(v => {
+    const r = add(`${id} ${v}`, ['add', d, id, '--data', csv, ...slotArgs(noteOf(id), v)]);
+    if (isFree(id)) free.push([id, r.res, (r.lines.map(l => l.match(/^Added (slides\/\S+\.html)/)).find(Boolean) || [])[1]]);
+  }));
   const charts = ['CT-34', 'CT-35', 'CT-36', 'CT-02', 'CT-06'].filter(c => S.items().some(i => i.h.id === c));
   withChart.forEach((id, k) => { const c = charts[k % charts.length]; add(`${id} + ${c}`, ['add', d, id, c, '--data', csv, ...slotArgs(noteOf(c), 'all')]); });
   slides.filter(id => !withChart.includes(id)).forEach(id => add(`${id} + CT-34 (no chart spot)`, ['add', d, id, 'CT-34', '--data', csv, ...slotArgs(noteOf('CT-34'), 'all')]));
   ofType('animation').forEach(id => add(`${id} ${addable(id) ? 'animation' : 'refused (expected)'}`, ['animate', d, id, '--data', csv, ...slotArgs(noteOf(id), 'all')], !addable(id)));
-  add('build', ['build', d]);
+  const built = add('build', ['build', d]);
+  if (built.ok && free.length) {   // each freeform slide: its rows; the deck's head loads its library once
+    const page = fs.readFileSync(path.join(d, 'presentation.html'), 'utf8'), head = page.slice(0, page.indexOf('</head>'));
+    free.forEach(([id, res, file]) => {
+      if (res.status === 'FAIL') return;
+      if (!file || !fs.existsSync(path.join(d, file))) return failCase(res, 'its slide file was not found');
+      const p = drawProblems(fs.readFileSync(path.join(d, file), 'utf8'));
+      if (p.length) return failCase(res, p.join('; '));
+      const lack = scriptsOf(id).filter(u => head.split(`<script src="${u}"`).length !== 2);
+      if (lack.length) failCase(res, `the deck's head does not load ${lack.join(', ')} exactly once`);
+    });
+  }
   if (shots) add('check', ['check', d]);
 }
 
@@ -126,6 +177,24 @@ function dashboard() {
   // the check's errors name their section: each one fails the case that added it
   const chk = run('dashboard', 'check', process.execPath, [path.join(dash, 'Tools', 'check.mjs')], dash);
   chk.lines.filter(l => /^ERROR section s\d+_/.test(l)).forEach(l => { const c = cases[l.match(/^ERROR section s\d+_(\w+)/)[1]]; if (c && c.status !== 'FAIL') { c.status = 'FAIL'; c.why = `check: ${l.replace(/^ERROR section \S+\s*/, '')}`.slice(0, 200); say(c); } });
+  // each freeform section: its own draw function wired to Item, its library listed, and its rows carrying every column its slots name
+  const secDir = path.join(dash, 'Src', 'Sections'), secFiles = fs.existsSync(secDir) ? fs.readdirSync(secDir) : [];
+  ofType('chart').filter(isFree).forEach(id => variants(id).forEach(v => {
+    const res = cases[caseName(id, v)], file = secFiles.find(f => f.replace(/^s\d+_/, '') === `${caseName(id, v)}.jsx`);
+    if (!res || res.status === 'FAIL') return;
+    if (!file) return failCase(res, 'its section file was not written');
+    const src = fs.readFileSync(path.join(secDir, file), 'utf8');
+    if (!/\bfunction draw\(el, data, theme\)/.test(src) || !/draw=\{draw\} template=\{template\} scripts=\{scripts\}/.test(src)) return failCase(res, 'the section does not hand its draw function to Item');
+    const lack = scriptsOf(id).filter(u => !src.includes(`'${u}'`));
+    if (lack.length) return failCase(res, `the section does not list ${lack.join(', ')}`);
+    let slots; try { slots = Function(`return ${(src.match(/^export const slots = (.*);$/m) || [])[1]}`)(); } catch (e) { return failCase(res, `its slots line does not read: ${e.message}`); }
+    const shown = spawnSync(PY, [path.join('Analysis', 'check.py'), '--show', file.replace(/\.jsx$/, '')], { cwd: dash, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    let rows = []; try { rows = JSON.parse(shown.stdout).data.rows || []; } catch (e) { return failCase(res, 'its numbers did not come back from Analysis/check.py --show'); }
+    if (!rows.length) return failCase(res, 'its numbers have no rows');
+    const want = Object.values(slots || {}).flat().filter(c => typeof c === 'string' && c !== '*' && !/^-?\d+(\.\d+)?$/.test(c));
+    const miss = want.filter(c => !rows.some(r => c in r));
+    if (miss.length) failCase(res, `its rows have no column ${miss.join(', ')} for its slots`);
+  }));
   if (shots) run('dashboard', 'build', process.execPath, [path.join(dash, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], dash);
 }
 

@@ -89,3 +89,7 @@ Step 4: word it, build and look
   node <skill>/scripts/deck.js build may-claims    -> lists what is left: WORD lines, sample wording, MANUAL slots, chart problems
   node <skill>/scripts/deck.js check may-claims    -> draws every slide: overflow, cut-off labels; exits 1 until clean
   node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: open the sheet.png it prints, in the temporary folder, only (never a single slide's image); twice at most
+
+A chart in another library
+  A freeform chart (its index line says `library: D3`, `Chart.js`, `SVG` ...) is added with the same command. The slide
+  then holds its draw function as ordinary code to edit, and the deck loads its library once, from the internet.

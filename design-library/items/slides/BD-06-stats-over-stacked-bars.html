@@ -443,7 +443,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
 <script id="item-engine">
 window.ItemEngineInside = true;
 /* host-runtime.js: draws copied design-library items (support/using-items.md, "What the host page provides"). Copy verbatim, after
-   ECharts, the theme tokens and host.css. ItemHost.draw() redraws; ItemHost.prepare(option, box) readies an option. */
+   ECharts, the theme tokens and host.css. ItemHost.draw() redraws; ItemHost.prepare(option, box) readies an option.
+   Freeform items: ItemHost.drawOne(box, data) calls the box's draw function; ItemHost.drawTheme(el) is the theme it gets. */
 (function () {
   var root = document.documentElement;
   function css(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
@@ -611,9 +612,39 @@ window.ItemEngineInside = true;
     var b = spread(ends, function (x, dy) { x.s.endLabel = Object.assign({}, x.s.endLabel, { offset: [0, dy] }); });
     if (a || b) c.setOption({ series: o.series });
   }
+  /* Freeform items (any drawing library): <div class="chart" data-draw="<id>"> holds the data, keyed by slot name, as JSON
+     { names, figures, rows } in a script tag of type application/draw+json; the item's script registers
+     (window.ItemDraw = window.ItemDraw || {})['<id>'] = function (el, data, theme) { ... }, which empties el and draws into it.
+     It is called on load, on every redraw (theme) and on resize. theme: every token resolved, camelCase (blue, chartMuted,
+     bodyFont ...), series (the series colours in order) and dark (a dark page), for libraries that cannot read CSS variables. */
+  var TOKENS = ['blue', 'navy', 'green', 'teal', 'orange', 'ink', 'muted', 'rule', 'wash', 'paper', 'chart-muted', 'chart-grid', 'good', 'bad', 'neutral',
+    'track', 'tint', 'shadow', 'band', 'on-band', 'menu', 'on-menu', 'radius', 'heading-font', 'body-font', 'heading-weight'];
+  function light(c) {
+    var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c || ''), r = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(c || ''), v;
+    if (m) { var h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]; v = [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+    else if (r) v = [+r[1], +r[2], +r[3]];
+    else return 1;
+    return (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]) / 255;
+  }
+  function drawTheme(el) {
+    var cs = getComputedStyle(el && el.nodeType === 1 ? el : root), t = {};
+    TOKENS.forEach(function (k) { t[k.replace(/-(\w)/g, function (m, c) { return c.toUpperCase(); })] = cs.getPropertyValue('--' + k).trim(); });
+    t.series = cs.getPropertyValue('--series').split(/\s+/).filter(Boolean).map(function (n) { return cs.getPropertyValue(n).trim(); });
+    t.dark = light(t.paper) < 0.45;
+    return t;
+  }
+  function drawOne(box, data) {
+    var fn = (window.ItemDraw || {})[box.getAttribute('data-draw')], src = box.querySelector('script[type="application/draw+json"]');
+    if (typeof fn !== 'function' || (!data && !src)) return;
+    if (!box._holder) { box._holder = document.createElement('div'); box._holder.className = 'draw-holder'; box._holder.style.cssText = 'position:absolute;inset:0;'; box.appendChild(box._holder); }
+    try { fn(box._holder, data || JSON.parse(src.textContent), drawTheme(box)); }
+    catch (e) { if (window.console) console.warn(box.getAttribute('data-draw') + ': its draw function failed: ' + e.message); }
+  }
+  function drawFree() { Array.prototype.forEach.call(document.querySelectorAll('.chart[data-draw]'), function (b) { drawOne(b); }); }
   /* animate(box), when given, says which charts draw in (the library's own engine uses it) */
   var drawn = 0;
   function draw(animate) {
+    drawFree();
     if (!window.echarts) return;
     var name = 'item' + (++drawn);
     echarts.registerTheme(name, theme());
@@ -634,14 +665,14 @@ window.ItemEngineInside = true;
     window.dispatchEvent(new Event('item:draw'));
   }
   function chart(el) { var box = el && el.closest ? (el.closest('.chart[data-echart]') || (el.querySelector && el.querySelector('.chart[data-echart]'))) : document.querySelector('.chart[data-echart]'); return (box && box._chart) || null; }
-  window.ItemHost = { css: css, theme: theme, prepare: prepare, draw: draw, chart: chart, tableTips: tableTips };
+  window.ItemHost = { css: css, theme: theme, prepare: prepare, draw: draw, chart: chart, tableTips: tableTips, drawTheme: drawTheme, drawOne: drawOne };
   if (window.ItemEngineInside) return;   /* inside a library item its engine drives drawing and motion */
   window.ItemEngine = { motion: function () { return false; }, play: function () {}, force: function () {}, chart: chart, redraw: function () { draw(); } };
   window.itemRedraw = window.ItemEngine.redraw;
   function start() { tableTips(); draw(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   var t = null;
-  window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { Array.prototype.forEach.call(document.querySelectorAll('.chart[data-echart]'), function (b) { if (b._chart) b._chart.resize(); }); }, 100); });
+  window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { Array.prototype.forEach.call(document.querySelectorAll('.chart[data-echart]'), function (b) { if (b._chart) b._chart.resize(); }); drawFree(); }, 100); });
   window.addEventListener('beforeprint', function () { Array.prototype.forEach.call(document.querySelectorAll('.chart[data-echart]'), function (b) { if (b._chart) b._chart.dispatchAction({ type: 'hideTip' }); }); });
 })();
 (function () {

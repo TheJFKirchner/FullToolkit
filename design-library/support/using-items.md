@@ -43,6 +43,18 @@ Tables and hero cards: attributes.
 - HTML slots receive text: format numbers first (`$62K`, `▲ +6.00`).
 - An item that builds itself from records (TB-02) keeps them in a `<script type="application/json">` marked like a chart.
 
+### Freeform items (any drawing library)
+
+A chart may draw with any library (D3, Chart.js, Plotly, Vega-Lite) or none (SVG by hand) instead of ECharts. It is still type `chart` with a `CT` id; its library is detected and shown like any other.
+
+- The block holds `<div class="chart" data-draw="<id>">` with its sample data as `<script type="application/draw+json">{ "names": {...}, "figures": {...}, "rows": [...] }</script>`, then an optional key and the basis line.
+- `rows`: one object per data row, keyed by slot name, never by a project's column. A slot taking `one or more` or `any` columns holds a list, one value per column. `names`: every column slot, the words for its column (a list for a slot taking several). `figures`: every figure slot, its value or `null`.
+- The item's script registers one function: `(window.ItemDraw = window.ItemDraw || {})['<id>'] = function (el, data, theme) { ... }`. It empties `el` and draws `data` into it. It is called on load, on every theme change and resize, and again whenever the data changes (in a dashboard, on every filter change).
+- `theme` holds every token resolved, in camelCase (`theme.blue`, `theme.ink`, `theme.chartGrid`, `theme.bodyFont` ...), `theme.series` (the series colours in order) and `theme.dark`. Colours and fonts come only from it, or from CSS variables.
+- Filling uses the same `--slot name=column` map: `node support/item.js fill` writes the rows in slot-name shape.
+- After it is added, the copy's draw function is ordinary code to edit. Two copies of one id on a report or deck page share one function; in a dashboard each section has its own.
+- The library's files load from the internet: an offline copy of a page needs them packed in too.
+
 ### Slides
 
 Each slide marks its parts with `data-spot`: `kicker`, `headline`, `chart`, `bullets` (a list, one item a line), `text` (a sentence or label), `figure` (a big number), `table`, `footnote`. Repeats are numbered in page order (`chart-2`, `text-3`). Every chart and every piece of visible text sits in a spot. Commentary goes in the `bullets` and `text` spots. To put a chart, table or hero card in a chart spot, replace that element with the item's wrapper and keep the `data-spot` on it (`node support/item.js swap`); the deck then needs the host files below.
@@ -52,7 +64,7 @@ Each slide marks its parts with `data-spot`: `kicker`, `headline`, `chart`, `bul
 Run in the library folder (the one holding `gallery.html`).
 
 - `node support/item.js <id> [<id> ...]` prints, for each: id, name and type; `data:`, `recipe:`, `spots:` (slides); `css:` (its own CSS, every selector prefixed `[data-item="<id>"]`); `js:` (its own script); `html:` (the block inside `<div data-item="<id>">`). Never the engine. Under 6 KB for every chart.
-- `--json`: an array, one object per id: `{ id, type, name, purpose, library, data: [{ name, kind, count }], dataLine, recipe, css, js, html }`, plus `spots` for a slide.
+- `--json`: an array, one object per id: `{ id, type, name, purpose, library, data: [{ name, kind, count }], dataLine, recipe, css, js, html }`, plus `spots` for a slide, and `draw: true` and `scripts` (the pinned library files the page loads once) for a freeform chart.
 - `node support/item.js fill <id> --data <rows.json|rows.csv> --slot label=region --slot value=paid,allowed`: the block with the sample data replaced. `--block <file>` fills a block already in a project (a refill after the data changes). Stops when a slot's count is not met. `--json`: the copy object with the filled `html`.
 - `node support/item.js swap <slide id> <item id> [--spot chart-2]`: the slide with the item in that spot, plus the item's CSS and its basis line (for the footnote).
 - `node support/item.js theme <TH id> [--json] [--fonts]`: the theme's tokens as `<style id="tokens">:root { ... }</style>`; `--json` gives `{ id, name, css, series, hasFonts, licence, fonts }`; `--fonts` adds its embedded font (about 90 KB), which travels with its licence file.
@@ -62,7 +74,7 @@ Run in the library folder (the one holding `gallery.html`).
 
 A copied block draws as it does in the library when the page carries, once:
 
-1. ECharts from `https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js`, before the runtime.
+1. ECharts from `https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js`, before the runtime. A freeform chart's `scripts` files, once each, after ECharts.
 2. The theme's tokens on `:root` (`node support/item.js theme <id>`), `--series` included.
 3. `host.css`, copied verbatim (the library build writes it): the wrapper, a chart height (`--chart-height`, 340px; in a box with a set height the chart fills it), the basis line and key, and the kit classes tables and hero cards use.
 4. Each item's own `css` once, and its `js` after its block. Keep the wrapper `<div data-item="<id>">`: the CSS is scoped to it. An item script that uses element ids (TB-02's pickers) works once per page.

@@ -115,3 +115,8 @@ Step 4: check and look
   A layout fault the picture or a `check` line under it reports: do what its line says (it names the file, the
   element and the one setting to change). Nothing reported: leave the layout alone.
   Then reword the lines it printed: titles, `names`, the `basis` line (see `change-a-section.md`).
+
+A chart in another library
+  A freeform chart (its index line says `library: D3`, `Chart.js`, `SVG` ...) is added with the same command. The section
+  file then holds `function draw(el, data, theme)` as ordinary code to edit; it redraws with the filtered rows at every
+  filter change. Its library loads from the internet when the page opens.

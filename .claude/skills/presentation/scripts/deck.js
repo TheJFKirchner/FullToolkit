@@ -286,6 +286,7 @@ const SETTINGS = `/* Deck look. Change the settings below for spacing and sizes,
 const DECK_EXTRA = `/* ---- library items on a slide (deck.js) ---- */
 .reveal .slides [data-item] { min-height: 0; min-width: 0; }
 .reveal .slides [data-item] .chart[data-echart] { height: auto; flex: 1 1 0; min-height: 0; }
+.reveal .slides [data-item] .chart[data-draw] { height: auto; flex: 1 1 0; min-height: 0; }
 .reveal .slides [data-item] .lib-cards { gap: 16px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .reveal .lib-table { margin: 0; width: 100%; }
 .reveal .lib-table th, .reveal .lib-table td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--rule); font-size: 13pt; color: var(--ink); }
@@ -358,7 +359,9 @@ const ENGINE = `(function () {
         Array.prototype.forEach.call(slide.querySelectorAll('[data-item^="AN-"][data-trigger="manual"]'), function (el) { window.ItemMotion.play(el); });
       }
       Reveal.on('ready', function () { placeBar(); buildBar(); updateBar(); if (window.ItemHost) window.ItemHost.draw(); playMotion(Reveal.getCurrentSlide()); });
-      Reveal.on('slidechanged', function (e) { updateBar(); playMotion(e.currentSlide); });
+      /* a freeform item draws to its box's size: draw it again when its slide shows (hidden slides have no size) */
+      function drawFree(slide) { if (window.ItemHost && window.ItemHost.drawOne && slide) Array.prototype.forEach.call(slide.querySelectorAll('.chart[data-draw]'), function (b) { window.ItemHost.drawOne(b); }); }
+      Reveal.on('slidechanged', function (e) { updateBar(); playMotion(e.currentSlide); drawFree(e.currentSlide); });
       Reveal.on('resize', placeBar);
     })();`;
 
@@ -374,7 +377,7 @@ function shell(o) {
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
   <link rel="stylesheet" href="styles.css">
 ${o.css ? `  <style id="item-css">\n${o.css}\n  </style>\n` : ''}  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-</head>
+${(o.srcs || []).map(u => `  <script src="${u}"></script>\n`).join('')}</head>
 <body>
   <div class="reveal">
     <div class="slides">
@@ -403,7 +406,9 @@ function splitSlide(text, file) {
   const outside = text.slice(0, a) + text.slice(b + 10);
   const styles = [...outside.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1].trim()).filter(Boolean);
   const scripts = [...outside.matchAll(/<script(?![^>]*application\/json)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1].trim()).filter(Boolean);
-  return { file, section: text.slice(a, b + 10), styles, scripts, offset: (text.slice(0, a).match(/\n/g) || []).length };
+  // a freeform item's drawing library: <script src="https://..."> in the slide file, loaded once in the deck's head
+  const srcs = [...outside.matchAll(/<script\b[^>]*\bsrc="(https:\/\/[^"]+)"[^>]*>\s*<\/script>/g)].map(m => m[1]);
+  return { file, section: text.slice(a, b + 10), styles, scripts, srcs, offset: (text.slice(0, a).match(/\n/g) || []).length };
 }
 
 /* The library's host files, kept current in the deck when the library is found (the deck keeps its copies otherwise):
@@ -437,6 +442,7 @@ function build(dir, quiet) {
     title: titleOf(dir),
     css: uniq(parts.flatMap(p => p.styles)).join('\n'),
     js: uniq(parts.flatMap(p => p.scripts)),
+    srcs: uniq(parts.flatMap(p => p.srcs || [])),
     motion: moving ? fs.readFileSync(mo, 'utf8').trim() : '',
     runtime: fs.readFileSync(rt, 'utf8').trim(),
     slides: parts.map(p => `<!-- slides/${p.file} -->\n${p.section}`).join('\n\n'),
@@ -899,7 +905,11 @@ function formattedRows(rows, map, html, fmt) {
 function stripControls(html) { return html.replace(/\s*<button[^>]*\bdata-csv\b[^>]*>[\s\S]*?<\/button>/g, ''); }
 const hasHtmlSlots = html => /data-(slot|rows)/.test(html.replace(/<script[\s\S]*?<\/script>/g, ''));
 /* Any copied block: chart options get the columns (marked "col", formats set), then HTML slots get formatted text. */
+const DRAW_JSON = /(<script type="application\/draw\+json"[^>]*>)([\s\S]*?)(<\/script>)/g;
+/* A freeform item's data: rows keyed by slot name (the library's fillDraw), each column named as a reader would. */
+const fillDrawing = (I, html, rows, map) => html.replace(DRAW_JSON, (m, x, j, y) => x + JSON.stringify(I.fillDraw(JSON.parse(j), rows, map, pretty)).replace(/<\//g, '<\\/') + y);
 function fillBlock(I, html, rows, map, fmt, pct) {
+  if (I.fillDraw) html = fillDrawing(I, html, rows, map);
   let out = html.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, x, j, y) => {
     const o = I.fillChart(JSON.parse(j), rows, map); annotate(I, o, map, rows); nameAxes(I, o, map); formatChart(o, fmt, pct); return x + JSON.stringify(o) + y;
   });
@@ -1269,7 +1279,7 @@ function prepareItem(I, a, dir, itemId, types, what) {
       html = html.replace(/\s*<p class="lib-source"[^>]*>Sample values[^<]*<\/p>/, '');
       const attrs = ` data-source="${escA(record)}"${shape ? ` data-shape="${escA(shapeText(shape))}"` : ''} data-format="${fmt}"` +
         (calc ? ` data-calc="${escA(calc)}"` : '') + (missing.length ? ` data-manual="${missing.map(s => s.name).join(' ')}"` : '') +
-        (item.type === 'chart' ? '' : ` data-cols="${escA(colsText(map, Object.keys(rows[0] || {})))}"`);
+        (item.type === 'chart' && !item.draw ? '' : ` data-cols="${escA(colsText(map, Object.keys(rows[0] || {})))}"`);
       html = html.replace(/^<div data-item="([^"]+)"/, `<div data-item="$1"${attrs}`);
       item.html = html;
       src = { label, record };
@@ -1339,6 +1349,7 @@ function finishAdd(I, a, dir, files, after, section, slideId, itemId, item, src,
     if (slideId && !item && /data-sample/.test(text)) said.push(`${slideId} keeps its library sample chart or table (marked data-sample). To fill it, add ${slideId} with a chart id and --data, or edit it by hand.`);
   }
   if (item && item.css) text += `<style>\n${item.css}\n</style>\n`;
+  (item && item.scripts || []).forEach(u => { text += `<script src="${u}"></script>\n`; });   // a freeform item's drawing library (the deck loads it once)
   if (item && item.js) text += `<script>\n${item.js}\n</script>\n`;
   const tidyId = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'slide';
   let want = a.opt.id ? tidyId(a.opt.id) : slug(a.opt.headline || (src && item ? `${item.name} ${src.label.replace(/\.\w+$/, '')}` : (slideId ? getItem(I, slideId).h.name : item.name)));
@@ -1569,6 +1580,12 @@ function cmdRefill(a) {
         missing.push(...refillChart(o, rows, fmt));
         return x + JSON.stringify(o) + y;
       });
+      if (colsAttr && /application\/draw\+json/.test(inner)) {   // a freeform item: its data, keyed by slot name
+        const I = lib(dir, a.opt.library);
+        const cols = Object.keys(rows[0] || {});
+        Object.values(map).flat().forEach(c => { if (!cols.includes(c) && !typed.has(c) && c !== 'count') missing.push(c); });
+        if (!missing.length && I.fillDraw) inner = fillDrawing(I, inner, tidy(rows, numCols, fmt), map);
+      }
       if (colsAttr && /data-rows|data-slot/.test(inner)) {
         const I = lib(dir, a.opt.library);
         const cols = Object.keys(rows[0] || {});

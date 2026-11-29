@@ -17,6 +17,8 @@
  *   --deck takes the deck folder (or its presentation.html); --report the report folder (sections/sN_name.py);
  *   --dashboard the dashboard folder (Src/Sections/<id>.jsx)
  *   node save-item.js new <chart|table|hero-card|animation|layout|masthead|shell|control|slide> --name <name> [--group XX]   (a shell to fill by hand)
+ *   node save-item.js new chart --freeform [d3|chartjs|plotly|vega-lite|svg] --name <name>   (a freeform chart: one draw function in any
+ *                                        library listed in support/item.js LIBRARIES; svg or nothing: drawn by hand, no library)
  *
  * Each save prints a "Preview:" description (layout, what the chart or table shows, the highlight, bullets
  * or note lines, what was not copied): the purpose sentence is written from it, without opening the item.
@@ -107,6 +109,7 @@ function deckCss(theme) {
 /* host-runtime.js draws the charts (tokens, theme, hover, default grid, table tips); this engine adds what only the
    library page needs: fit to the frame, motion and Replay, theme fonts, and the messages from gallery.html. */
 const RUNTIME = fs.readFileSync(path.join(LIB, 'support', 'host-runtime.js'), 'utf8').split('\r\n').join('\n').trim();
+if (/<\/script/i.test(RUNTIME)) { console.error('STOP: support/host-runtime.js holds the text "</script" (in a comment or string); it would end the engine\'s script tag in every item. Write it another way.'); process.exit(1); }
 const ENGINE = `window.ItemEngineInside = true;
 ${RUNTIME}
 (function () {
@@ -369,6 +372,97 @@ function chartItem(h, theme, optionJson, title, basis) {
     `<p class="basis">${basis || 'What is measured, the period and the basis. Sample values.'}</p>\n<!-- ITEM:END -->\n</div>`);
 }
 
+/* A freeform chart: any drawing library, one draw function (support/using-items.md). The block holds the drawing, its sample data
+   keyed by slot name (names, figures, rows), an optional key and the basis line; <script id="item-js"> registers
+   (window.ItemDraw = window.ItemDraw || {})['<id>'] = function (el, data, theme) { ... }; the library's pinned files load in the head. */
+function drawJson(sample) {
+  const one = v => JSON.stringify(v);
+  return `{\n  "names": ${one(sample.names || {})},\n  "figures": ${one(sample.figures || {})},\n  "rows": [\n${(sample.rows || []).map(r => `    ${one(r)}`).join(',\n')}\n  ]\n}`;
+}
+function freeformItem(h, theme, { sample, js, scripts = [], key = '', css = '', title, basis }) {
+  return page(h, theme, `${FRAME_BLOCK}\n<style id="chart-css">\n${CHART_CSS('.fit')}\n</style>\n<style id="item-css">\n${css.trim()}\n</style>${scripts.map(u => `\n<script src="${u}"></script>`).join('')}`,
+    `<div class="fit">\n<h2>${title || 'Heading: what is measured, the period'}</h2>\n<!-- ITEM:START -->\n<div class="chart" data-draw="${h.id}">\n<script type="application/draw+json">\n${drawJson(sample)}\n</script>\n</div>\n` +
+    `${key ? key.trim() + '\n' : ''}<p class="basis">${basis || 'What is measured, the period and the basis. Sample values.'}</p>\n<!-- ITEM:END -->\n</div>\n<script id="item-js">\n${js.trim()}\n</script>`);
+}
+/* What `new chart --freeform <library>` writes: plain bars from label and value, drawn with that library and the theme. */
+const FREE_HEAD = `/* draw(el, data, theme): empties el and draws into it; called again on every theme change, resize and data change.
+   data.rows: one object per row keyed by slot name ({ label, value }); data.names: the words for each slot's column;
+   data.figures: figure slots. theme: the resolved tokens (theme.blue, theme.ink, theme.muted, theme.rule, theme.chartGrid,
+   theme.bodyFont ...), theme.series (series colours in order), theme.dark. Colours and fonts come only from theme. */`;
+const FREE_FMT = `function fmt(v) { var a = Math.abs(v); return v == null ? '' : a >= 1e6 ? (v / 1e6).toFixed(1).replace(/\\.0$/, '') + 'M' : a >= 1e3 ? (v / 1e3).toFixed(1).replace(/\\.0$/, '') + 'K' : String(Math.round(v * 100) / 100); }`;
+const FREEFORM = {
+  svg: { library: 'SVG', body: `  var NS = 'http://www.w3.org/2000/svg', W = el.clientWidth, H = el.clientHeight, rows = data.rows;
+  el.innerHTML = '';
+  if (!W || !H || !rows.length) return;
+  ${FREE_FMT}
+  function make(tag, at, parent) { var n = document.createElementNS(NS, tag); Object.keys(at).forEach(function (k) { n.setAttribute(k, at[k]); }); parent.appendChild(n); return n; }
+  var svg = make('svg', { width: W, height: H }, el), top = 30, bottom = 30;
+  var max = Math.max.apply(null, rows.map(function (r) { return r.value || 0; })) || 1, step = W / rows.length, bar = Math.min(64, step * 0.6);
+  make('line', { x1: 0, x2: W, y1: H - bottom, y2: H - bottom, stroke: theme.rule }, svg);
+  rows.forEach(function (r, i) {
+    var h = (H - top - bottom) * Math.max(0, r.value || 0) / max, x = i * step + (step - bar) / 2, y = H - bottom - h;
+    make('rect', { x: x, y: y, width: bar, height: h, fill: theme.series[0] }, svg);
+    make('text', { x: x + bar / 2, y: y - 8, 'text-anchor': 'middle', fill: theme.ink, 'font-size': 15, 'font-weight': 600, 'font-family': theme.bodyFont }, svg).textContent = fmt(r.value);
+    make('text', { x: x + bar / 2, y: H - 9, 'text-anchor': 'middle', fill: theme.muted, 'font-size': 14, 'font-family': theme.bodyFont }, svg).textContent = r.label;
+  });` },
+  d3: { library: 'D3', body: `  var W = el.clientWidth, H = el.clientHeight, rows = data.rows, m = { top: 30, right: 8, bottom: 30, left: 8 };
+  d3.select(el).selectAll('*').remove();
+  if (!W || !H || !rows.length) return;
+  ${FREE_FMT}
+  var svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('font-family', theme.bodyFont);
+  var x = d3.scaleBand().domain(rows.map(function (r) { return r.label; })).range([m.left, W - m.right]).padding(0.4);
+  var y = d3.scaleLinear().domain([0, d3.max(rows, function (r) { return r.value; }) || 1]).range([H - m.bottom, m.top]);
+  svg.selectAll('rect').data(rows).join('rect').attr('x', function (r) { return x(r.label); }).attr('width', x.bandwidth())
+    .attr('y', function (r) { return y(Math.max(0, r.value)); }).attr('height', function (r) { return y(0) - y(Math.max(0, r.value)); }).attr('fill', theme.series[0]);
+  svg.selectAll('text.v').data(rows).join('text').attr('class', 'v').attr('x', function (r) { return x(r.label) + x.bandwidth() / 2; })
+    .attr('y', function (r) { return y(Math.max(0, r.value)) - 8; }).attr('text-anchor', 'middle').attr('fill', theme.ink).attr('font-size', 15).attr('font-weight', 600).text(function (r) { return fmt(r.value); });
+  var ax = svg.append('g').attr('transform', 'translate(0,' + (H - m.bottom) + ')').call(d3.axisBottom(x).tickSize(0).tickPadding(10)).attr('font-family', theme.bodyFont);
+  ax.select('.domain').attr('stroke', theme.rule);
+  ax.selectAll('text').attr('fill', theme.muted).attr('font-size', 14);` },
+  chartjs: { library: 'Chart.js', body: `  if (el._chart) { el._chart.destroy(); el._chart = null; }
+  el.innerHTML = '';
+  if (!data.rows.length) return;
+  ${FREE_FMT}
+  var canvas = document.createElement('canvas'), font = { family: theme.bodyFont, size: 14 };
+  el.appendChild(canvas);
+  el._chart = new Chart(canvas, {
+    type: 'bar',
+    data: { labels: data.rows.map(function (r) { return r.label; }), datasets: [{ label: data.names.value, data: data.rows.map(function (r) { return r.value; }), backgroundColor: theme.series[0], maxBarThickness: 64 }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false, layout: { padding: { top: 8 } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return fmt(c.parsed.y); } } } },
+      scales: { x: { grid: { display: false }, border: { color: theme.rule }, ticks: { color: theme.muted, font: font } },
+        y: { grid: { color: theme.chartGrid }, border: { display: false }, ticks: { color: theme.muted, font: font, callback: function (v) { return fmt(v); } } } } }
+  });` },
+  plotly: { library: 'Plotly', body: `  Plotly.purge(el);
+  el.innerHTML = '';
+  if (!data.rows.length || !el.clientWidth) return;
+  ${FREE_FMT}
+  var xs = data.rows.map(function (r) { return r.label; }), ys = data.rows.map(function (r) { return r.value; });
+  Plotly.newPlot(el, [{ type: 'bar', x: xs, y: ys, marker: { color: theme.series[0] }, text: ys.map(fmt), textposition: 'outside', cliponaxis: false, hovertemplate: '%{x}: %{y}<extra></extra>' }], {
+    width: el.clientWidth, height: el.clientHeight, margin: { l: 44, r: 8, t: 28, b: 36 }, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', bargap: 0.4,
+    font: { family: theme.bodyFont, color: theme.ink, size: 14 }, xaxis: { linecolor: theme.rule, tickfont: { color: theme.muted } },
+    yaxis: { gridcolor: theme.chartGrid, zeroline: false, tickfont: { color: theme.muted } }
+  }, { displayModeBar: false });` },
+  vegalite: { library: 'Vega-Lite', body: `  if (el._view) { el._view.finalize(); el._view = null; }
+  el.innerHTML = '';
+  if (!data.rows.length) return;
+  vegaEmbed(el, {
+    width: 'container', height: 'container', autosize: { type: 'fit', contains: 'padding' }, background: 'transparent', data: { values: data.rows },
+    layer: [{ mark: { type: 'bar', color: theme.series[0], width: { band: 0.6 } } }, { mark: { type: 'text', dy: -10, color: theme.ink, fontSize: 15, fontWeight: 600 }, encoding: { text: { field: 'value', type: 'quantitative', format: '~s' } } }],
+    encoding: { x: { field: 'label', type: 'nominal', sort: null, axis: { title: null, labelAngle: 0 } }, y: { field: 'value', type: 'quantitative', axis: { title: null, format: '~s' } } },
+    config: { font: theme.bodyFont, view: { stroke: null }, axis: { labelColor: theme.muted, labelFontSize: 14, gridColor: theme.chartGrid, domainColor: theme.rule, tickColor: theme.rule } }
+  }, { actions: false, renderer: 'svg' }).then(function (r) { el._view = r.view; });` }
+};
+const freeKey = s => ({ '': 'svg', none: 'svg', svg: 'svg', d3: 'd3', chartjs: 'chartjs', chart: 'chartjs', plotly: 'plotly', vegalite: 'vegalite', vega: 'vegalite' })[String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '')];
+function freeformShell(h, theme, lib) {
+  const t = FREEFORM[lib], row = I.LIBRARIES.find(l => l.name === t.library) || {};
+  const ex = sample(false);
+  return freeformItem(h, theme, {
+    sample: { names: { label: 'Group', value: 'Value' }, figures: {}, rows: ex.labels.map((l, i) => ({ label: l, value: ex.vals[i] })) },
+    scripts: row.urls || [], js: `${FREE_HEAD}\n(window.ItemDraw = window.ItemDraw || {})['${h.id}'] = function (el, data, theme) {\n${t.body}\n};`
+  });
+}
+
 /* Chart JSON as the library writes it: an object or array on one line when it fits in 110 characters, else one entry a line. */
 function prettyJson(v, ind = '') {
   const one = JSON.stringify(v, null, 1).replace(/\n\s*/g, ' ').replace(/\[ /g, '[').replace(/ \]/g, ']');
@@ -387,6 +481,7 @@ const HOST_CSS = () => `/* host.css: the styles a page needs for copied design-l
 .item-replay { position: absolute; top: 6px; right: 6px; z-index: 2; font: 600 12px var(--body-font); padding: 4px 10px; cursor: pointer; color: var(--navy); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); }
 html.is-export .item-replay { display: none; } @media print { .item-replay { display: none; } }
 [data-item] .chart[data-echart] { position: relative; flex: 1 1 auto; height: var(--chart-height, 340px); min-height: 0; min-width: 0; }
+[data-item] .chart[data-draw] { position: relative; flex: 1 1 auto; height: var(--chart-height, 340px); min-height: var(--chart-min, 220px); min-width: 0; }   /* a freeform item: its draw function fills the box */
 ${CHART_CSS('[data-item]')}
 ${KIT_CSS.split('\n').filter(l => !/^(\.fit\b|html\.narrow)/.test(l)).join('\n')}
 `;
@@ -1026,7 +1121,7 @@ function cli() {
   if (kind === 'new') {
     const t = String(args[1] || '').replace(/-/g, ' ');
     const type = { chart: 'chart', table: 'table', 'hero card': 'hero card', hero: 'hero card', animation: 'animation', layout: 'layout', masthead: 'masthead', shell: 'shell', control: 'control', slide: 'slide' }[t];
-    if (!type) stop('new <chart|table|hero-card|animation|layout|masthead|shell|control|slide> --name <name> [--group XX for a slide]');
+    if (!type) stop('new <chart|table|hero-card|animation|layout|masthead|shell|control|slide> --name <name> [--group XX for a slide] [--freeform d3|chartjs|plotly|vega-lite|svg for a chart in any library]');
     if (!opt('--name')) stop('new needs --name <short-descriptive-name>, such as bars-by-group-highlight');
     let id;
     if (type === 'slide') { const g = (opt('--group') || '').toUpperCase(); if (!GROUPS.includes(g)) stop(`a slide needs --group ${GROUPS.join('|')}`); id = nextId(g); }
@@ -1034,8 +1129,14 @@ function cli() {
     const h = { id, type, name: nameFor(), purpose: 'WRITE one sentence: what it shows and when to use it', from: 'design-library' };
     const ex = sample(false);
     let html;
+    // a freeform chart (--freeform [d3|chartjs|plotly|vega-lite|svg]): one draw function in that library, sample rows by slot name
+    const fi = args.indexOf('--freeform'), freeArg = fi === -1 ? null : (args[fi + 1] && !args[fi + 1].startsWith('--') ? args[fi + 1] : '');
+    if (freeArg !== null && type !== 'chart') stop('--freeform is for a chart: new chart --freeform [d3|chartjs|plotly|vega-lite|svg] --name <name>');
+    const freeLib = freeArg === null ? null : freeKey(freeArg);
+    if (freeArg !== null && !freeLib) stop(`--freeform takes d3, chartjs, plotly, vega-lite or svg (no library), not "${freeArg}". Another library: add its row (with its pinned urls) to LIBRARIES in support/item.js, then start from --freeform svg`);
     // charts, tables and hero cards start with their data note and slots; a slide with its spots marked
-    if (type === 'chart') { h.data = PLAIN_NOTES.chart; html = chartItem(h, theme, prettyJson(plainBar(ex.labels, ex.vals))); }
+    if (freeLib) { h.data = 'label (text, one); value (number, one)'; html = freeformShell(h, theme, freeLib); }
+    else if (type === 'chart') { h.data = PLAIN_NOTES.chart; html = chartItem(h, theme, prettyJson(plainBar(ex.labels, ex.vals))); }
     else if (type === 'slide') html = slideItem(h, theme, I.markSpots(`<section id="${h.name}" data-component="${id}">\n  <p class="kicker">Section</p>\n  <h2>Headline: the point as a sentence, with its number</h2>\n  <div class="content">\n    <div class="chart" data-echart>\n<script type="application/json">\n${JSON.stringify(plainBar(ex.labels, ex.vals))}\n</script>\n</div>\n  </div>\n  <div class="footnote">What is measured, the period, the source.</div>\n</section>`));
     else if (type === 'table') { h.data = PLAIN_NOTES.table; html = kitItem(h, theme, { body: PLAIN_TABLE(ex.labels, ex.vals), js: CSV_JS }); }
     else if (type === 'hero card') { h.data = PLAIN_NOTES.tiles; html = kitItem(h, theme, { body: PLAIN_TILES(ex.labels.slice(0, 3), ex.vals.slice(0, 3)) }); }
@@ -1046,7 +1147,8 @@ function cli() {
     // recordable as hand-made: exempt from dates, the 6-point cap and the denylist
     const f = path.join(SKILL, 'original-samples.txt');
     fs.writeFileSync(f, (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trimEnd() : '# Hand-made items') + ` ${id}\n`);
-    return write(h, html, null, [`${type} shell with neutral sample content, to fill by hand as the design-library-maintenance skill's references/authoring.md says`]);
+    return write(h, html, null, [freeLib ? `freeform chart shell: plain bars drawn with ${FREEFORM[freeLib].library} by the draw function in <script id="item-js">, from sample rows keyed by slot name; replace the drawing, the sample and the data note together`
+      : `${type} shell with neutral sample content, to fill by hand as the design-library-maintenance skill's references/authoring.md says`]);
   }
 
   if (kind === 'theme') {
@@ -1101,5 +1203,5 @@ function cli() {
 }
 
 module.exports = { LIB, SKILL, I, TYPES, PREFIX, GROUPS, DEFAULT_THEME, ECHARTS, ENGINE, KIT_CSS, CHART_CSS, HOST_CSS, PERIOD, readHeader, header, items, nextId, themeOf, fontsOf, tokensBlock, deckCss,
-  slideItem, chartItem, kitItem, sectionItem, themeItem, neutralChart, neutralHtml, sampleOption, hash, isCode, echartsWords, prettyJson, autoSlots, tag, plainBar, PLAIN_TABLE, PLAIN_TILES, PLAIN_NOTES, CSV_JS };
+  slideItem, chartItem, kitItem, sectionItem, themeItem, freeformItem, drawJson, neutralChart, neutralHtml, sampleOption, hash, isCode, echartsWords, prettyJson, autoSlots, tag, plainBar, PLAIN_TABLE, PLAIN_TILES, PLAIN_NOTES, CSV_JS };
 if (require.main === module) cli();

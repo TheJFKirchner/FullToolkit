@@ -15,6 +15,9 @@ Start it
   The corner (bottom right) has "Dev marks: on / off" (hides and shows everything without leaving dev mode) and
   three counts for the open tab: written sentences, typed figures, generated commentary units. Clicking a count
   jumps to the next one.
+  The counts cover the open tab only (they change when the tab does). With the switch off no dev tooltip shows.
+  A built or served page never shows dev mode, even with `?dev=1`: only `npm run dev` does.
+  `npm run stop` stops the dev page only (not a served dashboard).
 
 Labels (small dark pill, just inside the top-right corner of its piece; dim, brighter while the mouse is over the piece)
   | Label | Piece | Comes from |
@@ -33,7 +36,7 @@ The source card (dashboard section; a line with nothing to show is left out)
   | File | the section file |
   | Library item | `meta.use` |
   | Data | `meta.tables`, the input file behind each (the manifest's source) and when the data was loaded |
-  | Period | the dashboard's period line and the filters now set |
+  | Period | the dashboard's period line and the filters that reach this section (a set filter the section ignores is named as "set but does not apply here") |
   | Source line | the basis under the chart, as shown |
   | Figures | each metric the title and note use, with its value now (a title or note made by code: every metric of the section) |
   | Findings | `finding N: <sentence>` for each row of the project's results log whose Source cell names this dashboard and the section |

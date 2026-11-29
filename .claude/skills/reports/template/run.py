@@ -3668,11 +3668,24 @@ def inventory(rep, runner) -> int:
         kind = str(s.get("use") or "").split(" ")[0] or (
             "own" if s.get("chart") is not None or s.get("html") is not None else "text")
         desc = str(s.get("description") or "(no description)")
-        out.append(f"  {i}. {s['file']:<28} {kind:<6} {title[:50] + '...' if len(title) > 50 else title}  | {desc}")
+        label = f"S{SECTION_FILE_RE.match(s['file'][:-3]).group(1)} · {s['analytic'].replace('_', '-')}"
+        out.append(f"  {i}. {s['file']:<28} {label:<26} {kind:<6} {title[:50] + '...' if len(title) > 50 else title}  | {desc}")
         out.append(_analytic_line(runner, s["analytic"], live))
     for sid in rep.UNUSED:
         out.append(f"  -  {sid}.py (not in the report)")
         out.append(_analytic_line(runner, SECTION_FILE_RE.match(sid).group(2), live))
+    if not live:   # the dev labels of texts and controls come from their order on the built page
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                dev = Dev(rep)
+                dev.section_names = {x["analytic"] for x in rep.SECTIONS} | set(rep.SECTION_IDS)
+                build(rep, runner, dev)
+            extra = [(l, f) for l, f in dev.pieces if not l.startswith("S")]
+            if extra:
+                out.append("Texts and controls (dev labels, in page order):")
+                out += [f"  {l:<26} {f}" for l, f in extra]
+        except Stop as e:
+            out.append(f"Texts and controls: dev labels not shown, the build stops: {e}")
     out.append("Sources:")
     for n in rep.SOURCES:
         if n in live:
@@ -4083,7 +4096,6 @@ class Dev:
 
     # ---- the finished page
     def finish(self, page: str) -> str:
-        self.section_names = set()
         toks = {}
         for kind, (o, c) in (("T", DEV_TOKEN_T), ("F", DEV_TOKEN_F)):
             names = list(dict.fromkeys(re.findall(re.escape(o) + r"(.*?)" + re.escape(c), page)))
@@ -4329,7 +4341,7 @@ def dev_apply(dev: "Dev", p: dict) -> tuple:
     tree = ast.parse(cur)
     probe = Dev.__new__(Dev)
     probe.files = {file: (cur, tree)}
-    node = Dev.py_find(probe, file, ref["var"], ref["key"], None if lst is None else None)
+    node = Dev.py_find(probe, file, ref["var"], ref["key"])
     if lst is None:
         node = Dev.py_find(probe, file, ref["var"], ref["key"], ref["index"])
         if not (isinstance(node, ast.Constant) and node.value == ref["orig"]):
@@ -4342,7 +4354,7 @@ def dev_apply(dev: "Dev", p: dict) -> tuple:
         idx = {u: dev.units[u]["index"] for u in lst["ids"]}
         final = [(idx.get(i) if i else None, t) for i, t in items]
         orig_n = len(lst["ids"])
-        if lst["var"] == "BULLETS" and len(final) > max(DEV_MAX_BULLETS, orig_n):
+        if len(final) > max(DEV_MAX_BULLETS, orig_n):
             raise Stop(f"past the limit of {DEV_MAX_BULLETS} bullets: nothing saved")
         new = py_edit_list(cur, node, final)
         want = [t for _, t in final]
@@ -4763,6 +4775,7 @@ BROWSERS = [   # Chrome first: hidden Edge writes no picture on some machines
     "~/AppData/Local/Microsoft/Edge/Application/msedge.exe",
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
 ]
+BROWSER_GLOBS = ["/opt/pw-browsers/chromium-*/chrome-linux*/chrome", "~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome"]   # Playwright's Chromium
 BROWSER_NAMES = ["google-chrome", "google-chrome-stable", "chrome", "chromium", "chromium-browser",
                  "msedge", "microsoft-edge", "microsoft-edge-stable"]
 # Put first in a copy of the page that only the screenshot reads: console errors, uncaught errors and files that did not
@@ -4792,7 +4805,9 @@ def screenshot(rep, args: list) -> int:
     if not page.exists():
         raise Stop(f"{page.name} is not built yet. Run `python run.py report` first")
     found = []
-    for p in [Path(b).expanduser() for b in BROWSERS] + [Path(w) for w in (shutil.which(n) for n in BROWSER_NAMES) if w]:
+    import glob
+    more = [Path(g) for pat in BROWSER_GLOBS for g in sorted(glob.glob(os.path.expanduser(pat)))]
+    for p in [Path(b).expanduser() for b in BROWSERS] + [Path(w) for w in (shutil.which(n) for n in BROWSER_NAMES) if w] + more:
         if p.is_file() and p.resolve() not in [f.resolve() for f in found]:
             found.append(p)
     if not found:

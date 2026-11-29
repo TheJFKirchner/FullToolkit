@@ -3,7 +3,7 @@
 What this does
 1. `python run.py dev` builds the report in memory and serves it on 127.0.0.1 (a free port, printed). Nothing dev is written into the report folder; `python run.py report` still writes a page with no label, mark, style or script in it.
 2. Every section, text and control gets a label in its top-right corner; the words are marked by kind; a click on a title, bullet or text piece edits it and saves into its source file.
-3. Standard library only. The page is rebuilt when a file in the folder changes (reload to see it).
+3. Standard library only. The page is rebuilt when a file in the folder, or a data file it reads, changes (reload to see it).
 
 Step 1: start it (in the report folder)
   python run.py dev                 prints `Dev mode: http://127.0.0.1:<port>/`; open it; Ctrl+C stops it
@@ -17,8 +17,8 @@ Step 2: read the labels (the same label is in `python run.py list`, beside the f
   | `T1 · exec-summary` | a text (summary, note, callout) | its order on the page and `texts/exec-summary.html` |
   | `F1 · region` | a control | its order on the page and `controls/region.html` |
   Parts show on hover: `S5.title`, `S5.chart` (or `.table`, `.tiles`, `.animation`), `S5.bullets`, `S5.bullet-2`, `S5.basis`; a text's `T1.headline`, `T1.bullet-2`; the answer box `A.headline`, `A.bullet-1`.
-  Clicking a label copies it. Hovering a label shows the source card beside the mouse (it follows the mouse); clicking pins it, selectable, until a click elsewhere.
-  The corner switch "Dev marks: on / off" hides and shows labels and marks. Beside it: "N written", "N typed"; clicking one jumps to the next.
+  Hovering any part shows its name. Clicking a label copies it. Hovering a label shows the source card beside the mouse (it follows the mouse); clicking pins it, selectable, until a click elsewhere.
+  The corner switch "Dev marks: on / off" hides and shows labels and marks. Beside it: "N written", "N typed"; clicking one jumps to the next (skipping any in a hidden tab or section).
 
 Step 3: read the marks (decided per sentence)
   | Look | Meaning |
@@ -28,31 +28,33 @@ Step 3: read the marks (decided per sentence)
   | light red | a written sentence: no figure from the data |
   | stronger red, red underline | a number typed into the words (years and numbers equal to a PARAMS value are not marked, as in the build's warning) |
   Not marked: basis lines, axis names, legends, table headings, the page top, kickers and footnotes of texts.
+  A sentence ends at . ! or ? followed by a capital, a digit or a figure; not after an abbreviation (e.g., vs., Sep.) or an initial.
 
 Step 4: the source card (hover a label)
   | Line | Filled from |
   | --- | --- |
   | File | the section, text or control file |
-  | Library item | the section's `USE` (sections only) |
+  | Library item | the section's `USE`; a control's item id |
+  | Name, Type, Values | controls only: its name, its kind (`select`, `toggle` ...), how many values it offers |
   | Data | the sources the calculation read, each file's last-changed date, and the table (`DATA`) |
-  | Period | report.py `PERIOD`, when it is written (the tool does not read a window from the data) |
+  | Period | sections: report.py `PERIOD`, when it is written (the tool does not read a window from the data) |
   | Source line | the section's `BASIS` |
   | Figures | each calculated figure in the section's title and bullets (or the text): metric, format, value now |
-  | Findings | rows of the project's results log whose Source cell names this report's `run.py` and this section (`python run.py <section>`); "This report's findings" are rows that name `run.py` but no section |
+  | Findings | rows of the project's results log whose Source cell names this report's folder as the project sees it (`reports/may-rise`, or `reports/may-rise/run.py`) and this piece: a section by its command (`python run.py s1_monthly`) or its file (`s1_monthly`, `sections/s1_monthly.py`), a text by its file (`exec-summary.html`); "This report's findings" are rows that name the folder and no piece. `\` in a path reads as `/` |
   | Built | when this dev build ran |
   The results log is `results.md` beside the project's `CLAUDE.md` (found by walking up from the report folder), else the latest `versions/<period>/results.md`; read at each dev build. No log or no match: the line is left out. Never matched from wording.
 
 Step 5: reword by clicking
   Click a title, bullet, headline or text piece. Save: the Save button or Ctrl+Enter. Cancel: Esc.
   - A calculated figure is a locked chip: delete it, or cut and paste it inside the same text. On save it goes back as its placeholder, format included (`{largest:$short}`). Changing which figure or format is not a dev edit: ask for it by label.
-  - A typed number is saved as typed. Bold (`**x**`) is kept. Pasting gives plain text.
+  - A typed number is saved as typed. Bold (`**x**`; `<b>` in a texts file) is kept, and so are a texts file's own tags in that piece. Pasting gives plain text, except a cut or copied chip pasted back into the same text (the same title, list or piece), which stays a chip.
   - In a bullet list Enter adds a bullet, an emptied bullet is removed; past 3 bullets the page says so and saves nothing.
-  - A save writes only that text: a section's `TITLE` or `BULLETS`, report.py `ANSWER` headline or bullets, or the piece inside `texts/<name>.html`. The rest of the file stays byte for byte (comments, spacing, the other bullets). Then the page rebuilds and reloads at the same place; the build's warnings about that text show at the bottom left.
-  - A title or bullets that is not a plain string (made by code) is not editable; hovering says to ask for the change by label.
-  - A save is refused when the file changed on disk since the page was built (reload), and when the build would stop (the file is put back).
+  - A save writes only that text: a section's `TITLE` or `BULLETS`, report.py `ANSWER` headline or bullets, or the piece inside `texts/<name>.html`. The rest of the file stays byte for byte (comments, spacing, the other bullets). Then the page rebuilds and reloads at the same place (the same tab in a tabbed page; a control is back at its first value); the build's warnings about that text show at the bottom left.
+  - A title or bullets that is not a plain string (made by code: an f-string, a name assigned twice) is not editable; hovering says to ask for the change by label. Nor is a piece of a texts file whose words cannot be found at its place in the file (a tag left unclosed): change it in the file.
+  - A save is refused when the page is older than the server's build or the file changed on disk since (reload), when a figure is not one the text held, for a stray `{` or `}` (type braces freely in the page: they are saved doubled), when the result would not read back as exactly the text saved, and when the build would stop (the file is put back).
 
 Step 6: ask for a change by label (agents)
-  python run.py list        each section's label beside its file, then `Texts and controls` with their labels and files
+  python run.py list        each section's label beside its file, then `Texts and controls` with their labels and files (not for a report with a live query: it would run it)
   A part named `S5.chart` is in the file of `S5`; open it and change that part (`change-a-section.md`).
 
 What dev mode never does

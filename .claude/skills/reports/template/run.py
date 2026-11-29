@@ -3729,6 +3729,9 @@ def dev_nodes(s: str) -> list:
     """A marked text with **bold** as a list of text and <strong> nodes."""
     out, pos = [], 0
     for m in re.finditer(r"\*\*(.+?)\*\*", s):
+        g = m.group(1)
+        if g.count(FIG_O) != g.count(FIG_C) or g.count(TYP_O) != g.count(TYP_C):   # ** inside a figure's value: left as it is
+            continue
         if m.start() > pos:
             out.append(s[pos:m.start()])
         out.append({"tag": "strong", "attrs": [["data-dv-md", None]], "children": [m.group(1)]})
@@ -4214,6 +4217,16 @@ def _py_spans(b: bytes, node):
             starts[node.end_lineno - 1] + node.end_col_offset + (bom if node.end_lineno == 1 else 0))
 
 
+def _py_item_span(b: bytes, node):
+    """A list item's span with any brackets round it: ("a" "b") is one item, and edits next to it go outside them."""
+    s, e = _py_spans(b, node)
+    while True:
+        ms, me = re.search(rb"\(\s*$", b[:s]), re.match(rb"\s*\)", b[e:])
+        if not (ms and me):
+            return s, e
+        s, e = ms.start(), e + me.end()
+
+
 def py_edit_text(b: bytes, node, text: str) -> bytes:
     """One string assignment: only the string's own characters change."""
     s, e = _py_spans(b, node)
@@ -4229,7 +4242,7 @@ def py_edit_list(b: bytes, lst, items: list) -> bytes:
     if kept != sorted(kept) or len(set(kept)) != len(kept):
         raise Stop("the bullets were reordered; nothing saved")
     nl = b"\r\n" if b"\r\n" in b else b"\n"
-    spans = [_py_spans(b, e) for e in elts]
+    spans = [_py_item_span(b, e) for e in elts]
     ls, le = _py_spans(b, lst)
     if not kept:
         lit = "[" + ", ".join(py_string(t) for _, t in items) + "]"
@@ -4580,7 +4593,7 @@ def dev_serve(port: int = 0) -> int:
 
 DEV_CSS = r"""
 [data-dv-host] { position: relative; }
-.dv-pill { position: absolute; top: -9px; right: 0; z-index: 60; font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+.dv-pill { position: absolute; top: 2px; right: 2px; z-index: 60; font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   background: #1f2937; color: #e5e7eb; padding: 2px 6px; border-radius: 3px; opacity: .55; cursor: pointer; white-space: nowrap;
   user-select: none; letter-spacing: 0; text-transform: none; font-weight: 400; }
 [data-dv-host]:hover > .dv-pill, .dv-pill:hover { opacity: 1; }
@@ -4701,9 +4714,9 @@ DEV_JS = r"""
       return;
     }
     if (!pinned && card.style.display === 'block' && !(e.target.closest && e.target.closest('#dv-card'))) hideCard();
-    var t = marksOn() && e.target.closest && e.target.closest('[data-dv-tip]');
+    var t = marksOn() && e.target.closest && e.target.closest('[data-dv-tip], [data-dv-part]');   // the innermost named part
     if (!t || cur) { tip.style.display = 'none'; return; }
-    tip.textContent = t.getAttribute('data-dv-tip'); tip.style.display = 'block';
+    tip.textContent = t.getAttribute('data-dv-tip') || t.getAttribute('data-dv-part'); tip.style.display = 'block';
     tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 16) + 'px';
   });
 
@@ -4793,7 +4806,8 @@ DEV_JS = r"""
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (!j.ok) { cur.msg.style.color = '#b91c1c'; cur.msg.textContent = j.error || 'Not saved.'; return; }
-        try { sessionStorage.setItem('dv-after', JSON.stringify({ y: window.scrollY, warns: j.warnings || [] })); } catch (e) {}
+        var host = cur.unit.closest('[data-label][id]');   // its tab, in a tabbed page
+        try { sessionStorage.setItem('dv-after', JSON.stringify({ y: window.scrollY, sec: host ? host.id : '', warns: j.warnings || [] })); } catch (e) {}
         location.reload();
       })
       .catch(function (e) { cur.msg.style.color = '#b91c1c'; cur.msg.textContent = 'Not saved: ' + e; });
@@ -4877,8 +4891,15 @@ DEV_JS = r"""
     (st.warns || []).forEach(function (w) { toast.appendChild(mk('div', 'dv-warn', 'check: ' + w)); });
     toast.onclick = function () { toast.remove(); }; document.body.appendChild(toast); toast.style.display = 'block';
     if (!(st.warns || []).length) setTimeout(function () { toast.remove(); }, 4000);
+    var sec = st.sec && document.getElementById(st.sec);   // a tabbed page opens the edited section's tab again
+    if (sec) { try { history.replaceState(null, '', '#' + st.sec); } catch (e) {} }
     var back = function () { window.scrollTo(0, st.y || 0); };
-    back(); window.addEventListener('load', function () { back(); setTimeout(back, 300); });
+    back(); window.addEventListener('load', function () {
+      if (sec && !sec.getClientRects().length) {
+        if (location.hash === '#' + st.sec) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#' + st.sec;
+      }
+      back(); setTimeout(back, 300);
+    });
   }
 })();
 """

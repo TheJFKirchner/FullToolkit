@@ -4694,16 +4694,23 @@ def dev_serve(port: int = 0) -> int:
 DEV_CSS = r"""
 [data-dv-host] { position: relative; }
 .dv-pill { position: absolute; top: 2px; right: 2px; z-index: 60; font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  background: #1f2937; color: #e5e7eb; padding: 2px 6px; border-radius: 3px; opacity: .55; cursor: pointer; white-space: nowrap;
+  background: #1f2937; color: #e5e7eb; padding: 2px 6px; border-radius: 3px; opacity: 0; cursor: pointer; white-space: nowrap;
   user-select: none; letter-spacing: 0; text-transform: none; font-weight: 400; }
-[data-dv-host]:hover > .dv-pill, .dv-pill:hover { opacity: 1; }
+[data-dv-host]:hover > .dv-pill, .dv-pill:hover, .dv-pill.dv-on { opacity: 1; }
 .dv-pill.dv-copied { background: #166534; }
-.dv-fig { border-bottom: 1px dotted currentColor; }
+.dv-fig { border-bottom: 1px dotted currentColor; background: rgba(22, 163, 74, 0.12); }
+.dv-s.dv-f { background: rgba(22, 163, 74, 0.12); }
 .dv-s.dv-w { background: rgba(220, 38, 38, 0.13); }
 .dv-typed { background: rgba(220, 38, 38, 0.30); border-bottom: 2px solid #dc2626; }
+.dv-s.dv-w.dv-c { background: rgba(245, 158, 11, 0.20); }
+.dv-typed.dv-c { background: rgba(245, 158, 11, 0.40); border-bottom: 2px solid #f59e0b; }
+#dv-tick { position: fixed; z-index: 9100; display: none; width: 18px; height: 18px; padding: 0; border-radius: 3px; border: 1px solid #1f2937;
+  background: #fff; color: #1f2937; font: 700 12px/16px system-ui, sans-serif; text-align: center; cursor: pointer; }
+#dv-tick.dv-on { background: #f59e0b; border-color: #b45309; color: #fff; }
 html.dv-off .dv-pill { display: none; }
-html.dv-off .dv-s.dv-w, html.dv-off .dv-typed { background: none; border-bottom: 0; }
-html.dv-off .dv-fig { border-bottom: 0; }
+html.dv-off .dv-s.dv-w, html.dv-off .dv-typed, html.dv-off .dv-s.dv-f { background: none; border-bottom: 0; }
+html.dv-off .dv-fig { border-bottom: 0; background: none; }
+html.dv-off #dv-tick { display: none !important; }
 [data-dv-id]:not(.dv-editing):hover { outline: 1px dashed rgba(37, 99, 235, .5); outline-offset: 2px; cursor: text; }
 .dv-editing { outline: 2px solid #2563eb !important; outline-offset: 3px; cursor: text; }
 .dv-editing [contenteditable="true"] { outline: none; }
@@ -4753,18 +4760,34 @@ DEV_JS = r"""
   };
   try { if (localStorage.getItem('dv-off')) R.classList.add('dv-off'); } catch (e) {}
   paintSwitch();
-  function writtenFirsts() {
+  // checked sentences: {piece label: [fingerprints]}, kept in dev-checked.json by the dev server
+  var CHK = DV.checked || {};
+  function pieceOf(e) {
+    var h = e.closest('[data-dv-host]'), p = h && h.querySelector('.dv-pill');
+    return p ? p.getAttribute('data-dv-label') : '';
+  }
+  function isChecked(e) { var l = CHK[pieceOf(e)]; return !!l && l.indexOf(e.getAttribute('data-dv-fp')) >= 0; }
+  function paintChecked() {
+    qa('[data-dv-fp]').forEach(function (e) { e.classList.toggle('dv-c', isChecked(e)); });
+  }
+  function writtenFirsts(all) {
     var seen = {}, out = [];
-    qa('.dv-s.dv-w').forEach(function (e) { var k = e.getAttribute('data-dv-s'); if (!seen[k]) { seen[k] = 1; out.push(e); } });
+    qa('.dv-s.dv-w').forEach(function (e) {
+      var k = e.getAttribute('data-dv-s');
+      if (!seen[k]) { seen[k] = 1; if (all || !e.classList.contains('dv-c')) out.push(e); }
+    });
     return out;
   }
+  function typedList(all) { return qa('.dv-typed').filter(function (e) { return all || !e.classList.contains('dv-c'); }); }
   function paintCounts() {
-    nw.textContent = writtenFirsts().length + ' written'; nw.className = 'dv-w-n';
-    nt.textContent = qa('.dv-typed').length + ' typed'; nt.className = 'dv-t-n';
+    var w = writtenFirsts(true).length, t = typedList(true).length;
+    nw.textContent = w + ' written (' + (w - writtenFirsts().length) + ' checked)'; nw.className = 'dv-w-n';
+    nt.textContent = t + ' typed (' + (t - typedList().length) + ' checked)'; nt.className = 'dv-t-n';
   }
+  paintChecked();
   var last = { w: -1, t: -1 };
   function jump(kind) {
-    var list = (kind === 'w' ? writtenFirsts() : qa('.dv-typed')).filter(function (e) { return e.getClientRects().length; });   // not in a hidden tab or section
+    var list = (kind === 'w' ? writtenFirsts() : typedList()).filter(function (e) { return e.getClientRects().length; });   // not in a hidden tab or section
     if (!list.length) return;
     if (!marksOn()) { R.classList.remove('dv-off'); try { localStorage.setItem('dv-off', ''); } catch (e) {} paintSwitch(); }
     last[kind] = (last[kind] + 1) % list.length;

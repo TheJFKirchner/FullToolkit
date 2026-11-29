@@ -17,8 +17,8 @@ Filters and sections
 
 Step 1: find the item
   The library: the project map's `Design library:` line; else `design-library` beside `.claude`; else
-  `Toolkit Update/design-library`. Read the index files there that the request needs: `index/charts.md`,
-  `index/tables.md`, `index/hero-cards.md`. Pick by the claim the section makes; note the id (CT-34, TB-09, HC-15).
+  `Toolkit Update/design-library`. Read the index files there that the request needs: `support/index/charts.md`,
+  `support/index/tables.md`, `support/index/hero-cards.md`. Pick by the claim the section makes; note the id (CT-34, TB-09, HC-15).
 
 Step 2: see what the item takes
   npm run show -- CT-35

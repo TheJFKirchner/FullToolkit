@@ -52,7 +52,7 @@
 </style>
 <style id="host-css">
 /* host.css: the styles a page needs for copied design-library items. Written by build-index.js; do not edit.
-   Copy it once into the page, with the theme tokens (node item.js theme <id>) and host-runtime.js. */
+   Copy it once into the page, with the theme tokens (node support/item.js theme <id>) and host-runtime.js. */
 [data-item] { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
 [data-item][data-item] .chart[data-echart] { min-height: var(--chart-min, 220px); }   /* outranks an item's own "min-height: 0", written for its fixed library frame */
 [data-item^="AN-"] { position: relative; }
@@ -252,7 +252,7 @@ __ITEM_CSS__
 <footer><div class="wrap">__FOOTER__</div></footer>
 __ECHARTS__
 <script id="host-motion" type="text/x-host-motion">
-/* host-motion.js: plays copied design-library animations (AUTHORING.md, "Adding an animation"). Copy verbatim once,
+/* host-motion.js: plays copied design-library animations (support/using-items.md, "Adding an animation"). Copy verbatim once,
    before the first animation's script; host-runtime.js still comes last. Each copy (<div data-item="AN-..">) stays in its
    end state until it plays: when it scrolls into view, or, with data-trigger="manual", when the host calls
    ItemMotion.play(el) (a deck, when its slide shows). A Replay button replays it. Reduced motion: no autoplay, Replay
@@ -374,7 +374,7 @@ __ITEM_JS__
 })();
 </script>
 <script id="host-runtime">
-/* host-runtime.js: draws copied design-library items (AUTHORING.md, "What the host page provides"). Copy verbatim, after
+/* host-runtime.js: draws copied design-library items (support/using-items.md, "What the host page provides"). Copy verbatim, after
    ECharts, the theme tokens and host.css. ItemHost.draw() redraws; ItemHost.prepare(option, box) readies an option. */
 (function () {
   var root = document.documentElement;

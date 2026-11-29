@@ -14,7 +14,7 @@ Step 1: switch the theme
   -> "theme: TH-02 dark (Themes/TH-02/), now the dashboard's theme"
   | Part | Where it comes from |
   | --- | --- |
-  | `TH-02` | an id from the list above (the library's `index/themes.md`) |
+  | `TH-02` | an id from the list above (the library's `support/index/themes.md`) |
 
 Step 2: spacing and sizes
   In `Src/custom.css`, change the numbers:

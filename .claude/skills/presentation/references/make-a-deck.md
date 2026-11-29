@@ -13,8 +13,8 @@ Step 1: agree the deck and find the library
   Then the visuals: a library id per slide; where the library has none, a stand-in or a new slide (`make-your-own-slide.md`).
   The library is the first that exists: the folder on the project map's `Design library:` line;
   `design-library` beside `.claude`; `Toolkit Update/design-library`.
-  Its lists: `index/slides.md` (slides), `index/charts.md`, `index/tables.md`, `index/hero-cards.md`, `index/animations.md`,
-  and `index/themes.md` (themes). Each line reads
+  Its lists: `support/index/slides.md` (slides), `support/index/charts.md`, `support/index/tables.md`, `support/index/hero-cards.md`, `support/index/animations.md`,
+  and `support/index/themes.md` (themes). Each line reads
     - LV-05 | slide | bars-highlight-commentary | Vertical bars with one highlighted, commentary bullets ...
   that is: the id, its type, its name, what it is for (and, for charts, tables and cards, the data it needs).
 
@@ -28,7 +28,7 @@ Step 2: make the deck
   | `new` | the command that makes a deck |
   | `may-claims` | a short name you choose (lowercase, hyphens); the deck becomes `decks/may-claims/` and later commands use this name |
   | `--title "May claims review"` | the deck title; it shows in the bottom bar, so 30 characters at most |
-  | `--theme TH-01` | a theme id from the library's `index/themes.md`; leave it out for TH-01 |
+  | `--theme TH-01` | a theme id from the library's `support/index/themes.md`; leave it out for TH-01 |
 
   A folder path in place of the name (`reports/q2/deck`) puts the deck exactly there; later commands then take that path.
 

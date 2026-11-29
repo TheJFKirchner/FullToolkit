@@ -9,7 +9,7 @@ What this does
 `<skill>` = this skill's folder, `.claude/skills/presentation`. `<deck>` = the deck's name (from `decks/`) or its folder.
 
 Step 1: pick the animation and see its parts
-  Ids are in the library's `index/animations.md` (library: the project map's `Design library:` line; else `design-library`
+  Ids are in the library's `support/index/animations.md` (library: the project map's `Design library:` line; else `design-library`
   beside `.claude`; else `Toolkit Update/design-library`). AN-09 does not fit a deck.
   node <skill>/scripts/deck.js show AN-10 may-claims --data data/trend_parts.csv
   -> what it moves (figure, chart, table, blocks), its data slots with kind and required or optional, the columns that fit, a ready command
@@ -25,7 +25,7 @@ Step 2b: into a slide that is already there
   | --- | --- |
   | `may-claims` | the deck's name |
   | `plan-figures` | the slide's id or number, from `deck.js list may-claims`; leave it out for a slide of its own |
-  | `AN-06`, `AN-10` | animation ids from `index/animations.md` |
+  | `AN-06`, `AN-10` | animation ids from `support/index/animations.md` |
   | `--data data/trend_parts.csv` | your data file; or `--from "<report folder>::<section>::<table>"` |
   | `part`, `share`, `points`, `value`, `value-number` | slot names `show AN-10` printed; after `=` a column of the data |
   | `"value=+7.0%"` | a slot of kind "one value" takes text typed as is (commas allowed) |

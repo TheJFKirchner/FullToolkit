@@ -11,7 +11,7 @@ const argv = process.argv.slice(2);
 const at = argv.indexOf('--library');
 const id = argv.find((a, i) => !a.startsWith('--') && argv[i - 1] !== '--library')?.toUpperCase();
 if (!id || !/^(CT|TB|HC)-\d\d$/.test(id)) {
-  console.log('show: give a chart, table or hero card id, e.g. npm run show -- CT-34 (the ids are in the library\'s index/charts.md, index/tables.md, index/hero-cards.md)');
+  console.log('show: give a chart, table or hero card id, e.g. npm run show -- CT-34 (the ids are in the library\'s support/index/charts.md, tables.md, hero-cards.md)');
   process.exit(1);
 }
 const lib = findLibrary(at >= 0 ? argv[at + 1] : null);

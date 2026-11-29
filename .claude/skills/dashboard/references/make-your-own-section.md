@@ -6,7 +6,7 @@ What this does
 2. Wires it to a table: a text column with few values (never an id) as the groups, the first number column as the
    value, unless you name them.
 3. From then on it is changed like any section: edit the file.
-Use it only when nothing in the library's `index/charts.md`, `index/tables.md`, `index/hero-cards.md` fits.
+Use it only when nothing in the library's `support/index/charts.md`, `support/index/tables.md`, `support/index/hero-cards.md` fits.
 Run commands in the dashboard folder.
 
 Step 1: see the tables and tabs
@@ -45,7 +45,7 @@ Step 3: make it your own
   tokens: 'var(--blue)', 'var(--orange)', 'var(--muted)'.
   Table or cards: edit `const html`. The element marked `data-rows` repeats its first child once per row;
   `data-slot="label"` puts that part's value in; `data-slot="value@width"` sets a width in %. Use the library's
-  classes: lib-panel, lib-table, lib-cards, lib-card, lib-lab, lib-big (the library's `AUTHORING.md` lists them).
+  classes: lib-panel, lib-table, lib-cards, lib-card, lib-lab, lib-big (the library's `support/using-items.md` lists them).
   Words: `npm run reword` (title, note, caption, basis, column names); numbers: `format`. Both in `change-a-section.md`.
 
   Worked example: horizontal bars with a dashed line at their average. The blank's chart is

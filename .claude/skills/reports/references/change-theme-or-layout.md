@@ -9,7 +9,7 @@ What this does
 Step 1: see the themes
   The library is the first that exists: the folder named on the project map's `Design library:` line;
   `design-library` beside the `.claude` folder; `Toolkit Update/design-library`.
-  Its `index/themes.md` lists them: TH-01 light (the default), TH-02 dark, TH-03 print grey, and more.
+  Its `support/index/themes.md` lists them: TH-01 light (the default), TH-02 dark, TH-03 print grey, and more.
 
 Step 2: change it (in the report folder)
   Theme:      python run.py theme TH-02
@@ -30,7 +30,7 @@ Step 2: change it (in the report folder)
 
   | Part | Where it comes from |
   | --- | --- |
-  | `TH-02` | the id from the library's `index/themes.md` |
+  | `TH-02` | the id from the library's `support/index/themes.md` |
   | the settings names | the "Page settings" block at the top of `page.html` |
   | the section file | `python run.py list` names each section's file |
 

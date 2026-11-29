@@ -15,7 +15,7 @@ Step 1: switch the theme
   | Part | Where it comes from |
   | --- | --- |
   | `may-claims` | the deck's name |
-  | `TH-04` | a theme id from the library's `index/themes.md` (library: the project map's `Design library:` line; else `design-library` beside `.claude`; else `Toolkit Update/design-library`) |
+  | `TH-04` | a theme id from the library's `support/index/themes.md` (library: the project map's `Design library:` line; else `design-library` beside `.claude`; else `Toolkit Update/design-library`) |
 
 Step 2: spacing and sizes
   Open the deck's `styles.css`; the first block is the settings. Change a value, save, open presentation.html again.

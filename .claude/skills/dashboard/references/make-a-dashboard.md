@@ -28,14 +28,14 @@ Step 3: make it
   | `C:/work/claims/dashboard` | step 2, as a full path. It must not exist yet: setup makes it. A folder holding files is refused |
   | `--title` | what readers call it, from the plan |
   | `--source` | where the data comes from, in a few words, from the plan's "Source line". It shows as "Source: ..." at the bottom of the page. Left out: `npm run check` warns until `dataSource` in `dashboard.config.json` is set |
-  | `--theme TH-01` | a theme id from the library's `index/themes.md`; TH-01 when unsure |
+  | `--theme TH-01` | a theme id from the library's `support/index/themes.md`; TH-01 when unsure |
   | `--library "<design library>"` | the design library's folder, as a full path: the project map's `Design library:` line; else
     the `design-library` folder beside `.claude`. Always give it: without it setup only finds a library that sits
     above the new folder or above this skill, and a dashboard made without one cannot add sections |
 
 If something is missing
   - No Node, or no Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas: setup says which; tell the user.
-  - "TO DO: no design library found": the `--library` folder is wrong (it holds `item.js`). In the new dashboard folder run
+  - "TO DO: no design library found": the `--library` folder is wrong (it holds `gallery.html` and `support/`). In the new dashboard folder run
     npm run theme -- TH-01 --library "<design library>"
   - "isn't empty": the folder already holds files; setup changes nothing. Pick a folder that does not exist yet.
   - The folder is inside OneDrive, Dropbox or another synced folder: setup refuses; use the dashboards folder (step 2).

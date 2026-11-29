@@ -18,6 +18,7 @@ Each is a folder in `.claude/skills/`. The reports, presentation and dashboard s
 | [dashboard-commentary](.claude/skills/dashboard-commentary) | Dashboard text across many filters or refreshes |
 | [dashboard](.claude/skills/dashboard) | Starts a dashboard or changes one: sections added from the design library, then edited |
 | [presentation](.claude/skills/presentation) | Builds a reveal.js deck; slides and charts added from the design library |
+| [design-library-maintenance](.claude/skills/design-library-maintenance) | Upkeep of the design library: write an item by hand, add a theme, rename or retire an item, rebuild the gallery and indexes, run the add-test. Not needed to use the library |
 | [offline-html](.claude/skills/offline-html) | Checks whether a report or deck opens as one file with no internet; if not, packs it into a single-file copy and tests it with the network cut off |
 | [brain-cite](.claude/skills/brain-cite) | Lists the wiki pages worth reading for an ask, in `braincite.md` |
 | [brain-file](.claude/skills/brain-file) | Files session documents into personal wiki pages, links them, updates each project page and marks the documents filed |
@@ -34,7 +35,7 @@ Each is one file in `.claude/agents/`.
 | [builder-haiku](.claude/agents/builder-haiku.md) | Does mechanical work with a known answer: a rename, a reformat, the same edit across files |
 | [reader](.claude/agents/reader.md) | Answers one question about a script or a project's files in a few bullets; read-only |
 | [commentary-generator](.claude/agents/commentary-generator.md) | Writes `commentary.json` for the dashboard-commentary skill |
-| [design-librarian](.claude/agents/design-librarian.md) | Saves visuals the user likes into the design library, following the library's `ITEM-SHAPE.md` |
+| [design-librarian](.claude/agents/design-librarian.md) | Saves visuals the user likes into the design library, following `.claude/skills/design-library-maintenance/references/item-shape.md` |
 | [graphic-designer](.claude/agents/graphic-designer.md) | Suggests which library items suit a report, deck or dashboard being planned (reads the index only) |
 | [brain-context-analyst](.claude/agents/brain-context-analyst.md), [brain-extractor](.claude/agents/brain-extractor.md), [brain-filer](.claude/agents/brain-filer.md), [brain-promoter](.claude/agents/brain-promoter.md) | Do the reading and writing for the brain skills |
 
@@ -42,7 +43,7 @@ Each is one file in `.claude/agents/`.
 
 | Folder | What it is |
 | --- | --- |
-| [design-library](design-library) | Shared slides, charts, tables, hero cards, animations, layout pieces and themes; open `index.html` to see them all. Its own `CLAUDE.md` has the rules |
+| [design-library](design-library) | Shared slides, charts, tables, hero cards, animations, layout pieces and themes; open `gallery.html` to see them all. The folder holds only `gallery.html`, `items/` (one folder per type) and `support/` (the scripts and text indexes projects use); rules and upkeep are in the `design-library-maintenance` skill |
 | [brain](brain) | `scripts/wiki_index.py`, which lists every page of one wiki for the brain agents; `scripts/sessions.py`, which finds session documents not yet filed and marks them filed |
 | [cosmo-overview](cosmo-overview) | A small static website introducing Cosmo; open `index.html` in a browser |
 | [test-wiki](test-wiki) | A made-up sample team wiki and personal wiki (pages, templates, rules, raw documents, a session document and a sample project) for trying the brain skills |
@@ -73,7 +74,7 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 | reports | Python with pandas; pyarrow for kept or `.parquet` sources; openpyxl for `.xlsx` sources and Excel exports; Edge or Chrome for screenshots |
 | dashboard | Node.js; Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas; Edge or Chrome for screenshots |
 | presentation | Node.js; Edge or Chrome for screenshots |
-| design-library | Node.js to save items or rebuild the index |
+| design-library | Node.js to save items or rebuild the gallery and indexes |
 | brain skills | Python |
 | Reports, decks, library items | Internet when opened: the chart library loads from a CDN |
 | Agents | Sign-in that allows the `sonnet` and `haiku` models |
@@ -89,5 +90,5 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 ## Changing the toolkit
 
 - Skills and agents: edit them in `.claude/`.
-- Design library: edit items in `design-library/`, then run `node build-index.js` there. Never edit the files the build writes (`index.md`, `index/`, `index.html`, `host.css`).
+- Design library: edit items in `design-library/items/`, then run `node .claude/skills/design-library-maintenance/scripts/build-index.js` from the repo root. Never edit what the build writes (`gallery.html`, `support/index.md`, `support/index/`, `support/host.css`).
 - Cosmo site: edit the pages in `cosmo-overview/`, then run `node build-single.mjs` there to rebuild `cosmo.html`.

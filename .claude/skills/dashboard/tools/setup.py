@@ -10,7 +10,7 @@ What it does, and nothing else:
     (dot-folders like .git or .claude are fine)
   - finds the design library (--library; a project CLAUDE.md "Design library:" line; design-library beside
     .claude; Toolkit Update/design-library; looking up from the new folder, then from this skill), takes the
-    theme from it (--theme, default TH-01) and its current page files (host.css, host-runtime.js)
+    theme from it (--theme, default TH-01) and its current page files (support/host.css, support/host-runtime.js)
   - removes the example sections, their analytics, sample-data script and report (unless --keep-examples)
   - writes dashboard.config.json: title, a free port for the analysis server, and the Python command to use
   - runs npm install, checks the Python packages, and runs npm run check
@@ -55,7 +55,7 @@ export const tabs = [];
 
 export default [];
 """
-HOST_FILES = {"host.css": "Src/host.css", "host-runtime.js": "Src/Lib/host-runtime.js"}
+HOST_FILES = {"host.css": "Src/host.css", "host-runtime.js": "Src/Lib/host-runtime.js"}   # from <library>/support/
 PY_PACKAGES = ["fastapi", "uvicorn", "duckdb", "pyarrow", "pandas"]
 IGNORE = shutil.ignore_patterns("node_modules", "__pycache__", "*.pyc", ".vite*", ".export", "Data", "Dist")
 
@@ -106,9 +106,9 @@ def pick_python(cwd: Path) -> tuple[str, list[str]]:
 
 
 def find_library(given: str | None, dest: Path) -> Path | None:
-    """The design library folder (it holds item.js), or None."""
+    """The design library folder (it holds support/item.js), or None."""
     def ok(p: Path) -> bool:
-        return (p / "item.js").is_file()
+        return (p / "support" / "item.js").is_file()
     if given:
         p = Path(given).expanduser().resolve()
         return p if ok(p) else None
@@ -202,7 +202,7 @@ def main() -> int:
     problems = []
     if lib:
         for name, rel in HOST_FILES.items():
-            shutil.copyfile(lib / name, dest / rel)
+            shutil.copyfile(lib / "support" / name, dest / rel)
         code, text = run(["node", "Tools/theme.mjs", a.theme.upper(), "--library", str(lib)], dest)
         say(f"  {text.strip().splitlines()[-1] if text.strip() else 'theme: no output'}")
         if code != 0:

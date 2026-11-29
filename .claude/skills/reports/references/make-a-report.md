@@ -25,7 +25,7 @@ Step 2: create the folder
   | title, question, reader | the agreed brief |
   | `claims=data/claims.csv` | a name you choose = a file (.csv .tsv .parquet .xlsx .sql); repeat for more |
   | `--map <project>/CLAUDE.md` | only if the project has a map; it may name the reports folder to use |
-  | `--theme TH-02` | optional: a theme id from the library's `index/themes.md`; leave it out (or `default`) for the standard look |
+  | `--theme TH-02` | optional: a theme id from the library's `support/index/themes.md`; leave it out (or `default`) for the standard look |
 
   A `.sql` source also needs a `run_query(sql)` function in `report.py`; ask how this machine connects and never
   write a password or connection string into the project.

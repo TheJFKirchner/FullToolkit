@@ -114,8 +114,8 @@ const isNull = (v) => v === null || v === undefined || (typeof v === 'number' &&
 function librarySamples(ids, config) {
   const lib = config.library ? path.resolve(ROOT, config.library) : null;
   const want = [...new Set(ids)].filter((i) => /^(CT|TB|HC)-\d\d$/.test(i ?? ''));
-  if (!lib || !want.length || !fs.existsSync(path.join(lib, 'item.js'))) return {};
-  const r = spawnSync(process.execPath, ['item.js', ...want, '--json'], { cwd: lib, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (!lib || !want.length || !fs.existsSync(path.join(lib, 'support', 'item.js'))) return {};
+  const r = spawnSync(process.execPath, [path.join('support', 'item.js'), ...want, '--json'], { cwd: lib, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   let items = [];
   try {
     items = JSON.parse(r.stdout);

@@ -29,6 +29,6 @@ If a part is missing
   The person wants only part of a section: say which part when launching the agent.
 
 Step 3: check it
-  The agent reports the new item's id. Open the library's `index.html` and find it, or in a report folder run
+  The agent reports the new item's id. Open the library's `gallery.html` and find it, or in a report folder run
     python run.py show <new id>
   -> its parts as saved. It can now be added like any other item (see `add-a-chart.md`).

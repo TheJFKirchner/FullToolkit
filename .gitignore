@@ -28,7 +28,7 @@ Thumbs.db
 node_modules/
 
 # Design library: local hashes of project words
-design-library/denylist.json
+.claude/skills/design-library-maintenance/denylist.json
 
 # Brain: the index each wiki gets (team wiki and personal wiki, wherever they are)
 **/brain-work/

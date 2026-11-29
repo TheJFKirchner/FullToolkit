@@ -16,7 +16,7 @@ What this does
 
 Step 1: pick the ids
   The library is the first that exists: the folder on the project map's `Design library:` line; `design-library` beside `.claude`; `Toolkit Update/design-library`.
-  Its lists: `index/slides.md`, `index/charts.md`, `index/tables.md`, `index/hero-cards.md`. Each line reads
+  Its lists: `support/index/slides.md`, `support/index/charts.md`, `support/index/tables.md`, `support/index/hero-cards.md`. Each line reads
     - CT-35 | chart | plain-line | Use for one or more measures over time ... | data: label (text, one); value (number, one or more)
   that is: the id, its type, its name, what it is for, and (charts, tables, cards) the data it needs.
 
@@ -35,8 +35,8 @@ Step 3: add it (the commonest request: a chart slide, one line per group)
   | Part | Where it comes from |
   | --- | --- |
   | `may-claims` | the deck's name |
-  | `CH-01` | a slide id from `index/slides.md` (leave it out for a plain chart slide) |
-  | `CT-35` | a chart, table or hero card id from `index/charts.md`, `index/tables.md` or `index/hero-cards.md` |
+  | `CH-01` | a slide id from `support/index/slides.md` (leave it out for a plain chart slide) |
+  | `CT-35` | a chart, table or hero card id from `support/index/charts.md`, `support/index/tables.md` or `support/index/hero-cards.md` |
   | `--data data/claims.csv` | your CSV or JSON file, path from where you run the command |
   | `--from "reports/may-claims::monthly::totals"` | in place of `--data`: a report folder, section and table; `--from "reports/may-claims"` alone lists them |
   | `label`, `value` | the slot names `show CT-35` printed |

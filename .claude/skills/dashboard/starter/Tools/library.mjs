@@ -8,7 +8,8 @@ import path from 'node:path';
 import { ROOT, readJsonFile } from './py.mjs';
 
 const CONFIG = path.join(ROOT, 'dashboard.config.json');
-const isLibrary = (d) => Boolean(d) && fs.existsSync(path.join(d, 'item.js'));
+// A library folder holds items/<type folder>/ and support/ (item.js, the host files, the index).
+const isLibrary = (d) => Boolean(d) && fs.existsSync(path.join(d, 'support', 'item.js'));
 
 function* candidates(given) {
   if (given) yield ['--library', path.resolve(given)];
@@ -50,9 +51,9 @@ function save(dir) {
   fs.writeFileSync(CONFIG, `${JSON.stringify(cfg, null, 2)}\n`);
 }
 
-/** node item.js <args> in the library; parsed JSON with --json. */
+/** node support/item.js <args> in the library; parsed JSON with --json. */
 export function itemJs(lib, args) {
-  const r = spawnSync(process.execPath, ['item.js', ...args], { cwd: lib, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(process.execPath, [path.join('support', 'item.js'), ...args], { cwd: lib, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.status !== 0) {
     console.log(`the library said: ${(r.stderr || r.stdout || '').trim().split('\n').slice(-3).join(' | ')}`);
     process.exit(1);
@@ -60,7 +61,7 @@ export function itemJs(lib, args) {
   return args.includes('--json') ? JSON.parse(r.stdout) : r.stdout;
 }
 
-/** A library theme (item.js theme <id> --json) as this dashboard's Themes/<id>/tokens.json. */
+/** A library theme (support/item.js theme <id> --json) as this dashboard's Themes/<id>/tokens.json. */
 export function tokensOf(th) {
   const v = th.css;
   const c = (k) => v[`--${k}`];

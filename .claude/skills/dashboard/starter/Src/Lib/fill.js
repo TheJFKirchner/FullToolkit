@@ -6,7 +6,7 @@
 //   names:  words the reader sees for a column (legend, table headings): { paid_amount: 'Paid' }
 //   format: number format per column: '$short' ($4.1M), 'short', 'comma', '$comma', '$cents' ($412.37), 'pct' (12%,
 //           values 0-100), '.1%' (a fraction as a percent), 'month' (2025-06 -> Jun 25), or a pattern like '{value} days'
-// Rules follow the design library's AUTHORING.md, "Adding an item to a project". The chart part runs in Node too
+// Rules follow the design library's support/using-items.md, "Adding an item to a project". The chart part runs in Node too
 // (Tools/new-section.mjs writes the first copy with it); the HTML part needs a browser.
 import { FORMATS } from './format.js';
 

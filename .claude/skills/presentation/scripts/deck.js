@@ -19,7 +19,7 @@
  *   node deck.js check <deck> [--browser <path>]
  *
  * <deck> is the deck folder (or its presentation.html). Each slide is slides/NN-<name>.html; the number orders them.
- * presentation.html is built from those files. Copied items follow the design library's AUTHORING.md,
+ * presentation.html is built from those files. Copied items follow the design library's support/using-items.md,
  * "Adding an item to a project". Engine adapted from github.com/ryanbbrown/revealjs-skill (MIT).
  */
 
@@ -205,6 +205,8 @@ function renumber(dir, order) {
 }
 
 /* ---------------------------------------------------------------- the design library */
+/* A library folder holds items/<type folder>/ and support/ (item.js, host-runtime.js, host-motion.js, host.css). */
+const inLib = (l, f) => path.join(l, 'support', f);
 function findLibrary(dir, given, quiet) {
   const cands = [];
   if (given) cands.push(path.resolve(given));
@@ -222,16 +224,16 @@ function findLibrary(dir, given, quiet) {
     cands.push(path.join(d, 'design-library'), path.join(d, 'Toolkit Update', 'design-library'));
     if (d === path.dirname(d)) break;
   }
-  const hit = cands.find(c => fs.existsSync(path.join(c, 'item.js')));
+  const hit = cands.find(c => fs.existsSync(inLib(c, 'item.js')));
   if (!hit && quiet) return null;
-  if (!hit) stop(`design library not found (no item.js). Looked in:\n  ${[...new Set(cands)].slice(0, 6).join('\n  ')}\nAdd --library <folder>, or a "Design library: <path>" line to the project's CLAUDE.md.`);
+  if (!hit) stop(`design library not found (no support/item.js). Looked in:\n  ${[...new Set(cands)].slice(0, 6).join('\n  ')}\nAdd --library <folder>, or a "Design library: <path>" line to the project's CLAUDE.md.`);
   return hit;
 }
 let ITEM = null;
-function lib(dir, given) { if (!ITEM) { const l = findLibrary(dir, given); ITEM = require(path.join(l, 'item.js')); ITEM.folder = l; } return ITEM; }
+function lib(dir, given) { if (!ITEM) { const l = findLibrary(dir, given); ITEM = require(inLib(l, 'item.js')); ITEM.folder = l; } return ITEM; }
 function themeFrom(libFolder, id) {
-  if (!/^TH-\d{2,}$/.test(id || '')) stop('a theme is a library id such as TH-02 (the library\'s index/themes.md lists them)');
-  const r = spawnSync(process.execPath, [path.join(libFolder, 'item.js'), 'theme', id, '--json', '--fonts'], { cwd: libFolder, encoding: 'utf8' });
+  if (!/^TH-\d{2,}$/.test(id || '')) stop('a theme is a library id such as TH-02 (the library\'s support/index/themes.md lists them)');
+  const r = spawnSync(process.execPath, [inLib(libFolder, 'item.js'), 'theme', id, '--json', '--fonts'], { cwd: libFolder, encoding: 'utf8' });
   if (r.status) stop((r.stderr || r.stdout).trim().replace(/^STOP: /, ''));
   return JSON.parse(r.stdout);
 }
@@ -409,8 +411,8 @@ function splitSlide(text, file) {
 function refreshHost(dir) {
   const l = findLibrary(dir, null, true);
   if (!l) return;
-  ['host-runtime.js', 'host-motion.js'].forEach(f => { const s = path.join(l, f); if (fs.existsSync(s)) { const t = fs.readFileSync(s, 'utf8'), d = path.join(dir, f); if (!fs.existsSync(d) || fs.readFileSync(d, 'utf8') !== t) fs.writeFileSync(d, t); } });
-  const css = path.join(dir, 'styles.css'), host = path.join(l, 'host.css');
+  ['host-runtime.js', 'host-motion.js'].forEach(f => { const s = inLib(l, f); if (fs.existsSync(s)) { const t = fs.readFileSync(s, 'utf8'), d = path.join(dir, f); if (!fs.existsSync(d) || fs.readFileSync(d, 'utf8') !== t) fs.writeFileSync(d, t); } });
+  const css = path.join(dir, 'styles.css'), host = inLib(l, 'host.css');
   if (!fs.existsSync(css) || !fs.existsSync(host)) return;
   const text = fs.readFileSync(css, 'utf8'), mark = '/* ---- host.css, copied from the design library ---- */', end = '/* ---- library items on a slide (deck.js) ---- */';
   const a = text.indexOf(mark), b = text.indexOf(end);
@@ -499,7 +501,7 @@ function sampleTexts(libFolder, id) {
   if (SAMPLE_CACHE[id]) return SAMPLE_CACHE[id];
   const set = new Set();
   try {
-    const I = require(path.join(libFolder, 'item.js'));
+    const I = require(inLib(libFolder, 'item.js'));
     walk(parse(I.copyOf(I.get(id)).html), n => {
       if (n.raw !== undefined) return false;
       const t = normText((n.children || []).filter(c => typeof c === 'string').join(' '));
@@ -1070,7 +1072,7 @@ const manualLine = (s, cols, how) => `MANUAL: ${s.name} is not filled - it shows
     {build}
   build and check list this slot until one of the two is done.`;
 const fillTokens = (s, dir, file, id) => s.split('{file}').join(`slides/${file}`).split('{refill}').join(`${ME} refill "${dir}" ${id}`).split('{build}').join(`${ME} build "${dir}"`);
-function getItem(I, id) { try { return I.get(id); } catch (e) { stop(`no library item ${id}. The library's index pages list the ids (index/slides.md, index/charts.md, index/tables.md, index/hero-cards.md, index/animations.md).`); } }
+function getItem(I, id) { try { return I.get(id); } catch (e) { stop(`no library item ${id}. The library's index pages list the ids (support/index/slides.md, charts.md, tables.md, hero-cards.md, animations.md).`); } }
 function facts(rows, label, value, fmt) {
   if (!label || !value || !rows.length || !rows.every(r => typeof r[value] === 'number')) return '';
   const order = rows.map((r, i) => i).sort((a, b) => rows[b][value] - rows[a][value]);
@@ -1695,8 +1697,8 @@ function cmdNew(a) {
   if (!/^TH-\d{2,}$/.test(tid)) { console.log(`Ignored --theme ${tid}: a theme is an id such as TH-02; using TH-01.`); tid = 'TH-01'; }
   const theme = themeFrom(I.folder, tid);
   fs.mkdirSync(path.join(dir, 'slides'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'styles.css'), stylesCss(theme, fs.readFileSync(path.join(I.folder, 'host.css'), 'utf8')));
-  fs.copyFileSync(path.join(I.folder, 'host-runtime.js'), path.join(dir, 'host-runtime.js'));
+  fs.writeFileSync(path.join(dir, 'styles.css'), stylesCss(theme, fs.readFileSync(inLib(I.folder, 'host.css'), 'utf8')));
+  fs.copyFileSync(inLib(I.folder, 'host-runtime.js'), path.join(dir, 'host-runtime.js'));
   if (theme.licence && fs.existsSync(path.join(I.folder, theme.licence))) fs.copyFileSync(path.join(I.folder, theme.licence), path.join(dir, path.basename(theme.licence)));
   fs.writeFileSync(path.join(dir, 'presentation.html'), `<title>${esc(a.opt.title)}</title>`);
   build(dir, true);

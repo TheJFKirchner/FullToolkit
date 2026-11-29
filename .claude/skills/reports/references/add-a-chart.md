@@ -9,7 +9,7 @@ What this does
 Step 1: find the library and pick an item
   The library is the first that exists: the folder named on the project map's `Design library:` line;
   `design-library` beside the `.claude` folder; `Toolkit Update/design-library`.
-  Read its list for one kind: `index/charts.md`, `index/tables.md` or `index/hero-cards.md`. Pick by the point
+  Read its list for one kind: `support/index/charts.md`, `support/index/tables.md` or `support/index/hero-cards.md`. Pick by the point
   the section must prove. Each line starts with an id (CT-34, TB-09, HC-15).
 
 Step 2: see what the item has (run in the report folder)

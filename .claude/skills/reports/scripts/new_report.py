@@ -12,7 +12,8 @@ Creates <parent>/<name>/ with report.py, run.py, page.html and sections/_shared.
 --map: add a row for the new folder to the "| Folder or file | Holds |" table in that file.
 --theme: a design-library theme for the page (needs Node.js); default the library's TH-01.
 The design library (for --theme and later add-section) is found: --library; the map's `Design library:`
-line; design-library beside .claude; Toolkit Update/design-library. Its host files are copied into page.html.
+line; design-library beside .claude; Toolkit Update/design-library (a library folder holds support/item.js).
+Its host files (support/host.css, host-runtime.js, host-motion.js) are copied into page.html.
 """
 from __future__ import annotations
 
@@ -83,7 +84,7 @@ def find_library(given, claude_md):
             cands.append(p if p.is_absolute() else Path(claude_md).resolve().parent / p)
     home = Path(__file__).resolve().parents[4]          # the folder holding .claude
     cands += [home / "design-library", home / "Toolkit Update" / "design-library"]
-    return next((c.resolve() for c in cands if (c / "item.js").is_file()), None)
+    return next((c.resolve() for c in cands if (c / "support" / "item.js").is_file()), None)
 
 
 def dress_page(page: Path, lib, theme) -> str:
@@ -93,7 +94,7 @@ def dress_page(page: Path, lib, theme) -> str:
     text = page.read_text(encoding="utf-8")
     for tag, ident, f in (("style", "host-css", "host.css"), ("script", "host-runtime", "host-runtime.js"),
                           ('script', 'host-motion" type="text/x-host-motion', "host-motion.js")):
-        body = (lib / f).read_text(encoding="utf-8").strip()
+        body = (lib / "support" / f).read_text(encoding="utf-8").strip()
         text = re.sub(rf'(<{tag} id="{ident}">\n)[\s\S]*?(\n</{tag}>)', lambda m: m.group(1) + body + m.group(2),
                       text, count=1)
     page.write_text(text, encoding="utf-8")

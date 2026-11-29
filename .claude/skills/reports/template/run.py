@@ -450,7 +450,7 @@ def table_of(res: dict, name, where: str):
 
 
 # ------------------------------------------------------------------ design-library items: filling slots
-# A Python copy of the design library's fill (item.js, AUTHORING.md "Adding an item to a project"), so a
+# A Python copy of the design library's fill (support/item.js, support/using-items.md "Adding an item to a project"), so a
 # rebuild refills each copied item from its table with no Node. Charts: objects marked "slot" get their
 # data from columns. HTML: data-rows repeats a row per table row; data-slot sets text, a class or a style.
 
@@ -1427,11 +1427,11 @@ def find_library(rep, given: str | None = None) -> Path:
     cands.append(Path.home() / "design-library")
     for c in cands:
         c = Path(os.path.normpath(os.path.abspath(c)))      # no "../.." left: Windows limits path length
-        if (c / "item.js").is_file():
+        if (c / "support" / "item.js").is_file():
             if given:
                 remember_library(c)
             return c
-    raise Stop("design library not found. Give it once: --library <folder with item.js> "
+    raise Stop("design library not found. Give it once: --library <folder with support/item.js> "
                "(or LIBRARY = \"<path>\" in report.py)")
 
 
@@ -1454,7 +1454,7 @@ def node_item(lib: Path, *args) -> str:
     node = shutil.which("node")
     if not node:
         raise Stop("this needs Node.js (node on the path) to read the design library. Building does not")
-    r = subprocess.run([node, str(lib / "item.js"), *args], capture_output=True, text=True, encoding="utf-8", cwd=lib)
+    r = subprocess.run([node, str(lib / "support" / "item.js"), *args], capture_output=True, text=True, encoding="utf-8", cwd=lib)
     if r.returncode:
         raise Stop("design library: " + (r.stderr.strip() or r.stdout.strip()).replace("STOP: ", ""))
     return r.stdout
@@ -1463,7 +1463,7 @@ def node_item(lib: Path, *args) -> str:
 def set_theme(rep, tid: str, given: str | None) -> int:
     """theme TH-nn: the theme's tokens (and embedded font) into page.html."""
     if not re.fullmatch(r"TH-\d{2,}", tid or ""):
-        raise Stop("use: python run.py theme TH-02 (themes: the library's index/themes.md)")
+        raise Stop("use: python run.py theme TH-02 (themes: the library's support/index/themes.md)")
     lib = find_library(rep, given)
     info = json.loads(node_item(lib, "theme", tid, "--json"))
     block = node_item(lib, "theme", tid, *(["--fonts"] if info.get("hasFonts") else []))
@@ -1479,7 +1479,7 @@ def set_theme(rep, tid: str, given: str | None) -> int:
                   lambda _: new + ("\n" + fonts.group(0) if fonts else ""), page, count=1)
     page_file.write_text(page, encoding="utf-8")
     keep = Path(info["licence"]).name if info.get("hasFonts") and info.get("licence") else ""
-    for lic in (lib / "themes").glob("*.txt"):          # a font licence left by an earlier theme goes
+    for lic in (lib / "items" / "themes").glob("*.txt"):          # a font licence left by an earlier theme goes
         if lic.name != keep and (ROOT / lic.name).is_file():
             (ROOT / lic.name).unlink()
             print(f"Removed {lic.name}: this theme does not embed that font.")
@@ -2407,7 +2407,7 @@ def show_item(rep, runner, rest, a) -> int:
     import io
     import pandas as pd
     if len(rest) != 1:
-        raise Stop("use: python run.py show CT-34 (ids: the design library's index/charts.md, tables.md, ...)")
+        raise Stop("use: python run.py show CT-34 (ids: the design library's support/index/charts.md, tables.md, ...)")
     item_id = rest[0].upper()
     c = json.loads(node_item(find_library(rep, a.library), item_id, "--json"))[0]
     purpose = " ".join(str(c.get("purpose") or "").split())

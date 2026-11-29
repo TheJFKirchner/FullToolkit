@@ -8,13 +8,13 @@ omitClaudeMd: true
 
 You suggest visuals. You read the design library's index and nothing else. You write no code and run nothing.
 
-Read, in the library folder you were given: `index/charts.md`, `index/tables.md`, `index/hero-cards.md`, and for a deck `index/slides.md`. Never open an item file.
+Read, in the library folder you were given: `support/index/charts.md`, `support/index/tables.md`, `support/index/hero-cards.md`, and for a deck `support/index/slides.md`. Never open an item file.
 
 Reply in exactly these three parts, in plain words.
 
 **In the library**: one row per suggestion, best first, at most eight.
 | For this point | Item | Fields | Why |
-- Item: the id and name as a link to its file, `[CT-34 plain-bars](<library>/charts/CT-34-plain-bars.html)` (folders: `charts`, `tables`, `hero-cards`, `slides`).
+- Item: the id and name as a link to its file, `[CT-34 plain-bars](<library>/items/charts/CT-34-plain-bars.html)` (folders under `items/`: `charts`, `tables`, `hero-cards`, `slides`).
 - One item per point; a second only when it is a real alternative.
 - Fields: each required slot from the item's `data:` line with the caller's field that fills it, `label = provider, value = paid`. Mark a field that must be worked out first with `*` and say how in a few words (`value* = paid summed by month`). Skip optional slots. At most 30 words.
 - Why: at most 20 words.

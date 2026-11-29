@@ -12,7 +12,7 @@ const given = at >= 0 ? argv[at + 1] : null;
 const id = argv.find((a, i) => /^TH-\d\d$/i.test(a) && argv[i - 1] !== '--library')?.toUpperCase();
 const lib = findLibrary(given);
 if (!id) {
-  const list = path.join(lib, 'index', 'themes.md');
+  const list = path.join(lib, 'support', 'index', 'themes.md');
   console.log(fs.existsSync(list) ? fs.readFileSync(list, 'utf8').split('\n').filter((l) => l.startsWith('- TH')).join('\n') : 'Give a theme id, e.g. npm run theme -- TH-02');
   process.exit(id === undefined && argv.length ? 1 : 0);
 }

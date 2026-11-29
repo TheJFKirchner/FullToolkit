@@ -1,4 +1,4 @@
-/* host-runtime.js: draws copied design-library items (AUTHORING.md, "What the host page provides"). Copy verbatim, after
+/* host-runtime.js: draws copied design-library items (support/using-items.md, "What the host page provides"). Copy verbatim, after
    ECharts, the theme tokens and host.css. ItemHost.draw() redraws; ItemHost.prepare(option, box) readies an option. */
 (function () {
   var root = document.documentElement;

@@ -10,7 +10,7 @@ What this does
 Step 1: find the library and pick an animation
   The library is the first that exists: the folder named on the project map's `Design library:` line;
   `design-library` beside the `.claude` folder; `Toolkit Update/design-library`.
-  Read `index/animations.md` there. Each line says what it moves and where it fits; use only ones that fit a report
+  Read `support/index/animations.md` there. Each line says what it moves and where it fits; use only ones that fit a report
   (AN-09 does not).
 
 Step 2: see what it has (run in the report folder)
@@ -23,7 +23,7 @@ Step 3: add it
   | Part | Where it comes from |
   | --- | --- |
   | `focus_region` | your name for the section, lower_snake_case |
-  | `AN-06` | the id from `index/animations.md` |
+  | `AN-06` | the id from `support/index/animations.md` |
   | `claims` | a source name in `report.py` SOURCES (`python run.py list`) |
   | `label`, `value` | the animation's slot names, as `show` prints them |
   | `region`, `paid_amount` | columns of that source (`python run.py list`) |

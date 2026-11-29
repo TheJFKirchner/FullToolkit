@@ -2,7 +2,12 @@
 // came from. Segment: { text, calc?: { metric, format } } (a placeholder filled from data), { text, code: true } (text a
 // function in code made) or { text } (wording). Returns pieces to draw: { text, cls, title, w, t }.
 //   w on the first piece of each written sentence, t on each typed figure: what the corner counts.
-const TYPED = /\$?\d[\d,]*(?:\.\d+)?(?:%|[KMB]\b)?/g;
+// a number in the words with its sign or unit ($8.5M, -6.0%, 30 days, 12 percent); not the digits inside a name (Q3,
+// COVID-19, s1_paid), not a bare year (1900 to 2099)
+const TYPED = /(?:(?<!\w)[-+])?(?<![A-Za-z_.,$]|[A-Za-z_]-)\$?\d+(?:,\d{3})*(?:\.\d+)?(?:%|[KMB]\b|\s(?:percent|points?|pts|bps|days?|weeks?|months?|years?)\b)?/g;
+const YEAR = /^(?:19|20)\d\d$/;
+// a point that does not end a sentence: after these words, or before a small letter ("e.g. in May", "U.S. rate")
+const NOT_END = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|No|vs|e\.g|i\.e|approx)$/i;
 const MARK = /([^]*)([\s\S]*?)/g;
 const STRAY = /[]/g;
 
@@ -19,20 +24,31 @@ export function splitMarkers(text, code = false) {
   return out.map((s) => ({ ...s, text: s.text.replace(STRAY, '') }));
 }
 export const strip = (text) => String(text ?? '').replace(MARK, '$2').replace(STRAY, '');
+/** HTML with the markers taken out of its tags (attributes) and its script and style blocks: they are never marked. */
+export const stripTags = (html) => String(html).replace(/<(script|style)\b[\s\S]*?<\/\1\s*>|<[^>]*>/gi, strip);
 
-/** A block is a list of nodes, a node a list of segments. -> a list of pieces per node. */
-export function markBlock(nodes) {
+/** A block is a list of nodes, a node a list of segments. -> a list of pieces per node. leadIn: where a bold lead-in ends. */
+export function markBlock(nodes, leadIn = -1) {
   const flat = [];
   nodes.forEach((segs, ni) => segs.forEach((s) => flat.push({ ...s, ni, start: 0 })));
   let whole = '';
   for (const s of flat) { s.start = whole.length; whole += s.text; }
-  // sentences: end at . ! ? followed by space or the end (the point in 11.3M or 5.2% does not); trailing spaces belong to no sentence
+  // sentences: end at . ! ? followed by a space or the end (the point in 11.3M or 5.2% does not; nor see NOT_END);
+  // leadIn: the end of a bold lead-in ("Volume." before the bullet's sentence) is not an end either
+  const ends = [];
+  for (const m of whole.matchAll(/[.!?]+(?=\s|$)/g)) {
+    const end = m.index + m[0].length;
+    if (end === leadIn || /^\s*[a-z]/.test(whole.slice(end)) || NOT_END.test(whole.slice(0, m.index))) continue;
+    ends.push(end);
+  }
   const sentences = [];
-  for (const m of whole.matchAll(/(?:[^.!?]|[.!?](?=\S))+(?:[.!?]+(?=\s|$)|$)/g)) {
-    const raw = m[0];
+  let from = 0;
+  for (const to of [...ends, whole.length]) {
+    const raw = whole.slice(from, to);
     const lead = raw.length - raw.trimStart().length;
     const body = raw.trim();
-    if (body) sentences.push({ from: m.index + lead, to: m.index + lead + body.length });
+    if (body) sentences.push({ from: from + lead, to: from + lead + body.length });
+    from = to;
   }
   for (const se of sentences) {
     se.calc = flat.some((s) => (s.calc || s.code) && s.start < se.to && s.start + s.text.length > se.from);
@@ -41,7 +57,7 @@ export function markBlock(nodes) {
   const typed = [];
   for (const s of flat) {
     if (s.calc || s.code) continue;
-    for (const m of s.text.matchAll(TYPED)) typed.push({ from: s.start + m.index, to: s.start + m.index + m[0].length });
+    for (const m of s.text.matchAll(TYPED)) if (!YEAR.test(m[0])) typed.push({ from: s.start + m.index, to: s.start + m.index + m[0].length });
   }
   const out = nodes.map(() => []);
   const firstDone = new Set();

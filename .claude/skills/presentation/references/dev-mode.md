@@ -10,6 +10,7 @@ What this does
 Step 1: start it
   node <skill>/scripts/deck.js dev may-claims
   -> Dev mode for May claims review: http://127.0.0.1:50321/  (Ctrl+C stops it)
+  Ctrl+C closes the server, prints `dev mode stopped` and exits cleanly.
   Open the address. It listens on 127.0.0.1 only, on a free port (`--port 8080` to choose). The page is built again on every load, so a hand edit of a slide file shows after a reload.
   The contact sheet of the dev view (labels and marks): node <skill>/scripts/screenshot.js may-claims --dev   (once, as for any contact sheet)
 
@@ -23,7 +24,9 @@ Step 2: read the page
   | written sentence that starts `WORD:` | sample wording still in the slide; hover says "sample wording" |
   | `Dev marks: on / off` (top centre) | hides and shows labels and marks; off, nothing is editable |
   | `Written sentences: 7`, `Typed figures: 3` | counts; click one to jump to the next, on whatever slide it is |
-  Not marked: the footnote, chart text, the section name in the kicker, figure spots.
+  | stronger red, counted, in a `figure` spot | a hero number typed into a figure spot (`81%`): a typed figure, not editable in dev mode; hover says to ask for the change by label. The tool ties no figure spot's number to the slide's data, so it is always typed (a figure filled from a data column is left unmarked) |
+  | kicker | a kicker that is real text (not the section name) is marked and editable like other text |
+  Not marked: the footnote, chart text, the section name in the kicker.
   The source card lists, when the tool can read it: File, Library item (`data-from`), Data (`data-source` and its last-changed date, or "no data"), Source line (the footnote), `finding N` rows, Built (when the page was built). Period and Figures are never shown for a deck: the tool does not know a slide's period, and ties no figure in the words to data.
   `finding N`: the project's results log (`results.md` beside the project's `CLAUDE.md`, or the latest `versions/<period>/results.md`) read when the page is built. A row shows on a slide only when its Source cell names the slide's `data-source` file (or the report and section the slide was filled from), or names the deck's folder (`decks/<name>`) and the slide's id. A row naming the deck's folder and no slide id shows on every slide as `This deck's findings: finding N`. No log, or no match: no line. Never matched on wording.
 
@@ -32,7 +35,7 @@ Step 3: reword by clicking
   - Bold is kept (`<strong>`); nothing else is formatted. Paste comes in as plain text.
   - Bullets: Enter adds one; an emptied bullet is removed.
   - A spot holding other markup the editor cannot keep is read-only; hover says to ask for the change by label.
-  - Save puts only that spot's inner text into the slide file. Every other byte stays: chart JSON, attributes, comments, other spots. The deck is rebuilt, the page reloads on the same slide, and the build's warnings for that slide show in the top-centre panel.
+  - Save puts only that spot's inner text into the slide file. Every other byte stays: chart JSON, attributes, comments, other spots. The deck is rebuilt, the page reloads on the same slide, and a status panel at the top centre shows the build's warnings for that slide, with a close button.
   - A number typed into the words is saved as typed and shows as a typed figure.
   - A slide file changed since the page loaded (a hand edit, another tab): the save is refused and the page says to reload. Nothing is written.
 

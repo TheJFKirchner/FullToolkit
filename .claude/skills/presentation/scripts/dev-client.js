@@ -170,7 +170,12 @@
       others.forEach(function (o) { var x = Math.min(left + w, o.right) - Math.max(left, o.left), y = Math.min(t + h, o.bottom) - Math.max(t, o.top); if (x > 0 && y > 0) c += x * y; });
       return c;
     }
-    var below = r.bottom + 6, above = r.top - 6 - h, top = cost(above) < cost(below) ? above : below;
+    var col = Array.prototype.filter.call(sp.parentElement.querySelectorAll('[data-spot]'), function (o) { return o !== sp; }).map(function (o) { return o.getBoundingClientRect(); });   // the edited box's own column
+    var cands = [r.bottom + 6, r.top - 6 - h,   // next to the box first; then past the neighbours in its column, below or above
+      Math.max.apply(null, [r.bottom].concat(col.filter(function (o) { return o.top >= r.bottom - 1; }).map(function (o) { return o.bottom; }))) + 6,
+      Math.min.apply(null, [r.top].concat(col.filter(function (o) { return o.bottom <= r.top + 1; }).map(function (o) { return o.top; }))) - 6 - h];
+    var top = cands[0], best = cost(top);
+    cands.slice(1).forEach(function (t) { var c = cost(t); if (c < best) { best = c; top = t; } });
     bar.style.left = left + 'px'; bar.style.top = Math.max(top0, Math.min(top, bot - h)) + 'px';
   }
   function setBar(msg) { bar.querySelector('.msg').textContent = msg || ''; }

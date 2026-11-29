@@ -6,6 +6,7 @@ What this does
    copied item's data lists. Everything else in the file (names, colours, labels, axis settings) stays as you wrote it.
 3. `npm run check` shows whether it works; one `npm run shot -- <tab>` at the end shows how it looks.
 Find the file: `npm run status` lists each section's id, file, title and item. Run commands in the dashboard folder.
+A part named by its dev label (S5, S5.chart, F1): `npm run status` prints each label beside its file (`dev-mode.md`).
 
 The parts of a section file (a shortened example)
   export const meta = {

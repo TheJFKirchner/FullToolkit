@@ -79,4 +79,5 @@ The page top (masthead), its layout (shell) and each filter's look (control) are
 | Move notebooks, scripts, a report or an old dashboard into one | `references/port-existing-work.md` |
 | Add generated commentary | `references/add-generated-commentary.md` |
 | Save a visual to the library | `references/save-a-visual-to-the-library.md` |
+| Open a dashboard in dev mode: labels and marked text | `references/dev-mode.md` |
 | Work on a dashboard made before library items | `references/older-dashboards.md` |

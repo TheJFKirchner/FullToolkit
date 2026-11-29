@@ -34,7 +34,7 @@
   function short(label) { return label.split(' ')[0]; }
 
   /* ---- marks: per sentence; a deck's words are all written (the tool ties no figure in the words to the data) ---- */
-  var FIG = /(?<![\w.$])\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?(?:K|M|B|bn|k|m)\b|%)?/g;
+  var FIG = /(?<![\w.$]|(?:19|20)\d\d[-\u2013/])\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?(?:K|M|B|bn|k|m)\b|%)?/g;
   function flat(node, bold, out) {
     Array.prototype.forEach.call(node.childNodes, function (c) {
       if (c.nodeType === 3) { var s = c.nodeValue; for (var i = 0; i < s.length; i++) out.push([s[i], bold]); }
@@ -45,7 +45,7 @@
     var out = []; flat(block, false, out);
     var txt = out.map(function (x) { return x[0]; }).join('');
     if (!txt.trim()) return null;
-    var sample = /^\s*WORD:/.test(txt), segs = [], start = 0, m, re = /[.!?]["')\]]*\s+/g;
+    var sample = /^\s*WORD:/.test(txt), segs = [], start = 0, m, re = /[.!?]["')\]\u201d\u2019]*\s+(?=[A-Z0-9"'\u201c\u2018$\u00a3\u20ac(])/g;   // a sentence ends before a capital, a figure or a quote, so "e.g. the" stays one
     while ((m = re.exec(txt))) { segs.push([start, m.index + m[0].replace(/\s+$/, '').length]); start = m.index + m[0].length; }
     segs.push([start, txt.replace(/\s+$/, '').length]);
     var fig = []; while ((m = FIG.exec(txt))) { if (/^(19|20)\d\d$/.test(m[0])) continue; for (var k = m.index; k < m.index + m[0].length; k++) fig[k] = true; }
@@ -74,8 +74,8 @@
   var sections = {};
   function setup() {
     Array.prototype.forEach.call(document.querySelectorAll('.reveal .slides > section'), function (sec) {
-      var sm = META.slides.filter(function (s) { return s.id === sec.id; })[0]; if (!sm) return;
-      sections[sm.id] = sec; sec.dataset.devLabel = sm.label;
+      var sm = META.slides.filter(function (s) { return s.file === sec.dataset.devFile; })[0]; if (!sm) return;   // by file: ids can be missing or repeated
+      sections[sm.file] = sec; sec.dataset.devLabel = sm.label;
       var pill = el('div', 'dev-pill', sm.label); pill._slide = sm; sec.appendChild(pill);
       sm.spots.forEach(function (sp) {
         var node = sec.querySelectorAll('[data-spot="' + sp.name + '"]')[sp.nth]; if (!node) return;
@@ -107,7 +107,7 @@
     tip.style.display = 'block';
   }
   function showPart(e, spot, target) {
-    var sec = spot.closest('section'); if (!sec || !sec.dataset.devLabel) return false;
+    var sec = spot.closest('section[data-dev-label]'); if (!sec) return false;
     var lines = [short(sec.dataset.devLabel) + '.' + spot.getAttribute('data-spot')];
     if (target.closest('.dev-n')) lines.push('typed figure: typed into the words, not tied to data');
     else if (target.closest('.dev-sample') || /^\s*WORD:/.test(spot.textContent)) lines.push('written sentence: sample wording');
@@ -163,6 +163,7 @@
     editing = { sp: sp, list: list, marked: sp.innerHTML };
     sp.classList.add('dev-editing');
     var blocks = list ? Array.prototype.slice.call(sp.children) : [sp];
+    if (list) editing.cleans = blocks.map(function (b) { return b._clean; });
     blocks.forEach(function (b) { b.innerHTML = b._clean; b.contentEditable = 'true'; });
     var first = blocks[0]; if (e && e.target.closest) { var li = e.target.closest('li'); if (list && li && sp.contains(li)) first = li; }
     first.focus(); var r = document.createRange(); r.selectNodeContents(first); r.collapse(false); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
@@ -177,7 +178,10 @@
     var sp = editing.sp; sp.removeEventListener('keydown', onKey, true); sp.removeEventListener('paste', onPaste, true);
     sp.classList.remove('dev-editing'); bar.style.display = 'none'; editing = null;
   }
-  function cancelEdit() { var sp = editing.sp, m = editing.marked; endEdit(); sp.removeAttribute('contenteditable'); sp.innerHTML = m; }
+  function cancelEdit() {
+    var sp = editing.sp, m = editing.marked, cleans = editing.cleans; endEdit(); sp.removeAttribute('contenteditable'); sp.innerHTML = m;
+    if (cleans) Array.prototype.forEach.call(sp.children, function (li, i) { li._clean = cleans[i]; });   // the bullets are new elements: keep their source text for the next edit
+  }
   function onPaste(ev) { ev.preventDefault(); var t = (ev.clipboardData || window.clipboardData).getData('text').replace(/\s+/g, ' '); document.execCommand('insertText', false, t); }
   function onKey(ev) {
     ev.stopPropagation();
@@ -194,7 +198,8 @@
     }
   }
   function doSave() {
-    var sp = editing.sp, slide = sp.closest('section'), body = { slide: slide.id, name: sp.getAttribute('data-spot'), nth: Array.prototype.indexOf.call(slide.querySelectorAll('[data-spot="' + sp.getAttribute('data-spot') + '"]'), sp) };
+    var sp = editing.sp, slide = sp.closest('section[data-dev-file]'), sm = META.slides.filter(function (s) { return s.file === slide.dataset.devFile; })[0];
+    var body = { file: sm.file, version: sm.version, name: sp.getAttribute('data-spot'), nth: Array.prototype.indexOf.call(slide.querySelectorAll('[data-spot="' + sp.getAttribute('data-spot') + '"]'), sp) };
     var changed;
     if (editing.list) {
       var lis = Array.prototype.slice.call(sp.children), kept = 0;

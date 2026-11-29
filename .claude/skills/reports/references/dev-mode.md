@@ -1,0 +1,68 @@
+# Open a report in dev mode
+
+What this does
+1. `python run.py dev` builds the report in memory and serves it on 127.0.0.1 (a free port, printed). Nothing dev is written into the report folder; `python run.py report` still writes a page with no label, mark, style or script in it.
+2. Every section, text and control gets a label in its top-right corner; the words are marked by kind; a click on a title, bullet or text piece edits it and saves into its source file.
+3. Standard library only. The page is rebuilt when a file in the folder changes (reload to see it).
+
+Step 1: start it (in the report folder)
+  python run.py dev                 prints `Dev mode: http://127.0.0.1:<port>/`; open it; Ctrl+C stops it
+  python run.py dev --port 8765     a port of your choice
+  python run.py shot --dev          the picture of the dev page (temporary folder, like `shot`); once, after the sections are in
+
+Step 2: read the labels (the same label is in `python run.py list`, beside the file)
+  | Label | Piece | Comes from |
+  | --- | --- | --- |
+  | `S5 · paid-by-month` | a section | its file `sections/s5_paid_by_month.py` |
+  | `T1 · exec-summary` | a text (summary, note, callout) | its order on the page and `texts/exec-summary.html` |
+  | `F1 · region` | a control | its order on the page and `controls/region.html` |
+  Parts show on hover: `S5.title`, `S5.chart` (or `.table`, `.tiles`, `.animation`), `S5.bullets`, `S5.bullet-2`, `S5.basis`; a text's `T1.headline`, `T1.bullet-2`; the answer box `A.headline`, `A.bullet-1`.
+  Clicking a label copies it. Hovering a label shows the source card beside the mouse (it follows the mouse); clicking pins it, selectable, until a click elsewhere.
+  The corner switch "Dev marks: on / off" hides and shows labels and marks. Beside it: "N written", "N typed"; clicking one jumps to the next.
+
+Step 3: read the marks (decided per sentence)
+  | Look | Meaning |
+  | --- | --- |
+  | dotted underline | a figure filled from the data; hover names the metric and format |
+  | no background | a sentence holding at least one such figure |
+  | light red | a written sentence: no figure from the data |
+  | stronger red, red underline | a number typed into the words (years and numbers equal to a PARAMS value are not marked, as in the build's warning) |
+  Not marked: basis lines, axis names, legends, table headings, the page top, kickers and footnotes of texts.
+
+Step 4: the source card (hover a label)
+  | Line | Filled from |
+  | --- | --- |
+  | File | the section, text or control file |
+  | Library item | the section's `USE` (sections only) |
+  | Data | the sources the calculation read, each file's last-changed date, and the table (`DATA`) |
+  | Period | report.py `PERIOD`, when it is written (the tool does not read a window from the data) |
+  | Source line | the section's `BASIS` |
+  | Figures | each calculated figure in the section's title and bullets (or the text): metric, format, value now |
+  | Findings | rows of the project's results log whose Source cell names this report's `run.py` and this section (`python run.py <section>`); "This report's findings" are rows that name `run.py` but no section |
+  | Built | when this dev build ran |
+  The results log is `results.md` beside the project's `CLAUDE.md` (found by walking up from the report folder), else the latest `versions/<period>/results.md`; read at each dev build. No log or no match: the line is left out. Never matched from wording.
+
+Step 5: reword by clicking
+  Click a title, bullet, headline or text piece. Save: the Save button or Ctrl+Enter. Cancel: Esc.
+  - A calculated figure is a locked chip: delete it, or cut and paste it inside the same text. On save it goes back as its placeholder, format included (`{largest:$short}`). Changing which figure or format is not a dev edit: ask for it by label.
+  - A typed number is saved as typed. Bold (`**x**`) is kept. Pasting gives plain text.
+  - In a bullet list Enter adds a bullet, an emptied bullet is removed; past 3 bullets the page says so and saves nothing.
+  - A save writes only that text: a section's `TITLE` or `BULLETS`, report.py `ANSWER` headline or bullets, or the piece inside `texts/<name>.html`. The rest of the file stays byte for byte (comments, spacing, the other bullets). Then the page rebuilds and reloads at the same place; the build's warnings about that text show at the bottom left.
+  - A title or bullets that is not a plain string (made by code) is not editable; hovering says to ask for the change by label.
+  - A save is refused when the file changed on disk since the page was built (reload), and when the build would stop (the file is put back).
+
+Step 6: ask for a change by label (agents)
+  python run.py list        each section's label beside its file, then `Texts and controls` with their labels and files
+  A part named `S5.chart` is in the file of `S5`; open it and change that part (`change-a-section.md`).
+
+What dev mode never does
+  - Write anything dev into the report folder, or into the page that is sent.
+  - Change a figure's metric or format, a source line, the chart or the calculation.
+  - Listen on anything but 127.0.0.1; a save needs the page's own token and writes only text parts of files in this folder.
+  - Record anything in a project's logs.
+
+If a part is missing
+  A report made before dev mode: copy the skill's `template/run.py` over the report's `run.py` (nothing else changes: `page.html`, `report.py` and the section files are used as they are).
+  No browser for `shot --dev`: it looks for Chrome, Edge, then Playwright's Chromium; open the printed address by hand instead.
+  Charts show "did not load" with no internet: the labels and marks still work.
+  The answer box's headline in a summary text (`{answer.headline}`) shows as one figure chip: edit it in report.py `ANSWER`.

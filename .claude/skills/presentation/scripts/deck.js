@@ -1779,11 +1779,13 @@ function listItems(text, a, b) {   // the <li>s inside text[a,b]; null when anyt
 }
 const keepable = inner => !/[<]/.test(inner.replace(/<\/?strong>/g, '')) && (inner.match(/<strong>/g) || []).length === (inner.match(/<\/strong>/g) || []).length;
 function spotsOf(text) {
-  const scripts = [...text.matchAll(/<script\b[\s\S]*?<\/script>/gi)].map(m => [m.index, m.index + m[0].length]);
+  // skipped as the page never shows them: scripts, comments, anything outside the <section> (the build keeps only that)
+  const skip = [...text.matchAll(/<script\b[\s\S]*?<\/script>|<!--[\s\S]*?(-->|$)/gi)].map(m => [m.index, m.index + m[0].length]);
+  const a = text.indexOf('<section'), b = text.lastIndexOf('</section>');
   const section = (text.match(/data-section="([^"]*)"/) || [])[1];
   const seen = {}, out = [];
   for (const m of text.matchAll(/<([a-zA-Z][\w-]*)\b[^>]*?\bdata-spot="([^"]+)"[^>]*>/g)) {
-    if (scripts.some(([a, b]) => m.index >= a && m.index < b)) continue;
+    if (m.index < a || m.index > b || skip.some(([x, y]) => m.index >= x && m.index < y)) continue;
     const name = m[2], tag = m[1].toLowerCase(), nth = seen[name] = (seen[name] === undefined ? 0 : seen[name] + 1);
     const s = { name, nth, tag, kind: 'other', editable: false, reason: '' };
     const c = /^(br|img|input|hr)$/.test(tag) ? null : closeOf(text, tag, m.index + m[0].length);
@@ -1839,11 +1841,18 @@ function resultsRows(dir) {
   const latest = fs.existsSync(vdir) ? fs.readdirSync(vdir).filter(x => fs.existsSync(path.join(vdir, x, 'results.md'))).sort().pop() : null;
   const file = latest ? path.join(vdir, latest, 'results.md') : path.join(proj, 'results.md');
   if (!fs.existsSync(file)) return { proj, rows: [] };
-  const rows = fs.readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('|')).map(l => l.replace(/^\||\|$/g, '').split('|').map(c => c.trim()))
+  const cells = l => l.replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));   // "\|" is a pipe inside a cell
+  const rows = fs.readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('|')).map(cells)
     .filter(c => /^\d+$/.test(c[0]) && c.length >= 4).map(c => ({ n: c[0], finding: c[1], source: c[3] }));
   return { proj, rows };
 }
-function slideCard(dir, proj, rows, f, text, built) {
+const hasWord = (cell, w) => new RegExp(`(^|[^\\w/.-])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(cell);
+/* Rows that name this deck's folder (decks/<name>): tied to the slides whose ids they also name; naming none, to the whole deck. */
+function deckRows(dir, proj, rows, ids) {
+  const deck = path.relative(proj || dir, dir).split(path.sep).join('/');
+  return rows.filter(r => deck && hasWord(r.source, deck)).map(r => ({ ...r, ids: ids.filter(id => id && hasWord(r.source, id)) }));
+}
+function slideCard(dir, proj, rows, f, text, built, mine) {
   const lines = [], rel2 = p => path.relative(proj || dir, p).split(path.sep).join('/');
   lines.push(['File', `slides/${f}`]);
   const from = (text.match(/data-from="([^"]*)"/) || [])[1];
@@ -1851,17 +1860,20 @@ function slideCard(dir, proj, rows, f, text, built) {
   const srcs = [...new Set([...text.matchAll(/data-source="([^"]+)"/g)].map(m => unesc(m[1])))];
   if (!srcs.length) lines.push(['Data', 'no data']);
   else lines.push(['Data', srcs.map(s => { const w = s.split('::')[0], p = path.resolve(dir, w); return fs.existsSync(p) ? `${s} (changed ${fs.statSync(p).mtime.toISOString().slice(0, 10)})` : `${s} (not found)`; }).join('; ')]);
-  const foot = (text.match(/data-spot="footnote"[^>]*>([\s\S]*?)<\/div>/) || [])[1];
+  const fs1 = spotsOf(text).find(s => s.name === 'footnote' && s.innerStart !== undefined), foot = fs1 && text.slice(fs1.innerStart, fs1.innerEnd);
   if (foot && foot.replace(/<[^>]+>/g, '').trim()) lines.push(['Source line', normText(foot.replace(/<[^>]+>/g, ' '))]);
-  const has = (cell, w) => new RegExp(`(^|[^\\w/.-])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(cell);
+  const has = hasWord, id = readSlide(dir, f).id;
   rows.forEach(r => {
-    const hit = srcs.some(s => { const parts = s.split('::'), file = rel2(path.resolve(dir, parts[0])); return parts.length > 1 ? has(r.source, file.replace(/\/$/, '')) && parts.slice(1).some(x => x && has(r.source, x)) : has(r.source, file) || has(r.source, path.basename(file)); });
+    const hit = srcs.some(s => { const parts = s.split('::'), file = rel2(path.resolve(dir, parts[0])); return parts.length > 1 ? has(r.source, file.replace(/\/$/, '')) && parts.slice(1).some(x => x && has(r.source, x)) : has(r.source, file) || has(r.source, path.basename(file)); })
+      || (mine || []).some(m => m.n === r.n && m.ids.includes(id));
     if (hit) lines.push([`finding ${r.n}`, r.finding]);
   });
+  (mine || []).filter(m => !m.ids.length && !lines.some(l => l[0] === `finding ${m.n}`)).forEach(m => lines.push([`This deck's findings: finding ${m.n}`, m.finding]));
   lines.push(['Built', built]);
   return lines;
 }
 const DEV_CLIENT = path.join(__dirname, 'dev-client.js');
+const fileVersion = text => require('crypto').createHash('sha1').update(text).digest('hex').slice(0, 12);   // a save is refused when the file changed since the page loaded
 /* The deck's page with dev labels, marks and click-to-edit added; held in memory or the temporary folder, never in the deck folder. */
 function devPage(dir, opt) {
   opt = opt || {};
@@ -1869,14 +1881,16 @@ function devPage(dir, opt) {
   const { html, parts, files } = render(dir);
   const problems = checkStatic(dir, parts);
   const { proj, rows } = resultsRows(dir), built = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  const mine = deckRows(dir, proj, rows, files.map(f => readSlide(dir, f).id));
   const slides = files.map((f, i) => {
     const text = fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), id = readSlide(dir, f).id;
-    return { id, file: f, label: slideLabel(i, id, f), card: slideCard(dir, proj, rows, f, text, built),
+    return { id, file: f, version: fileVersion(text), label: slideLabel(i, id, f), card: slideCard(dir, proj, rows, f, text, built, mine),
       spots: spotsOf(text).map(s => ({ name: s.name, nth: s.nth, kind: s.kind, editable: s.editable, reason: s.reason })),
       warnings: problems.filter(p => p.startsWith(`slides/${f}`)) };
   });
   const meta = JSON.stringify({ slides, server: !!opt.server }).replace(/</g, '\\u003c');
-  return html.replace('</body>', () => `  <script id="dev-meta" type="application/json">${meta}</script>\n  <script id="dev-script">\n${fs.readFileSync(DEV_CLIENT, 'utf8')}\n  </script>\n</body>`);
+  // each slide says which file it came from (ids can be missing or repeated)
+  return html.replace(/<!-- slides\/(\S+?) -->\n<section\b/g, (m, f) => `${m} data-dev-file="${escA(f)}"`).replace('</body>', () => `  <script id="dev-meta" type="application/json">${meta}</script>\n  <script id="dev-script">\n${fs.readFileSync(DEV_CLIENT, 'utf8')}\n  </script>\n</body>`);
 }
 const MIME = { '.css': 'text/css', '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.txt': 'text/plain' };
 function cmdDev(a) {
@@ -1897,9 +1911,11 @@ function cmdDev(a) {
         req.on('data', c => { raw += c; if (raw.length > 200000) req.destroy(); });
         req.on('end', () => {
           try {
-            const body = JSON.parse(raw), f = slideFiles(dir).find(x => readSlide(dir, x).id === body.slide);
+            const body = JSON.parse(raw), f = slideFiles(dir).find(x => x === body.file);
             if (!f) return send(res, 400, JSON.stringify({ error: 'no such slide' }), 'application/json');
-            const file = path.join(dir, 'slides', f), r = applyEdit(fs.readFileSync(file, 'utf8'), body);
+            const file = path.join(dir, 'slides', f), text = fs.readFileSync(file, 'utf8');
+            if (body.version !== fileVersion(text)) return send(res, 409, JSON.stringify({ error: `slides/${f} changed since this page loaded: reload the page and make the change again` }), 'application/json');
+            const r = applyEdit(text, body);
             if (r.error) return send(res, 400, JSON.stringify({ error: r.error }), 'application/json');
             fs.writeFileSync(file, r.text);
             const problems = build(dir, true);
@@ -1915,6 +1931,7 @@ function cmdDev(a) {
       send(res, 404, 'not found');
     } catch (e) { send(res, 500, String(e.message || e)); }
   });
+  server.on('error', e => stop(e.code === 'EADDRINUSE' ? `port ${a.opt.port} is in use: give another with --port, or leave it out for a free one` : String(e.message || e)));
   server.listen(Number(a.opt.port) || 0, '127.0.0.1', () => {
     port = server.address().port;
     console.log(`Dev mode for ${titleOf(dir)}: http://127.0.0.1:${port}/  (Ctrl+C stops it; presentation.html stays the normal build)`);

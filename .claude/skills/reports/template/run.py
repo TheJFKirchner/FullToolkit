@@ -23,7 +23,9 @@ traceback (not a STOP: line) whose last lines are in this file.
                                  copy a design-library summary or note into texts/NAME.html; its figures are
                                  placeholders filled from the sections' metrics at every build
   python run.py shot [OUT.png]   screenshot the built report with Chrome (Edge if Chrome writes none); prints
-                                 the page's script errors and failed requests
+                                 the page's script errors and failed requests; --dev: the dev page instead
+  python run.py dev              dev mode: serves the report on 127.0.0.1 with a label on every piece, marked words and
+                                 click-to-edit text (a save writes only that text into its file); writes nothing here
   python run.py data NAME [TABLE] [--json] [--out FILE]
                                  one table of an analytic (or TABLE=metrics) as CSV or JSON;
                                  --out FILE.xlsx: a workbook, one sheet per table when TABLE is left out
@@ -4387,6 +4389,21 @@ def dev_signature() -> tuple:
     return tuple((p.name, p.stat().st_mtime_ns) for p in files if p.exists())
 
 
+def dev_about(warning: str, payload: dict, dev: "Dev") -> bool:
+    """Is this build warning about the text that was just saved (its file, and its kind of text)?"""
+    infos = [dev.units[i] for i in (dev.lists[payload["list"]]["ids"] if "list" in payload else [payload.get("id")]) if i in dev.units]
+    for i in infos:
+        if i["kind"] == "html":
+            if i["file"] in warning:
+                return True
+        elif i["file"] == "report.py":
+            if "ANSWER" in warning and ("headline" if i["key"] == "headline" else "bullet") in warning:
+                return True
+        elif i["file"] in warning and ("TITLE" if i["var"] == "TITLE" else "bullet") in warning:
+            return True
+    return False
+
+
 def dev_serve(port: int = 0) -> int:
     import http.server
     import secrets
@@ -4426,6 +4443,8 @@ def dev_serve(port: int = 0) -> int:
             if not self._ok_host():
                 return self._send(403, b"forbidden", "text/plain")
             path = self.path.split("?")[0]
+            if path == "/favicon.ico":
+                return self._send(204, b"", "image/x-icon")
             if path == "/":
                 with lock:
                     if state["dev"] is None or state["sig"] != dev_signature():
@@ -4457,6 +4476,7 @@ def dev_serve(port: int = 0) -> int:
                 try:
                     if state["dev"] is None:
                         raise Stop("no build yet: reload the page")
+                    state["dev_prev"] = state["dev"]
                     file, new = dev_apply(state["dev"], p)
                     path = ROOT / file
                     old = path.read_bytes()
@@ -4471,7 +4491,7 @@ def dev_serve(port: int = 0) -> int:
                             rebuild()
                             raise Stop(f"the build failed after this edit, so it was not kept: {err.splitlines()[-1] if err else ''}")
                         warns = [w if isinstance(w, str) else w[1] for w in state["warns"]]
-                        out = {"ok": True, "changed": True, "warnings": [w for w in warns if file in w]}
+                        out = {"ok": True, "changed": True, "warnings": [w for w in warns if dev_about(w, p, state["dev_prev"])]}
                 except Stop as e:
                     out = {"ok": False, "error": str(e)}
             self._send(200 if out["ok"] else 400, json.dumps(out).encode(), "application/json")
@@ -4795,14 +4815,18 @@ PAGE_RECORDER = """<script>(function () {
 })();</script>"""
 
 
-def screenshot(rep, args: list) -> int:
+def screenshot(rep, args: list, dev: bool = False) -> int:
     """shot [OUT.png]: the built report as a PNG, via headless Chrome (then Edge, when a browser writes no picture);
-    the page's console errors and failed requests are printed as check: lines."""
+    the page's console errors and failed requests are printed as check: lines. dev: the dev page (labels and marks), built in
+    memory, instead of the report file."""
     import shutil
     import subprocess
     import tempfile
     page = ROOT / f"{ROOT.name}.html"
-    if not page.exists():
+    dev_text = ""
+    if dev:
+        dev_text = dev_page_text()[0].page.replace("__DVTOKEN__", "")
+    elif not page.exists():
         raise Stop(f"{page.name} is not built yet. Run `python run.py report` first")
     found = []
     import glob
@@ -4816,28 +4840,34 @@ def screenshot(rep, args: list) -> int:
     given = args[0] if args else ""
     if sys.platform == "win32":
         given = re.sub(r"^/([a-zA-Z])/", r"\1:/", given)          # /c/... from Git Bash
-    out = Path(given) if given else Path(tempfile.gettempdir()) / "report-shots" / f"{ROOT.name}_shot.png"   # never kept with the report
+    out = Path(given) if given else Path(tempfile.gettempdir()) / "report-shots" / f"{ROOT.name}{'_dev' if dev else ''}_shot.png"   # never kept with the report
     out.parent.mkdir(parents=True, exist_ok=True)
     out = out.resolve()
     work = Path(tempfile.mkdtemp(prefix="report-shot-"))
     # the copy that is read for height and errors: the report's own folder as its base, the recorder first in <head>
     probe = work / "probe.html"
-    text = page.read_text(encoding="utf-8")
+    text = dev_text if dev else page.read_text(encoding="utf-8")
     probe.write_text(re.sub(r"<head[^>]*>", lambda m: f'{m.group(0)}\n<base href="{ROOT.as_uri()}/">\n{PAGE_RECORDER}', text, count=1),
                      encoding="utf-8")
+    shown = page
+    if dev:   # the dev page lives only here, in the temporary folder
+        shown = work / "dev-page.html"
+        shown.write_text(re.sub(r"<head[^>]*>", lambda m: f'{m.group(0)}\n<base href="{ROOT.as_uri()}/">', text, count=1), encoding="utf-8")
     tried, dom, used = [], "", None
     try:
         for b in found:
             out.unlink(missing_ok=True)
             base = [str(b), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
                     f"--user-data-dir={work / ('profile-' + str(len(tried)))}", "--virtual-time-budget=8000"]
+            if hasattr(os, "geteuid") and os.geteuid() == 0:   # Chromium refuses to start as root on Linux without this
+                base.append("--no-sandbox")
             try:   # first the page's own height (page.html writes it on <html>), then the picture at that height
                 dom = subprocess.run(base + ["--window-size=1280,900", "--dump-dom", probe.as_uri() + "#shot"],
                                      capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout or ""
                 m = re.search(r'data-height="(\d+)"', dom)
                 height = int(m.group(1)) + 4 if m else 750 + 600 * len(rep.SECTIONS)
                 subprocess.run(base + [f"--window-size=1280,{min(height, 16000)}", f"--screenshot={out}",
-                                       page.as_uri() + "#shot"], capture_output=True, timeout=120)   # every animation in its end state
+                                       shown.as_uri() + "#shot"], capture_output=True, timeout=120)   # every animation in its end state
             except (OSError, subprocess.TimeoutExpired) as e:
                 tried.append(f"{b.name}: {e}")
                 continue
@@ -4881,6 +4911,8 @@ def main(argv=None) -> int:
     ap.add_argument("--compare", help="with add-section: COL=A,B, two periods or groups side by side")
     ap.add_argument("--after", help="with add-section: put it after section N (default last); "
                                     "with add-text: the section it closes (file id, name or number)")
+    ap.add_argument("--dev", action="store_true", help="with shot: picture the dev page (labels and marks)")
+    ap.add_argument("--port", type=int, default=0, help="with dev: the port to serve on (default: a free one)")
     ap.add_argument("--in", dest="in_section", help="with add-control, add-text: the section it goes in (file id, name or number)")
     ap.add_argument("--under-masthead", action="store_true", help="with add-control, add-text: under the masthead (the default)")
     args = ap.parse_args(argv)
@@ -4900,6 +4932,8 @@ def main(argv=None) -> int:
             return set_shell(rep, what[1] if len(what) > 1 else "", args.library)
         if what[:1] == ["add-control"]:
             return add_control(rep, what[1:], args)
+        if what == ["dev"]:
+            return dev_serve(args.port)
         runner = Runner(rep, load_sections(rep), args.refresh)
         if what == ["list"]:
             return inventory(rep, runner)
@@ -4912,7 +4946,7 @@ def main(argv=None) -> int:
         if what[:1] == ["show"]:
             return show_item(rep, runner, what[1:], args)
         if what[:1] == ["shot"]:
-            return screenshot(rep, what[1:])
+            return screenshot(rep, what[1:], args.dev)
         if what[:1] == ["data"]:
             return export_data(runner, what[1:], args.json, args.out)
         if what == ["report"]:

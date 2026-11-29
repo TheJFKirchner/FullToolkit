@@ -3,6 +3,7 @@
 What this does
 1. Nothing runs until you build: you edit one file, `sections/sN_<name>.py`, in the report folder.
 2. `python run.py list` names each section's file. Everything about a section is in that file.
+   A part named by its dev label (`S5`, `S5.chart`) is found the same way: `python run.py list` prints each label beside its file (see `dev-mode.md`).
 3. On every build the visual's data lists are refilled from the calculation's table; all else is kept as you wrote it.
 
 Step 1: open the file and find its parts (shortened example)

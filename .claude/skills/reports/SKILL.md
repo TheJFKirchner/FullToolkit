@@ -59,6 +59,7 @@ reports/claims-review/
 | Change the theme, the page top (masthead), the frame (one column, side menu, tabs), spacing or where a visual sits | `references/change-theme-or-layout.md` |
 | Add an executive summary, a findings list, a callout or a note beside a chart | `references/add-a-summary-or-note.md` |
 | Add a reader input (dropdown, switch, search) that shows or hides parts of the page | `references/add-a-control.md` |
+| Open a report in dev mode: labels, marked text, reword by clicking | `references/dev-mode.md` |
 | Rebuild with new data | `references/rerun-with-new-data.md` |
 | Finalize a report: write its production guide | `references/finalize-a-report.md` |
 | Get a section's numbers out (CSV, Excel) | `references/get-numbers-out.md` |

@@ -5,28 +5,34 @@ What this does
    a label, so a change can be asked for by name ("change the S5 chart"), and the words a person or an agent wrote are marked.
 2. It is the dev page only (`npm run dev`, address ending `?dev=1`). The served page (`npm run serve`), an offline
    report file and the page without `?dev=1` hold no label, mark, style or script of it: every hook sits behind
-   `import.meta.env.DEV`, so a build is the same, byte for byte, as one made before dev mode. No editing: change words
-   with `npm run reword` or by asking.
+   `import.meta.env.DEV`, so a build is the same, byte for byte, as one made before dev mode. The only text edited in
+   the page is generated commentary (below); change other words with `npm run reword` or by asking.
 Run every command in the dashboard folder.
 
 Start it
   npm run dev          -> prints two addresses: `Local: http://localhost:5173/` and `Dev view ...: http://localhost:5173/?dev=1`
   npm run shot -- overview --dev     a picture of a tab in the dev view; prints `dev:` with the corner's counts
   The corner (bottom right) has "Dev marks: on / off" (hides and shows everything without leaving dev mode) and
-  three counts for the open tab: written sentences, typed figures, generated commentary units. Clicking a count
-  jumps to the next one.
+  three counts for the open tab: written sentences, typed figures, generated commentary bullets, each with its
+  checked part: `7 written sentences (2 checked)`. Clicking a count jumps to the next one not checked.
   The counts cover the open tab only (they change when the tab does). With the switch off no dev tooltip shows.
   A built or served page never shows dev mode, even with `?dev=1`: only `npm run dev` does.
   `npm run stop` stops the dev page only (not a served dashboard).
 
-Labels (small dark pill, just inside the top-right corner of its piece; dim, brighter while the mouse is over the piece)
+Labels (small dark pill, just inside the top-right corner of its piece; hidden until the mouse is over the piece or the
+label, and while its card is pinned; only its opacity changes, so nothing shifts)
   | Label | Piece | Comes from |
   | --- | --- | --- |
   | `S5 · paid-by-lob` | a section | its file `s5_paid_by_lob.jsx` (nothing is renumbered) |
   | `F1 · region` | a filter | its place in the page's list of filters (first use by the sections) and its name |
   | `C1` | a generated commentary unit | its id in `commentary.json` |
   - Parts show on hover: `S5.title`, `S5.note`, `S5.chart` (or `.table`, `.tiles`), `S5.text` (a summary or text item), `S5.basis`.
-  - Clicking a label copies it.
+  - Clicking a label copies one line for the agent and pins the card: `S5 · paid-by-lob, dashboard <title or folder name>,
+    file <path>`. The path is as the project sees it (the dev server walks up to the project's `CLAUDE.md`, as for the
+    results log; none found: relative to the dashboard folder's parent). A section's file is `Src/Sections/<id>.jsx`,
+    a filter's `dashboard.config.json`, a commentary unit's `commentary.json` (its label is its C id).
+  - The pinned card lists the piece's parts as small buttons (title, note, chart ...); one copies the same line for
+    that part: `S5.chart · paid-by-lob, dashboard <name>, file <path>`.
   - Hovering a label shows the source card beside the mouse; it follows the mouse. Clicking pins it (the text can be
     selected; a click elsewhere closes it) and still copies the label.
 
@@ -54,12 +60,13 @@ Marks on text (title, note, summary and text sections; not the basis, axes, lege
   | Mark | Means |
   | --- | --- |
   | dotted underline | a calculated figure: a `{metric\|format}` placeholder filled from the data; hover names the metric and format |
-  | no background | a formula sentence: it holds at least one calculated figure |
+  | light green | a formula sentence: it holds at least one calculated figure; text made wholly by code is formula text too |
   | light red | a written sentence: no calculated figure in it |
   | stronger red, red underline | a typed figure: a number typed into the words, with its sign or unit ($8.5M, -6.0%, 30 days, 12 percent); not a bare year (1900 to 2099), nor digits inside a name (Q3, COVID-19) |
-  | whole unit light red, with its `C` id | generated commentary from `commentary.json`, whatever it holds |
+  | light red per bullet, with the unit's `C` id | generated commentary from `commentary.json`, whatever it holds |
+  | light orange (typed figure: stronger orange, orange underline) | the same text once marked checked |
   - Per sentence: "Paid rose 12%. This follows the new contract." leaves the first plain and marks the second.
-  - A headline or note that is a function in code counts as calculated: no red; hover says "made by code". A summary
+  - A headline or note that is a function in code counts as calculated: green, no red; hover says "made by code". A summary
     or text section's words are marked per sentence: figures it fills through `Src/Lib/words.js` (`w.number`, `w.pct`,
     `w.rose` ...), its `{metric|format}` parts and its `figure` spots count as calculated; a number put in with a plain
     `${...}` shows as typed. A bold lead-in (`<b>Volume.</b> The data holds ...`) is part of the sentence after it.
@@ -69,17 +76,37 @@ Marks on text (title, note, summary and text sections; not the basis, axes, lege
     variable when the section file loads (`const f = w.pct` at the top) is not tracked: its figures show as typed.
   - Marks follow the filters: they are worked out from the figures the page shows now.
 
+Checking text (dev server only)
+  - Hover a written sentence, a sentence holding a typed figure or a commentary bullet: a small tick sits at its end.
+    Click: red turns orange; click again: red. A formula sentence with no typed figure cannot be checked.
+  - Kept in `dev-checked.json` in the dashboard folder (the only file dev mode writes there besides `commentary.json`),
+    through `/__dev/checked` and `/__dev/save-checked` (Tools/devedit.mjs; `apply: 'serve'`; another origin or host is
+    refused; only that file is written). Per piece label (`S1`, `C1`) a fingerprint of each checked sentence's words, calculated
+    figures counted as their metric, so a filter or data change keeps the check. A bullet's fingerprint also holds its
+    scenario's filters. A sentence whose words change is red again. On each write, entries for commentary no longer in
+    `commentary.json`, for sections whose file is gone, and for sentences a drawn section no longer shows (seen this
+    session) are dropped. A sentence shown only under a filter state not visited this session can be dropped too.
+  - The built and offline pages never read the file.
+
+Editing generated commentary (dev page only; nothing else on a dashboard is editable)
+  - Click a bullet of a unit to edit it in place (plain text). Enter adds a bullet (splits at the caret), an emptied
+    bullet is removed (Backspace on an empty one), Save or Ctrl+Enter saves, Esc cancels.
+  - Save (`/__dev/commentary`) rewrites only the `commentary` list of the item now shown (its id and `filters`); every
+    other item, field, the indentation, key order and trailing newline stay byte for byte. It is refused when
+    `commentary.json` changed on disk since the page read it: the message says to reload and that the typed words are
+    still in the box. After a save the page reloads itself with the new text. An edited bullet that was checked is red again.
+
 Find a file from a label
   npm run status      prints each section as `S5 · paid-by-lob  s5_paid_by_lob.jsx ...` and filters as `F1 · region`
   "Change the S5 chart": run status, open the file beside S5, edit it (`change-a-section.md`). A part (S5.title, S5.note) is that file's headline, note, basis.
 
 Change the words
-  npm run reword -- s5_paid_by_lob --note "..."     or ask. The page itself has no editing.
+  npm run reword -- s5_paid_by_lob --note "..."     or ask. The page edits only generated commentary (above).
 
 Dev mode never
-  - writes into the dashboard folder, a log or a file the reader gets; the card only reads
+  - writes into the dashboard folder except `dev-checked.json` and the commentary list of `commentary.json`; never a log or a file the reader gets
   - appears in `npm run serve`, `npm run build`, `npm run export` or the page without `?dev=1`
-  - edits text, or checks it: a red sentence is a prompt to read it, not an error
+  - edits text other than generated commentary; a red sentence is a prompt to read it, not an error
 
 A dashboard made before dev mode
   Copy these from this skill's `starter/` into it (a dashboard with library frames and `Src/Lib/words.js`; an older
@@ -87,5 +114,5 @@ A dashboard made before dev mode
     Src/Dev/ (the whole folder), Src/Lib/devkit.js, labels.js, words.js
     Src/main.jsx, Src/App.jsx, Src/Components/SectionFrame.jsx, Item.jsx
     Src/Controls/FilterControl.jsx, vite.config.js
-    Tools/devcard.mjs, dev.mjs, shot.mjs, cdp.mjs, status.mjs
+    Tools/devcard.mjs, devedit.mjs, dev.mjs, shot.mjs, cdp.mjs, status.mjs
   Hand edits to those files are replaced: tell the user first. Then `npm run check` and `npm run dev`.

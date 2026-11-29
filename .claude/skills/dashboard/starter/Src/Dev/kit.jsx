@@ -338,6 +338,7 @@ function Layer() {
   const [tick, setTick] = useState(null);   // { x, y, label, fp }
   const [, redraw] = useState(0);
   const hide = useRef(0);
+  const tickEl = useRef(null);
   const runNow = useRef(() => {});
   useEffect(() => { onNow.current = on; document.documentElement.classList.toggle('dv-off', !on); syncTitles(on); if (!on) setTick(null); }, [on]);
   useEffect(() => {
@@ -362,10 +363,14 @@ function Layer() {
       const label = labelOf(el);
       const pos = tickAt(el);
       clearTimeout(hide.current);
-      if (label && pos) setTick({ ...pos, label, fp: el.getAttribute('data-dv-s') });
+      if (label && pos) { tickEl.current = el; setTick({ ...pos, label, fp: el.getAttribute('data-dv-s') }); }
     };
     const out = (e) => { if (e.target.closest?.('[data-dv-s]')) { clearTimeout(hide.current); hide.current = setTimeout(() => setTick(null), 300); } };
-    const away = () => setTick(null);
+    const away = () => {   // the sentence moved with the scroll: the tick follows it
+      const el = tickEl.current;
+      const pos = el?.isConnected ? tickAt(el) : null;
+      setTick((t) => (t && pos ? { ...t, ...pos } : null));
+    };
     document.addEventListener('mouseover', over);
     document.addEventListener('mouseout', out);
     window.addEventListener('scroll', away, true);

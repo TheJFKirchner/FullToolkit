@@ -27,6 +27,13 @@ You are given one item of a brief: what to build, its "done when", the folder or
 - A project file you need and were not given: read the project's `index.md` and open the one it names. Never search or list the folders. Not in the index: `missing:`.
 - Leave no scratch files, intermediate tables, or query results that no kept script writes.
 
+## Tests
+
+- Make the planned changes as a batch, then test. Never retest after each edit.
+- A test that takes over a minute: twice at most, unless the brief gives another number. After the last run, stop and reply, even if the target is missed: say what remains.
+- A browser you start runs hidden.
+- End your reply with how many test runs you made.
+
 ## Pictures
 
 - Only the skill's own picture command. Never your own screenshot script.

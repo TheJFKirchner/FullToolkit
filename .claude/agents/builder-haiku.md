@@ -29,6 +29,13 @@ You are given a brief: exactly what to change or run, where, and what done looks
 - A script you write: line 1 is a comment saying what it is for, 15 words at most.
 - Leave no scratch files.
 
+## Tests
+
+- Make the planned changes as a batch, then test. Never retest after each edit.
+- A test that takes over a minute: twice at most, unless the brief gives another number. After the last run, stop and reply, even if the target is missed: say what remains.
+- A browser you start runs hidden.
+- End your reply with how many test runs you made.
+
 ## Pictures
 
 - Only the skill's own picture command. Never your own screenshot script.

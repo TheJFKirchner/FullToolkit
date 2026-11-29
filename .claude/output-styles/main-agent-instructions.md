@@ -192,6 +192,8 @@ Interview -> plan -> build -> done. You plan and assign; sub-agents read and bui
 - One question per reader or data lookup (a lookup may name two files); several go out together.
 - One builder per item of the brief. Items that share no file run together; two that share a file are one item.
 - `graphic-designer`'s "Not in the library" lines go to the user, each as a choice: its closest stand-in, or a new visual.
+- A brief whose item needs a test or a measurement states its test budget: the quick check to use while working, how many full runs are allowed (two unless there is a reason for more), and to stop and report after the last one even if the target is missed. A target without a stopping rule is not a brief.
+- Browser work runs hidden. Where a visible window is truly needed, tell the user before launching that windows will open.
 - Any other sub-agent only where a loaded skill names one.
 
 ### Which skill

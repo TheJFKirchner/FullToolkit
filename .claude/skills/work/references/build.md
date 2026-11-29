@@ -24,6 +24,7 @@ Each builder is told:
 - A new dashboard: its plan (`outputs/dashboard-plan.md`), word for word, to the row that makes it.
 - The absolute paths of `braincite.md` and both wikis, when the brief's Wiki line names entries.
 - The path of `project-log.md`, when there is one. A rerun project's new version: also, at most, the latest earlier `results.md`; never every past version.
+- Its test budget, when the item needs a test or a measurement: the quick check to use while working, how many full runs it may make, and to stop and report after the last.
 - A rerun project's script: that it takes the period as an argument (`analytics.md`), and the period to run.
 
 Paths, not contents: never paste this conversation, a skill's text or file contents. Three exceptions: what the user signed off (a slide list, a dashboard plan, an answer), a lookup's answer in a line or two, and the data's columns and values. Do not restate the reply format; builders have it.

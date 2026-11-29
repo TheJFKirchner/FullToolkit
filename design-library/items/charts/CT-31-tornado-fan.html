@@ -5,8 +5,8 @@ type: chart
 name: tornado-fan
 purpose: Use to show how uncertain a projection is and which assumptions move it most, such as projected PMPM for next year; draws a sensitivity tornado of each assumption's effect on the central estimate beside a fan of the projection with 50% and 90% ranges around the dashed central line.
 from: design-library
-data: assumption (text, one); low (number, one); high (number, one); quarter (text, one); fan-base (number, one); fan-outer (number, one); fan-inner (number, one); actual (number, one); projected (number, one)
-recipe: Two tables side by side: assumption, low, high (the change when one assumption moves, widest first); quarter and the fan, a stack from fan-base (the 90% low): fan-outer is 90% low to 50% low (drawn below and above the inner band), fan-inner the 50% band; all fan columns empty before the projection starts
+data: assumption (text, one); low (number, one); high (number, one); period (text, one); fan-base (number, one); fan-outer (number, one); fan-inner (number, one); actual (number, one); projected (number, one)
+recipe: Two tables side by side: assumption, low, high (the change when one assumption moves, widest first); period (one row per period, actual then projected) and the fan, a stack from fan-base (the 90% low): fan-outer is 90% low to 50% low (drawn below and above the inner band), fan-inner the 50% band; all fan columns empty before the projection starts
 -->
 <html lang="en">
 <head>
@@ -97,7 +97,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
       "axisLabel": { "formatter": "{value}", "fontSize": 13 }
     },
     {
-      "slot": "quarter",
+      "slot": "period",
       "gridIndex": 1,
       "type": "category",
       "boundaryGap": false,

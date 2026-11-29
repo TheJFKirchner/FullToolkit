@@ -2,24 +2,33 @@
 
 /**
  * Writes the library's gallery.html: one self-contained page, opened by double-click from disk (file://).
- * Called by build-index.js after its checks; not run by hand. No dependencies.
+ * Called by build-index.js after its checks. No dependencies.
  *
+ *   node build-gallery.js [--library <folder>] [--no-thumbs] [--force] [--only <ids>] [--jobs <n>] [--browser <path>]
+ *     by itself: takes the pictures that are out of date (build-thumbs.js), then writes the page; nothing else is touched.
+ *     --no-thumbs leaves the pictures as they are; the other switches go to build-thumbs.js.
  *   require('./build-gallery.js')({ S, items, order })   ->  { file, bytes }
  *     S      save-item.js (library folder, tokens, theme fonts, item.js as S.I)
  *     items  every item to show, in library order (type, then id): { file, rel, text, h }
  *     order  the type names, in the order the index lists them
  *
- * The page is a glass frame around true items: each item is linked by its path (items/<type folder>/<file>)
- * and shown live in an iframe on its own theme background; the frame never tints or blurs an item.
- * Previews load only when their card nears the screen (a few at a time) and the oldest off-screen ones are
- * released, so the page stays light however many items there are.
+ * The page is a glass frame around true items. Each card shows a PICTURE of its item (support/thumbs/<id>.webp,
+ * default theme, finished state, made by build-thumbs.js and retaken only when the item changes), loaded lazily.
+ * The item itself runs only where it is asked for:
+ *   - the pop-up: one iframe, made on click, in the chosen theme, with Replay;
+ *   - a woken card: resting the pointer on a card (or Space on a focused card) swaps its picture for the live item,
+ *     in the chosen theme, until the pointer leaves; at most WAKE_MAX at once;
+ *   - "Live previews" on (remembered): every card near the screen runs its item, a few loading at a time, released
+ *     when off screen, so themes can be compared across the grid;
+ *   - a card with no picture yet shows its item live, as with live previews.
+ * Only the top bar and the pop-up blur what is behind them; cards are a plain translucent fill.
  *
  * Messages to items (the item engine's protocol, unchanged): { theme } restyles, { replay: true } replays under
  * the autoplay rules, { replay: true, explicit: true } plays whatever the motion setting. From an item:
- * { escape: true } (Escape pressed inside it) closes the pop-up. Previews and the pop-up load the item with
+ * { escape: true } (Escape pressed inside it) closes the pop-up. Live cards and the pop-up load the item with
  * #grid, which leaves out the item's own Replay strip; the pop-up has its own Replay button.
  *
- * Links: gallery.html#open=CT-34, #theme=TH-02, #type=chart, #lib=ECharts, #sort=name, #q=bars, #mode=light
+ * Links: gallery.html#open=CT-34, #theme=TH-02, #type=chart, #lib=ECharts, #sort=name, #q=bars, #mode=light, #live=1
  * (any combination joined with &) open the page in that state.
  */
 
@@ -29,8 +38,23 @@ const path = require('path');
 /* JSON safe inside a <script> */
 const js = v => JSON.stringify(v).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16));
 
+/* The pictures step: build-thumbs.js in its own process (it drives a browser, which needs waiting; this stays synchronous).
+   It never fails the build: no browser, or an item that will not draw, keeps the old pictures. */
+function pictures(LIB) {
+  const a = process.argv;
+  if (a.includes('--no-thumbs')) return;
+  const pass = [];
+  ['--only', '--jobs', '--browser'].forEach(k => { const i = a.indexOf(k); if (i !== -1 && a[i + 1]) pass.push(k, a[i + 1]); });
+  if (a.includes('--force')) pass.push('--force');
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'build-thumbs.js'), '--library', LIB, ...pass], { stdio: 'inherit', timeout: 20 * 60 * 1000 });
+  if (r.error) console.log(`Pictures: not taken (${r.error.message}); kept the old pictures.`);
+}
+
 module.exports = function buildGallery({ S, items, order }) {
   const I = S.I;
+  pictures(S.LIB);
+  let thumbs = {};
+  try { thumbs = JSON.parse(fs.readFileSync(path.join(S.LIB, 'support', 'thumbs', 'thumbs.json'), 'utf8')).items || {}; } catch (e) { /* no pictures yet: every card shows its item live */ }
   /* A theme's embedded font is held once (themes that share a font share one copy) and sent with its tokens. */
   const FONTS = {};
   const themes = items.filter(i => i.h.type === 'theme').map(i => {
@@ -48,10 +72,13 @@ module.exports = function buildGallery({ S, items, order }) {
     if (i.h.attaches) o.attaches = i.h.attaches;
     if (i.h.fits) o.fits = i.h.fits;
     if (i.h.type === 'slide') o.spots = I.spotsOf(I.blockOf(i.text));
+    /* its picture, when there is one on disk (?v= makes a retaken picture show at once) */
+    const t = thumbs[i.h.id];
+    if (t && fs.existsSync(path.join(S.LIB, 'support', 'thumbs', t.file))) { o.pic = `support/thumbs/${t.file}?v=${t.fp.slice(0, 8)}`; o.pw = t.w; o.ph = t.h; }
     return o;
   });
   const libs = [...new Set(data.map(d => d.library))].sort((a, b) => (a === I.PLAIN_LIBRARY) - (b === I.PLAIN_LIBRARY) || a.localeCompare(b));
-  const html = page({ themes, FONTS, data, order, libs, plain: I.PLAIN_LIBRARY });
+  const html = page({ themes, FONTS, data, order, libs, plain: I.PLAIN_LIBRARY, def: S.DEFAULT_THEME });
   const file = path.join(S.LIB, 'gallery.html');
   fs.writeFileSync(file, html);
   return { file, bytes: Buffer.byteLength(html) };
@@ -71,7 +98,7 @@ const ICON = {
   empty: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 8.5l5 5M13.5 8.5l-5 5"/></svg>'
 };
 
-function page({ themes, FONTS, data, order, libs, plain }) {
+function page({ themes, FONTS, data, order, libs, plain, def }) {
   return `<!doctype html>
 <html lang="en" data-mode="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Design library</title>
@@ -90,6 +117,7 @@ html[data-mode="dark"] {
   --blob-1: rgba(99, 102, 241, .42); --blob-2: rgba(20, 184, 166, .30); --blob-3: rgba(217, 70, 239, .22); --blob-4: rgba(56, 189, 248, .18);
   --dots: rgba(255, 255, 255, .06);
   --glass: rgba(22, 28, 45, .52); --glass-2: rgba(30, 38, 60, .62); --glass-hi: rgba(255, 255, 255, .07);
+  --card: rgba(26, 32, 52, .74); --solid: rgba(24, 30, 48, .9);
   --line: rgba(255, 255, 255, .10); --line-2: rgba(255, 255, 255, .18);
   --text: #eef1f8; --text-2: #a9b3c8; --text-3: #8591a8;
   --accent: #a5b4fc; --accent-ink: #0b1020; --accent-bg: rgba(129, 140, 248, .20); --accent-line: rgba(165, 180, 252, .55);
@@ -108,6 +136,7 @@ html[data-mode="light"] {
   --blob-1: rgba(99, 102, 241, .30); --blob-2: rgba(20, 184, 166, .24); --blob-3: rgba(236, 72, 153, .18); --blob-4: rgba(56, 189, 248, .22);
   --dots: rgba(15, 23, 42, .06);
   --glass: rgba(255, 255, 255, .55); --glass-2: rgba(255, 255, 255, .72); --glass-hi: rgba(255, 255, 255, .7);
+  --card: rgba(255, 255, 255, .66); --solid: rgba(255, 255, 255, .92);
   --line: rgba(15, 23, 42, .09); --line-2: rgba(15, 23, 42, .16);
   --text: #0f172a; --text-2: #3f4b60; --text-3: #5b667a;
   --accent: #4338ca; --accent-ink: #ffffff; --accent-bg: rgba(79, 70, 229, .12); --accent-line: rgba(67, 56, 202, .45);
@@ -121,7 +150,7 @@ html[data-mode="light"] {
   --skel-a: rgba(15, 23, 42, .03); --skel-b: rgba(15, 23, 42, .08);
 }
 * { box-sizing: border-box; }
-html { background: var(--bg); transition: background-color .4s var(--ease); }
+html { background: var(--bg); }
 body { margin: 0; min-height: 100vh; font: 14px/1.45 var(--font); color: var(--text); background: transparent; -webkit-font-smoothing: antialiased; }
 /* backdrop: soft colour fields and a faint dot grid, on a fixed layer of its own */
 body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
@@ -132,10 +161,13 @@ body::before {
     radial-gradient(46vw 40vw at 78% 104%, var(--blob-3), transparent 70%),
     radial-gradient(36vw 36vw at 18% 92%, var(--blob-4), transparent 70%),
     var(--bg);
-  transition: opacity .4s var(--ease);
 }
 body::after { background-image: radial-gradient(var(--dots) 1px, transparent 1.4px); background-size: 22px 22px; -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%); mask-image: linear-gradient(to bottom, #000, transparent 85%); }
-.glass { background: var(--glass); border: 1px solid var(--line); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi); transition: background-color .4s var(--ease), border-color .4s var(--ease), box-shadow .3s var(--ease); }
+.glass { background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi); }
+/* blur only where it counts: the top bar (its dock layer blurs behind the filters too), the theme menu and the pop-up.
+   Cards and the rest are a plain translucent fill. */
+.blur { -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
+.empty.glass, .toast.glass { background: var(--solid); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
@@ -173,6 +205,16 @@ h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
 .swatch { display: inline-flex; align-items: center; gap: 0; height: 20px; padding: 0 4px; border-radius: 6px; box-shadow: 0 0 0 1px var(--line-2); }
 .swatch i { width: 8px; height: 8px; border-radius: 50%; margin: 0 1.5px; }
 #mode .moon { display: none; } html[data-mode="light"] #mode .sun { display: none; } html[data-mode="light"] #mode .moon { display: block; }
+/* the Live previews switch */
+.track { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--line-2); flex: none; }
+.track i { position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-2); transition: transform .2s var(--ease); }
+#live[aria-checked="true"] .track { background: var(--accent); }
+#live[aria-checked="true"] .track i { transform: translateX(14px); background: var(--accent-ink); }
+/* the quiet note under the theme menu: pictures stay in the default theme while live previews are off */
+.tnote { flex-basis: 100%; display: flex; justify-content: flex-end; align-items: center; gap: 4px 10px; flex-wrap: wrap; margin: -4px 2px 0; font-size: 12.5px; color: var(--text-2); text-align: right; }
+.tnote[hidden] { display: none; }
+.tnote b { color: var(--text); font-weight: 650; }
+.link { border: 0; padding: 0; background: none; color: var(--accent); font-weight: 650; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 .filters { margin-top: 8px; padding: 8px 14px; border-radius: var(--r-lg); display: flex; flex-direction: column; gap: 6px; }
 .frow { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-width: 0; }
@@ -192,15 +234,34 @@ h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
 /* ---------- grid ---------- */
 main { padding: 22px 24px 70px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
-.card { position: relative; display: flex; flex-direction: column; border-radius: var(--r-lg); padding: 10px; background: var(--glass); border: 1px solid var(--line); -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%); box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi); transition: transform .28s var(--ease), box-shadow .28s var(--ease), border-color .28s var(--ease), background-color .4s var(--ease); }
+/* a card: plain translucent fill, no blur behind it. Only transform and opacity animate: the raised look on hover is
+   a layer of its own (::before) that fades in. */
+.card { position: relative; display: flex; flex-direction: column; border-radius: var(--r-lg); padding: 10px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi); transition: transform .28s var(--ease); }
+.card::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; box-shadow: var(--shadow-hi); opacity: 0; transition: opacity .28s var(--ease); }
 .card[hidden] { display: none; }
-.card:hover, .card:focus-within { transform: translateY(-4px); box-shadow: var(--shadow-hi); border-color: var(--accent-line); }
-/* the preview: the item as it is, on its own background; nothing drawn over it once it has loaded */
+/* off-screen cards skip layout and paint (on the parts, not the card, so the hover layer is not clipped); their sizes
+   are known (the preview's aspect ratio, the text block's remembered height), so nothing jumps */
+.card .pv, .card .meta { content-visibility: auto; }
+.card .meta { contain-intrinsic-size: auto 300px auto 92px; }   /* its content box: 108px tall less 16px of padding */
+.card:hover, .card:focus-within { transform: translateY(-4px); }
+.card:hover::before, .card:focus-within::before { opacity: 1; }
+/* the preview: a picture of the item (default theme), or the item itself, on its own background; nothing drawn over it */
 .pv { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-md); overflow: hidden; background: var(--pv-bg, #fff); box-shadow: 0 0 0 1px var(--line); isolation: isolate; }
-.pv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
-.skel { position: absolute; inset: 0; z-index: 1; background: linear-gradient(100deg, var(--skel-a) 30%, var(--skel-b) 50%, var(--skel-a) 70%) var(--pv-bg, #fff); background-size: 220% 100%; animation: shimmer 1.4s linear infinite; transition: opacity .45s var(--ease), visibility 0s .45s; }
-.ready .skel { opacity: 0; visibility: hidden; animation: none; }
-@keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.pv img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; }
+.pic .pv { background: var(--pic-bg, #fff); }
+.pv iframe { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border: 0; pointer-events: none; opacity: 0; transition: opacity .3s var(--ease); }
+.ready .pv iframe { opacity: 1; }
+/* a woken card says so beside its type, never over the item */
+.lv { display: none; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--lib-echarts-fg); white-space: nowrap; }
+.lv::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ready.woke .lv { display: inline-flex; animation: fade-in .25s var(--ease); }
+.ready.woke .lv ~ .motion { display: none; }
+.ready.woke .pv { box-shadow: 0 0 0 2px var(--lib-echarts-line); }
+.skel { position: absolute; inset: 0; z-index: 2; overflow: hidden; background: var(--pv-bg, #fff); transition: opacity .45s var(--ease), visibility 0s .45s; }
+.skel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, var(--skel-b) 50%, transparent 70%); transform: translateX(-100%); animation: shimmer 1.4s linear infinite; }
+.ready .skel { opacity: 0; visibility: hidden; }
+.ready .skel::after { animation: none; }
+@keyframes shimmer { to { transform: translateX(100%); } }
 .meta { padding: 12px 6px 4px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .mrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .id { font: 650 12px var(--mono); color: var(--accent); background: var(--accent-bg); padding: 3px 7px; border-radius: 6px; letter-spacing: .02em; white-space: nowrap; }
@@ -309,6 +370,10 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
   .ptools .sep { display: none; }
   .ptitle h2 { font-size: 17px; }
 }
+@media (max-width: 560px) {
+  .lw, #theme-btn .tl { display: none; }
+  .right { flex-wrap: wrap; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   .card:hover, .card:focus-within { transform: none; }
@@ -316,14 +381,17 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
 </style></head><body>
 <a class="sr" href="#grid">Skip to the items</a>
 <div class="dock">
-<header class="bar glass">
+<header class="bar glass blur">
   <div class="brand"><span class="logo" aria-hidden="true"></span><div><h1>Design library</h1><p class="sub" id="sub"></p></div></div>
   <div class="search">${ICON.search}<input id="q" type="search" placeholder="Search id, name or purpose" aria-label="Search by id, name or purpose" autocomplete="off" spellcheck="false"><kbd>/</kbd></div>
   <div class="right">
+    <button type="button" class="btn" id="live" role="switch" aria-checked="false" title="On: every card runs its item, in the chosen theme (heavier). Off: pictures in the default theme; rest the pointer on a card to run it."><span class="tl">Live<span class="lw"> previews</span></span><span class="track" aria-hidden="true"><i></i></span></button>
     <button type="button" class="btn" id="theme-btn" popovertarget="themes" aria-haspopup="true" aria-expanded="false" aria-label="Item theme"><span class="tl">Theme</span><span class="swatch" id="theme-sw" aria-hidden="true"></span><span id="theme-name"></span>${ICON.chev}</button>
     <button type="button" class="btn icon" id="mode" aria-label="Switch the frame to light">${ICON.sun.replace('<svg', '<svg class="sun"')}${ICON.moon.replace('<svg', '<svg class="moon"')}</button>
   </div>
+  <p class="tnote" id="tnote" hidden><span id="tnote-t"></span><button type="button" class="link" id="tnote-on">Turn on live previews</button></p>
 </header>
+<p class="sr" id="card-keys">Enter opens the item. Space shows it live in the card.</p>
 <section class="filters glass" aria-label="Filters">
   <div class="frow"><span class="lab" id="lab-type">Type</span><div class="chips" id="types" role="group" aria-labelledby="lab-type"></div></div>
   <div class="frow"><span class="lab" id="lab-lib">Library</span><div class="chips" id="libs" role="group" aria-labelledby="lab-lib"></div>
@@ -336,9 +404,9 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
 <div class="grid" id="grid" role="list" aria-label="Items"></div>
 <div class="empty glass" id="empty" hidden>${ICON.empty}<h2>Nothing matches</h2><p id="empty-why">No item fits this search and these filters.</p><button type="button" class="btn pri" id="reset">Clear search and filters</button></div>
 </main>
-<div class="menu glass" id="themes" popover role="dialog" aria-label="Item theme"><h3>Item theme</h3><div id="theme-list" role="radiogroup" aria-label="Item theme"></div></div>
+<div class="menu glass blur" id="themes" popover role="dialog" aria-label="Item theme"><h3>Item theme</h3><div id="theme-list" role="radiogroup" aria-label="Item theme"></div></div>
 <dialog class="pop" id="pop" aria-labelledby="p-name">
-<div class="panel glass">
+<div class="panel glass blur">
   <div class="phead">
     <div class="ptitle"><span class="id" id="p-id"></span><h2 id="p-name"></h2><span class="type" id="p-type"></span><span class="lib" id="p-lib"></span></div>
     <div class="ptools">
@@ -352,7 +420,7 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
     </div>
   </div>
   <div class="pbody">
-    <div class="stagewrap"><div class="stage" id="p-stage"><iframe id="p-frame" title="Item"></iframe><div class="skel" aria-hidden="true"></div></div></div>
+    <div class="stagewrap"><div class="stage" id="p-stage"><div class="skel" aria-hidden="true"></div></div></div>
     <aside class="side" id="p-side" aria-label="About this item"></aside>
   </div>
 </div>
@@ -368,6 +436,7 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
   var ORDER = ${js(order)};
   var LIBS = ${js(libs)};
   var PLAIN = ${js(plain)};
+  var DEF = ${js(def)};   /* the theme the pictures are taken in */
 
   var $ = function (s) { return document.querySelector(s); };
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -388,7 +457,8 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
     type: fromHash('type') || get('type', 'all'),
     lib: fromHash('lib') || get('lib', 'all'),
     sort: fromHash('sort') || get('sort', 'type'),
-    q: fromHash('q') || ''
+    q: fromHash('q') || '',
+    live: (fromHash('live') || get('live', '0')) === '1'
   };
   if (!THEMES.some(function (t) { return t.id === state.theme; })) state.theme = THEMES.length ? THEMES[0].id : '';
   if (state.mode !== 'light') state.mode = 'dark';
@@ -408,62 +478,114 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
       t.theme.series.slice(0, 4).map(function (s, k) { return '<i style="height:' + [14, 9, 18, 12][k] + 'px;background:' + esc(tok(t, s)) + '"></i>'; }).join('') + '</span></span>';
   }
 
-  /* ---------- cards ---------- */
+  /* ---------- cards: a picture of the item (lazy), or a skeleton until the item itself loads when it has none ---------- */
   var grid = $('#grid');
   ITEMS.forEach(function (it) {
     var el = document.createElement('div');
-    el.className = 'card'; el.setAttribute('role', 'listitem'); el.setAttribute('data-i', it.i);
-    el.innerHTML = '<div class="pv"><div class="skel" aria-hidden="true"></div></div>' +
-      '<div class="meta"><div class="mrow"><span class="id">' + esc(it.id) + '</span><span class="type">' + esc(it.type) + '</span>' + (it.moves ? '<span class="motion" title="Moves">&#9654; moves</span>' : '') +
+    el.className = 'card' + (it.pic ? ' pic' : ''); el.setAttribute('role', 'listitem'); el.setAttribute('data-i', it.i);
+    el.innerHTML = '<div class="pv">' + (it.pic ? '<img src="' + esc(it.pic) + '" width="' + it.pw + '" height="' + it.ph + '" alt="" loading="lazy" decoding="async">' : '<div class="skel" aria-hidden="true"></div>') + '</div>' +
+      '<div class="meta"><div class="mrow"><span class="id">' + esc(it.id) + '</span><span class="type">' + esc(it.type) + '</span>' + (it.pic ? '<span class="lv" title="Running live, in the chosen theme">Live</span>' : '') + (it.moves ? '<span class="motion" title="Moves">&#9654; moves</span>' : '') +
       '<span class="lib ' + libClass(it.library) + '">' + esc(it.library) + '</span></div>' +
       '<p class="nm" title="' + esc(it.name) + '">' + esc(nice(it.name)) + '</p><p class="pu">' + esc(it.purpose) + '</p></div>' +
-      '<button type="button" class="hit" aria-label="' + esc('Open ' + it.id + ', ' + nice(it.name) + ', ' + it.type + ', ' + it.library) + '"></button>';
-    el.querySelector('.hit').addEventListener('click', function () { openItem(it); });
+      '<button type="button" class="hit"' + (it.pic ? ' aria-describedby="card-keys"' : '') + ' aria-label="' + esc('Open ' + it.id + ', ' + nice(it.name) + ', ' + it.type + ', ' + it.library) + '"></button>';
+    var hit = el.querySelector('.hit');
+    hit.addEventListener('click', function () { openItem(it); });
     it.el = el; it.pv = el.querySelector('.pv');
+    if (it.pic) {
+      /* hover to wake: the pointer resting on the card runs the item there; it goes back to the picture after a short grace */
+      el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'touch') return; clearTimeout(it.restT); if (it.frame) return; clearTimeout(it.wakeT); it.wakeT = setTimeout(function () { wake(it); }, WAKE_MS); });
+      el.addEventListener('pointerleave', function () { rest(it); });
+      /* by keyboard: Space on the focused card wakes it (and puts it back); Enter opens it */
+      hit.addEventListener('keydown', function (e) { if (e.key !== ' ' || e.repeat) return; e.preventDefault(); if (woken.indexOf(it) !== -1) unmount(it); else wake(it); });
+      hit.addEventListener('keyup', function (e) { if (e.key === ' ') e.preventDefault(); });
+      hit.addEventListener('blur', function () { rest(it); });
+    }
     grid.appendChild(el);
   });
 
-  /* ---------- previews: drawn when a card nears the screen, a few at a time; the oldest off-screen ones are released ---------- */
-  var MAX_LIVE = 40, MAX_LOADING = 5, live = [], queue = [], loading = 0;
+  /* ---------- live items in cards ----------
+     A card runs its item (an iframe) only when: live previews are on and it is near the screen (a few load at a time,
+     released once off screen); it has no picture yet (the same way); or it is woken (pointer resting on it, or Space;
+     at most WAKE_MAX at once). Everything else is a picture. */
+  var MAX_LIVE = 24, MAX_LOADING = 4, WAKE_MAX = 3, WAKE_MS = 450, GRACE_MS = 500, live = [], queue = [], loading = 0, woken = [];
+  function gridLive(it) { return state.live || !it.pic; }
   function want(it) { if (it.frame || it.queued) return; it.queued = true; queue.push(it); pump(); }
   function pump() {
     queue.sort(function (a, b) { return (b.inView ? 1 : 0) - (a.inView ? 1 : 0); });
-    while (loading < MAX_LOADING && queue.length) { var it = queue.shift(); it.queued = false; if (it.near && !it.frame) load(it); }
+    while (loading < MAX_LOADING && queue.length) { var it = queue.shift(); it.queued = false; if (it.near && gridLive(it) && !it.frame) mount(it, false); }
   }
-  function load(it) {
-    loading++;
+  function mount(it, woke) {   /* woke: asked for by the pointer or a key, so it loads at once, outside the queue */
     var f = document.createElement('iframe'), done = false, timer;
-    function finish() { if (done) return; done = true; clearTimeout(timer); loading--; pump(); }
+    function finish() { if (done) return; done = true; clearTimeout(timer); if (!woke) { loading--; pump(); } }
+    if (!woke) loading++;
     it.finish = finish;
-    f.title = it.id + ' preview'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
+    f.title = it.id + ' live'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
     f.addEventListener('load', function () {
       if (it.frame !== f) return;
       sendTheme(f);
-      setTimeout(function () { if (it.frame === f) it.el.classList.add('ready'); }, 140);   /* the theme lands before the skeleton lifts */
-      if (it.moves && it.inView) send(f, { replay: true });
+      setTimeout(function () { if (it.frame === f) it.el.classList.add('ready'); }, 140);   /* the theme lands before the picture or skeleton gives way */
+      if (it.moves && (woke || it.inView)) send(f, { replay: true });
       finish();
     });
     timer = setTimeout(finish, 8000);
     f.src = it.rel + '#grid';
-    it.frame = f; it.pv.insertBefore(f, it.pv.firstChild);
-    live.push(it); trim();
+    it.frame = f; it.pv.appendChild(f);
+    if (woke) { woken.push(it); it.el.classList.add('woke'); while (woken.length > WAKE_MAX) unmount(woken[0]); }
+    else { live.push(it); trim(); }
   }
-  function release(it) { if (it.finish) it.finish(); if (it.frame) it.frame.parentNode.removeChild(it.frame); it.frame = null; it.el.classList.remove('ready'); }
+  function unmount(it) {
+    clearTimeout(it.restT); clearTimeout(it.dropT);
+    if (it.finish) it.finish();
+    var f = it.frame, k;
+    if ((k = live.indexOf(it)) !== -1) live.splice(k, 1);
+    if ((k = woken.indexOf(it)) !== -1) woken.splice(k, 1);
+    if (!f) return;
+    it.frame = null; it.el.classList.remove('ready', 'woke');
+    if (it.pic && !reduce.matches) setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, 320);   /* fades back to the picture */
+    else if (f.parentNode) f.parentNode.removeChild(f);
+  }
   function trim() {
     if (live.length <= MAX_LIVE) return;
-    live.sort(function (a, b) { return (a.seenAt || 0) - (b.seenAt || 0); });
-    for (var k = 0; k < live.length && live.length > MAX_LIVE;) { if (!live[k].near) { release(live[k]); live.splice(k, 1); } else k++; }
+    live.slice().sort(function (a, b) { return (a.seenAt || 0) - (b.seenAt || 0); }).forEach(function (it) { if (live.length > MAX_LIVE && !it.near) unmount(it); });
   }
+  function wake(it) { clearTimeout(it.wakeT); if (it.frame || dlg.open || gridLive(it)) return; mount(it, true); }
+  function rest(it) { clearTimeout(it.wakeT); clearTimeout(it.restT); if (woken.indexOf(it) !== -1) it.restT = setTimeout(function () { unmount(it); }, GRACE_MS); }
   if ('IntersectionObserver' in window) {
     var near = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { var it = ITEMS[+e.target.getAttribute('data-i')]; it.near = e.isIntersecting; if (it.near) { it.seenAt = performance.now(); want(it); } });
+      es.forEach(function (e) {
+        var it = ITEMS[+e.target.getAttribute('data-i')]; it.near = e.isIntersecting;
+        if (it.near) { it.seenAt = performance.now(); clearTimeout(it.dropT); if (gridLive(it)) want(it); }
+        else if (woken.indexOf(it) !== -1) unmount(it);
+        else if (it.frame) { clearTimeout(it.dropT); it.dropT = setTimeout(function () { if (!it.near) unmount(it); }, 1500); }   /* released once off screen */
+      });
     }, { rootMargin: '320px 0px' });
     /* moving items replay when most of their card is on screen; never loop */
     var seen = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { var it = ITEMS[+e.target.getAttribute('data-i')], was = it.inView; it.inView = e.isIntersecting; if (it.inView && !was && it.moves && it.el.classList.contains('ready')) send(it.frame, { replay: true }); });
+      es.forEach(function (e) { var it = ITEMS[+e.target.getAttribute('data-i')], was = it.inView; it.inView = e.isIntersecting; if (it.inView && !was && it.moves && it.frame && it.el.classList.contains('ready')) send(it.frame, { replay: true }); });
     }, { threshold: 0.6 });
     ITEMS.forEach(function (it) { near.observe(it.el); seen.observe(it.el); });
-  } else ITEMS.forEach(function (it) { it.near = it.inView = true; want(it); });
+  } else ITEMS.forEach(function (it) { it.near = it.inView = true; if (gridLive(it)) want(it); });
+
+  /* ---------- the Live previews switch (remembered) and the note under the theme menu ---------- */
+  var liveBtn = $('#live');
+  function setLive(on) {
+    state.live = on; put('live', on ? '1' : '0');
+    liveBtn.setAttribute('aria-checked', String(on));
+    if (on) {
+      woken.slice().forEach(function (it) { woken.splice(woken.indexOf(it), 1); it.el.classList.remove('woke'); live.push(it); });   /* woken cards stay, now as live previews */
+      ITEMS.forEach(function (it) { if (it.near && !it.el.hidden) want(it); });
+    } else live.slice().forEach(function (it) { if (it.pic) unmount(it); });
+    note();
+  }
+  liveBtn.addEventListener('click', function () { setLive(!state.live); });
+  $('#tnote-on').addEventListener('click', function () { setLive(true); liveBtn.focus(); });
+  function note() {
+    var t = theme(), d = THEMES.filter(function (x) { return x.id === DEF; })[0];
+    var on = !state.live && !!t && !!d && t.id !== d.id && ITEMS.some(function (it) { return it.pic; });
+    $('#tnote').hidden = !on;
+    var hover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+    if (on) $('#tnote-t').innerHTML = 'Pictures show <b>' + esc(nice(d.name)) + '</b>. ' + (hover ? 'Rest the pointer on a card, or open it,' : 'Open a card') + ' to see <b>' + esc(nice(t.name)) + '</b>.';
+  }
 
   /* ---------- filters, search, sort ---------- */
   var typesEl = $('#types'), libsEl = $('#libs'), qEl = $('#q'), sortEl = $('#sort');
@@ -559,8 +681,9 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
     $('#theme-name').textContent = nice(t.name);
     tbtn.title = t.id + ' ' + t.name + ': ' + t.purpose; tbtn.setAttribute('aria-label', 'Item theme: ' + t.id + ' ' + nice(t.name));
     Array.prototype.forEach.call(tlist.children, function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === t.id)); });
-    live.forEach(function (it) { sendTheme(it.frame); });
-    if (dlg.open) { sendTheme(frame); $('#p-open').href = cur().rel + link(t); }
+    ITEMS.forEach(function (it) { if (it.frame) sendTheme(it.frame); });   /* live cards; pictures keep the default theme */
+    if (dlg.open && frame) { sendTheme(frame); $('#p-open').href = cur().rel + link(t); }
+    note();
   }
   function link(t) { return '#theme=' + encodeURIComponent(JSON.stringify(full(t))); }
 
@@ -574,7 +697,8 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
   modeBtn.addEventListener('click', function () { state.mode = state.mode === 'dark' ? 'light' : 'dark'; put('mode', state.mode); applyMode(); });
 
   /* ---------- pop-up ---------- */
-  var dlg = $('#pop'), frame = $('#p-frame'), stage = $('#p-stage'), side = $('#p-side'), list = [], at = 0, opener = null;
+  /* one iframe, made when the pop-up opens and removed when it closes */
+  var dlg = $('#pop'), frame = null, stage = $('#p-stage'), side = $('#p-side'), list = [], at = 0, opener = null;
   function cur() { return list[at]; }
   function slotRow(s) { return '<li><code>' + esc(s.name) + '</code><span class="tag">' + esc(s.kind) + '</span><span class="tag k">' + esc(s.count) + '</span></li>'; }
   function details(it) {
@@ -609,6 +733,7 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
     var fill = function () { side.innerHTML = details(it); side.scrollTop = 0; side.classList.remove('swap'); };
     if (first || reduce.matches) fill(); else { side.classList.add('swap'); setTimeout(fill, 160); }
     stage.classList.remove('ready');
+    if (!frame) { frame = document.createElement('iframe'); stage.insertBefore(frame, stage.firstChild); }
     frame.title = it.id + ' ' + nice(it.name);
     frame.onload = function () {
       if (cur() !== it) return;
@@ -622,6 +747,7 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
     list = shown.slice(); at = list.indexOf(it);
     if (at === -1) { list = [it]; at = 0; }
     opener = it;
+    woken.slice().forEach(unmount);   /* the pop-up is the live one now */
     show(true);
     if (!dlg.open) { dlg.classList.remove('closing'); dlg.showModal(); }
     $('#p-close').focus();
@@ -634,7 +760,7 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
     setTimeout(function () { closing = false; dlg.classList.remove('closing'); dlg.close(); }, 210);
   }
   dlg.addEventListener('close', function () {
-    frame.onload = null; frame.src = 'about:blank';
+    if (frame) { frame.onload = null; frame.parentNode.removeChild(frame); frame = null; }
     var it = cur() || opener;
     if (it && !it.el.hidden) { it.el.querySelector('.hit').focus({ preventScroll: true }); it.el.scrollIntoView({ block: 'nearest', behavior: reduce.matches ? 'auto' : 'smooth' }); }
   });
@@ -657,7 +783,7 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
     copyText(id).then(function (ok) { $('#p-copy-t').textContent = ok ? 'Copied' : 'Copy failed'; toast(ok ? id + ' copied' : 'Could not copy: select the id by hand'); setTimeout(function () { $('#p-copy-t').textContent = 'Copy id'; }, 1600); });
   });
   /* Escape pressed while focus is inside the item: its engine passes the key up */
-  window.addEventListener('message', function (e) { if (dlg.open && e.source === frame.contentWindow && e.data && e.data.escape) close(); });
+  window.addEventListener('message', function (e) { if (dlg.open && frame && e.source === frame.contentWindow && e.data && e.data.escape) close(); });
   document.addEventListener('keydown', function (e) {
     var a = document.activeElement, typing = a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA');
     if (dlg.open) {
@@ -669,6 +795,9 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
 
   /* ---------- start ---------- */
   $('#sub').textContent = ITEMS.length + ' items \\u00b7 ' + TYPES.length + ' types \\u00b7 ' + THEMES.length + ' themes';
+  var dt = THEMES.filter(function (x) { return x.id === DEF; })[0];
+  if (dt) document.documentElement.style.setProperty('--pic-bg', tok(dt, '--paper'));   /* behind a picture: the default theme's paper */
+  liveBtn.setAttribute('aria-checked', String(state.live));
   applyMode(); applyTheme(); apply(false);
   /* for links and checks: #open=<id> opens that item */
   function openFromHash() {
@@ -683,4 +812,15 @@ dialog.pop.closing .panel { animation: pop-out .22s var(--ease) forwards; }
 </script>
 </body></html>
 `;
+}
+
+/* By itself: the same items and order build-index.js passes (type, then id; slides by group). */
+if (require.main === module) {
+  const S = require('./save-item.js');
+  const order = Object.keys(S.TYPES);
+  const rank = id => { const g = S.GROUPS.indexOf(id.split('-')[0]); return (g === -1 ? 99 : g) * 1000 + Number(id.split('-')[1]); };
+  const all = S.items().filter(i => i.h.id);
+  const items = order.flatMap(t => all.filter(i => i.h.type === t).sort((a, b) => rank(a.h.id) - rank(b.h.id) || a.h.id.localeCompare(b.h.id)));
+  const g = module.exports({ S, items, order });
+  console.log(`Wrote gallery.html (${Math.round(g.bytes / 1024)} KB, ${items.length} items) in ${S.LIB}.`);
 }

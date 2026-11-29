@@ -1,4 +1,5 @@
 // Puts a section's data rows into its copied design-library item, at every draw (data or filter change).
+// An HTML slot marked "name@heading" takes the column's reader words (names), as a thead cell does.
 // Only the data lists are replaced; everything else in the copy (names, colours, axis ranges, labels) is kept, so
 // hand edits survive. The wiring sits at the top of each section file:
 //   slots:  which column fills which slot of the item: { label: 'region', value: ['paid_amount'] };
@@ -201,6 +202,7 @@ export function fillChart(o, rows, wiring, { first = false } = {}) {
       const old = m[0].data ?? [];
       const data = f.rows.map((r) => parts.map((p) => r[f.smap[p][0]] ?? null)).filter((t) => t.every((v) => v !== null));
       m[0].data = data.map((t, i) => restyle(old[i], t));
+      if (Array.isArray(m[0].columns)) m[0].columns = parts.map((p) => f.label(f.smap[p][0]));   // records an item's script names (TB-02's pickers)
       // the point's one number column (a [value, "name"] point), for its format; else its second part
       const numeric = parts.map((p, k) => [k, f.smap[p][0]]).filter(([, c]) => data.some((t) => typeof t[parts.findIndex((q) => f.smap[q][0] === c)] === 'number'));
       filled.set(m[0], numeric.length === 1 ? numeric[0][1] : f.smap[parts[1] ?? parts[0]][0]);
@@ -213,6 +215,8 @@ export function fillChart(o, rows, wiring, { first = false } = {}) {
     for (const m of ms.filter((x) => slotNames(x[0].slot).length === 1 && isAxis(x))) {
       if (!cols.length) continue;
       m[0].data = m[0].type === 'category' ? categories(cols[0]) : f.column(cols[0]);
+      // on adding, a named category axis takes its column's words (no sample field name stays)
+      if (first && m[0].type === 'category' && typeof m[0].name === 'string' && m[0].name.trim()) m[0].name = f.label(cols[0]);
     }
     // a follower ("slot": "=value", a lollipop's dot) takes the slot's first column too, never counting as one of its series
     for (const m of ms.filter((x) => /^=/.test(x[0].slot))) {
@@ -394,6 +398,10 @@ export function fillHtml(markup, rows, wiring, text = null) {
       const c = idx !== undefined ? cols[Number(idx)] : cols[0];
       if (c === undefined) {
         if (!prop && !row && !inHead) el.textContent = '';
+        continue;
+      }
+      if (prop === 'heading') {   // the column's name as text, as a thead cell takes it (a button or key naming the column)
+        el.textContent = f.label(c);
         continue;
       }
       let v;

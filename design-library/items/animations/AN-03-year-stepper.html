@@ -3,10 +3,10 @@
 id: AN-03
 type: animation
 name: year-stepper
-purpose: Monthly PMPM for one year against the year before, stepping 2022 to 2024 once on load or by the year buttons, so the line moves up while its seasonal shape stays visible; use for seasonality and year over year.
+purpose: One line against the one before it, stepping through the series once on load or by their buttons (such as monthly PMPM for each year against the year before), so the line moves while its seasonal shape stays visible; use for seasonality and year over year.
 from: design-library
-data: month (text, one); year (number, one or more)
-recipe: year: one column per year, oldest first, its header the year (it labels the buttons and the line); the first year is only the baseline for the second
+data: period (text, one); series (number, one or more)
+recipe: period: the points along each line (calendar months for seasonality), one row each; series: one column per line to step through, oldest first (such as one per year), its header labels the buttons and the line; the first is only the baseline for the second
 attaches: chart
 fits: deck, report
 -->
@@ -131,17 +131,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <!-- ITEM:START -->
 <div class="lib-panel stage">
 <h2>Same seasonal shape each year, 5% to 6% higher</h2>
-<p class="cap">PMPM by incurred month &middot; solid line is the chosen year, dashed is the year before</p>
+<p class="cap">PMPM by incurred month &middot; solid line is the chosen series, dashed is the one before</p>
 <div class="ctl">
-<p class="readout" aria-live="polite"><b id="yr-avg">2024 average $454</b> PMPM &nbsp;<span class="lib-delta bad" id="yr-chg">&#9650; 6.1% on 2023</span></p>
-<div class="lib-seg" role="group" aria-label="Year"><button type="button" aria-pressed="false">2022</button><button type="button" aria-pressed="false">2023</button><button type="button" aria-pressed="true">2024</button></div>
-<button type="button" class="lib-btn sec" id="play-years">Play years</button>
+<p class="readout" aria-live="polite"><b id="st-avg">2024 average $454</b> &nbsp;<span class="lib-delta bad" id="st-chg">&#9650; 6.1% on 2023</span></p>
+<div class="lib-seg" role="group" aria-label="Line shown"><button type="button" aria-pressed="false">2022</button><button type="button" aria-pressed="false">2023</button><button type="button" aria-pressed="true">2024</button></div>
+<button type="button" class="lib-btn sec" id="st-play">Play through</button>
 </div>
 <div class="chart" data-echart>
 <script type="application/json">
 {
   "xAxis": {
-    "slot": "month",
+    "slot": "period",
     "type": "category",
     "boundaryGap": false,
     "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -151,7 +151,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
   "series": [
     {
       "type": "line",
-      "name": "Year before",
+      "name": "Previous",
       "data": [410, 407, 429, 421, 427, 416, 418, 430, 421, 440, 448, 464],
       "itemStyle": { "color": "var(--chart-muted)" },
       "lineStyle": { "type": "dashed", "width": 2 },
@@ -160,7 +160,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
     },
     {
       "type": "line",
-      "name": "Chosen year",
+      "name": "Chosen",
       "data": [439, 429, 459, 444, 451, 448, 438, 459, 449, 462, 473, 495],
       "itemStyle": { "color": "var(--blue)" },
       "lineStyle": { "width": 4 },
@@ -171,8 +171,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 }
 </script>
 </div>
-<script type="application/json" id="yr-data">
-{"months":{"slot":"month","data":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]},"years":[{"slot":"year","type":"year","name":"2021","data":[372,365,388,380,384,378,374,388,382,396,402,420]},{"slot":"year","type":"year","name":"2022","data":[394,381,407,403,400,398,393,405,404,416,421,443]},{"slot":"year","type":"year","name":"2023","data":[410,407,429,421,427,416,418,430,421,440,448,464]},{"slot":"year","type":"year","name":"2024","data":[439,429,459,444,451,448,438,459,449,462,473,495]}]}
+<script type="application/json" id="st-data">
+{"points":{"slot":"period","data":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]},"lines":[{"slot":"series","type":"line","name":"2021","data":[372,365,388,380,384,378,374,388,382,396,402,420]},{"slot":"series","type":"line","name":"2022","data":[394,381,407,403,400,398,393,405,404,416,421,443]},{"slot":"series","type":"line","name":"2023","data":[410,407,429,421,427,416,418,430,421,440,448,464]},{"slot":"series","type":"line","name":"2024","data":[439,429,459,444,451,448,438,459,449,462,473,495]}]}
 </script>
 <p class="lib-source">Sample values</p>
 </div>
@@ -535,13 +535,13 @@ window.ItemEngineInside = true;
 })();
 </script>
 <script id="item-js">
-/* Year stepper: plays 2022 > 2023 > 2024 once (900ms apart, each move 700ms); the buttons step by hand.
-   The chart JSON holds the last year. Reduced motion: no autoplay; Replay, Play years and the year buttons still move the line. */
+/* Stepper: plays through the series once, oldest first (900ms apart, each move 700ms); the buttons step by hand.
+   The chart JSON holds the last series. Reduced motion: no autoplay; Replay, Play through and the buttons still move the line. */
 (function () {
-  /* the years come from the block's JSON (its slots): one column per year, oldest first; the first is only the baseline */
-  var rec = JSON.parse(document.getElementById('yr-data').textContent), pmpm = {};
-  rec.years.forEach(function (y) { pmpm[y.name] = y.data; });
-  var names = rec.years.map(function (y) { return String(y.name); });
+  /* the series come from the block's JSON (its slots): one column per line, oldest first; the first is only the baseline */
+  var rec = JSON.parse(document.getElementById('st-data').textContent), pmpm = {};
+  rec.lines.forEach(function (y) { pmpm[y.name] = y.data; });
+  var names = rec.lines.map(function (y) { return String(y.name); });
   var steps = names.slice(1), cur = steps[steps.length - 1], timers = [];
   var box = document.querySelector('.chart');
   var seg = document.querySelector('.lib-seg');
@@ -557,8 +557,8 @@ window.ItemEngineInside = true;
       series: [{ data: pmpm[prev], endLabel: { formatter: prev } }, { data: pmpm[y], endLabel: { formatter: y } }]
     });
     buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.textContent === y)); });
-    document.getElementById('yr-avg').textContent = y + ' average $' + Math.round(a);
-    var el = document.getElementById('yr-chg');
+    document.getElementById('st-avg').textContent = y + ' average $' + Math.round(a);
+    var el = document.getElementById('st-chg');
     el.className = 'lib-delta ' + (chg > 0 ? 'bad' : 'good');
     el.textContent = (chg > 0 ? '▲ ' : '▼ ') + Math.abs(chg).toFixed(1) + '% on ' + prev;
   }
@@ -571,7 +571,7 @@ window.ItemEngineInside = true;
   }
 
   buttons.forEach(function (b) { b.addEventListener('click', function () { stop(); ItemEngine.force(); show(b.textContent, true); });   /* explicit: always moves */ });
-  document.getElementById('play-years').addEventListener('click', function () { ItemEngine.play(); });   /* explicit: always plays */
+  document.getElementById('st-play').addEventListener('click', function () { ItemEngine.play(); });   /* explicit: always plays */
   addEventListener('item:replay', play);   /* the engine's public hook: load, Replay button, index */
   addEventListener('item:draw', function () { show(cur, false); });   /* a theme or resize redraws from the JSON: put the chosen state back */
   play();

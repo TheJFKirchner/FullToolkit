@@ -27,7 +27,7 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Reports: Python with pandas; pyarrow for kept or `.parquet` sources; openpyxl for `.xlsx` sources and Excel exports.
 - Dashboards: Node.js; Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas.
 - Decks, design library: Node.js.
-- Screenshots: Edge or Chrome. Opening a report, deck or library item: internet (charts load from a CDN).
+- Screenshots and the design library's gallery pictures: Chrome or Edge (Chrome is tried first; hidden Edge writes no picture on some machines). Opening a report, deck or library item: internet (charts load from a CDN).
 - Agents: a sign-in that allows the `sonnet` and `haiku` models.
 - No environment variables anywhere; settings live in each output's own files.
 

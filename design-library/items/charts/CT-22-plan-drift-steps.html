@@ -3,10 +3,10 @@
 id: CT-22
 type: chart
 name: plan-drift-steps
-purpose: Use to show when a gap to budget started to open and how large it has grown; draws bars for each month's amount over or under budget, shaded by direction, with the running total as a dark step line, dashed where it includes an estimate, and its year-to-date figure and percent of budget labelled at the end.
+purpose: Use to show when a gap to budget started to open and how large it has grown; draws bars for each period's amount over or under budget, shaded by direction, with the running total as a dark step line, dashed where it includes an estimate, and its year-to-date figure and percent of budget labelled at the end.
 from: james-themes
-data: month (text, one); variance (number, one); running (number, one); estimate (number, optional)
-recipe: variance: each month against budget; running: its cumulative sum, empty for the estimated month; estimate: empty except the last complete month and the estimated one
+data: period (text, one); variance (number, one); running (number, one); estimate (number, optional)
+recipe: One row per period (months); variance: each period against budget; running: its cumulative sum, empty for the estimated period; estimate: empty except the last complete period and the estimated one
 -->
 <html lang="en">
 <head>
@@ -71,7 +71,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
 {
   "grid": { "left": 8, "right": 150, "top": 40, "bottom": 34, "containLabel": true },
   "xAxis": {
-    "slot": "month",
+    "slot": "period",
     "type": "category",
     "data": [
       "Jan",
@@ -105,7 +105,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
     {
       "slot": "variance",
       "type": "bar",
-      "name": "Month",
+      "name": "Variance",
       "barWidth": "55%",
       "data": [
         { "value": -120, "itemStyle": { "color": "var(--good)", "opacity": 0.45 } },
@@ -123,9 +123,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
       ]
     },
     {
-      "slot": "month,variance",
+      "slot": "period,variance",
       "type": "scatter",
-      "name": "Month labels",
+      "name": "Labels",
       "symbolSize": 1,
       "silent": true,
       "itemStyle": { "color": "transparent" },

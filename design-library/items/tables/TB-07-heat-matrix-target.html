@@ -3,10 +3,10 @@
 id: TB-07
 type: table
 name: heat-matrix-target
-purpose: Loss ratio by product and quarter with every cell shaded by its distance from target (good below, bad above, in three steps), over-target figures in bold so the reading survives greyscale, a premium-weighted year and total; for spotting where and when a book runs over target.
+purpose: Loss ratio by group and period (such as product and quarter) with every cell shaded by its distance from target (good below, bad above, in three steps), over-target figures in bold so the reading survives greyscale, a premium-weighted overall column and total; for spotting where and when a book runs over target.
 from: design-library
-data: label (text, one); premium (number, one); period (text, one or more); year (text, one); against (text, one); status (text, one); total-premium (figure, optional); total-year (figure, optional); total-against (figure, optional)
-recipe: period: one column per quarter, as text (82.0%); shade each period and year cell by hand by its distance from target (classes g1 to g3 below, b1 to b3 above); against: year minus target in points with its arrow; status: bad above target, good below; the period totals row by hand
+data: label (text, one); premium (number, one); period (text, one or more); overall (text, one); against (text, one); status (text, one); total-premium (figure, optional); total-overall (figure, optional); total-against (figure, optional)
+recipe: period: one column per period, as text (82.0%); overall: the premium-weighted figure across the periods (the year), as text; shade each period and overall cell by hand by its distance from target (classes g1 to g3 below, b1 to b3 above); against: overall minus target in points with its arrow; status: bad above target, good below; the period totals row by hand
 -->
 <html lang="en">
 <head>
@@ -145,15 +145,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <div class="scale"><span>Below target by 6+, 3 to 6, 1 to 3 pts</span><span class="steps"><span class="g3"></span><span class="g2"></span><span class="g1"></span><span></span><span class="b1"></span><span class="b2"></span><span class="b3"></span></span><span>Above by 1 to 3, 3 to 6, 6+ pts, in bold</span></div>
 <div class="tw">
 <table class="lib-table hmx">
-<thead><tr><th class="left">Product</th><th>Premium ($K)</th><th data-slot="period">Q1</th><th data-slot="period">Q2</th><th data-slot="period">Q3</th><th data-slot="period">Q4</th><th class="yr">Year</th><th>Against target</th></tr></thead>
+<thead><tr><th class="left" data-slot="label">Product</th><th>Premium ($K)</th><th data-slot="period">Q1</th><th data-slot="period">Q2</th><th data-slot="period">Q3</th><th data-slot="period">Q4</th><th class="yr" data-slot="overall">Year</th><th>Against target</th></tr></thead>
 <tbody data-rows>
-<tr><td class="left" data-slot="label">Product A</td><td data-slot="premium">4,000</td><td class="hm g2" data-slot="period">82.0%</td><td class="hm g1" data-slot="period">84.0%</td><td class="hm b1" data-slot="period">86.0%</td><td class="hm g1" data-slot="period">83.0%</td><td class="hm yr g1" data-slot="year">83.8%</td><td><span class="lib-delta good" data-slot="against status@class">&#9660; &minus;1.2 pts</span></td></tr>
+<tr><td class="left" data-slot="label">Product A</td><td data-slot="premium">4,000</td><td class="hm g2" data-slot="period">82.0%</td><td class="hm g1" data-slot="period">84.0%</td><td class="hm b1" data-slot="period">86.0%</td><td class="hm g1" data-slot="period">83.0%</td><td class="hm yr g1" data-slot="overall">83.8%</td><td><span class="lib-delta good" data-slot="against status@class">&#9660; &minus;1.2 pts</span></td></tr>
 <tr class="on"><td class="left">Product B</td><td>3,000</td><td class="hm b2">88.0%</td><td class="hm b3">91.0%</td><td class="hm b3">93.0%</td><td class="hm b2">90.0%</td><td class="hm yr b2">90.5%</td><td><span class="lib-delta bad">&#9650; +5.5 pts</span></td></tr>
 <tr><td class="left">Product C</td><td>2,000</td><td class="hm g2">80.0%</td><td class="hm g3">79.0%</td><td class="hm g2">82.0%</td><td class="hm g2">81.0%</td><td class="hm yr g2">80.5%</td><td><span class="lib-delta good">&#9660; &minus;4.5 pts</span></td></tr>
 <tr><td class="left">Product D</td><td>1,500</td><td class="hm b1">86.0%</td><td class="hm g1">84.0%</td><td class="hm b2">89.0%</td><td class="hm b3">92.0%</td><td class="hm yr b1">87.8%</td><td><span class="lib-delta bad">&#9650; +2.8 pts</span></td></tr>
 <tr><td class="left">Product E</td><td>1,000</td><td class="hm g3">76.0%</td><td class="hm g3">78.0%</td><td class="hm g3">75.0%</td><td class="hm g3">79.0%</td><td class="hm yr g3">77.0%</td><td><span class="lib-delta good">&#9660; &minus;8.0 pts</span></td></tr>
 </tbody>
-<tfoot><tr><td class="left">All products</td><td data-slot="total-premium">11,500</td><td class="hm g1">83.2%</td><td class="hm">84.4%</td><td class="hm b1">86.6%</td><td class="hm">85.3%</td><td class="hm yr" data-slot="total-year">84.9%</td><td><span class="lib-delta neutral" data-slot="total-against">&#9660; &minus;0.1 pts</span></td></tr></tfoot>
+<tfoot><tr><td class="left">All products</td><td data-slot="total-premium">11,500</td><td class="hm g1">83.2%</td><td class="hm">84.4%</td><td class="hm b1">86.6%</td><td class="hm">85.3%</td><td class="hm yr" data-slot="total-overall">84.9%</td><td><span class="lib-delta neutral" data-slot="total-against">&#9660; &minus;0.1 pts</span></td></tr></tfoot>
 </table>
 </div>
 <p class="lib-source">Incurred claims with three months' run-out, completed / earned premium &middot; year and total weighted by premium &middot; sample values</p>

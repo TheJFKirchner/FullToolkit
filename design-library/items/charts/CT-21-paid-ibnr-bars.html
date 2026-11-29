@@ -5,8 +5,8 @@ type: chart
 name: paid-ibnr-bars
 purpose: Use for a monthly measure whose recent months are not yet complete, such as incurred PMPM with IBNR; draws bars by incurred month with the paid amount solid and the estimated unreported amount as a dashed, lighter cap, the total above each bar and last year as a dashed line.
 from: james-themes
-data: month (text, one); paid (number, one); ibnr (number, one); prior (number, optional)
-recipe: ibnr: empty for complete months; prior: the same months a year earlier
+data: period (text, one); paid (number, one); ibnr (number, one); prior (number, optional)
+recipe: One row per period (months); ibnr: empty for complete periods; prior: the same periods a year earlier
 -->
 <html lang="en">
 <head>
@@ -72,7 +72,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
   "legend": { "top": 0, "right": 120, "data": ["Paid to date", "IBNR estimate"] },
   "grid": { "left": 8, "right": 120, "top": 44, "bottom": 34, "containLabel": true },
   "xAxis": {
-    "slot": "month",
+    "slot": "period",
     "type": "category",
     "data": [
       "Oct 25",

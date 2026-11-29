@@ -229,6 +229,13 @@ function findLibrary(dir, given, quiet) {
   if (!hit) stop(`design library not found (no support/item.js). Looked in:\n  ${[...new Set(cands)].slice(0, 6).join('\n  ')}\nAdd --library <folder>, or a "Design library: <path>" line to the project's CLAUDE.md.`);
   return hit;
 }
+/* The drawing-library files a slide may load: the pinned addresses in the design library's LIBRARIES (support/item.js), the
+   only ones a library item hands out, as the report template and the dashboard take them. null when no library is found. */
+function pinnedScripts(dir) {
+  const l = findLibrary(dir, null, true);
+  if (!l) return null;
+  try { const I = require(inLib(l, 'item.js')); return I.LIBRARY_URLS || (I.LIBRARIES || []).flatMap(x => x.urls || []); } catch (e) { return null; }
+}
 let ITEM = null;
 function lib(dir, given) { if (!ITEM) { const l = findLibrary(dir, given); ITEM = require(inLib(l, 'item.js')); ITEM.folder = l; } return ITEM; }
 function themeFrom(libFolder, id) {
@@ -406,8 +413,9 @@ function splitSlide(text, file) {
   const outside = text.slice(0, a) + text.slice(b + 10);
   const styles = [...outside.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1].trim()).filter(Boolean);
   const scripts = [...outside.matchAll(/<script(?![^>]*application\/json)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1].trim()).filter(Boolean);
-  // a freeform item's drawing library: <script src="https://..."> in the slide file, loaded once in the deck's head
-  const srcs = [...outside.matchAll(/<script\b[^>]*\bsrc="(https:\/\/[^"]+)"[^>]*>\s*<\/script>/g)].map(m => m[1]);
+  // a freeform item's drawing library: <script src="..."> in the slide file, loaded once in the deck's head when it is one of
+  // the design library's pinned files (pinnedScripts); checkStatic reports any other address
+  const srcs = [...outside.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>\s*<\/script>/g)].map(m => m[1]);
   return { file, section: text.slice(a, b + 10), styles, scripts, srcs, offset: (text.slice(0, a).match(/\n/g) || []).length };
 }
 
@@ -438,11 +446,12 @@ function build(dir, quiet) {
   const uniq = a => [...new Set(a)];
   const moving = parts.some(p => /data-item="AN-/.test(p.section));
   if (moving && !fs.existsSync(mo)) stop(`${mo} is missing and no design library was found to copy it from`);
+  const pinned = pinnedScripts(dir) || [];   // any other script address stays out of the deck; checkStatic says so
   const html = shell({
     title: titleOf(dir),
     css: uniq(parts.flatMap(p => p.styles)).join('\n'),
     js: uniq(parts.flatMap(p => p.scripts)),
-    srcs: uniq(parts.flatMap(p => p.srcs || [])),
+    srcs: uniq(parts.flatMap(p => p.srcs || [])).filter(u => pinned.includes(u)),
     motion: moving ? fs.readFileSync(mo, 'utf8').trim() : '',
     runtime: fs.readFileSync(rt, 'utf8').trim(),
     slides: parts.map(p => `<!-- slides/${p.file} -->\n${p.section}`).join('\n\n'),
@@ -530,10 +539,13 @@ function sampleWording(libFolder, text) {
 }
 // A note, not a problem: headlines that hold no digit. Slides with no chart, table or figure of their own (a title, a section divider, a quote) are left out.
 function checkStatic(dir, parts) {
-  const out = [], ids = {}, libFolder = findLibrary(dir, null, true);
+  const out = [], ids = {}, libFolder = findLibrary(dir, null, true), pinned = pinnedScripts(dir);
   parts.forEach(p => {
     const f = `slides/${p.file}`;
     if (p.bad) { out.push(`${f}: ${p.bad}`); return; }
+    (p.srcs || []).filter(u => !pinned || !pinned.includes(u)).forEach(u => out.push(`${f}: <script src="${u}"> is not loaded: ${pinned
+      ? 'a slide loads only the pinned drawing-library files listed in the design library\'s support/item.js LIBRARIES (a new library: add its row there)'
+      : 'no design library was found to check it against the pinned files in its support/item.js LIBRARIES'}`));
     const text = fs.readFileSync(path.join(dir, 'slides', p.file), 'utf8');
     const id = (p.section.match(/<section\b[^>]*\bid="([^"]*)"/) || [])[1];
     if (!id) out.push(`${f}: the <section> has no id`);
@@ -738,14 +750,16 @@ function annotate(I, o, map, rows) {
     if (cols[k - 1] !== undefined) { m.obj.col = cols[k - 1]; if (m.obj.type && m.obj.type !== 'value') m.obj.name = pretty(cols[k - 1]); }
   });
 }
-/* Axis names and titles hold the library sample's subject: scatter axes take their columns' names, the rest are marked to reword. */
+/* Axis names and titles hold the library sample's subject: scatter axes and category axes filled from a slot take their
+   columns' names, the rest are marked to reword. */
 function nameAxes(I, o, map) {
   const axes = k => [].concat(o[k] || []).filter(a => a && typeof a === 'object');
   const xy = ['xAxis', 'yAxis'].every(k => axes(k).length && axes(k).every(a => a.type === 'value'));   // a scatter of two measures: its axes take the columns' names
   const tuple = xy ? I.marks(o).map(m => I.slotNames(m.obj.slot)).find(n => n.length > 1) : null;
   ['xAxis', 'yAxis'].forEach((k, i) => axes(k).forEach(a => {
     if (typeof a.name !== 'string' || !a.name.trim() || a.show === false) return;
-    const col = tuple && tuple[i] && (map[tuple[i]] || [])[0];
+    const own = a.type === 'category' && typeof a.slot === 'string' && (map[I.slotNames(a.slot)[0]] || [])[0];   // the grouping's own column
+    const col = own || (tuple && tuple[i] && (map[tuple[i]] || [])[0]);
     a.name = col && !/^MANUAL /.test(col) ? pretty(col) : `WORD: ${a.name}`;
   }));
   [].concat(o.title || []).forEach(t => { if (t && typeof t.text === 'string' && t.text.trim()) t.text = `WORD: ${t.text}`; });
@@ -911,10 +925,10 @@ const fillDrawing = (I, html, rows, map) => html.replace(DRAW_JSON, (m, x, j, y)
 function fillBlock(I, html, rows, map, fmt, pct) {
   if (I.fillDraw) html = fillDrawing(I, html, rows, map);
   let out = html.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, x, j, y) => {
-    const o = I.fillChart(JSON.parse(j), rows, map); annotate(I, o, map, rows); nameAxes(I, o, map); formatChart(o, fmt, pct); return x + JSON.stringify(o) + y;
+    const o = I.fillChart(JSON.parse(j), rows, map, [], pretty); annotate(I, o, map, rows); nameAxes(I, o, map); formatChart(o, fmt, pct); return x + JSON.stringify(o) + y;
   });
   if (hasHtmlSlots(out)) {
-    out = I.fillHtml(out, formattedRows(rows, map, out, fmt), map);
+    out = I.fillHtml(out, formattedRows(rows, map, out, fmt), map, pretty);   // headings (thead, name@heading) in a reader's words
     Object.values(map).flat().forEach(c => { out = out.replace(new RegExp(`(<th\\b[^>]*data-slot="[^"]*"[^>]*>)${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(</th>)`, 'g'), `$1${esc(pretty(c))}$2`); });
   }
   return stripControls(out);
@@ -922,7 +936,7 @@ function fillBlock(I, html, rows, map, fmt, pct) {
 function refillHtmlItem(I, inner, rows, map, fmt) {
   const oldHead = (inner.match(/<thead>[\s\S]*?<\/thead>/) || [])[0];
   const leads = [...inner.matchAll(/<tr\b[^>]*class="[^"]*\bon\b[^"]*"[^>]*>\s*<t[dh]\b[^>]*>([^<]*)</g)].map(m => m[1].trim());
-  let out = I.fillHtml(inner, formattedRows(rows, map, inner, fmt), map);   // HTML slots only: the chart options were refilled already, keeping edits
+  let out = I.fillHtml(inner, formattedRows(rows, map, inner, fmt), map, pretty);   // HTML slots only: the chart options were refilled already, keeping edits
   const newHead = (out.match(/<thead>[\s\S]*?<\/thead>/) || [])[0];
   if (oldHead && newHead && (oldHead.match(/<th\b/g) || []).length === (newHead.match(/<th\b/g) || []).length) out = out.replace(newHead, () => oldHead);
   if (leads.length) out = out.replace(/<tr\b([^>]*)>(\s*<t[dh]\b[^>]*>)([^<]*)</g, (m, a, td, txt) => {

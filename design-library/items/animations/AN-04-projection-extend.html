@@ -5,8 +5,8 @@ type: animation
 name: projection-extend
 purpose: A monthly PMPM line that draws in to the latest actual month, pauses, then extends as a dashed projection with its range opening behind it, against a monthly plan line and a full-year projected-against-plan readout, so the reader sees where actuals stop and compares like with like; use for year-end projections.
 from: james-themes
-data: month (text, one); actual (number, one); projection (number, one); plan (number, optional); range-low (number, optional); range-width (number, optional); readout (figure, optional)
-recipe: actual: empty after the latest month; projection, range-low and range-width: empty before the latest month, projection starting at the latest actual; range-width: the likely range's high minus its low; readout: the full-year line as text (Full year: projected $452 · plan $448 · +$4 (0.9%) · range $446 to $458)
+data: period (text, one); actual (number, one); projection (number, one); plan (number, optional); range-low (number, optional); range-width (number, optional); readout (figure, optional)
+recipe: One row per period (months); actual: empty after the latest period; projection, range-low and range-width: empty before the latest period, projection starting at the latest actual; range-width: the likely range's high minus its low; readout: the full-year line as text (Full year: projected $452 · plan $448 · +$4 (0.9%) · range $446 to $458)
 attaches: chart
 fits: deck, report
 -->
@@ -146,7 +146,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <script type="application/json">
 {
   "xAxis": {
-    "slot": "month",
+    "slot": "period",
     "type": "category",
     "boundaryGap": false,
     "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

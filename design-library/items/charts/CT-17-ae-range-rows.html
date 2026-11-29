@@ -3,10 +3,10 @@
 id: CT-17
 type: chart
 name: ae-range-rows
-purpose: Use to show actual against expected by segment over time, fairly across segments of different size; draws one row per segment with its expected range as a grey bar around 100%, the last three quarters as hollow dots, the current quarter as a dashed estimate marker, and any value outside the range as a labelled diamond in the favourable or unfavourable colour.
+purpose: Use to show actual against expected by segment over time, fairly across segments of different size; draws one row per segment with its expected range as a grey bar around 100%, the earlier periods as hollow dots, the current period as a dashed estimate marker, and any value outside the range as a labelled diamond in the favourable or unfavourable colour.
 from: james-themes
-data: label (text, one); low (number, one); range (number, one); quarter (number, one); estimate (number, optional); above (number, optional); below (number, optional)
-recipe: First one row per segment (label, low, range: the expected range, indexed to 100); then one row per point, giving its label and its value in quarter, estimate, above or below, other cells empty
+data: label (text, one); low (number, one); range (number, one); earlier (number, one); estimate (number, optional); above (number, optional); below (number, optional)
+recipe: First one row per segment (label, low, range: the expected range, indexed to 100); then one row per point, giving its label and its value in earlier (a past period), estimate (the current period), above or below, other cells empty
 -->
 <html lang="en">
 <head>
@@ -133,7 +133,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
       }
     },
     {
-      "slot": "quarter,label",
+      "slot": "earlier,label",
       "type": "scatter",
       "name": "Q4 25 to Q2 26",
       "symbolSize": 10,

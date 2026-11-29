@@ -3,8 +3,10 @@
 /**
  * Keeps every item's shared blocks in step, checks every item, and writes the library's gallery.html,
  * support/index.md, support/index/<type>.md and support/host.css. No dependencies.
- * Usage: node build-index.js [--library <folder>] [--skip MH,SH]   (default: design-library beside the .claude folder this skill sits in;
- *   --skip: items with those id prefixes keep their shared blocks as they are, and their problems are listed without failing the build)
+ * Usage: node build-index.js [--library <folder>] [--skip MH,SH] [--no-gallery]   (default: design-library beside the .claude folder this skill sits in;
+ *   --skip: items with those id prefixes keep their shared blocks as they are, and their problems are listed without failing the build;
+ *   --no-gallery: everything but gallery.html)
+ * Slot names are checked too: a slot named after a field (product, region, month ...: FIELD_WORDS below) fails; name it for its role.
  * gallery.html is written by build-gallery.js. Each index line carries the drawing library the item uses, detected
  * from the item (support/item.js, LIBRARIES): `- id | type | name | purpose | library: ECharts [| attaches | fits] [| data: ...]`.
  *
@@ -66,6 +68,24 @@ const list = f => (fs.existsSync(path.join(S.SKILL, f)) ? fs.readFileSync(path.j
 const originals = list('original-samples.txt');
 const deny = fs.existsSync(path.join(S.SKILL, 'denylist.json')) ? JSON.parse(fs.readFileSync(path.join(S.SKILL, 'denylist.json'), 'utf8')) : {};
 const NAMED = /(?:color|background|fill|stroke|border[a-z-]*)\s*["']?\s*:\s*["']?(white|black|red|green|blue|gr[ae]y|navy|orange|teal|silver|yellow|purple)\b/i;
+/* ---------- slot names: the role a column plays, never a field ----------
+   A slot is named for its part in the visual (label, group, second-group, period, category, series, value ...), so no item
+   looks as if it needs one particular column. A slot name that is one of these field words, or has one as a hyphen-separated
+   part (plurals too: "this-year", "products"), fails the build. */
+const FIELD_WORDS = ['product', 'region', 'state', 'country', 'county', 'city', 'zip', 'postcode', 'location', 'site', 'store', 'branch',
+  'market', 'channel', 'customer', 'client', 'account', 'vendor', 'supplier', 'provider', 'claimant', 'patient', 'member', 'employee',
+  'employer', 'department', 'team', 'division', 'network', 'carrier', 'payer', 'diagnosis', 'drug',
+  'month', 'quarter', 'year', 'week', 'day', 'date', 'fiscal'];
+/* DOMAIN_SLOTS: names kept although they hold a field word, because the visual is about that concept itself (an actuarial
+   item's members and member months), or because the word is used in another sense (trend-state: over or under). Add a name
+   here only when the owner agrees the slot is the domain idea the visual shows; a grouping, category or period slot is renamed
+   for its role instead. */
+const DOMAIN_SLOTS = ['members', 'member-months', 'member-share', 'ytd-members', 'trend-state'];
+function fieldWord(name) {
+  if (DOMAIN_SLOTS.includes(name)) return null;
+  const parts = [name, ...name.split('-')];
+  return parts.map(p => FIELD_WORDS.find(w => p === w || p === w + 's')).find(Boolean) || null;
+}
 all.forEach(it => {
   const h = it.h;
   if (!h.id) return say(it, 'no ITEM header with an id');
@@ -115,6 +135,10 @@ all.forEach(it => {
     I.scriptEchoes(block, (it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1]).forEach(p => say(it, p));
   }
   if (h.recipe !== undefined && !h.data) say(it, 'a recipe without a data note');
+  (I.parseNote(h.data) || []).filter(s => s.name).forEach(s => {
+    const w = fieldWord(s.name);
+    if (w) say(it, `slot ${s.name} is named after a field ("${w}"); name it for the role the column plays (label, group, second-group, period, category, series ...) and say in the recipe what it needs`);
+  });
   // an embedded font: only in a theme item, only @font-face rules with woff2 data: URIs, its licence file named and present.
   // That block is the one place a data: URI and a font name are allowed; it is checked here, then left out of the checks below.
   let text = it.text;
@@ -213,13 +237,15 @@ order.forEach(t => fs.writeFileSync(path.join(SUP, 'index', `${S.TYPES[t]}.md`),
 fs.writeFileSync(path.join(SUP, 'host.css'), S.HOST_CSS());
 
 /* ---------- gallery.html (build-gallery.js; items linked as items/<type folder>/<file>, from the library folder) ---------- */
+/* --no-gallery: checks, indexes and host.css only, gallery.html left as it is (while someone else is changing the gallery). */
+const noGallery = process.argv.includes('--no-gallery');
 const shown = order.flatMap(byType);
-const gallery = require('./build-gallery.js')({ S, items: shown, order });
+const gallery = noGallery ? null : require('./build-gallery.js')({ S, items: shown, order });
 
 const counts = order.map(t => `${byType(t).length} ${t}`).join(', ');
 const libCounts = {};
 all.forEach(i => { const l = I.libraryOf(i); libCounts[l] = (libCounts[l] || 0) + 1; });
-console.log(`${all.length} items (${counts}). Libraries: ${Object.entries(libCounts).map(([l, n]) => `${n} ${l}`).join(', ')}.${synced ? ` Shared blocks brought in step in ${synced}.` : ''} Wrote gallery.html (${Math.round(gallery.bytes / 1024)} KB), support/index.md, support/index/ and support/host.css in ${S.LIB}.`);
+console.log(`${all.length} items (${counts}). Libraries: ${Object.entries(libCounts).map(([l, n]) => `${n} ${l}`).join(', ')}.${synced ? ` Shared blocks brought in step in ${synced}.` : ''} Wrote ${gallery ? `gallery.html (${Math.round(gallery.bytes / 1024)} KB), ` : ''}support/index.md, support/index/ and support/host.css in ${S.LIB}${gallery ? '' : ' (gallery.html not rebuilt: --no-gallery)'}.`);
 const skipped = problems.filter(p => skip.some(x => new RegExp(`/${x}-\\d+[^/]*:`).test(p)));
 const failing = problems.filter(p => !skipped.includes(p));
 if (skipped.length) { console.log(`\n${skipped.length} in skipped items (${skip.join(', ')}), not failing the build:`); skipped.forEach(p => console.log('  - ' + p)); }

@@ -6,7 +6,7 @@ name: pivot-regroup
 purpose: A pivot the reader regroups in place: pick what goes down the rows, across the columns and which measure fills the cells (paid, member months or PMPM, which is recomputed from the sums, never added), with row and column totals and a CSV of the current view.
 from: james-themes
 data: dim-1 (text, one); dim-2 (text, one); dim-3 (text, one); paid (number, one); member-months (number, one)
-recipe: One row per combination of the three dimensions (the records in the pv-data JSON); set the three names in its dims list and in the pickers by hand; PMPM is recomputed from paid and member months, never added
+recipe: One row per combination of the three dimensions (the records in the pv-data JSON); the pickers and headings take the three dimension columns' names (the records' columns list, filled with the data); PMPM is recomputed from paid and member months, never added
 -->
 <html lang="en">
 <head>
@@ -149,7 +149,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 </table>
 </div>
 <script type="application/json" id="pv-data">
-{"slot":"dim-1,dim-2,dim-3,paid,member-months","dims":["Product","Region","Quarter"],"data":[["Product A","Region North","Q1",3285,9000],["Product A","Region North","Q2",3385,9000],["Product A","Region North","Q3",3455,9000],["Product A","Region North","Q4",3555,9000],["Product A","Region South","Q1",2080,6000],["Product A","Region South","Q2",2145,6000],["Product A","Region South","Q3",2190,6000],["Product A","Region South","Q4",2255,6000],["Product B","Region North","Q1",2650,6000],["Product B","Region North","Q2",2730,6000],["Product B","Region North","Q3",2790,6000],["Product B","Region North","Q4",2870,6000],["Product B","Region South","Q1",1890,4500],["Product B","Region South","Q2",1945,4500],["Product B","Region South","Q3",1985,4500],["Product B","Region South","Q4",2045,4500],["Product C","Region North","Q1",1500,3000],["Product C","Region North","Q2",1545,3000],["Product C","Region North","Q3",1575,3000],["Product C","Region North","Q4",1620,3000],["Product C","Region South","Q1",1425,3000],["Product C","Region South","Q2",1465,3000],["Product C","Region South","Q3",1495,3000],["Product C","Region South","Q4",1540,3000]]}
+{"slot":"dim-1,dim-2,dim-3,paid,member-months","columns":["Product","Region","Quarter","Paid","Member months"],"data":[["Product A","Region North","Q1",3285,9000],["Product A","Region North","Q2",3385,9000],["Product A","Region North","Q3",3455,9000],["Product A","Region North","Q4",3555,9000],["Product A","Region South","Q1",2080,6000],["Product A","Region South","Q2",2145,6000],["Product A","Region South","Q3",2190,6000],["Product A","Region South","Q4",2255,6000],["Product B","Region North","Q1",2650,6000],["Product B","Region North","Q2",2730,6000],["Product B","Region North","Q3",2790,6000],["Product B","Region North","Q4",2870,6000],["Product B","Region South","Q1",1890,4500],["Product B","Region South","Q2",1945,4500],["Product B","Region South","Q3",1985,4500],["Product B","Region South","Q4",2045,4500],["Product C","Region North","Q1",1500,3000],["Product C","Region North","Q2",1545,3000],["Product C","Region North","Q3",1575,3000],["Product C","Region North","Q4",1620,3000],["Product C","Region South","Q1",1425,3000],["Product C","Region South","Q2",1465,3000],["Product C","Region South","Q3",1495,3000],["Product C","Region South","Q4",1540,3000]]}
 </script>
 <p class="lib-source">Incurred Q1 to Q4, paid with three months' run-out &middot; PMPM = paid / member months of the same cells &middot; sample values</p>
 </div>
@@ -167,14 +167,16 @@ function saveCsv(name, cols, rows) {
 }
 (function () {
   /* Any two of the three dimensions can be the rows and columns. */
-  /* Flat records from the JSON block in the item (its slots: AUTHORING.md): three dimensions, paid ($K), member months. */
-  var PV = JSON.parse(document.getElementById('pv-data').textContent), DIMS = PV.dims, REC = PV.data;
+  /* Flat records from the JSON block in the item (its slots: support/using-items.md): three dimensions, paid ($K), member months;
+     its columns list names each (a fill writes the data's column names there), so the pickers and headings follow the data. */
+  var PV = JSON.parse(document.getElementById('pv-data').textContent), DIMS = (PV.columns || []).slice(0, 3), REC = PV.data;
   var MEAS = {
     paid: { label: 'Paid claims ($K)', short: 'paid claims', of: function (s) { return s.paid; }, fmt: function (v) { return Math.round(v).toLocaleString('en-US'); }, money: function (v) { return '$' + Math.round(v).toLocaleString('en-US') + 'K'; } },
     mm: { label: 'Member months', short: 'member months', of: function (s) { return s.mm; }, fmt: function (v) { return Math.round(v).toLocaleString('en-US'); }, money: function (v) { return Math.round(v).toLocaleString('en-US'); } },
     pmpm: { label: 'PMPM ($)', short: 'PMPM', ratio: true, of: function (s) { return s.mm ? s.paid * 1000 / s.mm : 0; }, fmt: function (v) { return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }, money: function (v) { return '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } }
   };
   var $ = function (id) { return document.getElementById(id); };
+  ['pv-row', 'pv-col'].forEach(function (id) { Array.prototype.forEach.call($(id).options, function (o) { if (DIMS[+o.value]) o.textContent = DIMS[+o.value]; }); });
   var view = { cols: [], rows: [] };
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
   function uniq(k) { var seen = []; REC.forEach(function (r) { if (seen.indexOf(r[k]) < 0) seen.push(r[k]); }); return seen; }

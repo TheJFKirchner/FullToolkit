@@ -43,7 +43,7 @@ Each is one file in `.claude/agents/`.
 
 | Folder | What it is |
 | --- | --- |
-| [design-library](design-library) | Shared slides, charts, tables, hero cards, animations, layout pieces, mastheads (the top of a report or dashboard page), page shells (readout, side menu, tabs), controls (dropdowns, date range, toggle, search and so on) and themes; open `gallery.html` to see them all, with search, filters by type and library, and sorting. The folder holds only `gallery.html`, `items/` (one folder per type) and `support/` (the scripts and text indexes projects use); charts can be drawn in any library ("freeform" charts: D3, Chart.js, Plotly, Vega-Lite or hand-drawn SVG) and are added with the same commands as the ECharts ones; three examples are in the library; rules and upkeep are in the `design-library-maintenance` skill |
+| [design-library](design-library) | Shared slides, charts, tables, hero cards, animations, layout pieces, mastheads (the top of a report or dashboard page), page shells (readout, side menu, tabs), controls (dropdowns, date range, toggle, search and so on) and themes; open `gallery.html` to see them all, with search, filters by type and library, and sorting. The folder holds only `gallery.html`, `items/` (one folder per type) and `support/` (the scripts and text indexes projects use); charts can be drawn in any library ("freeform" charts: D3, Chart.js, Plotly, Vega-Lite or hand-drawn SVG) and are added with the same commands as the ECharts ones; three examples are in the library; the gallery grid shows pictures (kept in `design-library/support/thumbs/`, retaken by the build only for items that changed), with the live item on hover or click; item inputs are named for the role a column plays, not a field; rules and upkeep are in the `design-library-maintenance` skill |
 | [brain](brain) | `scripts/wiki_index.py`, which lists every page of one wiki for the brain agents; `scripts/sessions.py`, which finds session documents not yet filed and marks them filed |
 | [cosmo-overview](cosmo-overview) | A small static website introducing Cosmo; open `index.html` in a browser |
 | [test-wiki](test-wiki) | A made-up sample team wiki and personal wiki (pages, templates, rules, raw documents, a session document and a sample project) for trying the brain skills |
@@ -74,7 +74,7 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 | reports | Python with pandas; pyarrow for kept or `.parquet` sources; openpyxl for `.xlsx` sources and Excel exports; Edge or Chrome for screenshots |
 | dashboard | Node.js; Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas; Edge or Chrome for screenshots |
 | presentation | Node.js; Edge or Chrome for screenshots |
-| design-library | Node.js to save items or rebuild the gallery and indexes |
+| design-library | Node.js to save items or rebuild the gallery and indexes; Edge or Chrome for the gallery's pictures |
 | brain skills | Python |
 | Reports, decks, library items | Internet when opened: the chart library loads from a CDN |
 | Agents | Sign-in that allows the `sonnet` and `haiku` models |

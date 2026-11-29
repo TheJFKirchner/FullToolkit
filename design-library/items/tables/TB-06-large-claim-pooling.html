@@ -5,14 +5,8 @@ type: table
 name: large-claim-pooling
 purpose: Largest claimants ranked with paid amount, share and cumulative share of total paid, and the part above the pooling point, with the pooling point drawn through every bar and as a line in the table; for showing how few claimants drive a total and what pooling removes.
 from: design-library
-data: rank (text, one); claimant (text, one); category (text, one); paid (number, one); paid-bar (number, one); excess-bar (number, one); share (text, one); cumulative (text, one); above (number, one); top-paid (figure, optional); top-share (figure, optional); top-above (figure, optional); all-paid (figure, optional); all-above (figure, optional)
-recipe: Largest claimants first; paid-bar: paid as % of the bar scale (the sample: $0 to <!-- ITEM
-id: TB-06
-type: table
-name: large-claim-pooling
-purpose: Largest claimants ranked with paid amount, share and cumulative share of total paid, and the part above the pooling point, with the pooling point drawn through every bar and as a line in the table; for showing how few claimants drive a total and what pooling removes.
-from: design-library
-,200K, pooling point at 20.83%); excess-bar: the part above the pooling point on the same scale (0 when under); share and cumulative: of all paid claims
+data: rank (text, one); label (text, one); category (text, one); paid (number, one); paid-bar (number, one); excess-bar (number, one); share (text, one); cumulative (text, one); above (number, one); top-paid (figure, optional); top-share (figure, optional); top-above (figure, optional); all-paid (figure, optional); all-above (figure, optional)
+recipe: Largest claimants first; paid-bar: paid as % of the bar scale (the sample: $0 to $1,200K, pooling point at 20.83%); excess-bar: the part above the pooling point on the same scale (0 when under); share and cumulative: of all paid claims
 -->
 <html lang="en">
 <head>
@@ -153,9 +147,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <div class="lib-panelhead"><div><h2>Six claimants pass the $250K pooling point; $2,230K of paid is pooled</h2><p class="cap">Largest claimants by paid claims ($K); <span class="key ret"></span>kept in experience <span class="key"></span>above the pooling point</p></div><button type="button" class="lib-mini" data-csv>CSV</button></div>
 <div class="tw">
 <table class="lib-table lc">
-<thead><tr><th class="left">Rank</th><th class="left">Claimant</th><th class="left">Category</th><th class="amt">Paid ($K)</th><th>Share</th><th>Cumulative</th><th>Above pool ($K)</th></tr></thead>
+<thead><tr><th class="left">Rank</th><th class="left" data-slot="label">Claimant</th><th class="left">Category</th><th class="amt">Paid ($K)</th><th>Share</th><th>Cumulative</th><th>Above pool ($K)</th></tr></thead>
 <tbody data-rows>
-<tr class="on"><td class="left rk" data-slot="rank">1</td><td class="left" data-slot="claimant">Claimant 01</td><td class="left cat" data-slot="category">Oncology</td><td class="amt"><span class="pbar"><i style="width: 95.83%;" data-slot="paid-bar@width"></i><i class="ex" style="left: 20.83%; width: 75%;" data-slot="excess-bar@width"></i><s></s></span><span class="v" data-slot="paid">1,150</span></td><td data-slot="share">11.5%</td><td data-slot="cumulative">11.5%</td><td data-slot="above">900</td></tr>
+<tr class="on"><td class="left rk" data-slot="rank">1</td><td class="left" data-slot="label">Claimant 01</td><td class="left cat" data-slot="category">Oncology</td><td class="amt"><span class="pbar"><i style="width: 95.83%;" data-slot="paid-bar@width"></i><i class="ex" style="left: 20.83%; width: 75%;" data-slot="excess-bar@width"></i><s></s></span><span class="v" data-slot="paid">1,150</span></td><td data-slot="share">11.5%</td><td data-slot="cumulative">11.5%</td><td data-slot="above">900</td></tr>
 <tr><td class="left rk">2</td><td class="left">Claimant 02</td><td class="left cat">Transplant</td><td class="amt"><span class="pbar"><i style="width: 68.33%;"></i><i class="ex" style="left: 20.83%; width: 47.5%;"></i><s></s></span><span class="v">820</span></td><td>8.2%</td><td>19.7%</td><td>570</td></tr>
 <tr><td class="left rk">3</td><td class="left">Claimant 03</td><td class="left cat">Neonatal</td><td class="amt"><span class="pbar"><i style="width: 50.83%;"></i><i class="ex" style="left: 20.83%; width: 30%;"></i><s></s></span><span class="v">610</span></td><td>6.1%</td><td>25.8%</td><td>360</td></tr>
 <tr><td class="left rk">4</td><td class="left">Claimant 04</td><td class="left cat">Cardiac</td><td class="amt"><span class="pbar"><i style="width: 40%;"></i><i class="ex" style="left: 20.83%; width: 19.17%;"></i><s></s></span><span class="v">480</span></td><td>4.8%</td><td>30.6%</td><td>230</td></tr>

@@ -6,13 +6,7 @@ name: ledger-meters
 purpose: Paid and PMPM by service category against plan, each PMPM with an inline meter carrying a plan tick (over plan in the bad colour), the gap to plan in dollars and percent, the lead row marked and a CSV button; for a monthly or quarterly cost readout against plan.
 from: james-themes
 data: label (text, one); paid (number, one); pmpm (number, one); plan (number, one); gap (text, one); gap-pct (text, one); status (text, one); pmpm-bar (number, one); plan-bar (number, one); total-paid (figure, optional); total-pmpm (figure, optional); total-plan (figure, optional); total-gap (figure, optional); total-gap-pct (figure, optional); total-status (figure, optional)
-recipe: pmpm-bar, plan-bar: pmpm and plan as % of the meter scale (the sample: $0 to <!-- ITEM
-id: TB-01
-type: table
-name: ledger-meters
-purpose: Paid and PMPM by service category against plan, each PMPM with an inline meter carrying a plan tick (over plan in the bad colour), the gap to plan in dollars and percent, the lead row marked and a CSV button; for a monthly or quarterly cost readout against plan.
-from: james-themes
-40); gap: pmpm minus plan as text with its arrow (▲ +6.00, ▼ −1.00); status: bad over plan, good under; the lead row (class on) by hand
+recipe: pmpm-bar, plan-bar: pmpm and plan as % of the meter scale (the sample: $0 to $140); gap: pmpm minus plan as text with its arrow (▲ +6.00, ▼ −1.00); status: bad over plan, good under; the lead row (class on) by hand
 -->
 <html lang="en">
 <head>
@@ -141,7 +135,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <p class="legend"><span class="tk"></span>Plan on each meter; meter in the bad colour when over plan</p>
 <div class="tw">
 <table class="lib-table lg">
-<thead><tr><th class="left">Service category</th><th>Paid ($K)</th><th>PMPM ($)</th><th>Plan ($)</th><th>Against plan ($)</th><th>Against plan (%)</th></tr></thead>
+<thead><tr><th class="left" data-slot="label">Service category</th><th>Paid ($K)</th><th>PMPM ($)</th><th>Plan ($)</th><th>Against plan ($)</th><th>Against plan (%)</th></tr></thead>
 <tbody data-rows>
 <tr><td class="left" data-slot="label">Inpatient</td><td data-slot="paid">15,120</td><td class="val"><span class="lib-meter"><b class="bad" style="width: 90%;" data-slot="pmpm-bar@width status@class"></b><i style="left: 85.71%;" data-slot="plan-bar@left"></i></span><span class="n" data-slot="pmpm">126.00</span></td><td data-slot="plan">120.00</td><td><span class="lib-delta bad" data-slot="gap status@class">&#9650; +6.00</span></td><td class="pct" data-slot="gap-pct">+5.0%</td></tr>
 <tr><td class="left">Outpatient</td><td>11,880</td><td class="val"><span class="lib-meter"><b style="width: 70.71%;"></b><i style="left: 71.43%;"></i></span><span class="n">99.00</span></td><td>100.00</td><td><span class="lib-delta good">&#9660; &minus;1.00</span></td><td class="pct">&minus;1.0%</td></tr>

@@ -229,8 +229,9 @@ function marks(o) {
   return out;
 }
 const slotNames = spec => spec.split(':')[0].split(',').map(s => s.trim().replace(/^=/, ''));   // "=value": follows the value slot's first column
-/* map: { slot: [columns] }. A slot given no column: its marked series or data entries are removed. */
-function fillChart(o, rows, map, warn = []) {
+/* map: { slot: [columns] }. A slot given no column: its marked series or data entries are removed. label(column): the words
+   for a column (default: the column name); a named category axis takes its column's words, so no sample field name stays. */
+function fillChart(o, rows, map, warn = [], label = c => c) {
   const drop = (m, name) => { if (m.obj.type) warn.push(`series "${m.obj.name || m.obj.type}" (slot ${name}) left out: no column for it`); m.parent.splice(m.parent.indexOf(m.obj), 1); };
   const names = [...new Set(marks(o).flatMap(m => slotNames(m.obj.slot)))];
   names.forEach(name => {
@@ -249,6 +250,7 @@ function fillChart(o, rows, map, warn = []) {
         if (parts.some(p => !(map[p] || []).length)) { if (removable(m)) drop(m, name); m.done = true; return; }
         const old = m.obj.data || [];
         m.obj.data = rows.map(r => parts.map(p => (isEmpty(r[map[p][0]]) ? null : num(r[map[p][0]])))).filter(t => t.every(v => v !== null)).map((t, i) => restyle(old[i], t));
+        if (Array.isArray(m.obj.columns)) m.obj.columns = parts.map(p => String(label(map[p][0])));   // records an item's script names (TB-02's pickers)
         m.done = true;
       });
       if (tuple.length === ms.length) return;
@@ -258,8 +260,10 @@ function fillChart(o, rows, map, warn = []) {
     ms.filter(m => slotNames(m.obj.slot).length === 1 && isAxis(m)).forEach(m => {
       if (!cols.length) return;
       const c = cols[0];
-      if (m.obj.type === 'category') m.obj.data = [...new Set(column(rows, c).filter(v => v !== null).map(String))];
-      else m.obj.data = column(rows, c);
+      if (m.obj.type === 'category') {
+        m.obj.data = [...new Set(column(rows, c).filter(v => v !== null).map(String))];
+        if (typeof m.obj.name === 'string' && m.obj.name.trim()) m.obj.name = String(label(c));
+      } else m.obj.data = column(rows, c);
     });
     // a follower ("slot": "=value", a lollipop's dot) takes the slot's first column too, and never counts as one of its series
     ms.filter(m => /^=/.test(m.obj.slot)).forEach(m => {
@@ -291,15 +295,18 @@ function fillChart(o, rows, map, warn = []) {
   return o;
 }
 /* HTML: data-rows repeats one child per row (the one marked data-template, else the first); data-slot="name" sets
-   text, "name@class" a state class, "name@aria-label" or "@title" that attribute, any other "name@prop" an inline
-   style (a bare number gets %). A slot given a column but an empty value empties the text. */
+   text, "name@heading" the column's name as text (as a thead cell takes it: a button or key naming the column),
+   "name@class" a state class, "name@aria-label" or "@title" that attribute, any other "name@prop" an inline
+   style (a bare number gets %). A slot given a column but an empty value empties the text. label(column): the words
+   for a column (default: the column name). */
 const STATES = /^(good|bad|neutral|over|under|up|down|dn)$/;
-function applySlot(n, row, map, inHead, rows) {
+function applySlot(n, row, map, inHead, rows, label = c => c) {
   const spec = attr(n, 'data-slot');
   spec.split(/\s+/).forEach(t => {
     const [name, prop] = t.split('@'), c = (map[name] || [])[0];
     if (c === undefined) { if (!prop && !row && !inHead) n.children = []; return; }   // a figure given nothing is emptied
-    let v = inHead ? c : row ? row[c] : figure(rows, c);
+    if (prop === 'heading') { n.children = [escText(label(c))]; return; }
+    let v = inHead ? label(c) : row ? row[c] : figure(rows, c);
     if (v === undefined || v === null) v = '';
     if (!prop) n.children = [escText(v)];
     else if (prop === 'class') { const cls = (attr(n, 'class') || '').split(/\s+/).filter(x => x && !STATES.test(x)); if (!isEmpty(v)) cls.push(String(v)); setAttr(n, 'class', cls.join(' ')); }
@@ -324,7 +331,7 @@ function expandColumns(parent, map, keep) {
   });
   parent.children.forEach(c => { if (typeof c === 'object' && !c.comment && !/^(script|style)$/.test(c.tag)) expandColumns(c, map, keep && attr(c, 'data-rows') === null && c.tag !== 'thead'); });
 }
-function fillHtml(html, rows, map) {
+function fillHtml(html, rows, map, label = c => c) {
   const tree = parse(html);
   // the template row first, so the column rule above reads the row the copies are made from
   walk(tree, n => { if (attr(n, 'data-rows') !== null) { const kids = elements(n), tpl = kids.find(k => attr(k, 'data-template') !== null) || kids[0]; if (tpl) n.children = ['\n', tpl, '\n']; } });
@@ -334,7 +341,7 @@ function fillHtml(html, rows, map) {
     const spec = attr(n, 'data-slot'), m = {};
     spec.split(/\s+/).forEach(t => { const [nm] = t.split('@'); const [s, k] = nm.split('='); m[s] = k !== undefined ? [(map[s] || [])[+k]] : map[s]; });
     const plain = clone(n); setAttr(plain, 'data-slot', spec.replace(/=[^@\s]+/g, ''));
-    applySlot(plain, row, m, inHead, rows);
+    applySlot(plain, row, m, inHead, rows, label);
     Object.assign(n, plain);
   };
   walk(tree, (n, parent) => {
@@ -382,10 +389,10 @@ function fillDraw(template, rows, map, label = c => c, fig = c => figure(rows, c
   return { names, figures, rows: out };
 }
 /* A block: charts get their JSON filled, everything else its HTML slots; a freeform item its data. */
-function fill(html, rows, map, warn = []) {   // warn collects the series left out for want of a column
-  html = html.replace(DRAW_JSON, (m, a, j, b) => a + JSON.stringify(fillDraw(JSON.parse(j), rows, map)).replace(/<\//g, '<\\/') + b);
-  html = html.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, a, j, b) => a + JSON.stringify(fillChart(JSON.parse(j), rows, map, warn)) + b);
-  return /data-(slot|rows)/.test(html) ? fillHtml(html, rows, map) : html;
+function fill(html, rows, map, warn = [], label = c => c) {   // warn collects the series left out for want of a column; label: words for a column
+  html = html.replace(DRAW_JSON, (m, a, j, b) => a + JSON.stringify(fillDraw(JSON.parse(j), rows, map, label)).replace(/<\//g, '<\\/') + b);
+  html = html.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, a, j, b) => a + JSON.stringify(fillChart(JSON.parse(j), rows, map, warn, label)) + b);
+  return /data-(slot|rows)/.test(html) ? fillHtml(html, rows, map, label) : html;
 }
 /* What a fill call is missing against an item's data note. */
 function check(note, map) {
@@ -610,6 +617,15 @@ function readRows(file) {
   return lines.slice(1).map(l => { const c = cells(l), r = {}; head.forEach((h, i) => { r[h] = c[i] === undefined ? '' : c[i]; }); return r; });
 }
 
+/* ---------- pictures: the headless browsers to try, Chrome first (shot, and the gallery's build-thumbs.js) ---------- */
+function browsers(first) {
+  return [first, process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    path.join(process.env.LOCALAPPDATA || '', 'Google/Chrome/Application/chrome.exe'),
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge']
+    .filter(Boolean).filter((b, i, a) => a.indexOf(b) === i && fs.existsSync(b));
+}
+
 /* ---------- CLI ---------- */
 function text(c) {
   const out = [`${c.id} ${c.name} (${c.type})`];
@@ -661,17 +677,21 @@ function cli() {
     if (args[0] === 'shot') {   // a picture of the item as the library draws it, to look at (Chrome or Edge, headless)
       const it = get(args[1]), os = require('os'), { spawnSync } = require('child_process');
       const out = path.resolve(opt('--out') || path.join(os.tmpdir(), `${it.h.id}.png`));
-      const browsers = [opt('--browser'), process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-        'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge'].filter(Boolean);
-      const exe = browsers.find(b => fs.existsSync(b));
-      if (!exe) stop('no Chrome or Edge found; pass --browser <path>');
-      const size = it.h.type === 'slide' ? '1280,720' : '960,540';
+      const found = browsers(opt('--browser'));
+      if (!found.length) stop('no Chrome or Edge found; pass --browser <path>');
+      const m = it.text.match(/\.fit\s*\{[^}]*?width:\s*(\d+)px;\s*height:\s*(\d+)px/), size = m ? `${m[1]},${m[2]}` : '960,540';   // the item's design size
       const theme = opt('--theme') ? `&theme=${encodeURIComponent(JSON.stringify(S.themeOf(opt('--theme'))))}` : '';
       const url = 'file:///' + it.file.split(path.sep).join('/').replace(/^\//, '') + '#grid' + theme;
-      const r = spawnSync(exe, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--window-size=${size}`, '--virtual-time-budget=6000', `--screenshot=${out}`, url], { encoding: 'utf8' });
-      if (!fs.existsSync(out)) stop(`no picture written (${(r.stderr || '').split('\n').slice(-2).join(' ').trim()})`);
-      return console.log(`Wrote ${out}. Read it to look at the item.`);
+      /* reduced motion: the finished state, as the gallery's pictures show it. A browser that fails or writes nothing
+         (headless Edge on some machines) is passed over for the next one. */
+      let why = '';
+      for (const exe of found) {
+        try { fs.unlinkSync(out); } catch (e) { /* none yet */ }
+        const r = spawnSync(exe, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-prefers-reduced-motion', `--window-size=${size}`, '--virtual-time-budget=6000', `--screenshot=${out}`, url], { encoding: 'utf8', timeout: 60000 });
+        if (fs.existsSync(out) && fs.statSync(out).size > 0) return console.log(`Wrote ${out}. Read it to look at the item.`);
+        why = `${path.basename(exe)}: ${(r.stderr || (r.error && r.error.message) || '').split('\n').slice(-2).join(' ').trim()}`;
+      }
+      stop(`no picture written (${why})`);
     }
     if (args[0] === 'swap') {
       const slide = get(args[1]), chart = get(args[2]);
@@ -692,5 +712,5 @@ const printed = it => text(copyOf(it));
 
 module.exports = { LIB, TYPES, DEFAULT_THEME, LIBRARIES, PLAIN_LIBRARY, libraryOf, readHeader, items, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, fill, fillChart, fillHtml, check, swap, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, readRows, SLOT, SPOT,
   markSpots, slideProblems, chartBlockProblems, slotProblems, markedSlots, printed, scriptEchoes,
-  LIBRARY_URLS, scriptsOf, isFreeform, fillDraw, drawSample, drawBlockProblems, drawSlotProblems, drawScriptProblems, FREE_LIMIT };
+  LIBRARY_URLS, scriptsOf, isFreeform, fillDraw, drawSample, drawBlockProblems, drawSlotProblems, drawScriptProblems, FREE_LIMIT, browsers };
 if (require.main === module) cli();

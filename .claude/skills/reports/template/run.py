@@ -683,6 +683,8 @@ def fill_chart(o: dict, f: Fill, first: bool = False, column_names: bool = False
             data = [[r.get(f.smap[p][0]) for p in parts] for r in f.rows]
             m[0]["data"] = [_restyle(old[i] if i < len(old) else None, t)
                             for i, t in enumerate(t for t in data if all(v is not None for v in t))]
+            if isinstance(m[0].get("columns"), list):       # records an item's script names (TB-02's pickers)
+                m[0]["columns"] = [f.label(f.smap[p][0]) for p in parts]
             if first and not column_names:
                 m[0].pop("name", None)
         if tup and len(tup) == len(ms):
@@ -693,6 +695,8 @@ def fill_chart(o: dict, f: Fill, first: bool = False, column_names: bool = False
                 col = f.column(cols[0])
                 m[0]["data"] = list(dict.fromkeys(str(v) for v in col if v is not None)) \
                     if m[0].get("type") == "category" else col
+                if first and m[0].get("type") == "category" and str(m[0].get("name") or "").strip():
+                    m[0]["name"] = f.label(cols[0])         # a named category axis takes its column's words
         for m in single:                                    # a follower takes the first column too
             if not str(m[0]["slot"]).startswith("="):
                 continue
@@ -929,6 +933,9 @@ def _apply_slot(n, row, m: dict, in_head: bool, f: Fill):
         if c is None:
             if not prop and row is None and not in_head:
                 n["children"] = []                     # a figure given nothing is emptied
+            continue
+        if prop == "heading":                          # the column's name as text (a button or key naming it)
+            n["children"] = [h_text(f.label(c))]
             continue
         if in_head:
             v = f.label(c)

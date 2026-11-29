@@ -14,7 +14,8 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 | `design-library/gallery.html` | Every item in every theme, to look through. Written by the build |
 | `design-library/items/<type folder>/` | One HTML file per item: `slides`, `charts`, `tables`, `hero-cards`, `animations`, `layout`, `mastheads`, `shells`, `controls`, `themes` |
 | `design-library/support/` | What projects use: `item.js` (print, fill, theme, swap, shot), `host-runtime.js`, `host-motion.js`, `host.css`, the text indexes (`index.md`, `index/<type>.md`), `using-items.md` |
-| This skill's `scripts/` | `save-item.js`, `build-index.js` (checks, indexes), `build-gallery.js` (writes the gallery; the build calls it), `sweep-add.js` |
+| `design-library/support/thumbs/` | One picture per item (`<id>.webp`, default theme, finished state) and `thumbs.json` (their fingerprints). Written by the build; committed with the library |
+| This skill's `scripts/` | `save-item.js`, `build-index.js` (checks, indexes), `build-gallery.js` (writes the gallery; the build calls it), `build-thumbs.js` (the gallery's pictures; `build-gallery.js` runs it), `sweep-add.js` |
 | This skill's folder | `retired-ids.txt`, `original-samples.txt`, `denylist.json` (hashed words from saved sources; made on the first save) |
 | This skill's `references/` | `authoring.md` (writing an item by hand, themes' fonts), `item-shape.md` (the exact shape, making a copied chart fit, every check message) |
 
@@ -55,8 +56,11 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 
 `node .claude/skills/design-library-maintenance/scripts/build-index.js`
 
-- Writes, never to be edited by hand: `gallery.html`, `support/index.md`, `support/index/`, `support/host.css`, and the shared blocks inside every item.
-- Fails on: a bad id or name, a missing purpose, an outside file, a hard-coded colour or font; a chart, table or hero card without a data note whose slots are all marked; a chart block holding more than its options, key and basis line, or printing over 6 KB; a slide without its spots; an animation without valid `attaches:` and `fits:` lines; and in saved items a date, over 6 points or a word recorded from the source (`denylist.json`, hashed); a freeform chart whose sample does not match its data note, whose draw function is not registered under its id, that holds a colour, font or sample word of its own, draws with a library it does not load, or prints over 12 KB.
+- Writes, never to be edited by hand: `gallery.html`, `support/index.md`, `support/index/`, `support/host.css`, `support/thumbs/`, and the shared blocks inside every item.
+- Fails on: a bad id or name, a missing purpose, a slot named after a field (product, region, month ...), an outside file, a hard-coded colour or font; a chart, table or hero card without a data note whose slots are all marked; a chart block holding more than its options, key and basis line, or printing over 6 KB; a slide without its spots; an animation without valid `attaches:` and `fits:` lines; and in saved items a date, over 6 points or a word recorded from the source (`denylist.json`, hashed); a freeform chart whose sample does not match its data note, whose draw function is not registered under its id, that holds a colour, font or sample word of its own, draws with a library it does not load, or prints over 12 KB.
+- Retakes the gallery picture of any item whose file, or the TH-01 theme, changed, and deletes the pictures of retired items. Needs Chrome or Edge (Chrome is tried first). No working browser: the old pictures are kept, one line says so, and the build does not fail.
+- `--no-gallery` rebuilds everything but `gallery.html` and the pictures.
+- The gallery alone: `node .claude/skills/design-library-maintenance/scripts/build-gallery.js` (`--force` retakes every picture, `--only <ids>` some, `--no-thumbs` none).
 - Each message and its fix: `references/item-shape.md`, section 4.
 - Each item's library (`ECharts`, `HTML/CSS`, ...) is detected from what the item draws with, never typed, and written into the index lines and the gallery. A new charting library: add its row to `LIBRARIES` in `design-library/support/item.js`, with its pinned urls.
 - `--skip MH,SH` leaves items with those id prefixes untouched and lists their problems without failing: for when someone else is part-way through writing them.

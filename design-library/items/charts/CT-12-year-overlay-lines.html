@@ -5,8 +5,8 @@ type: chart
 name: year-overlay-lines
 purpose: Use to read seasonality and the year-over-year gap at once, such as PMPM by incurred month for three years; draws one line per year across the calendar months, the current year in blue with its incomplete months dashed and the earlier years in greys.
 from: design-library
-data: month (text, one); prior (number, one or more); current (number, one); estimate (number, optional)
-recipe: prior: one column per earlier year, most recent first; current: empty after the last reported month; estimate: empty except the last reported month and the completed months after it
+data: period (text, one); prior (number, one or more); current (number, one); estimate (number, optional)
+recipe: period: the periods of the year along the axis (calendar months, Jan to Dec), one row each; prior: one column per earlier year, most recent first; current: empty after the last reported period; estimate: empty except the last reported period and the completed periods after it
 -->
 <html lang="en">
 <head>
@@ -71,7 +71,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
 {
   "grid": { "left": 8, "right": 130, "top": 40, "bottom": 34, "containLabel": true },
   "xAxis": {
-    "slot": "month",
+    "slot": "period",
     "type": "category",
     "boundaryGap": false,
     "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],

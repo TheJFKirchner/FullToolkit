@@ -5,8 +5,8 @@ type: chart
 name: rolling-12-panels
 purpose: Use to show the run rate of a cost and its trend without the noise of single months, such as rolling 12-month PMPM and rolling 12-month trend; draws two stacked panels on one month axis, the level above and the trend percent below against the pricing trend, the months not yet complete shaded and dashed.
 from: design-library
-data: month (text, one); level (number, one); level-estimate (number, optional); trend (number, one); trend-estimate (number, optional); reference (figure, optional)
-recipe: level: the 12 months ending each month; trend: its change on the 12 months a year earlier, in %; each -estimate column is empty except the last complete point and the points that include completed months
+data: period (text, one); level (number, one); level-estimate (number, optional); trend (number, one); trend-estimate (number, optional); reference (figure, optional)
+recipe: period: one row per month; level: the 12 months ending each period; trend: its change on the 12 months a year earlier, in %; each -estimate column is empty except the last complete point and the points that include completed months
 -->
 <html lang="en">
 <head>
@@ -89,7 +89,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
   ],
   "xAxis": [
     {
-      "slot": "month",
+      "slot": "period",
       "gridIndex": 0,
       "type": "category",
       "boundaryGap": false,
@@ -122,7 +122,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
       "axisLabel": { "show": false }
     },
     {
-      "slot": "month",
+      "slot": "period",
       "gridIndex": 1,
       "type": "category",
       "boundaryGap": false,

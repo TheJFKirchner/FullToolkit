@@ -1180,7 +1180,8 @@ function cli() {
     if (!it.h.data) stop(`${id} has no data note, so no recipe`);
     if (!text || /[\r\n]|-->/.test(text)) stop('give the recipe as one line in quotes');
     const raw = fs.readFileSync(it.file, 'utf8').split('\r\n').join('\n');
-    const next = /\nrecipe:[^\n]*/.test(raw.split('-->')[0]) ? raw.replace(/\nrecipe:[^\n]*/, `\nrecipe: ${text}`) : raw.replace(/(\ndata:[^\n]*)/, `$1\nrecipe: ${text}`);
+    // function replacers: a recipe holding "$1" or "$&" ("$0 to $1,200K") is written as typed, never as a regex group
+    const next = /\nrecipe:[^\n]*/.test(raw.split('-->')[0]) ? raw.replace(/\nrecipe:[^\n]*/, () => `\nrecipe: ${text}`) : raw.replace(/(\ndata:[^\n]*)/, (m, a) => `${a}\nrecipe: ${text}`);
     fs.writeFileSync(it.file, next);
     return console.log(`${id} recipe set. Next: ${cmd('build-index.js')}.`);
   }

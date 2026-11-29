@@ -55,7 +55,7 @@ function slotArgs(note, mode) {
     if (mode !== 'all' && (s.count === 'optional' || s.count === 'any') && mode === 'optional-out') return;
     let v;
     if (s.kind === 'figure') v = '100';
-    else if (s.kind === 'text') v = /month|period|date|quarter|age|year/.test(s.name) ? 'date' : text[t++ % text.length];
+    else if (s.kind === 'text') v = /(^|-)(period|age)($|-)/.test(s.name) ? 'date' : text[t++ % text.length];   // time slots carry role names (build-index.js forbids month, year ...)
     else v = s.count === 'one or more' || s.count === 'any' ? [nums[n++ % 4], nums[n++ % 4]].join(',') : nums[n++ % 4];
     out.push('--slot', `${s.name}=${v}`);
   });

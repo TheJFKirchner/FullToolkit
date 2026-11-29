@@ -5,8 +5,8 @@ type: chart
 name: state-tiles
 purpose: Use to compare states fairly whatever their area, such as PMPM trend by state, without reading noise from small states; draws equal-size tiles laid out like a map of the US states, each shaded by its value in four steps of one colour, low-volume states outlined and unshaded, beside a readout of the overall, highest and lowest.
 from: james-themes
-data: col (number, one); row (number, one); value (number, one); state (text, one); label (text, one); small (number, optional)
-recipe: col, row: the state's fixed tile (copy them from the sample: 11 columns by 8 rows); label: value as text, e.g. +5.5%; small: 1 for a state under the volume floor, with value left empty (outlined, not shaded); the readout figures are set by hand
+data: col (number, one); row (number, one); value (number, one); name (text, one); label (text, one); small (number, optional)
+recipe: One row per state; col, row: the state's fixed tile (copy them from the sample: 11 columns by 8 rows); name: the short name on the tile (NY); label: value as text, e.g. +5.5%; small: 1 for a state under the volume floor, with value left empty (outlined, not shaded); the readout figures are set by hand
 -->
 <html lang="en">
 <head>
@@ -86,7 +86,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
   "yAxis": { "type": "value", "min": -0.5, "max": 7.5, "inverse": true, "show": false },
   "series": [
     {
-      "slot": "col,row,value,state,label",
+      "slot": "col,row,value,name,label",
       "type": "scatter",
       "name": "PMPM trend",
       "symbol": "rect",
@@ -154,7 +154,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
       }
     },
     {
-      "slot": "col,row,small,state,label",
+      "slot": "col,row,small,name,label",
       "type": "scatter",
       "name": "PMPM trend, low volume",
       "symbol": "rect",

@@ -5,8 +5,8 @@ type: animation
 name: basis-morph
 purpose: Monthly claims by incurred month that start as paid to date, where recent months look low, then the IBNR estimate rises on top of each month to the completed view, so the reader sees the dip is unpaid claims, not lower cost; use when explaining paid against incurred and IBNR.
 from: james-themes
-data: month (text, one); paid (number, one); ibnr (number, one)
-recipe: ibnr: the estimate not yet paid for each month (0 for complete months); the chart shows paid, then paid plus ibnr
+data: period (text, one); paid (number, one); ibnr (number, one)
+recipe: One row per period (months); ibnr: the estimate not yet paid for each period (0 for complete periods); the chart shows paid, then paid plus ibnr
 attaches: chart
 fits: deck, report
 -->
@@ -140,7 +140,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <div class="chart" data-echart>
 <script type="application/json">
 {
-  "xAxis": { "slot": "month", "type": "category", "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"] },
+  "xAxis": { "slot": "period", "type": "category", "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"] },
   "yAxis": { "type": "value", "min": 0, "max": 5, "interval": 1, "axisLabel": { "formatter": "${value}M" } },
   "grid": { "left": 8, "right": 8, "top": 30, "bottom": 8, "containLabel": true },
   "series": [

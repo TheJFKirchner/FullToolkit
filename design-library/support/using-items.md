@@ -39,6 +39,7 @@ Tables and hero cards: attributes.
 - `data-rows` on the element whose child repeats once per row: the child marked `data-template`, else the first. Copies drop the lead-row class `on` (choose the lead row by hand).
 - `data-slot="name"`: the element's text. Inside `thead` it takes the column's name.
 - `data-slot="name@prop"`: `@class` sets a state class (`good`, `bad`, `neutral`, `over`, `under`, `up`, `down`, `dn`); `@aria-label` and `@title` set that attribute; anything else is an inline style, a bare number in % (`share@width`). Several on one element: `data-slot="share@width status@class"`.
+- `data-slot="name@heading"`: the element's text becomes the column's name, as in `thead` (a button reading "By <column>"). A named category axis in a chart takes its column's name too, and a records block's `columns` list gets the column names.
 - A `one or more` slot's cells (`th` and `td`) repeat once per column; a sample row may show several, the copy keeps the first. A cell or header whose slot gets no column leaves the table; a figure outside the rows that gets nothing is emptied.
 - HTML slots receive text: format numbers first (`$62K`, `▲ +6.00`).
 - An item that builds itself from records (TB-02) keeps them in a `<script type="application/json">` marked like a chart.
@@ -90,12 +91,12 @@ Every animation carries `attaches:` (what it moves: `figure`, `chart`, `table`, 
 | --- | --- | --- | --- |
 | AN-01 | figure, chart | deck, report | slots (figures, a monthly line) |
 | AN-02 | chart | deck, report | slots (waterfall by role; bars land in row order) |
-| AN-03 | chart | deck, report | slots (one column per year; the year buttons follow the columns) |
+| AN-03 | chart | deck, report | slots (one column per series, such as a year; the buttons follow the columns) |
 | AN-04 | chart | deck, report | slots (the full-year readout is a figure slot) |
 | AN-05 | table | deck, report | slots (empty cells become gaps) |
 | AN-06 | chart | deck, report | slots (focus bar by position) |
 | AN-07 | chart | deck, report | slots |
-| AN-08 | blocks | deck, report | slots (colours follow product order) |
+| AN-08 | blocks | deck, report | slots (colours follow the first grouping's order; the buttons name the two columns) |
 | AN-09 | steps | none | a whole slide with its own Space/Enter steps: in a deck use the deck's step reveal |
 | AN-10 | figure, blocks | deck, report | slots |
 

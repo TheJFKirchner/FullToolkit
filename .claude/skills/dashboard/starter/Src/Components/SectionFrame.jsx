@@ -73,7 +73,7 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
   return (
     <section className={`section${half ? ' half' : ''}${bare ? ' bare' : ''}${loading && result ? ' refreshing' : ''}`} id={meta.id} data-label={meta.title}>
       {K ? (   // dev page: the section's label first (a build keeps only the line under it)
-        <><K.SectionPill live={{ meta, metrics: result?.metrics, values, noteText: typeof noteText === 'string' ? noteText : null, headline: module.headline, note: module.note, filterMeta }} />
+        <><K.SectionPill live={{ meta, metrics: result?.metrics, values, noteText: typeof noteText === 'string' ? noteText : null, headline: module.headline, note: module.note, filterMeta, filterNames }} />
           {bare && <h2 className="sr-only">{title}</h2>}</>
       ) : bare && <h2 className="sr-only">{title}</h2>}
       {head && (

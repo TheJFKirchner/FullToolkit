@@ -13,6 +13,7 @@
     'body:not(.dev-off) [data-dev-edit]{cursor:text}',
     'body:not(.dev-off) [data-dev-edit]:hover{outline:1px dashed rgba(220,38,38,.7);outline-offset:3px}',
     '.dev-editing{outline:2px solid #1d4ed8!important;outline-offset:3px!important}',
+    '.dev-editing [contenteditable],.dev-editing[contenteditable]{outline:1px solid rgba(147,197,253,.55)!important;outline-offset:1px}',
     '.dev-flash{outline:3px solid #dc2626;outline-offset:3px;animation:devflash 1.4s ease-out 1}',
     '@keyframes devflash{from{outline-color:#dc2626}to{outline-color:transparent}}',
     '#dev-panel,#dev-tip,#dev-bar{font:12px/1.35 ' + MONO + ';color:' + LIGHT + ';background:' + INK + ';border-radius:4px;z-index:9999}',
@@ -25,7 +26,7 @@
     '#dev-tip.pinned{pointer-events:auto;user-select:text;-webkit-user-select:text;cursor:text}',
     '#dev-tip b{color:#9fc5ff;font-weight:600}',
     '#dev-tip .ln{margin-top:2px;word-break:break-word}',
-    '#dev-bar{position:fixed;display:none;padding:4px 8px;gap:8px;align-items:center}'
+    '#dev-bar{position:fixed;display:none;padding:4px 8px;gap:4px 8px;align-items:center;flex-wrap:wrap;box-sizing:border-box;width:max-content}'
   ].join('\n');
   var st = document.createElement('style'); st.id = 'dev-style'; st.textContent = css; document.head.appendChild(st);
 
@@ -82,7 +83,9 @@
         node.dataset.devKind = sp.kind;
         if (sp.reason) node.dataset.devReason = sp.reason;
         if (sp.kind === 'text') markBlock(node, !sp.editable);
-        else if (sp.kind === 'list') Array.prototype.forEach.call(node.children, function (li, i) { li.dataset.i = i; markBlock(li, !sp.editable); });
+        else if (/^figure/.test(sp.name) && sp.kind === 'other' && /\d/.test(node.textContent) && !node.matches('[data-slot]') && !node.querySelector('[data-slot]')) {   // a hero number typed into a figure spot: not tied to data, not editable here
+          node._clean = node.innerHTML; node.classList.add('dev-n'); node.dataset.devReason = 'not editable here: ask for the change by label';
+        } else if (sp.kind === 'list') Array.prototype.forEach.call(node.children, function (li, i) { li.dataset.i = i; markBlock(li, !sp.editable); });
         if (sp.editable && META.server) node.setAttribute('data-dev-edit', '1');
       });
     });
@@ -155,7 +158,21 @@
   function tidy(s) { return s.replace(/\s+/g, ' ').replace(/<\/strong><strong>/g, '').trim(); }
   function serBlock(node) { return tidy(ser(node)); }
   function cleanOf(html) { var d = el('div'); d.innerHTML = html; return serBlock(d); }
-  function placeBar(sp) { var r = sp.getBoundingClientRect(); bar.style.left = Math.max(6, r.left) + 'px'; bar.style.top = Math.min(innerHeight - 40, r.bottom + 8) + 'px'; }
+  /* the bar stays inside the slide, no wider than the edited box, and goes where it covers the least of the other spots: below, else above */
+  function placeBar(sp) {
+    var r = sp.getBoundingClientRect(), sec = sp.closest('section'), sr = sec ? sec.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    var lo = Math.max(sr.left, 0) + 6, hi = Math.min(sr.right, innerWidth) - 6, top0 = Math.max(sr.top, 0) + 6, bot = Math.min(sr.bottom, innerHeight) - 6;
+    bar.style.maxWidth = Math.max(200, Math.min(r.width, hi - lo)) + 'px'; bar.style.left = '0px'; bar.style.top = '0px';
+    var w = bar.offsetWidth, h = bar.offsetHeight, left = Math.max(lo, Math.min(r.left, hi - w));
+    var others = Array.prototype.filter.call(sec ? sec.querySelectorAll('[data-spot]') : [], function (o) { return o !== sp && !sp.contains(o) && !o.contains(sp); }).map(function (o) { return o.getBoundingClientRect(); });
+    function cost(t) {
+      var c = Math.max(0, top0 - t) + Math.max(0, t + h - bot);   // off the slide
+      others.forEach(function (o) { var x = Math.min(left + w, o.right) - Math.max(left, o.left), y = Math.min(t + h, o.bottom) - Math.max(t, o.top); if (x > 0 && y > 0) c += x * y; });
+      return c;
+    }
+    var below = r.bottom + 6, above = r.top - 6 - h, top = cost(above) < cost(below) ? above : below;
+    bar.style.left = left + 'px'; bar.style.top = Math.max(top0, Math.min(top, bot - h)) + 'px';
+  }
   function setBar(msg) { bar.querySelector('.msg').textContent = msg || ''; }
   function startEdit(sp, e) {
     if (editing) { if (editing.sp === sp) return; return; }
@@ -226,6 +243,8 @@
   /* ---- corner: switch, counts with jump-to-next, warnings after a save ---- */
   var panel = el('div'); panel.id = 'dev-panel';
   var last = { w: null, n: null }, counts = {};
+  var flashed = null, flashTimer = null, flashClear = null;
+  function clearFlash() { clearTimeout(flashTimer); clearTimeout(flashClear); Array.prototype.forEach.call(document.querySelectorAll('.dev-flash'), function (x) { x.classList.remove('dev-flash'); }); }
   function jump(kind) {
     var all = Array.prototype.slice.call(document.querySelectorAll('.reveal .slides ' + (kind === 'w' ? '.dev-w' : '.dev-n')));
     if (!all.length) return;
@@ -235,7 +254,8 @@
     if (i < 0 || i >= all.length) i = 0;
     var target = all[i], ix = Reveal.getIndices(target.closest('section')); last[kind] = target;
     Reveal.slide(ix.h, ix.v);
-    setTimeout(function () { target.classList.remove('dev-flash'); void target.offsetWidth; target.classList.add('dev-flash'); }, 450);
+    clearFlash();   // the one flashed before goes quiet when the jump moves on; the last one goes quiet after a moment
+    flashTimer = setTimeout(function () { target.classList.add('dev-flash'); flashClear = setTimeout(clearFlash, 1600); }, 450);
   }
   function panelSetup() {
     var row = el('div', 'row'), sw = el('button', '', 'Dev marks: on');

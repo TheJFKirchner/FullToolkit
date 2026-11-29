@@ -77,7 +77,8 @@ export function markBlock(nodes, leadIn = -1) {
       let title; let w = false; let t = false;
       if (s.calc) {
         cls.push('dv-calc');
-        title = s.calc.format === 'made by code' ? `Calculated: ${s.calc.metric}, made by code` : `Calculated: metric ${s.calc.metric}, format ${s.calc.format}`;
+        title = s.calc.format === 'made by code' ? `Calculated: ${s.calc.metric}, made by code`
+          : s.calc.format === 'figure spot' ? `Calculated: ${s.calc.metric}, figure spot` : `Calculated: metric ${s.calc.metric}, format ${s.calc.format}`;
       } else if (s.code) {
         cls.push('dv-code');
         title = 'Made by code';

@@ -1934,6 +1934,8 @@ function cmdDev(a) {
   server.on('error', e => stop(e.code === 'EADDRINUSE' ? `port ${a.opt.port} is in use: give another with --port, or leave it out for a free one` : String(e.message || e)));
   server.listen(Number(a.opt.port) || 0, '127.0.0.1', () => {
     port = server.address().port;
+    const done = () => { if (server.closeAllConnections) server.closeAllConnections(); server.close(() => { console.log('dev mode stopped'); process.exit(0); }); setTimeout(() => { console.log('dev mode stopped'); process.exit(0); }, 1500).unref(); };
+    process.once('SIGINT', done); process.once('SIGTERM', done);
     console.log(`Dev mode for ${titleOf(dir)}: http://127.0.0.1:${port}/  (Ctrl+C stops it; presentation.html stays the normal build)`);
     console.log('Edits save into slides/ only; the page is rebuilt on every load.');
   });

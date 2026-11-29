@@ -1,7 +1,7 @@
 // Dev mode for the author's own page: npm run dev, address ending ?dev=1 (Src/main.jsx loads this file only then).
 // Labels (S5 · paid-by-lob, F1 · region, C1), marks on text, the source card, the corner switch and counts.
 // Nothing here is imported by the served or offline page: it sits behind `import.meta.env.DEV` in Src/main.jsx.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import config from '../../dashboard.config.json';
 import { filterLabel, sectionLabel, shortLabel } from '../Lib/labels.js';
@@ -178,8 +178,7 @@ function markHtml(root) {
 }
 
 // ---- the source card for a section
-const refsOf = (t) => (typeof t === 'string' ? parseRefs(t).map((r) => r.metric) : []);
-async function sectionLines({ meta, metrics, values, noteText, headline, note, filterMeta }) {
+async function sectionLines({ meta, metrics, values, noteText, headline, note, filterMeta, filterNames }) {
   let info = {};
   try { info = await (await fetch(`/__dev/card?id=${encodeURIComponent(meta.id)}`)).json(); } catch { /* the dev server only */ }
   const lines = [];
@@ -192,15 +191,35 @@ async function sectionLines({ meta, metrics, values, noteText, headline, note, f
       return `${t}${e.source || e.path ? ` from ${e.source ?? e.path}` : ''}${info.loaded ? `, loaded ${String(info.loaded).slice(0, 16).replace('T', ' ')}` : ''}`;
     }).join('; ')]);
   }
-  const set = Object.entries(values ?? {}).filter(([, v]) => v !== undefined && String(v) !== 'All' && String(v) !== '').map(([k, v]) => `${filterMeta?.[k]?.label ?? k} = ${v}`);
+  const setNow = Object.entries(values ?? {}).filter(([, v]) => v !== undefined && String(v) !== 'All' && String(v) !== '');
+  const label = (k) => filterMeta?.[k]?.label ?? k;
+  const reach = (k) => !filterNames || filterNames.includes(k);   // a filter the section ignores does not reach it
+  const set = [...setNow.filter(([k]) => reach(k)).map(([k, v]) => `${label(k)} = ${v}`),
+    ...setNow.filter(([k]) => !reach(k)).map(([k]) => `${label(k)} is set but does not apply here`)];
   const asOf = tables.map((t) => info.tables?.[t]?.as_of).filter(Boolean).sort().at(-1);
   const period = [config.period ? String(config.period).replace('{asOf}', asOf ?? 'the latest data') : null, set.length ? `filters now: ${set.join(', ')}` : null].filter(Boolean).join('; ');
   if (period) lines.push(['Period', period]);
   const basis = document.getElementById(meta.id)?.querySelector('.basis')?.textContent;
   if (basis) lines.push(['Source line', basis]);
   const made = typeof headline === 'function' || typeof note === 'function';
-  const names = made ? Object.keys(metrics ?? {}) : [...new Set([...refsOf(headline), ...refsOf(noteText)])];
-  if (names.length) lines.push(['Figures', `${made ? '(title or note made by code: every metric) ' : ''}${names.map((n) => `${n} = ${shown(metrics?.[n])}`).join('; ')}`]);
+  // each figure: metric = the value as the page prints it (format); no format of its own: the raw value only
+  const figs = [];
+  if (made) Object.keys(metrics ?? {}).forEach((n) => figs.push(`${n} = ${shown(metrics[n])}`));
+  else {
+    for (const t of [headline, noteText]) {
+      if (typeof t !== 'string') continue;
+      for (const r of parseRefs(t)) {
+        const seg = r.format ? renderTemplate(r.raw, metrics ?? {}).segments[0] : null;
+        const f = `${r.metric} = ${seg && !seg.missing ? `${seg.text} (${r.arg ? `${r.format}:${r.arg}` : r.format})` : shown(metrics?.[r.metric])}`;
+        if (!figs.includes(f)) figs.push(f);
+      }
+    }
+  }
+  for (const e of document.getElementById(meta.id)?.querySelectorAll('[data-spot^="figure"]') ?? []) {   // a summary's fixed figure spots
+    const f = `${e.getAttribute('data-spot')} = ${e.textContent.trim()} (figure spot)`;
+    if (!figs.includes(f)) figs.push(f);
+  }
+  if (figs.length) lines.push(['Figures', `${made ? '(title or note made by code: every metric) ' : ''}${figs.join('; ')}`]);
   for (const f of info.findings ?? []) lines.push(['Findings', f]);
   for (const f of info.dashboardFindings ?? []) lines.push(["This dashboard's findings", f]);   // rows that name no section
   if (info.loaded) lines.push(['Built', `data loaded ${String(info.loaded).slice(0, 16).replace('T', ' ')}`]);
@@ -221,26 +240,42 @@ function tagParts() {
     set(s.querySelector('.note'), 'note');
     set(s.querySelector('.chart[data-echart], .chart[data-draw]'), 'chart');
     const html = s.querySelector('.item-html');
-    if (html) set(html, html.querySelector('table') ? 'table' : /^LY-/.test(html.closest('[data-item]')?.getAttribute('data-item') ?? '') ? 'text' : 'tiles');
+    if (html) {
+      const kind = html.querySelector('table') ? 'table' : /^LY-/.test(html.closest('[data-item]')?.getAttribute('data-item') ?? '') ? 'text' : 'tiles';
+      // .item-html has no box (display: contents): a text item's part sits on its visible body instead
+      if (kind === 'text') set(html.querySelector('[data-spot^="text"], [data-spot^="lede"]') ?? html.querySelector('[data-spot="bullets"]'), 'text');
+      else set(html, kind);
+    }
     set(s.querySelector('.basis'), 'basis');
+  }
+}
+
+// with the switch off no dev tooltip may show: the marks' titles wait in data-dv-title until it is switched on again
+const MARKED = '.dv-calc, .dv-code, .dv-t, .dv-w';
+function syncTitles(on) {
+  for (const e of document.querySelectorAll(MARKED)) {
+    if (!on && e.hasAttribute('title')) { e.setAttribute('data-dv-title', e.getAttribute('title')); e.removeAttribute('title'); }
+    else if (on && e.hasAttribute('data-dv-title')) { e.setAttribute('title', e.getAttribute('data-dv-title')); e.removeAttribute('data-dv-title'); }
   }
 }
 
 function Layer() {
   const [on, setOn] = useState(true);
+  const onNow = useRef(true);
   const [counts, setCounts] = useState({ w: 0, t: 0, c: 0 });
   const at = useState(() => ({ w: -1, t: -1, c: -1 }))[0];
-  useEffect(() => { document.documentElement.classList.toggle('dv-off', !on); }, [on]);
+  useEffect(() => { onNow.current = on; document.documentElement.classList.toggle('dv-off', !on); syncTitles(on); }, [on]);
   useEffect(() => {
     let timer = 0;
     const run = () => {
       tagParts();
+      syncTitles(onNow.current);
       const next = Object.fromEntries(KINDS.map(([k, , sel]) => [k, visible(sel).length]));
       setCounts((c) => (KINDS.every(([k]) => c[k] === next[k]) ? c : next));
     };
     const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 120); };
     const obs = new MutationObserver(schedule);
-    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'title'] });
     run();
     return () => { obs.disconnect(); clearTimeout(timer); };
   }, []);

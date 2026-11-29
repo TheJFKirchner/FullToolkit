@@ -43,7 +43,7 @@ Each is one file in `.claude/agents/`.
 
 | Folder | What it is |
 | --- | --- |
-| [design-library](design-library) | Shared slides, charts, tables, hero cards, animations, layout pieces and themes; open `gallery.html` to see them all. The folder holds only `gallery.html`, `items/` (one folder per type) and `support/` (the scripts and text indexes projects use); rules and upkeep are in the `design-library-maintenance` skill |
+| [design-library](design-library) | Shared slides, charts, tables, hero cards, animations, layout pieces, mastheads (the top of a report or dashboard page), page shells (readout, side menu, tabs), controls (dropdowns, date range, toggle, search and so on) and themes; open `gallery.html` to see them all, with search, filters by type and library, and sorting. The folder holds only `gallery.html`, `items/` (one folder per type) and `support/` (the scripts and text indexes projects use); rules and upkeep are in the `design-library-maintenance` skill |
 | [brain](brain) | `scripts/wiki_index.py`, which lists every page of one wiki for the brain agents; `scripts/sessions.py`, which finds session documents not yet filed and marks them filed |
 | [cosmo-overview](cosmo-overview) | A small static website introducing Cosmo; open `index.html` in a browser |
 | [test-wiki](test-wiki) | A made-up sample team wiki and personal wiki (pages, templates, rules, raw documents, a session document and a sample project) for trying the brain skills |

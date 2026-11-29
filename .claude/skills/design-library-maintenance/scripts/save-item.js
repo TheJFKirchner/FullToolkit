@@ -16,7 +16,7 @@
  *   node save-item.js rename <id> <new-name>                                        (a saved item's name and file name)
  *   --deck takes the deck folder (or its presentation.html); --report the report folder (sections/sN_name.py);
  *   --dashboard the dashboard folder (Src/Sections/<id>.jsx)
- *   node save-item.js new <chart|table|hero-card|animation|layout|slide> --name <name> [--group XX]   (a shell to fill by hand)
+ *   node save-item.js new <chart|table|hero-card|animation|layout|masthead|shell|control|slide> --name <name> [--group XX]   (a shell to fill by hand)
  *
  * Each save prints a "Preview:" description (layout, what the chart or table shows, the highlight, bullets
  * or note lines, what was not copied): the purpose sentence is written from it, without opening the item.
@@ -60,7 +60,7 @@ const cmd = f => {
 };
 const ECHARTS = 'https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js';
 const TYPES = I.TYPES;
-const PREFIX = { chart: 'CT', table: 'TB', 'hero card': 'HC', animation: 'AN', layout: 'LY', theme: 'TH' };
+const PREFIX = { chart: 'CT', table: 'TB', 'hero card': 'HC', animation: 'AN', layout: 'LY', masthead: 'MH', shell: 'SH', control: 'CL', theme: 'TH' };
 const GROUPS = ['FR', 'EX', 'LV', 'CH', 'CP', 'BD', 'UN', 'DE', 'BK'];
 const DEFAULT_THEME = I.DEFAULT_THEME;
 
@@ -1025,8 +1025,8 @@ function cli() {
      original-samples.txt: exempt from the saved-item rules, held to the hand-made rule instead. */
   if (kind === 'new') {
     const t = String(args[1] || '').replace(/-/g, ' ');
-    const type = { chart: 'chart', table: 'table', 'hero card': 'hero card', hero: 'hero card', animation: 'animation', layout: 'layout', slide: 'slide' }[t];
-    if (!type) stop('new <chart|table|hero-card|animation|layout|slide> --name <name> [--group XX for a slide]');
+    const type = { chart: 'chart', table: 'table', 'hero card': 'hero card', hero: 'hero card', animation: 'animation', layout: 'layout', masthead: 'masthead', shell: 'shell', control: 'control', slide: 'slide' }[t];
+    if (!type) stop('new <chart|table|hero-card|animation|layout|masthead|shell|control|slide> --name <name> [--group XX for a slide]');
     if (!opt('--name')) stop('new needs --name <short-descriptive-name>, such as bars-by-group-highlight');
     let id;
     if (type === 'slide') { const g = (opt('--group') || '').toUpperCase(); if (!GROUPS.includes(g)) stop(`a slide needs --group ${GROUPS.join('|')}`); id = nextId(g); }

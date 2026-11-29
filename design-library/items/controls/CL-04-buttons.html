@@ -1,15 +1,15 @@
 <!doctype html>
 <!-- ITEM
-id: LY-01
-type: layout
-name: console-band
-purpose: The page header band: kicker, headline, band buttons and removable filter chips, with the lead card and a trend beside it.
+id: CL-04
+type: control
+name: buttons
+purpose: The button set: primary and secondary on white, solid and outline on the band, and a small CSV button that downloads its rows, for page actions.
 from: james-themes
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>LY-01 console-band</title>
+<title>CL-04 buttons</title>
 <style id="tokens">:root {
   --blue: #0170BC;
   --navy: #002D72;
@@ -113,34 +113,37 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 .source { display: none; }
 </style>
 <style id="item-css">
-.lib-band { border-radius: var(--radius); flex: 1; display: flex; flex-direction: column; gap: 16px; }
-.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.leadrow { display: grid; grid-template-columns: 2fr 3fr; gap: 16px; flex: 1; min-height: 0; }
-.slate { background: var(--paper); border-radius: var(--radius); padding: 12px 14px 4px; display: flex; flex-direction: column; color: var(--ink); }
-.lib-band .lib-card.lead .lib-lab, .lib-band .slate .lib-lab { color: var(--muted); }
+.wrap { display: grid; gap: 18px; } .lib-band { border-radius: var(--radius); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
 <div class="fit">
 <!-- ITEM:START -->
-<div class="lib-band">
-<div class="top"><div><div class="lib-lab">Overview</div><h1>Measure A is ahead of plan for the third month</h1></div>
-<div class="lib-btnrow"><button type="button" class="lib-btn solid">Download</button><button type="button" class="lib-btn line">Share</button></div></div>
-<div class="lib-chips" id="chips"><span class="lib-chip">Region: All<button type="button" aria-label="Remove filter Region">&#215;</button></span><span class="lib-chip">Product: Type 1<button type="button" aria-label="Remove filter Product">&#215;</button></span><span class="lib-chip">Last 6 months<button type="button" aria-label="Remove filter period">&#215;</button></span></div>
-<div class="leadrow">
-<div class="lib-card lead"><div class="lib-lab">Measure A</div><div class="lib-big">84%</div><p class="lib-said">4 points better than plan.</p><div class="lib-tick"><div class="a" style="width: 84%;"></div><div class="p" style="left: 80%;"></div></div></div>
-<div class="slate"><div class="lib-lab">This year against last year</div><div class="chart" data-echart>
-<script type="application/json">
-{"xAxis":{"type":"category","boundaryGap":false,"data":["Jan","Feb","Mar","Apr","May","Jun"]},"yAxis":{"type":"value","name":"Value, $K","nameTextStyle":{"align":"left"},"axisLabel":{"formatter":"${value}K"}},"grid":{"left":8,"right":70,"top":34,"bottom":8,"containLabel":true},"series":[{"type":"line","name":"Last year","data":[40,42,45,44,47,48],"itemStyle":{"color":"var(--chart-muted)"},"lineStyle":{"type":"dashed","width":2},"showSymbol":false,"endLabel":{"show":true,"formatter":"Last year","color":"var(--muted)"}},{"type":"line","name":"This year","data":[44,47,52,55,58,62],"itemStyle":{"color":"var(--blue)"},"lineStyle":{"width":4},"showSymbol":false,"endLabel":{"show":true,"formatter":"This year","color":"var(--blue)","fontWeight":600}}]}
-</script>
-</div></div>
-</div>
+<div class="wrap">
+<div class="lib-panel"><div class="lib-lab">On white</div><div class="lib-btnrow" data-control="buttons" data-name="actions" style="margin-top: 10px;"><button type="button" class="lib-btn pri" data-value="primary">Primary action</button><button type="button" class="lib-btn sec" data-value="secondary">Secondary</button><button type="button" class="lib-mini" id="csv" data-value="csv">CSV</button></div><p class="lib-source">The CSV button downloads the three sample rows.</p></div>
+<div class="lib-band"><div class="lib-lab">On the band</div><div class="lib-btnrow" data-control="buttons" data-name="band-actions" style="margin-top: 10px;"><button type="button" class="lib-btn solid" data-value="solid">Solid</button><button type="button" class="lib-btn line" data-value="outline">Outline</button></div></div>
 </div>
 <!-- ITEM:END -->
 </div>
 <script id="item-js">
-Array.prototype.forEach.call(document.querySelectorAll('#chips button'), function (b) { b.addEventListener('click', function () { b.parentNode.remove(); }); });
+/* CSV of the sample rows: what the table shows, as a file */
+function saveCsv(name, cols, rows) {
+  var cell = function (v) { var s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  var text = [cols.map(cell).join(',')].concat(rows.map(function (r) { return r.map(cell).join(','); })).join('\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+document.getElementById('csv').addEventListener('click', function () { saveCsv('sample.csv', ['Group', 'Value'], [["Group A",60],["Group B",45],["Group C",80]]); });
+/* how a host wires them: a press sends one bubbling event from the row, value = the button's data-value */
+Array.prototype.forEach.call(document.querySelectorAll('[data-control="buttons"]:not([data-ready])'), function (row) {
+  row.setAttribute('data-ready', '');
+  row.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-value]');
+    if (b && row.contains(b)) row.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: row.getAttribute('data-name') || 'buttons', value: b.getAttribute('data-value') } }));
+  });
+});
 </script>
 
 <script id="item-engine">

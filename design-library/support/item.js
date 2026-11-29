@@ -22,7 +22,7 @@ const path = require('path');
 
 /* ---------- the library on disk: <library>/items/<type folder>/<id>-<name>.html ---------- */
 const LIB = path.resolve(__dirname, '..');   // support/ sits inside the library folder
-const TYPES = { slide: 'slides', chart: 'charts', table: 'tables', 'hero card': 'hero-cards', animation: 'animations', layout: 'layout', theme: 'themes' };
+const TYPES = { slide: 'slides', chart: 'charts', table: 'tables', 'hero card': 'hero-cards', animation: 'animations', layout: 'layout', masthead: 'mastheads', shell: 'shells', control: 'controls', theme: 'themes' };
 const DEFAULT_THEME = 'TH-01';
 function readHeader(text) {
   const m = text.match(/<!-- ITEM\n([\s\S]*?)-->/);
@@ -153,7 +153,7 @@ function copyOf(it) {
   const css = ((it.text.match(/<style id="item-css">([\s\S]*?)<\/style>/) || [])[1] || '').trim();
   const js = ((it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1] || '').trim();
   const block = compactJson(blockOf(it.text));
-  const out = { id, type: h.type, name: h.name, purpose: h.purpose, data: parseNote(h.data) || [], dataLine: h.data || '', recipe: h.recipe || '', css: css ? scopeCss(css, id) : '', js };
+  const out = { id, type: h.type, name: h.name, purpose: h.purpose, library: libraryOf(it), data: parseNote(h.data) || [], dataLine: h.data || '', recipe: h.recipe || '', css: css ? scopeCss(css, id) : '', js };
   if (h.type === 'animation') {   // what it moves and where it fits; its script runs once per copy, inside that copy (host-motion.js)
     out.attaches = h.attaches || ''; out.fits = h.fits || '';
     if (js) out.js = `ItemMotion.attach('${id}', function (document, window, ItemEngine, addEventListener) {\n${js}\n});`;
@@ -164,6 +164,26 @@ function copyOf(it) {
   return out;
 }
 const spotsOf = html => { const s = []; walk(parse(html), n => { const v = attr(n, 'data-spot'); if (v) s.push(v); }); return s; };
+
+/* ---------- which outside drawing library an item uses, read from the item itself ----------
+   One row per library: `uses` is tested on what a project copies (the block, the item's own CSS and script),
+   `loads` on the item's script tags (every item loads the ECharts CDN for the engine, so that tag alone means nothing).
+   An item matching no row is plain HTML/CSS. To recognise another library, add a row here; build-index.js shows it
+   in the index lines and the gallery, and `--json` carries it. */
+const LIBRARIES = [
+  { name: 'ECharts', uses: [/\bdata-echart\b/, /\becharts\.(init|getInstanceByDom|graphic)\b/] },
+  { name: 'D3', uses: [/\bd3\.(select|selectAll|scale\w*|axis\w*|line|area|arc|pie|stack|geo\w*)\b/], loads: [/\/d3(@[\d.]+)?(\/dist)?\/d3(\.min)?\.js/i] },
+  { name: 'Plotly', uses: [/\bPlotly\.(newPlot|react|plot)\b/], loads: [/plotly[\w.-]*\.js/i] },
+  { name: 'Chart.js', uses: [/\bnew\s+Chart\s*\(/], loads: [/\/chart\.js(@[\d.]+)?\//i] },
+  { name: 'Vega-Lite', uses: [/\bvegaEmbed\s*\(/], loads: [/vega-embed/i] }
+];
+const PLAIN_LIBRARY = 'HTML/CSS';
+function libraryOf(it) {
+  const own = [blockOf(it.text), (it.text.match(/<style id="item-css">([\s\S]*?)<\/style>/) || [])[1] || '', (it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1] || ''].join('\n');
+  const srcs = [...it.text.matchAll(/<script\b[^>]*\bsrc\s*=\s*"([^"]*)"/g)].map(m => m[1]);
+  const hits = LIBRARIES.filter(l => (l.uses || []).some(r => r.test(own)) || (l.loads || []).some(r => srcs.some(s => r.test(s)))).map(l => l.name);
+  return hits.length ? hits.join(' + ') : PLAIN_LIBRARY;
+}
 
 /* ---------- fill: sample data out, real columns in ---------- */
 const isEmpty = v => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
@@ -537,6 +557,6 @@ function cli() {
 /* The text item.js prints for an item: build-index.js holds every chart to 6 KB of it. */
 const printed = it => text(copyOf(it));
 
-module.exports = { LIB, TYPES, DEFAULT_THEME, readHeader, items, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, fill, fillChart, fillHtml, check, swap, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, readRows, SLOT, SPOT,
+module.exports = { LIB, TYPES, DEFAULT_THEME, LIBRARIES, PLAIN_LIBRARY, libraryOf, readHeader, items, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, fill, fillChart, fillHtml, check, swap, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, readRows, SLOT, SPOT,
   markSpots, slideProblems, chartBlockProblems, slotProblems, markedSlots, printed, scriptEchoes };
 if (require.main === module) cli();

@@ -1,0 +1,10 @@
+# Design library: mastheads
+
+Each is `items/mastheads/<id>-<name>.html` in the library folder; print one with `node support/item.js <id>`.
+
+id | type | name | purpose | library
+
+- MH-01 | masthead | console-band | A console masthead with a lead figure: the band carries the title, description, meta row, logo, actions and filter chips, with the lead card and its trend beneath, for a dashboard whose top should already answer the main question. | library: ECharts
+- MH-02 | masthead | executive-band | A full-width band masthead with a strong title, a short description, a quiet meta row and the logo on the right, for the top of a report or dashboard read by executives. | library: HTML/CSS
+- MH-03 | masthead | report-cover | An editorial cover masthead on white: logo and period above a large title, the description as a standfirst, then a ruled meta row, for written reports and readouts that open like a document. | library: HTML/CSS
+- MH-04 | masthead | compact-bar | A one-line masthead bar with the logo, title and a short description on the left and the data period, date and author on the right, for dashboards where vertical space matters. | library: HTML/CSS

@@ -1,15 +1,15 @@
 <!doctype html>
 <!-- ITEM
-id: LY-08
-type: layout
-name: range-gate
-purpose: Two sliders picking a low and a high bound that hide groups outside the range, with a count of how many are shown.
-from: james-themes
+id: CL-09
+type: control
+name: search-box
+purpose: A search box with a magnifier and a clear button that sends what is typed after a short pause, with Esc to clear, on white or on the band, for narrowing a long list or table by name.
+from: design-library
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>LY-08 range-gate</title>
+<title>CL-09 search-box</title>
 <style id="tokens">:root {
   --blue: #0170BC;
   --navy: #002D72;
@@ -113,30 +113,92 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 .source { display: none; }
 </style>
 <style id="item-css">
-.lib-panel { flex: 1; } .list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 12px; } .list .lib-card { padding: 12px 14px; } [hidden] { display: none !important; }
+.wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.lib-band { border-radius: var(--radius); }
+.wrap > * { display: flex; flex-direction: column; gap: 14px; }
+.cl-out { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cl-out b { color: var(--navy); }
+.lib-band .cl-out, .lib-band .cl-out b { color: var(--on-band); }
+.on-band :focus-visible { outline-color: var(--on-band); }
+@media (max-width: 640px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+.cl-search { display: flex; flex-direction: column; gap: 6px; width: 320px; max-width: 100%; }
+.cl-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cl-box { position: relative; display: flex; align-items: center; }
+.cl-mag { position: absolute; left: 13px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.cl-box input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 44px 8px 38px; font: inherit; font-size: 15px; color: var(--ink); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); }
+.cl-box input::placeholder { color: var(--muted); opacity: 1; }
+.cl-box input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.cl-x { position: absolute; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; font: inherit; font-size: 20px; line-height: 1; color: var(--muted); background: transparent; border: 0; border-radius: var(--radius); cursor: pointer; }
+.cl-x:hover { color: var(--navy); background: var(--tint); }
+.cl-x[hidden] { display: none; }
+.on-band .cl-label { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
+.on-band .cl-mag, .on-band .cl-x { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
+.on-band .cl-box input { color: var(--on-band); background: color-mix(in srgb, var(--on-band) 10%, var(--band)); border-color: color-mix(in srgb, var(--on-band) 60%, var(--band)); }
+.on-band .cl-box input::placeholder { color: color-mix(in srgb, var(--on-band) 70%, var(--band)); }
+.on-band .cl-box input:hover, .on-band .cl-box input:focus { border-color: var(--on-band); }
+.on-band .cl-x:hover { color: var(--on-band); background: color-mix(in srgb, var(--on-band) 16%, transparent); }
+.cl-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.cl-list li { padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.cl-list li[hidden] { display: none; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
 <div class="fit">
 <!-- ITEM:START -->
-<section class="lib-panel"><h2>Groups by change on the year</h2><p class="cap">Hide groups outside a range</p>
-<div class="lib-gate"><span>Change</span>
-<label>From <input type="range" id="lo" min="-10" max="15" step="1" value="-10"><output id="lo-o">-10</output></label>
-<label>to <input type="range" id="hi" min="-10" max="15" step="1" value="15"><output id="hi-o">15</output></label>
-<span aria-live="polite" id="shown">5 of 5 shown</span></div>
-<div class="list"><div class="lib-card bad" data-v="-6"><div class="lib-lab">Group A</div><div class="lib-big" style="font-size: 30px;">-6</div></div><div class="lib-card bad" data-v="-2"><div class="lib-lab">Group B</div><div class="lib-big" style="font-size: 30px;">-2</div></div><div class="lib-card good" data-v="3"><div class="lib-lab">Group C</div><div class="lib-big" style="font-size: 30px;">+3</div></div><div class="lib-card good" data-v="8"><div class="lib-lab">Group D</div><div class="lib-big" style="font-size: 30px;">+8</div></div><div class="lib-card good" data-v="12"><div class="lib-lab">Group E</div><div class="lib-big" style="font-size: 30px;">+12</div></div></div></section>
+<div class="wrap">
+<div class="lib-panel"><div class="lib-lab">On white</div>
+<div class="cl-search" data-control="search" data-name="search" role="search">
+<label class="cl-label">Find a group</label>
+<div class="cl-box"><svg class="cl-mag" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.8 10.8L15 15" stroke="currentColor" stroke-width="1.8"/></svg><input type="search" placeholder="Search groups" autocomplete="off" spellcheck="false"><button type="button" class="cl-x" aria-label="Clear search" hidden>&#215;</button></div>
+</div>
+<p class="cl-out" aria-live="polite"><b>8 of 8</b> shown</p>
+<ul class="cl-list"><li>North region</li><li>South region</li><li>East region</li><li>West region</li><li>Central office</li><li>Field team</li><li>Online channel</li><li>Retail channel</li></ul></div>
+<div class="lib-band"><div class="lib-lab">On the band</div>
+<div class="cl-search on-band" data-control="search" data-name="band-search" role="search">
+<label class="cl-label">Search</label>
+<div class="cl-box"><svg class="cl-mag" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.8 10.8L15 15" stroke="currentColor" stroke-width="1.8"/></svg><input type="search" placeholder="Search this page" autocomplete="off" spellcheck="false"><button type="button" class="cl-x" aria-label="Clear search" hidden>&#215;</button></div>
+</div>
+<p class="cl-out" aria-live="polite">Searching for <b>nothing yet</b></p></div>
+</div>
 <!-- ITEM:END -->
 </div>
 <script id="item-js">
-var lo = document.getElementById('lo'), hi = document.getElementById('hi');
-function apply() {
-  var a = Math.min(+lo.value, +hi.value), b = Math.max(+lo.value, +hi.value), n = 0, cards = document.querySelectorAll('.list .lib-card');
-  document.getElementById('lo-o').textContent = a; document.getElementById('hi-o').textContent = b;
-  Array.prototype.forEach.call(cards, function (c) { var v = +c.getAttribute('data-v'), on = v >= a && v <= b; c.hidden = !on; if (on) n++; });
-  document.getElementById('shown').textContent = n + ' of ' + cards.length + ' shown';
-}
-lo.addEventListener('input', apply); hi.addEventListener('input', apply);
+/* Search box: typing sends what is typed after a short pause; Enter sends at once; Esc or the clear button empties
+   it and keeps the focus in the box. Each change sends item:change from the root ([data-control="search"]) with the
+   trimmed text ('' when cleared). */
+(function () {
+  function uid(p) { uid.n = (uid.n || 0) + 1; return p + '-' + uid.n + '-' + Math.random().toString(36).slice(2, 6); }
+  function fire(root, value) {   /* how a host wires the control: one bubbling event from its root */
+    root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || root.getAttribute('data-control'), value: value } }));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-control="search"]:not([data-ready])'), function (root) {
+    root.setAttribute('data-ready', '');
+    var input = root.querySelector('input'), x = root.querySelector('.cl-x'), label = root.querySelector('label');
+    if (label) { input.id = uid('cl-search'); label.htmlFor = input.id; }
+    var timer = null, last = input.value.trim();
+    function send() { clearTimeout(timer); var v = input.value.trim(); if (v !== last) { last = v; fire(root, v); } }
+    function clear() { input.value = ''; x.hidden = true; send(); input.focus(); }
+    input.addEventListener('input', function () { x.hidden = !input.value; clearTimeout(timer); timer = setTimeout(send, 250); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); send(); }
+      else if (e.key === 'Escape' && input.value) { e.preventDefault(); clear(); }
+    });
+    x.addEventListener('click', clear);
+    x.hidden = !input.value;
+  });
+  /* the sample's own readout: filters the sample list (a host listens for item:change instead) */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-control="search"]'), function (root) {
+    var box = root.parentNode, out = box.querySelector('.cl-out b'), list = box.querySelector('.cl-list');
+    root.addEventListener('item:change', function (e) {
+      var q = e.detail.value.toLowerCase();
+      if (!list) { if (out) out.textContent = q ? '"' + e.detail.value + '"' : 'nothing yet'; return; }
+      var rows = list.querySelectorAll('li'), n = 0;
+      Array.prototype.forEach.call(rows, function (li) { var on = li.textContent.toLowerCase().indexOf(q) !== -1; li.hidden = !on; if (on) n++; });
+      if (out) out.textContent = n + ' of ' + rows.length;
+    });
+  });
+})();
 </script>
 
 <script id="item-engine">

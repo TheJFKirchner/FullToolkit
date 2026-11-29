@@ -12,9 +12,9 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 | Place | Holds |
 | --- | --- |
 | `design-library/gallery.html` | Every item in every theme, to look through. Written by the build |
-| `design-library/items/<type folder>/` | One HTML file per item: `slides`, `charts`, `tables`, `hero-cards`, `animations`, `layout`, `themes` |
+| `design-library/items/<type folder>/` | One HTML file per item: `slides`, `charts`, `tables`, `hero-cards`, `animations`, `layout`, `mastheads`, `shells`, `controls`, `themes` |
 | `design-library/support/` | What projects use: `item.js` (print, fill, theme, swap, shot), `host-runtime.js`, `host-motion.js`, `host.css`, the text indexes (`index.md`, `index/<type>.md`), `using-items.md` |
-| This skill's `scripts/` | `save-item.js`, `build-index.js`, `sweep-add.js` |
+| This skill's `scripts/` | `save-item.js`, `build-index.js` (checks, indexes), `build-gallery.js` (writes the gallery; the build calls it), `sweep-add.js` |
 | This skill's folder | `retired-ids.txt`, `original-samples.txt`, `denylist.json` (hashed words from saved sources; made on the first save) |
 | This skill's `references/` | `authoring.md` (writing an item by hand, themes' fonts), `item-shape.md` (the exact shape, making a copied chart fit, every check message) |
 
@@ -26,9 +26,9 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 
 - One item = one HTML file in its type folder, `<id>-<name>.html`, that renders by itself (ECharts from its CDN is the only outside file).
 - Header block at the top: `id`, `type`, `name`, `purpose` (one sentence), `from` (the skill or kit it came from); charts, tables and hero cards add `data` (the data note) and, when the data must be shaped first, `recipe`.
-- Ids: two capitals, a hyphen, two digits; never changed, never reused (`retired-ids.txt`). Slides by group (FR EX LV CH CP BD UN DE BK); CT chart, TB table, HC hero card, AN animation, LY layout, TH theme.
+- Ids: two capitals, a hyphen, two digits; never changed, never reused (`retired-ids.txt`). Slides by group (FR EX LV CH CP BD UN DE BK); CT chart, TB table, HC hero card, AN animation, LY layout, MH masthead, SH shell, CL control, TH theme.
 - Colours and fonts only as tokens (`var(--blue)`, `var(--good)`, `var(--body-font)` ...), so every item takes any theme. No company names, except the imported themes TH-04 to TH-07, named by the owner.
-- Charts, tables and hero cards mark where data goes (slots); a chart's block is only its options, key and basis line; slides mark their chart and text spots. Wording and markers: `design-library/support/using-items.md`.
+- Charts, tables and hero cards mark where data goes (slots); a chart's block is only its options, key and basis line; slides mark their chart and text spots; mastheads and shells mark their fields and regions as spots; a control sends `item:change`. Wording and markers: `design-library/support/using-items.md`.
 - Saved items (by the librarian): sample data of 4 to 6 points, made-up round values, no dates, no real names or wording.
 - Hand-made items (`original-samples.txt`): as little data as draws the visual properly, made-up round values, no real names.
 - A saved report or dashboard section becomes the chart, table or hero card it showed, with its data note and slots; never the project's calculation, and no recreate commands.
@@ -38,7 +38,7 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 | Task | Do |
 | --- | --- |
 | Save a visual the user liked | Launch the `design-librarian` agent with the source files. Never by hand |
-| Write an item by hand | `node .claude/skills/design-library-maintenance/scripts/save-item.js new <chart\|table\|hero-card\|animation\|layout\|slide> --name <name>`, then fill it as `references/authoring.md` says |
+| Write an item by hand | `node .claude/skills/design-library-maintenance/scripts/save-item.js new <chart\|table\|hero-card\|animation\|layout\|masthead\|shell\|control\|slide> --name <name>`, then fill it as `references/authoring.md` says |
 | Add a theme | `node .claude/skills/design-library-maintenance/scripts/save-item.js theme --from TH-01 --name <name>`, then edit its tokens (list: `design-library/support/using-items.md`, "Tokens"; embedded fonts: `references/authoring.md`) |
 | Rename an item, change its purpose or recipe | `save-item.js rename <id> <new-name>`, `purpose <id> "<sentence>."`, `recipe <id> "<line>"`. Never rename a file by hand |
 | Retire an item | Delete its file, add its id to `retired-ids.txt`, rebuild |
@@ -57,6 +57,8 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 - Writes, never to be edited by hand: `gallery.html`, `support/index.md`, `support/index/`, `support/host.css`, and the shared blocks inside every item.
 - Fails on: a bad id or name, a missing purpose, an outside file, a hard-coded colour or font; a chart, table or hero card without a data note whose slots are all marked; a chart block holding more than its options, key and basis line, or printing over 6 KB; a slide without its spots; an animation without valid `attaches:` and `fits:` lines; and in saved items a date, over 6 points or a word recorded from the source (`denylist.json`, hashed).
 - Each message and its fix: `references/item-shape.md`, section 4.
+- Each item's library (`ECharts`, `HTML/CSS`, ...) is detected from what the item draws with, never typed, and written into the index lines and the gallery. A new charting library: add its row to `LIBRARIES` in `design-library/support/item.js`.
+- `--skip MH,SH` leaves items with those id prefixes untouched and lists their problems without failing: for when someone else is part-way through writing them.
 
 ## Add-test
 

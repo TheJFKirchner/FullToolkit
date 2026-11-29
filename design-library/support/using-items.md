@@ -52,7 +52,7 @@ Each slide marks its parts with `data-spot`: `kicker`, `headline`, `chart`, `bul
 Run in the library folder (the one holding `gallery.html`).
 
 - `node support/item.js <id> [<id> ...]` prints, for each: id, name and type; `data:`, `recipe:`, `spots:` (slides); `css:` (its own CSS, every selector prefixed `[data-item="<id>"]`); `js:` (its own script); `html:` (the block inside `<div data-item="<id>">`). Never the engine. Under 6 KB for every chart.
-- `--json`: an array, one object per id: `{ id, type, name, purpose, data: [{ name, kind, count }], dataLine, recipe, css, js, html }`, plus `spots` for a slide.
+- `--json`: an array, one object per id: `{ id, type, name, purpose, library, data: [{ name, kind, count }], dataLine, recipe, css, js, html }`, plus `spots` for a slide.
 - `node support/item.js fill <id> --data <rows.json|rows.csv> --slot label=region --slot value=paid,allowed`: the block with the sample data replaced. `--block <file>` fills a block already in a project (a refill after the data changes). Stops when a slot's count is not met. `--json`: the copy object with the filled `html`.
 - `node support/item.js swap <slide id> <item id> [--spot chart-2]`: the slide with the item in that spot, plus the item's CSS and its basis line (for the footnote).
 - `node support/item.js theme <TH id> [--json] [--fonts]`: the theme's tokens as `<style id="tokens">:root { ... }</style>`; `--json` gives `{ id, name, css, series, hasFonts, licence, fonts }`; `--fonts` adds its embedded font (about 90 KB), which travels with its licence file.
@@ -94,6 +94,52 @@ What a host does:
 3. Trigger: a report needs nothing (each copy plays once when it scrolls into view). A deck marks the wrapper `data-trigger="manual"` and calls `ItemMotion.play(el)` when its slide shows. Every copy gets a Replay button (`data-replay="off"` removes it).
 4. Until it plays, and in print, `html.is-export` or a static screenshot, a copy shows its end state: motion lives only under its wrapper's `.play` class, count-ups are written as their final value, charts draw finished.
 5. Reduced motion: nothing autoplays; Replay and the item's own buttons still play.
+
+## Mastheads, shells and controls
+
+These carry no data note. A host copies the block and fills or wires it by the marks below.
+
+### Mastheads (MH)
+
+The top of a report or dashboard page. The root carries `data-masthead="<kind>"`. Each field is a `data-spot`:
+
+| Spot | Holds |
+| --- | --- |
+| `title` | The page title. Required |
+| `description` | One or two lines saying what the page answers |
+| `prepared-by` | Who made it |
+| `date` | When it was made or last updated |
+| `period` | The data's period ("Data through June") |
+| `logo` | An image, or nothing |
+
+Every spot but `title` may be emptied or removed: the masthead closes up, with no gap, separator or empty label left.
+
+### Shells (SH)
+
+The page skeleton. The root carries `data-shell="<kind>"`. Spots: `masthead` (swap in any masthead's block), `nav` (side menu and tabs only), `sections`, `footer`. Each section is a `<section>` child of the `sections` spot; the menu links or tabs are built from them (a section's `data-label`, else its first heading), so a host fills only the sections. The tabs shell redraws charts after a tab change.
+
+### Controls (CL)
+
+Reader inputs. A control changes nothing by itself: the page decides what its value does.
+
+- The root carries `data-control="<kind>"` and `data-name="<name>"`; give each copy on a page its own name.
+- On a change it sends a bubbling event from its root: `item:change`, with `detail: { id: <data-name>, value }`. Listen on the page: `document.addEventListener('item:change', function (e) { ... })`.
+- On a band of the host's own, add the class `on-band` to the root.
+- The "Showing ..." line in a block is the item's own demonstration; delete it in a copy.
+
+| Control | `detail.value` |
+| --- | --- |
+| CL-01 filter-chips | the chip labels left after a removal (array) |
+| CL-02 period-switch | `'m'`, `'q'` or `'y'` |
+| CL-03 range-gate | `{ low, high }`, sent when a slider is let go |
+| CL-04 buttons | the pressed button's `data-value` |
+| CL-05 dropdown | the chosen option's value |
+| CL-06 multi-select | the chosen values (array); empty means all |
+| CL-07 date-range | `{ from, to, preset }`, ISO dates; nothing sent while the start is after the end |
+| CL-08 toggle | `true` or `false` |
+| CL-09 search-box | the trimmed text, after a short pause or on Enter; `''` on clear |
+
+CL-02 and CL-03 use fixed element ids: once per page.
 
 ## Kit classes (in every table, hero card, animation and layout item)
 

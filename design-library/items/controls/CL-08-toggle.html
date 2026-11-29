@@ -1,15 +1,15 @@
 <!doctype html>
 <!-- ITEM
-id: LY-06
-type: layout
-name: filter-chips
-purpose: Removable chips naming the filters a page reflects, each with its own remove button, working on white or on the band.
-from: james-themes
+id: CL-08
+type: control
+name: toggle
+purpose: An on and off switch with its label and state written beside it, on white or on the band, for showing or hiding one thing on a page such as last year's line or estimates.
+from: design-library
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>LY-06 filter-chips</title>
+<title>CL-08 toggle</title>
 <style id="tokens">:root {
   --blue: #0170BC;
   --navy: #002D72;
@@ -113,7 +113,30 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 .source { display: none; }
 </style>
 <style id="item-css">
-.wrap { display: grid; gap: 18px; } .lib-band { border-radius: var(--radius); }
+.wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.lib-band { border-radius: var(--radius); }
+.wrap > * { display: flex; flex-direction: column; gap: 14px; }
+.cl-out { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cl-out b { color: var(--navy); }
+.lib-band .cl-out, .lib-band .cl-out b { color: var(--on-band); }
+.on-band :focus-visible { outline-color: var(--on-band); }
+@media (max-width: 640px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+.cl-switches { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.cl-switch { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 6px 4px 0; font: inherit; font-size: 15px; font-weight: 600; text-align: left; color: var(--ink); background: transparent; border: 0; border-radius: var(--radius); cursor: pointer; }
+.cl-track { position: relative; flex: none; width: 44px; height: 24px; box-sizing: border-box; background: var(--track); border: 1.5px solid var(--muted); border-radius: var(--radius); transition: background .15s, border-color .15s; }
+.cl-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; background: var(--muted); border-radius: var(--radius); transition: transform .15s, background .15s; }
+.cl-switch[aria-checked="true"] .cl-track { background: var(--blue); border-color: var(--blue); }
+.cl-switch[aria-checked="true"] .cl-track::after { background: var(--paper); transform: translateX(20px); }
+.cl-switch:hover .cl-track { border-color: var(--navy); }
+.cl-switch[aria-checked="true"]:hover .cl-track { border-color: var(--navy); }
+.cl-state { min-width: 2.4em; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.on-band.cl-switch { color: var(--on-band); }
+.on-band .cl-track { background: transparent; border-color: var(--on-band); }
+.on-band .cl-track::after { background: var(--on-band); }
+.on-band.cl-switch[aria-checked="true"] .cl-track { background: var(--on-band); border-color: var(--on-band); }
+.on-band.cl-switch[aria-checked="true"] .cl-track::after { background: var(--band); }
+.on-band .cl-state { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
+.on-band.cl-switch:focus-visible { outline-color: var(--on-band); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
@@ -121,13 +144,45 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <div class="fit">
 <!-- ITEM:START -->
 <div class="wrap">
-<div class="lib-panel"><div class="lib-lab">On white</div><div class="lib-chips chips" style="margin-top: 10px;"><span class="lib-chip">Region: All<button type="button" aria-label="Remove filter Region">&#215;</button></span><span class="lib-chip">Product: Type 1<button type="button" aria-label="Remove filter Product">&#215;</button></span><span class="lib-chip">Last 6 months<button type="button" aria-label="Remove filter period">&#215;</button></span></div></div>
-<div class="lib-band"><div class="lib-lab">On the band</div><div class="lib-chips chips" style="margin-top: 10px;"><span class="lib-chip">Group: A to D<button type="button" aria-label="Remove filter Group">&#215;</button></span><span class="lib-chip">Status: Open<button type="button" aria-label="Remove filter Status">&#215;</button></span></div></div>
+<div class="lib-panel"><div class="lib-lab">On white</div>
+<div class="cl-switches"><button type="button" class="cl-switch" role="switch" aria-checked="true" data-control="toggle" data-name="last-year"><span class="cl-track" aria-hidden="true"></span><span class="cl-text">Show last year</span><span class="cl-state" aria-hidden="true">On</span></button>
+<button type="button" class="cl-switch" role="switch" aria-checked="false" data-control="toggle" data-name="estimates"><span class="cl-track" aria-hidden="true"></span><span class="cl-text">Include estimates</span><span class="cl-state" aria-hidden="true">Off</span></button></div>
+<p class="cl-out" aria-live="polite">Last year <b>shown</b>, estimates <b>left out</b></p></div>
+<div class="lib-band"><div class="lib-lab">On the band</div>
+<div class="cl-switches"><button type="button" class="cl-switch on-band" role="switch" aria-checked="true" data-control="toggle" data-name="plan"><span class="cl-track" aria-hidden="true"></span><span class="cl-text">Compare with plan</span><span class="cl-state" aria-hidden="true">On</span></button></div>
+<p class="cl-out" aria-live="polite">Plan <b>shown</b></p></div>
 </div>
 <!-- ITEM:END -->
 </div>
 <script id="item-js">
-Array.prototype.forEach.call(document.querySelectorAll('.chips button'), function (b) { b.addEventListener('click', function () { b.parentNode.remove(); }); });
+/* Toggle: a button with role switch; a click, Space or Enter turns it over. Each change sends item:change from the
+   switch itself ([data-control="toggle"]) with true or false. */
+(function () {
+  function fire(root, value) {   /* how a host wires the control: one bubbling event from its root */
+    root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || root.getAttribute('data-control'), value: value } }));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-control="toggle"]:not([data-ready])'), function (root) {
+    root.setAttribute('data-ready', '');
+    var state = root.querySelector('.cl-state');
+    root.addEventListener('click', function () {
+      var on = root.getAttribute('aria-checked') !== 'true';
+      root.setAttribute('aria-checked', String(on));
+      if (state) state.textContent = on ? 'On' : 'Off';
+      fire(root, on);
+    });
+  });
+  /* the sample's own readout: says what each switch now does (a host listens for item:change instead) */
+  Array.prototype.forEach.call(document.querySelectorAll('.cl-out'), function (out) {
+    var box = out.parentNode;
+    box.addEventListener('item:change', function () {
+      var said = Array.prototype.map.call(box.querySelectorAll('[data-control="toggle"]'), function (s, i) {
+        var on = s.getAttribute('aria-checked') === 'true', name = s.querySelector('.cl-text').textContent.replace(/^(Show|Include|Compare with) /, '');
+        return (i ? name : name.charAt(0).toUpperCase() + name.slice(1)) + ' <b>' + (on ? 'shown' : 'left out') + '</b>';
+      });
+      out.innerHTML = said.join(', ');
+    });
+  });
+})();
 </script>
 
 <script id="item-engine">

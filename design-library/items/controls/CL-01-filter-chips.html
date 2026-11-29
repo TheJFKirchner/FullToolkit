@@ -1,15 +1,15 @@
 <!doctype html>
 <!-- ITEM
-id: LY-09
-type: layout
-name: buttons
-purpose: The button set: primary and secondary on white, solid and outline on the band, and a small CSV button that downloads its rows.
+id: CL-01
+type: control
+name: filter-chips
+purpose: Removable chips naming the filters a page reflects, each with its own remove button, on white or on the band, for showing and clearing the filters in force.
 from: james-themes
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>LY-09 buttons</title>
+<title>CL-01 filter-chips</title>
 <style id="tokens">:root {
   --blue: #0170BC;
   --navy: #002D72;
@@ -121,21 +121,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <div class="fit">
 <!-- ITEM:START -->
 <div class="wrap">
-<div class="lib-panel"><div class="lib-lab">On white</div><div class="lib-btnrow" style="margin-top: 10px;"><button type="button" class="lib-btn pri">Primary action</button><button type="button" class="lib-btn sec">Secondary</button><button type="button" class="lib-mini" id="csv">CSV</button></div><p class="lib-source">The CSV button downloads the three sample rows.</p></div>
-<div class="lib-band"><div class="lib-lab">On the band</div><div class="lib-btnrow" style="margin-top: 10px;"><button type="button" class="lib-btn solid">Solid</button><button type="button" class="lib-btn line">Outline</button></div></div>
+<div class="lib-panel"><div class="lib-lab">On white</div><div class="lib-chips chips" data-control="chips" data-name="filters" style="margin-top: 10px;"><span class="lib-chip">Region: All<button type="button" aria-label="Remove filter Region">&#215;</button></span><span class="lib-chip">Product: Type 1<button type="button" aria-label="Remove filter Product">&#215;</button></span><span class="lib-chip">Last 6 months<button type="button" aria-label="Remove filter period">&#215;</button></span></div></div>
+<div class="lib-band"><div class="lib-lab">On the band</div><div class="lib-chips chips" data-control="chips" data-name="band-filters" style="margin-top: 10px;"><span class="lib-chip">Group: A to D<button type="button" aria-label="Remove filter Group">&#215;</button></span><span class="lib-chip">Status: Open<button type="button" aria-label="Remove filter Status">&#215;</button></span></div></div>
 </div>
 <!-- ITEM:END -->
 </div>
 <script id="item-js">
-/* CSV of the sample rows: what the table shows, as a file */
-function saveCsv(name, cols, rows) {
-  var cell = function (v) { var s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  var text = [cols.map(cell).join(',')].concat(rows.map(function (r) { return r.map(cell).join(','); })).join('\n');
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' }));
-  a.download = name; document.body.appendChild(a); a.click(); a.remove();
-}
-document.getElementById('csv').addEventListener('click', function () { saveCsv('sample.csv', ['Group', 'Value'], [["Group A",60],["Group B",45],["Group C",80]]); });
+/* Removing a chip: focus moves to the next chip's button (or the previous one), and the group sends item:change
+   with the labels of the chips left, from its root ([data-control="chips"]); a host listens for that event. */
+Array.prototype.forEach.call(document.querySelectorAll('[data-control="chips"]:not([data-ready])'), function (root) {
+  root.setAttribute('data-ready', '');
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('.lib-chip button');
+    if (!b || !root.contains(b)) return;
+    var chip = b.parentNode, next = chip.nextElementSibling || chip.previousElementSibling;
+    chip.remove();
+    if (next && next.querySelector('button')) next.querySelector('button').focus();
+    var left = Array.prototype.map.call(root.querySelectorAll('.lib-chip'), function (c) { return c.firstChild.textContent.trim(); });
+    root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || 'chips', value: left } }));
+  });
+});
 </script>
 
 <script id="item-engine">

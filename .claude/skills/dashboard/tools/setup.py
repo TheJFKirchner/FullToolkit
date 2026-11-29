@@ -1,6 +1,8 @@
 """Make a new dashboard from this skill's starter.
 
     python <skill>/tools/setup.py <new dashboard folder> --title "Claims dashboard" [--theme TH-02]
+        [--masthead MH-04] [--shell SH-03]   the page top and skeleton from the design library (these are the defaults)
+        [--description "..."] [--prepared-by "..."]   two of the masthead's fields (all of them live in the config)
         [--library <folder>]  the design library, when it is not found by itself
         [--keep-examples]   keep the two example sections, their sample data, commentary and report (a first look)
         [--no-install]      skip npm install and the check
@@ -10,7 +12,9 @@ What it does, and nothing else:
     (dot-folders like .git or .claude are fine)
   - finds the design library (--library; a project CLAUDE.md "Design library:" line; design-library beside
     .claude; Toolkit Update/design-library; looking up from the new folder, then from this skill), takes the
-    theme from it (--theme, default TH-01) and its current page files (support/host.css, support/host-runtime.js)
+    theme from it (--theme, default TH-01) and its current page files (support/host.css, support/host-runtime.js),
+    and copies the masthead (--masthead, default MH-04 compact bar), the shell (--shell, default SH-03 tabs) and the
+    filter controls (CL-01, CL-02, CL-05 to CL-09) from it into Src/Shell/ and Src/Controls/Library/
   - removes the example sections, their analytics, sample-data script and report (unless --keep-examples)
   - writes dashboard.config.json: title, a free port for the analysis server, and the Python command to use
   - runs npm install, checks the Python packages, and runs npm run check
@@ -132,12 +136,20 @@ def main() -> int:
     ap.add_argument("--title", default=None, help="dashboard title (default: the folder name)")
     ap.add_argument("--source", default="", help="where the data comes from, in a few words: the line at the bottom of the page")
     ap.add_argument("--theme", default="TH-01", help="the design library theme id (default TH-01)")
+    ap.add_argument("--masthead", default="MH-04", help="the design library masthead id: the page top (default MH-04 compact bar)")
+    ap.add_argument("--shell", default="SH-03", help="the design library shell id: SH-03 tabs (default), SH-01 readout, SH-02 side menu")
+    ap.add_argument("--description", default=None, help="one line under the title: what the dashboard answers")
+    ap.add_argument("--prepared-by", default=None, help="who made it, shown in the masthead")
     ap.add_argument("--library", default=None, help="the design library folder, when it is not found by itself")
     ap.add_argument("--keep-examples", action="store_true", help="keep the example sections, sample data and report")
     ap.add_argument("--allow-synced", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--no-install", action="store_true", help="skip npm install and the check")
     a = ap.parse_args()
 
+    for flag, value, kind in (("--masthead", a.masthead, "MH"), ("--shell", a.shell, "SH")):
+        if not re.fullmatch(rf"{kind}-\d\d", value.upper()):
+            say(f"setup: {flag} takes a {kind}-.. id from the design library (got {value}). Nothing was changed.")
+            return 1
     dest = Path(a.folder).expanduser().resolve()
     title = a.title or dest.name.replace("-", " ").replace("_", " ").strip().title()
 
@@ -185,6 +197,15 @@ def main() -> int:
     cfg["project"] = slug(dest.name)
     cfg["title"] = title
     cfg["python"] = python
+    # the masthead's fields: date and period follow the data ({updated}: the day it was pulled, {asOf}: its latest date)
+    if not a.keep_examples:
+        cfg["description"] = ""
+    for key, value in (("description", a.description), ("preparedBy", a.prepared_by)):
+        if value is not None:
+            cfg[key] = value.strip()
+    cfg.setdefault("date", "{updated}")
+    cfg.setdefault("period", "Data through {asOf}")
+    cfg.setdefault("logo", "")
     if not a.keep_examples:
         cfg["dataSource"] = a.source.strip()
         # the example's "region" filter belongs to the sample data; real filters are added once the data is known
@@ -207,6 +228,13 @@ def main() -> int:
         say(f"  {text.strip().splitlines()[-1] if text.strip() else 'theme: no output'}")
         if code != 0:
             problems.append(f"theme {a.theme} not set: {text.strip().splitlines()[-1] if text.strip() else 'no output'}")
+        # the page's frame, copied from the library like a section copies an item (the starter's own copies are replaced)
+        for args, what in ((["masthead", a.masthead.upper()], "masthead"), (["shell", a.shell.upper()], "shell"), (["controls", "--refresh"], "controls")):
+            code, text = run(["node", "Tools/frame.mjs", *args, "--library", str(lib)], dest)
+            lines = [line for line in text.strip().splitlines() if line.strip() and not line.startswith("  ")]
+            say(f"  {lines[-1] if lines else what + ': no output'}")
+            if code != 0:
+                problems.append(f"{what} not copied: {lines[-1] if lines else 'no output'} (the starter's copy is kept)")
     else:
         problems.append("no design library found, so the dashboard has theme TH-01 and cannot add library items yet; "
                         "run setup again with --library <folder>, or later in the dashboard: npm run theme -- TH-01 --library <folder>")

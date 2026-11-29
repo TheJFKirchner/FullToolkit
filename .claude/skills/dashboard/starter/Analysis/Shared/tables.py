@@ -147,6 +147,76 @@ def _path(name: str, m: dict) -> str:
     return (CURRENT / entry["path"]).as_posix()
 
 
+# Filter types (dashboard.config.json "type", or worked out from "control"). Every value travels as one string, so the
+# filter state, the URL hash, the server's query string and the result cache are the same for every type:
+#   choice  one value                       "East"
+#   multi   several values, "|" between     "East|West" ("All" or empty: every value)
+#   dates   a from..to pair of ISO dates    "2026-01-01..2026-06-30" (either side may be empty)
+#   search  text the column contains        "smith" (any case)
+#   toggle  "on" keeps the rows whose column is the filter's "value" (default: true / 1 / yes)
+#   period  m, q or y: the time grain of sections grouped by a date (no rows are dropped)
+TYPES = ("choice", "multi", "dates", "search", "toggle", "period")
+CONTROL_TYPE = {"CL-05": "choice", "CL-06": "multi", "CL-07": "dates", "CL-08": "toggle", "CL-09": "search", "CL-02": "period"}
+TYPE_CONTROL = {"choice": "CL-05", "multi": "CL-06", "dates": "CL-07", "toggle": "CL-08", "search": "CL-09", "period": "CL-02"}
+# the controls each type may be shown with (the first is its default)
+TYPE_CONTROLS = {"choice": ("CL-05", "CL-02"), "multi": ("CL-06",), "dates": ("CL-07",), "toggle": ("CL-08",),
+                 "search": ("CL-09",), "period": ("CL-02", "CL-05")}
+PERIODS = {"m": "month", "q": "quarter", "y": "year"}
+SEP = "|"
+
+
+def filter_type(spec: dict) -> str:
+    """A filter's type: its "type", else the type its "control" stands for, else choice."""
+    t = str(spec.get("type") or "").lower()
+    if t in TYPES:
+        return t
+    c = str(spec.get("control") or "").upper()
+    if c == "CL-02" and spec.get("column"):   # a switch over a column's values; without a column, a period switch
+        return "choice"
+    return CONTROL_TYPE.get(c, "choice")
+
+
+def filter_control(spec: dict) -> str:
+    """The library control a filter is drawn with: its "control" when it suits the type, else the type's default."""
+    t = filter_type(spec)
+    c = str(spec.get("control") or "").upper()
+    return c if c in TYPE_CONTROLS[t] else TYPE_CONTROL[t]
+
+
+def _where(spec: dict, col: str, value: str) -> tuple[str, list] | None:
+    """The SQL condition (and its arguments) one filter value puts on a table, or None when it narrows nothing."""
+    t = filter_type(spec)
+    q = f'"{col}"'
+    text = f"CAST({q} AS VARCHAR)"
+    if t == "multi":
+        vals = [v for v in str(value).split(SEP) if v and v != ALL]
+        return (f"{text} IN ({', '.join('?' * len(vals))})", vals) if vals else None
+    if t == "dates":
+        # compared as text on the column's own length, so a month column ("2026-03") matches the days in it
+        lo, _, hi = str(value).partition("..")
+        v = f"substr({text}, 1, 10)"
+        parts, args = [], []
+        if lo:
+            parts.append(f"{v} >= substr(?, 1, length({v}))")
+            args.append(lo[:10])
+        if hi:
+            parts.append(f"{v} <= substr(?, 1, length({v}))")
+            args.append(hi[:10])
+        return (" AND ".join(parts), args) if parts else None
+    if t == "search":
+        s = str(value).strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return (f"{text} ILIKE ? ESCAPE '\\'", [f"%{s}%"]) if s else None
+    if t == "toggle":
+        if str(value).lower() not in ("on", "true", "1"):
+            return None
+        if spec.get("value") is not None:
+            return (f"{text} = ?", [str(spec["value"])])
+        return (f"lower({text}) IN ('true', '1', 'yes', 'y')", [])
+    if t == "period":
+        return None
+    return (f"{q} = ?", [value])
+
+
 def load(name: str, filters: dict | None = None, m: dict | None = None):
     """Rows of one table as a pandas DataFrame, with fast filters (not "All") applied when the table has the column."""
     m = m or manifest()
@@ -154,11 +224,14 @@ def load(name: str, filters: dict | None = None, m: dict | None = None):
     where, args = [], []
     fast = specs("filters")
     for fname, value in (filters or {}).items():
-        col = fast.get(fname, {}).get("column", fname)
+        spec = fast.get(fname, {})
+        col = spec.get("column", fname)
         if value in (None, "", ALL) or col not in cols:
             continue
-        where.append(f'"{col}" = ?')
-        args.append(value)
+        cond = _where(spec, col, value)
+        if cond:
+            where.append(cond[0])
+            args.extend(cond[1])
     sql = f"SELECT * FROM {_source_sql(_path(name, m))}" + (f" WHERE {' AND '.join(where)}" if where else "")
     with LOCK.read():
         cur = _con.cursor()
@@ -169,7 +242,8 @@ def load(name: str, filters: dict | None = None, m: dict | None = None):
 
 
 def filter_options(m: dict | None = None) -> dict:
-    """{filter: [All, ...distinct values across every table that has its column]}."""
+    """{filter: [All, ...distinct values across every table that has its column]}. By type: a date range or a search
+    has only All (any value is allowed), a toggle All and on, a period switch its grains (m, q, y or the config's)."""
     m = m or manifest()
     out = {}
     with LOCK.read():
@@ -177,6 +251,16 @@ def filter_options(m: dict | None = None) -> dict:
         try:
             for fname, spec in specs("filters").items():
                 col = spec.get("column", fname)
+                t = filter_type(spec)
+                if t in ("dates", "search"):
+                    out[fname] = [ALL]
+                    continue
+                if t == "toggle":
+                    out[fname] = [ALL, "on"]
+                    continue
+                if t == "period":
+                    out[fname] = [p for p in (spec.get("options") or list(PERIODS)) if p in PERIODS] or list(PERIODS)
+                    continue
                 values = set()
                 for name, entry in m["tables"].items():
                     if col in entry.get("columns", {}):
@@ -187,6 +271,65 @@ def filter_options(m: dict | None = None) -> dict:
         finally:
             con.close()
     return out
+
+
+def filter_ranges(m: dict | None = None) -> dict:
+    """{date-range filter: [first, last]}: the earliest and latest date of its column across the tables that have it
+    (the date-range control counts its quick ranges back from the last)."""
+    m = m or manifest()
+    out = {}
+    with LOCK.read():
+        con = _con.cursor()
+        try:
+            for fname, spec in specs("filters").items():
+                if filter_type(spec) != "dates":
+                    continue
+                col = spec.get("column", fname)
+                lo = hi = None
+                for name, entry in m["tables"].items():
+                    if col in entry.get("columns", {}):
+                        a, b = con.execute(f'SELECT MIN(substr(CAST("{col}" AS VARCHAR), 1, 10)), MAX(substr(CAST("{col}" AS VARCHAR), 1, 10)) '
+                                           f'FROM {_source_sql(_path(name, m))}').fetchone()
+                        lo = a if a and (lo is None or a < lo) else lo
+                        hi = b if b and (hi is None or b > hi) else hi
+                out[fname] = [lo, hi]
+        finally:
+            con.close()
+    return out
+
+
+def filter_meta(name: str, spec: dict, options: dict, ranges: dict, only: list | None = None) -> dict:
+    """What the page needs to draw one filter: label, column, options (or the report's subset `only`), where it lives,
+    its type and control, and by type its date range, grain labels, switch text and starting value."""
+    t = filter_type(spec)
+    out = {"label": spec.get("label", name), "column": spec.get("column", name),
+           "options": only if only is not None else options.get(name, [ALL]),
+           "tab": spec.get("tab"), "section": spec.get("section"), "type": t, "control": filter_control(spec)}
+    if t == "dates":
+        out["range"] = ranges.get(name) or [None, None]
+        out["preset"] = str(spec.get("preset") or "")   # a quick range shown first: 3, 6, 12 or ytd; empty = all dates
+    if t == "period":
+        out["labels"] = {**{"m": "Month", "q": "Quarter", "y": "Year"}, **(spec.get("labels") or {})}
+        out["default"] = spec.get("default") if spec.get("default") in out["options"] else out["options"][0]
+    if t == "toggle":
+        out["text"] = spec.get("text") or spec.get("label", name)
+    if t == "search":
+        out["placeholder"] = spec.get("placeholder") or ""
+    return out
+
+
+def valid_value(spec: dict, value: str, options: list) -> bool:
+    """Is this a value the filter can take? (a report's pinned value, a value in a link)"""
+    t = filter_type(spec)
+    if value in (None, "", ALL):
+        return t != "period" or value in options
+    if t == "multi":
+        return all(v in options for v in str(value).split(SEP) if v)
+    if t == "dates":
+        return bool(re.fullmatch(r"(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?", str(value)))
+    if t == "search":
+        return True
+    return value in options
 
 
 _MONTH = re.compile(r"^\d{4}-\d{2}$")

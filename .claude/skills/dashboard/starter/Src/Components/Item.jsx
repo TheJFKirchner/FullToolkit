@@ -5,7 +5,7 @@
 // After drawing, a chart whose text runs past its edge is given the room and drawn again (fit, below). What is
 // still cut off, overlapping or hidden is noted on the section (data-faults), each fault with the element, the one
 // setting to change and a value to try; npm run shot prints them.
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import {
   BarChart, BoxplotChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart, HeatmapChart, LineChart, PieChart,
@@ -263,6 +263,9 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
   const drawBox = useRef(null);
   const missing = !Array.isArray(rows);
   const themeName = currentTheme()?.name;
+  // a section on a page not shown (a hidden tab) has no size: it is drawn when it is shown, never at zero width
+  const [shown, setShown] = useState(0);
+  const waiting = useRef(false);   // new data arrived while hidden: draw it when shown
 
   useLayoutEffect(() => {   // a freeform item: its draw function, with this draw's rows keyed by slot name
     const el = drawBox.current;
@@ -278,7 +281,7 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
     const filled = fillDraw(template, rows, wiring);
     el.dataset.rows = String(filled.data.rows.length);   // what was drawn, for a quick look (npm run shot, the browser)
     const run = () => {
-      if (gone) return;
+      if (gone || !el.clientWidth) return;   // hidden: drawn by the resize below once it is shown
       try {
         draw(el._holder, filled.data, window.ItemHost.drawTheme(el));
         note(el, filled.problems);
@@ -303,15 +306,29 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
     if (!chart || missing) return undefined;
     const el = box.current;
     const theme = `item-${currentTheme()?.name ?? 'page'}`;
-    echarts.registerTheme(theme, window.ItemHost.theme());
-    const c = echarts.init(el, theme, { renderer: 'svg' });
-    el._chart = c;   // ItemEngine.chart(el), for item scripts
-    instance.current = c;
-    const ro = new ResizeObserver(() => c.resize());
+    let c = null;
+    const start = () => {   // made once the box has a size (a hidden tab's chart waits until it is shown)
+      if (c || !el.clientWidth) return;
+      echarts.registerTheme(theme, window.ItemHost.theme());
+      c = echarts.init(el, theme, { renderer: 'svg' });
+      el._chart = c;   // ItemEngine.chart(el), for item scripts
+      instance.current = c;
+      setShown((n) => n + 1);
+    };
+    const ro = new ResizeObserver(() => {
+      if (!c) return start();
+      if (!el.clientWidth) return undefined;   // just hidden: nothing to draw at no size
+      if (waiting.current) {
+        waiting.current = false;
+        setShown((n) => n + 1);
+      } else c.resize();
+      return undefined;
+    });
     ro.observe(el);
+    start();
     return () => {
       ro.disconnect();
-      c.dispose();
+      c?.dispose();
       instance.current = null;
     };
   }, [chart, missing, currentTheme()?.name]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -319,6 +336,10 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
   useLayoutEffect(() => {
     const c = instance.current;
     if (!c || !chart || missing) return;
+    if (!box.current.clientWidth) {   // hidden now: fitting labels to no width would turn them; wait until shown
+      waiting.current = true;
+      return;
+    }
     const option = typeof chart === 'function' ? chart(rows, metrics) : JSON.parse(JSON.stringify(chart));
     const problems = fillChart(option, rows, wiring);
     fitCategories(option, box.current.clientWidth);
@@ -329,7 +350,7 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
     let rounds = 0;
     const check = () => {
       const el = box.current;
-      if (!el) return;
+      if (!el || !el.clientWidth) return;   // hidden: looked at again once shown
       const faults = drawingFaults(el, parts);
       if (rounds < 3 && faults.length && fit(option, el, faults)) {   // room made: draw again, then look again
         rounds += 1;
@@ -341,7 +362,7 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
     c.off('finished');
     c.on('finished', check);
     check();
-  }, [chart, rows, wiring, metrics, missing]);
+  }, [chart, rows, wiring, metrics, missing, shown]);
 
   const filled = useMemo(() => (html && !missing ? fillHtml(html, rows, wiring, (t) => text(t, metrics)) : null), [html, rows, wiring, metrics, missing]);
 

@@ -14,7 +14,9 @@ reports/claims-review/
   report.py              the brief, the sources, the answer and the order of sections   edit
   sections/s1_<name>.py  one section: its calculation, wiring, words and copied visual  edit
   sections/_shared.py    thresholds and helpers shared by the sections                  edit
-  page.html              the page shell: theme, spacing settings, library runtime       edit the settings only
+  controls/<name>.html   a reader input copied from the library (add-control)           edit
+  page.html              the page: theme, masthead and shell (copied from the library),
+                         spacing settings, library runtime                              edit the settings only
   run.py                 the tool that builds the report                                never edit
   claims-review.html     the report itself, rebuilt every time                          never edit
 ```
@@ -51,7 +53,8 @@ reports/claims-review/
 | Add an animation | `references/add-an-animation.md` |
 | Change a section (words, series, axes, formats) | `references/change-a-section.md` |
 | Draw a visual the library does not have | `references/make-your-own-section.md` |
-| Change the theme, spacing or where a visual sits | `references/change-theme-or-layout.md` |
+| Change the theme, the page top (masthead), the frame (one column, side menu, tabs), spacing or where a visual sits | `references/change-theme-or-layout.md` |
+| Add a reader input (dropdown, switch, search) that shows or hides parts of the page | `references/add-a-control.md` |
 | Rebuild with new data | `references/rerun-with-new-data.md` |
 | Finalize a report: write its production guide | `references/finalize-a-report.md` |
 | Get a section's numbers out (CSV, Excel) | `references/get-numbers-out.md` |

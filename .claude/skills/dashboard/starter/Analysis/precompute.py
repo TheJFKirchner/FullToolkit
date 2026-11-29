@@ -98,10 +98,11 @@ def plan(report: dict, card_ids: list[str], data_options: dict) -> tuple[dict, l
             if value not in options:
                 raise Problem(f'filter "{n}" starts at "{value}", which is not in its options {options}')
             locked = False
-        else:
-            value = str(spec.get("value", ALL))
+        else:   # unlisted: All (a period switch: its starting grain)
+            start = tables.filter_meta(n, specs[n], data_options, {}).get("default", ALL)
+            value = str(spec.get("value", start))
             options, locked = [value], True
-        bad = [o for o in options if o not in known]
+        bad = [o for o in options if not tables.valid_value(specs[n], o, known)]   # a date range or a search takes any value
         if bad:
             raise Problem(f'filter "{n}": {", ".join(map(repr, bad))} not found in the data (values: {", ".join(known)})')
         filters[n] = {"value": value, "locked": locked, "options": options}
@@ -177,9 +178,8 @@ def build_meta(m: dict, filters: dict, card_ids: list[str], params: dict) -> dic
     used_tables = {t for c in card_ids for t in CARDS[c].tables}
     manifest["tables"] = {n: e for n, e in manifest["tables"].items() if n in used_tables}
     return {
-        "filters": {n: {"label": s.get("label", n), "column": s.get("column", n), "tab": s.get("tab"),
-                        "section": s.get("section"),
-                        "options": filters[n]["options"] if n in filters else [ALL]} for n, s in specs.items()},
+        "filters": {n: tables.filter_meta(n, s, {}, ranges, filters[n]["options"] if n in filters else [ALL])
+                    for ranges in [tables.filter_ranges(m)] for n, s in specs.items()},
         "parameters": params,
         "cards": {c: {"filters": CARDS[c].filters, "tables": CARDS[c].tables, "module": CARDS[c].module} for c in card_ids},
         "manifest": manifest,

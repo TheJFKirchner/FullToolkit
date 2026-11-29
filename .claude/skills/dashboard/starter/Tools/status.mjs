@@ -95,7 +95,7 @@ for (const [name, t] of Object.entries(described)) {
 }
 line();
 const F = p?.FILTERS ?? {};
-line(`Filters: ${Object.keys(F).length ? Object.entries(F).map(([k, f]) => `${k} (${f.section ? `section ${f.section}` : f.tab ? `tab ${f.tab}` : 'dashboard'}, ${f.options.length - 1} values)`).join(', ') : 'none'}`);
+line(`Filters: ${Object.keys(F).length ? Object.entries(F).map(([k, f]) => `${k} (${f.section ? `section ${f.section}` : f.tab ? `tab ${f.tab}` : 'dashboard'}, ${f.type === 'choice' || f.type === 'multi' ? `${f.type === 'multi' ? 'multi-select, ' : ''}${f.options.length - 1} values` : { dates: 'date range', search: 'search', toggle: 'on/off', period: `grain: ${f.options.join(', ')}` }[f.type]}; ${f.control})`).join(', ') : 'none'}`);
 const items = p?.commentaryItems;
 line(`Commentary: ${Array.isArray(items) ? (items.length ? `${new Set(items.map((i) => i?.id)).size} id(s) in commentary.json` : 'none') : `commentary.json ${items?.error ?? 'unreadable'}`}`);
 line(`Reports: ${reports.length ? '' : 'none'}`);

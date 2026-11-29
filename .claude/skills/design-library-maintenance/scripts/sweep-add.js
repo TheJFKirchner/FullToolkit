@@ -119,7 +119,7 @@ function report() {
   if (built.ok && Object.keys(free).length) {   // each freeform section of the built page: its rows, and its library loaded once
     const page = fs.readFileSync(path.join(rep, 'report.html'), 'utf8');
     const order = [...fs.readFileSync(rp, 'utf8').matchAll(/"(s\d+_[a-z0-9_]+)"/g)].map(m => m[1]);
-    const parts = page.split(/<section class="sec" id="s\d+">/).slice(1);
+    const parts = page.split(/<section class="sec" id="s\d+"[^>]*>/).slice(1);
     Object.entries(free).forEach(([name, c]) => {
       if (c.res.status === 'FAIL') return;
       const at = order.findIndex(s => s.replace(/^s\d+_/, '') === name);
@@ -131,6 +131,177 @@ function report() {
     });
   }
   if (shots) run('report', 'shot', PY, ['run.py', 'shot'], rep);
+  reportFrame();
+}
+
+/* ---------- report: every masthead, shell and control on a small scratch report, checked where it landed ----------
+   Mastheads: each field filled from report.py, and an emptied field leaves no gap (measured in a browser). Shells: the
+   menu or tabs built from the sections, every chart drawn (each tab's when shown). Controls: each added (under the
+   masthead or in a section), then driven in a browser; blocks marked data-when must show and hide as its value says.
+   The browser checks need Chrome or Edge; without one those cases are MANUAL. */
+const BROWSER = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  path.join(os.homedir(), 'AppData/Local/Google/Chrome/Application/chrome.exe'), '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(p => fs.existsSync(p));
+let browsed = 0;
+function browse(page, js) {   // the built page with a test script added, run headless; the script's return value, or { error }
+  if (!BROWSER) return null;
+  const f = page.replace(/\.html$/, `-test${++browsed}.html`), src = fs.readFileSync(page, 'utf8'), at = src.lastIndexOf('</body>');
+  const test = `<script>window.addEventListener('load', function () { setTimeout(function () { var out;
+    try { out = (function () { ${js} })(); } catch (e) { out = { error: String(e && e.message || e) }; }
+    out = out || {}; out.pageErrors = document.documentElement.getAttribute('data-errors') || ''; out.echarts = !!window.echarts;
+    document.documentElement.setAttribute('data-test', JSON.stringify(out)); }, 400); });</script>`;
+  fs.writeFileSync(f, src.slice(0, at) + test + src.slice(at));
+  const prof = fs.mkdtempSync(path.join(tmp, 'browser-'));
+  const r = spawnSync(BROWSER, ['--headless=new', '--disable-gpu', '--no-first-run', `--user-data-dir=${prof}`, '--virtual-time-budget=10000',
+    '--window-size=1280,900', '--dump-dom', require('url').pathToFileURL(f).href], { encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
+  const m = (r.stdout || '').match(/<html[^>]*?\sdata-test="([^"]*)"/);
+  if (!m) return { error: 'the test page gave no result' };
+  try { return JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')); }
+  catch (e) { return { error: `the test result does not parse: ${e.message}` }; }
+}
+function frameCase(res, problems, browserNeeded) {   // a case that added fine, judged by what was found where it landed
+  if (!res || res.status === 'FAIL') return;
+  if (problems.length) { res.status = 'FAIL'; res.why = problems.join('; ').slice(0, 200); say(res); }
+  else if (browserNeeded && !BROWSER) { res.status = 'MANUAL'; res.why = 'MANUAL: no Chrome or Edge to check it in a browser'; say(res); }
+}
+const FIELDS = { title: ['TITLE', 'Sweep'], description: ['DESCRIPTION', 'Every item can be added, in one sentence.'], 'prepared-by': ['PREPARED_BY', 'Sweep team'],
+  date: ['DATE', 'Sweep date'], period: ['PERIOD', 'Data through June'], logo: ['LOGO', 'logo.svg'] };
+const CL_TESTS = {   // per control: blocks (=value: data-when="name=value"; #v: data-value; ~text: a search target; section: WHEN on section 1)
+  'CL-01': { blocks: { a: '=Region: All', b: '=Nobody' }, steps: [['', 'a'], ["c.querySelector('.lib-chip button').click()", ''],
+    ["while (c.querySelector('.lib-chip button')) c.querySelector('.lib-chip button').click()", 'ab']] },
+  'CL-02': { blocks: { a: '=m', b: '=q|y' }, steps: [['', 'b'], ["c.querySelector('[data-k=\"m\"]').click()", 'a']] },
+  'CL-03': { blocks: { a: '#-5', b: '#3', c: '#12' }, steps: [['', 'abc'],
+    ["var lo = c.querySelector('#lo'), hi = c.querySelector('#hi'); lo.value = 0; hi.value = 10; lo.dispatchEvent(new Event('input')); lo.dispatchEvent(new Event('change'))", 'b']] },
+  'CL-04': { blocks: { a: '=primary', b: '=secondary' }, steps: [['', 'ab'], ["c.querySelector('[data-value=\"secondary\"]').click()", 'b']] },
+  'CL-05': { blocks: { a: '=all', b: '=north|south' }, steps: [['', 'a'], ["c.querySelector('[role=\"combobox\"]').click(); c.querySelector('[data-value=\"north\"]').click()", 'b']] },
+  'CL-06': { blocks: { a: '=open', b: '=closed' }, steps: [['', 'a'], ["c.querySelector('.cl-clear').click()", 'ab'], ["c.querySelector('input[value=\"closed\"]').click()", 'b']] },
+  'CL-07': { blocks: { a: '#2026-03', b: '#2026-07-15' }, steps: [['', 'ab'], ["c.querySelector('[data-range=\"3\"]').click()", 'b']] },
+  'CL-08': { blocks: { a: '=true', b: '=false', s: 'section' }, steps: [['', 'as'], ['c.click()', 'b'], ['c.click()', 'as']] },
+  'CL-09': { blocks: { a: '~North region', b: '~South region', c: '~East office' }, steps: [['', 'abc'],
+    ["var i = c.querySelector('input'); i.value = 'south'; i.dispatchEvent(new Event('input')); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))", 'b']] },
+};
+function reportFrame() {
+  const mhs = ofType('masthead'), shs = ofType('shell'), cls = ofType('control');
+  if (!mhs.length && !shs.length && !cls.length) return;
+  const rep = path.join(tmp, 'frame'), rp = path.join(rep, 'report.py'), page = path.join(rep, 'frame.html');
+  if (!run('report', 'frame: new report (MH-03, SH-01)', PY, [path.join(skills, 'reports', 'scripts', 'new_report.py'), tmp, 'frame', '--title', 'Sweep', '--question', 'Can every masthead, shell and control be added?', '--source', `data=${csv}`, '--library', S.LIB], tmp).ok) return;
+  const made = fs.readFileSync(path.join(rep, 'page.html'), 'utf8');
+  if (!/<!-- frame SH-01 -->/.test(made) || !/<!-- masthead MH-03 -->/.test(made)) frameCase(results[results.length - 1], ['a new report does not start with SH-01 and MH-03']);
+  const add = (n, a) => run('report', `frame: section ${n}`, PY, ['run.py', 'add-section', n, ...a], rep);
+  add('bars', ['--use', 'CT-34', '--slot', 'label=region', '--slot', 'value=paid']);
+  add('tiles', ['--use', 'HC-15', '--slot', 'label=region', '--slot', 'value=paid']);
+  add('table', ['--use', 'TB-09', '--slot', 'label=product', '--slot', 'value=paid,allowed']);
+  add('blocks', ['--own', 'html']);
+  fs.writeFileSync(path.join(rep, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><rect x="4" y="4" width="32" height="32" fill="currentColor"/></svg>');
+  const setFields = vals => { let t = fs.readFileSync(rp, 'utf8'); Object.entries(vals).forEach(([k, v]) => { t = t.replace(new RegExp(`^${k} = .*$`, 'm'), `${k} = ${JSON.stringify(v)}`); }); fs.writeFileSync(rp, t); };
+  let t0 = fs.readFileSync(rp, 'utf8').replace('"headline": "",', '"headline": "Every masthead, shell and control can be added.",').replace('"basis": "",', '"basis": "Made-up data, six months.",');
+  fs.writeFileSync(rp, t0);
+  const full = {}; Object.values(FIELDS).forEach(([k, v]) => { if (k !== 'TITLE') full[k] = v; });
+  setFields(full);
+  const build = label => run('report', `frame: build (${label})`, PY, ['run.py', 'report'], rep);
+
+  // mastheads: every field where it belongs, then emptied fields leave no gap
+  const gapJs = `var mh = document.querySelector('[data-masthead]'), bad = [], full = function (x) { return x.textContent.trim() || x.children.length; };
+    Array.prototype.forEach.call(mh.querySelectorAll('[data-spot]'), function (s) {
+      if (full(s)) { if (s.getBoundingClientRect().height <= 0) bad.push(s.getAttribute('data-spot') + ' is filled but not shown'); return; }
+      var a = s; while (a.parentElement && a.parentElement !== mh && !Array.prototype.some.call(a.parentElement.querySelectorAll('[data-spot]'), full)) a = a.parentElement;
+      if (a.getBoundingClientRect().height > 0) bad.push(s.getAttribute('data-spot') + ' is empty but leaves a gap'); });
+    return { bad: bad };`;
+  mhs.forEach(id => {
+    const r = run('report', `${id} masthead`, PY, ['run.py', 'masthead', id], rep);
+    if (!r.ok) return;
+    const spots = Object.keys(FIELDS).filter(s => I.get(id).text.includes(`data-spot="${s}"`)), problems = [];
+    setFields(full);
+    if (!build(`${id}, every field`).ok) return frameCase(r.res, ['the report did not build']);
+    const html = fs.readFileSync(page, 'utf8'), mh = (html.match(/<!-- masthead [\s\S]*?<!-- \/masthead -->/) || [''])[0];
+    if (!mh.includes(`data-item="${id}"`)) problems.push('the built page does not carry it');
+    spots.forEach(s => { const want = s === 'logo' ? '<svg' : s === 'title' ? 'Sweep' : FIELDS[s][1]; if (!new RegExp(`data-spot="${s}"[^>]*>\\s*${want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(mh)) problems.push(`${s} not filled from ${FIELDS[s][0]}`); });
+    if (/<button|class="chart"/.test(mh)) problems.push('the sample buttons or chart came along');
+    let b = browse(page, gapJs);
+    if (b && (b.error || b.bad.length)) problems.push(`every field: ${b.error || b.bad.join(', ')}`);
+    [['DESCRIPTION', 'PREPARED_BY'], ['DESCRIPTION', 'PREPARED_BY', 'DATE', 'PERIOD', 'LOGO']].forEach(empty => {
+      setFields(Object.fromEntries(empty.map(k => [k, ''])));
+      if (!build(`${id}, ${empty.length} fields empty`).ok) return problems.push('did not build with empty fields');
+      b = browse(page, gapJs);
+      if (b && (b.error || b.bad.length)) problems.push(`${empty.length} empty: ${b.error || b.bad.join(', ')}`);
+      setFields(full);
+    });
+    frameCase(r.res, problems, true);
+  });
+  run('report', 'frame: masthead MH-03 back', PY, ['run.py', 'masthead', 'MH-03'], rep);
+
+  // controls: each added, then driven; blocks marked data-when show and hide by its value
+  const tests = {};
+  let blocks = '', when = '';
+  cls.forEach((id, k) => {
+    const n = id.toLowerCase().replace('-', ''), spec = CL_TESTS[id];
+    const r = run('report', `${id} control (${k % 2 ? 'in a section' : 'under the masthead'})`, PY, ['run.py', 'add-control', n, '--use', id, ...(k % 2 ? ['--in', 'blocks'] : ['--under-masthead'])], rep);
+    if (!spec) return frameCase(r.res, ['the sweep has no test for it: add one to CL_TESTS in sweep-add.js']);
+    tests[n] = { id, res: r.res, where: k % 2 ? 'section' : 'masthead', blocks: spec.blocks, steps: spec.steps };
+    Object.entries(spec.blocks).forEach(([b, v]) => {
+      if (v === 'section') { when = `${n}=true`; return; }
+      const attr = v[0] === '=' ? `data-when="${n}${v.replace(/"/g, '&quot;')}"` : v[0] === '#' ? `data-when="${n}" data-value="${v.slice(1)}"` : `data-when="${n}"`;
+      blocks += `<div data-t="${n}-${b}" ${attr}>${v[0] === '~' ? v.slice(1) : `${n} ${b}`}</div>\n`;
+    });
+  });
+  const own = fs.readdirSync(path.join(rep, 'sections')).find(f => /^s\d+_blocks\.py$/.test(f));
+  fs.appendFileSync(path.join(rep, 'sections', own), `\nHTML = """<div class="lib-panel">\n${blocks}</div>"""\n`);
+  const first = path.join(rep, 'sections', fs.readdirSync(path.join(rep, 'sections')).find(f => /^s1_/.test(f)));
+  if (when) fs.writeFileSync(first, fs.readFileSync(first, 'utf8').replace(/^LAYOUT = /m, `WHEN = "${when}"\nLAYOUT = `));
+  if (Object.keys(tests).length && build('every control').ok) {
+    const plan = Object.fromEntries(Object.entries(tests).map(([n, t]) => [n, { blocks: Object.keys(t.blocks), steps: t.steps }]));
+    const b = browse(page, `var T = ${JSON.stringify(plan)}, out = {};
+      Object.keys(T).forEach(function (n) {
+        var c = document.querySelector('[data-control][data-name="' + n + '"]');
+        var r = out[n] = { where: !c ? 'missing' : c.closest('.report-controls') ? 'masthead' : c.closest('.sec-controls') ? 'section' : 'elsewhere', got: [] };
+        if (!c) return;
+        T[n].steps.forEach(function (s) {
+          try { if (s[0]) (new Function('c', s[0]))(c); } catch (e) { r.got.push('error: ' + e.message); return; }
+          r.got.push(T[n].blocks.filter(function (k) { var el = k === 's' ? document.getElementById('s1') : document.querySelector('[data-t="' + n + '-' + k + '"]'); return el && !el.closest('[data-off]'); }).join(''));
+        });
+        if (T[n].blocks.indexOf('s') !== -1) { var svg = document.querySelector('#s1 .chart svg'); r.drawn = !!svg && svg.getBoundingClientRect().width > 50; }
+      });
+      return out;`);
+    Object.entries(tests).forEach(([n, t]) => {
+      if (!b) return frameCase(t.res, [], true);
+      const g = b.error ? null : b[n], p = [];
+      if (!g) p.push(b.error || 'no result');
+      else {
+        if (g.where !== t.where) p.push(`it is ${g.where}, not ${t.where === 'masthead' ? 'under the masthead' : 'in its section'}`);
+        t.steps.forEach(([act, want], i) => { if (g.got[i] !== want) p.push(`${i ? 'after step ' + i : 'at load'} shown "${g.got[i]}", want "${want}"`); });
+        if ('drawn' in g && !g.drawn && b.echarts) p.push('the chart in the section it hid was not drawn again');
+      }
+      if (b.pageErrors) p.push(`page errors: ${b.pageErrors}`);
+      frameCase(t.res, p, true);
+    });
+  }
+
+  // shells: the menu or tabs built from the sections; every chart drawn (each tab's once shown)
+  const shellJs = `var sh = document.querySelector('[data-shell]'), secs = Array.prototype.filter.call(sh.querySelector('[data-spot="sections"]').children, function (e) { return e.tagName === 'SECTION'; });
+    var nav = sh.querySelector('[data-spot="nav"]'), r = { kind: sh.getAttribute('data-shell'), labels: secs.map(function (s) { return (s.getAttribute('data-label') || (s.querySelector('h2, h3') || {}).textContent || '').trim(); }), undrawn: [] };
+    if (nav) r.nav = Array.prototype.map.call(nav.querySelectorAll('a, [role="tab"]'), function (a) { return a.textContent.trim(); });
+    var tabs = Array.prototype.slice.call(sh.querySelectorAll('[role="tab"]'));
+    function look(s) { Array.prototype.forEach.call(s.querySelectorAll('.chart[data-echart]'), function (c) { var svg = c.querySelector('svg'); if (!(svg && svg.getBoundingClientRect().width > 50)) r.undrawn.push(s.id); }); }
+    if (tabs.length) tabs.forEach(function (t, i) { t.click(); look(secs[i]); }); else secs.forEach(look);
+    return r;`;
+  shs.forEach(id => {
+    const r = run('report', `${id} shell`, PY, ['run.py', 'shell', id], rep);
+    if (!r.ok) return;
+    if (!build(id).ok) return frameCase(r.res, ['the report did not build']);
+    const html = fs.readFileSync(page, 'utf8'), problems = [];
+    if (!new RegExp(`<!-- frame ${id} -->`).test(html) || !/<!-- masthead MH-03 -->/.test(html)) problems.push('the built page does not carry it with the masthead kept');
+    if ((html.match(/<section class="sec" id="s\d+"/g) || []).length !== 4) problems.push('the sections did not all land in it');
+    const b = browse(page, shellJs), hasNav = I.get(id).text.includes('data-spot="nav"');
+    if (b && b.error) problems.push(b.error);
+    else if (b) {
+      if (b.labels.length !== 5 || b.labels[0] !== 'The answer') problems.push(`its sections are ${b.labels.join(' | ')}`);
+      if (hasNav && JSON.stringify(b.nav) !== JSON.stringify(b.labels)) problems.push(`its menu reads ${(b.nav || []).join(' | ')}, not ${b.labels.join(' | ')}`);
+      if (b.echarts && b.undrawn.length) problems.push(`charts not drawn in ${[...new Set(b.undrawn)].join(', ')}`);
+      if (b.pageErrors) problems.push(`page errors: ${b.pageErrors}`);
+    }
+    frameCase(r.res, problems, true);
+  });
 }
 
 /* ---------- deck: deck.js add / animate ---------- */
@@ -195,7 +366,117 @@ function dashboard() {
     const miss = want.filter(c => !rows.some(r => c in r));
     if (miss.length) failCase(res, `its rows have no column ${miss.join(', ')} for its slots`);
   }));
+  dashboardFrame(dash);
   if (shots) run('dashboard', 'build', process.execPath, [path.join(dash, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], dash);
+}
+
+/* ---------- dashboard frame: every masthead, shell and filter control, set up and used in the real page ----------
+   In the scratch dashboard: three small sections on their own pages, a filter of each kind, then for each control a
+   change made through it (clicks and keys in a headless browser, the dashboard's Tools/probe.mjs) must change what a
+   section draws; each masthead's fields must be filled, and its emptied fields leave no box; each shell's navigation
+   must work. One case per control, masthead and shell. */
+function dashboardFrame(dash) {
+  const probeJs = path.join(dash, 'Tools', 'probe.mjs');
+  if (!fs.existsSync(probeJs) || !fs.existsSync(path.join(dash, 'Tools', 'frame.mjs'))) return;
+  const cfgFile = path.join(dash, 'dashboard.config.json');
+  const ns = path.join(dash, 'Tools', 'new-section.mjs');
+  const quiet = (a) => spawnSync(process.execPath, a, { cwd: dash, encoding: 'utf8', timeout: 300000 });
+  quiet([ns, 'ctl_bars', '--use', 'CT-34', '--page', 'controls', '--new-tab', '--tables', 'data', '--slot', 'label=segment', '--slot', 'value=paid', '--keep-filter']);
+  quiet([ns, 'ctl_line', '--use', 'CT-35', '--page', 'controls', '--tables', 'data', '--slot', 'label=date', '--slot', 'value=paid']);
+  quiet([ns, 'ctl_more', '--use', 'CT-34', '--page', 'more', '--new-tab', '--tables', 'data', '--slot', 'label=product', '--slot', 'value=paid', '--keep-filter']);
+  const secs = fs.readdirSync(path.join(dash, 'Src', 'Sections'));
+  const sid = (n) => (secs.find((f) => new RegExp(`^s\\d+_${n}\\.jsx$`).test(f)) || '').replace(/\.jsx$/, '');
+  const [bars, line, more] = ['ctl_bars', 'ctl_line', 'ctl_more'].map(sid);
+  const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8').replace(/^﻿/, ''));
+  const fields = { title: 'Sweep', description: 'Every item can be added', preparedBy: 'Sweep test', date: '1 July', period: 'Data through June' };
+  Object.assign(cfg, fields);
+  cfg.filters = { region: { label: 'Region', column: 'region' }, product: { label: 'Product', column: 'product', type: 'multi' },
+    when: { label: 'Date', column: 'date', type: 'dates' }, find: { label: 'Find a region', column: 'region', type: 'search' },
+    newOnly: { label: 'New only', column: 'segment', type: 'toggle', value: 'New' }, grain: { label: 'Grain', type: 'period' } };
+  const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2) + '\n');
+  saveCfg();
+  // one running dashboard for every probe (each probe opens a fresh page on it)
+  fs.rmSync(path.join(dash, 'Data', '.dev.json'), { force: true });
+  const dev = require('child_process').spawn(process.execPath, [path.join(dash, 'Tools', 'dev.mjs')], { cwd: dash, stdio: 'ignore' });
+  for (let i = 0; i < 120 && !fs.existsSync(path.join(dash, 'Data', '.dev.json')); i++) spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},500)']);
+  let n = 0;
+  const probe = (hash, steps) => {   // -> { values: {as: value}, error }
+    const f = path.join(tmp, `probe-${++n}.json`);
+    fs.writeFileSync(f, JSON.stringify({ width: 1280, height: 900, hash, steps }));
+    const r = spawnSync(process.execPath, [probeJs, f], { cwd: dash, encoding: 'utf8', timeout: 300000, maxBuffer: 64 * 1024 * 1024 });
+    let out; try { out = JSON.parse((r.stdout || '').trim().split('\n').pop()); } catch (e) { out = { ok: false, error: (r.stderr || r.stdout || 'no output').trim().split('\n').pop() }; }
+    return { values: Object.fromEntries((out.steps || []).filter((s) => s.as).map((s) => [s.as, s.value])), error: out.ok ? null : out.error || 'the probe failed' };
+  };
+  const record = (label, why) => { const res = { tgt: 'dashboard', label, status: why ? 'FAIL' : 'PASS', why: (why || '').slice(0, 200) }; results.push(res); say(res); };
+  const texts = (id) => `[...document.querySelectorAll('#${id} svg text')].map(t => t.textContent).join(' ')`;
+  const at = (name) => `.dash-top [data-name='${name}']`;
+  const page = 'tab=controls';
+  try {
+    // ---- each filter control: a change made through it changes what a section draws
+    const controls = [
+      ['CL-05', 'region (one value)', bars, [{ click: `${at('region')} .cl-trigger` }, { key: 'ArrowDown' }, { key: 'Enter' }]],
+      ['CL-06', 'product (several values)', bars, [{ click: `${at('product')} .cl-trigger` }, { click: `${at('product')} input[type=checkbox]` }, { key: 'Escape' }]],
+      ['CL-07', 'date (a range)', bars, [{ click: `${at('when')} [data-range='3']` }]],
+      ['CL-09', 'find a region (search)', bars, [{ click: `${at('find')} input` }, { type: 'Nor' }, { key: 'Enter' }]],
+      ['CL-08', 'new only (on/off)', bars, [{ click: `${at('newOnly')}[role=switch]` }]],
+      ['CL-02', 'grain (period switch)', line, [{ click: `${at('grain')} [data-k='q']` }]],
+    ];
+    for (const [id, what, sec, act] of controls) {
+      const p = probe(page, [{ read: texts(sec), as: 'before' }, ...act, { settle: true }, { read: texts(sec), as: 'after' }]);
+      record(`${id} control: ${what}`, p.error || (!p.values.before ? `section ${sec} drew nothing` : p.values.before === p.values.after ? `changing it through ${id} did not change what ${sec} draws` : ''));
+    }
+    // the chips (CL-01): one per filter in force; removing one sets it back and the section draws again
+    const chips = `document.querySelectorAll('.dash-top .lib-chip, [data-masthead] .lib-chip').length`;
+    const c = probe(`${page}&region=North&product=Gold`, [{ read: chips, as: 'n0' }, { read: texts(bars), as: 'before' }, { click: '.lib-chip button' }, { settle: true }, { read: chips, as: 'n1' }, { read: texts(bars), as: 'after' }]);
+    record('CL-01 control: chips of the filters in force', c.error || (c.values.n0 !== 2 ? `${c.values.n0} chips for 2 filters in force` : c.values.n1 !== 1 ? 'removing a chip did not remove it' : c.values.before === c.values.after ? 'removing a chip did not change what the section draws' : ''));
+
+    // ---- each masthead: fields filled; emptied fields leave no box
+    const spot = (s) => `(document.querySelector("[data-masthead] [data-spot='${s}']") || {}).textContent`;
+    const box = (s) => `(() => { const sp = document.querySelector("[data-masthead] [data-spot='${s}']"); if (!sp) return 'gone'; let el = sp; while (el.parentElement && !el.parentElement.matches('[data-masthead]') && el.parentElement.querySelectorAll('[data-spot]').length === 1) el = el.parentElement; return el.getClientRects().length === 0 || el.getBoundingClientRect().width * el.getBoundingClientRect().height === 0 ? 'none' : Math.round(el.getBoundingClientRect().width) + 'x' + Math.round(el.getBoundingClientRect().height); })()`;
+    for (const id of ofType('masthead')) {
+      const sw = quiet([path.join(dash, 'Tools', 'frame.mjs'), 'masthead', id]);
+      if (sw.status !== 0) { record(`${id} masthead`, `npm run masthead failed: ${(sw.stdout || sw.stderr).trim().split('\n').pop()}`); continue; }
+      Object.assign(cfg, fields); saveCfg();
+      const full = probe(page, ['title', 'description', 'prepared-by', 'date', 'period'].map((s) => ({ read: spot(s), as: s })));
+      const want = { title: fields.title, description: fields.description, 'prepared-by': fields.preparedBy, date: fields.date, period: fields.period };
+      const wrong = Object.entries(want).filter(([k, v]) => full.values[k] !== undefined && full.values[k] !== v).map(([k, v]) => `${k} shows "${full.values[k]}", not "${v}"`);
+      cfg.description = ''; cfg.preparedBy = ''; saveCfg();
+      const empty = probe(page, [{ read: box('description'), as: 'description' }, { read: box('prepared-by'), as: 'prepared-by' }]);
+      const gaps = Object.entries(empty.values).filter(([, v]) => v !== 'none' && v !== 'gone').map(([k, v]) => `the emptied ${k} still takes ${v}px`);
+      record(`${id} masthead`, full.error || empty.error || (full.values.title !== 'Sweep' ? 'the title is not filled' : [...wrong, ...gaps].join('; ')));
+    }
+    Object.assign(cfg, fields); saveCfg();
+
+    // ---- each shell: its navigation works
+    for (const id of ofType('shell')) {
+      const sw = quiet([path.join(dash, 'Tools', 'frame.mjs'), 'shell', id]);
+      if (sw.status !== 0) { record(`${id} shell`, `npm run shell failed: ${(sw.stdout || sw.stderr).trim().split('\n').pop()}`); continue; }
+      const kind = (/export const kind = '([^']+)'/.exec(fs.readFileSync(path.join(dash, 'Src', 'Shell', 'shell.jsx'), 'utf8')) || [])[1];
+      let p, why;
+      if (kind === 'tabs') {
+        p = probe(page, [{ click: '#tab-more' }, { settle: true },
+          { read: `!document.querySelector('#page-more').hidden && document.querySelector('#page-controls').hidden`, as: 'switched' },
+          { read: `(document.querySelector('#${more} .chart svg') || {}).clientWidth || 0`, as: 'drawn' },
+          { key: 'ArrowLeft' }, { settle: true },
+          { read: `document.activeElement.id === 'tab-controls' && document.querySelector('#tab-controls').getAttribute('aria-selected') === 'true'`, as: 'keys' },
+          { read: `(document.querySelector('#${bars} .chart svg') || {}).clientWidth || 0`, as: 'back' }]);
+        why = p.error || (!p.values.switched ? 'clicking a tab did not show its page' : !(p.values.drawn > 0) ? 'a section first shown by a tab has no drawing' : !p.values.keys ? 'the arrow key did not move to the next tab' : !(p.values.back > 0) ? 'a section shown again has no drawing' : '');
+      } else if (kind === 'side-menu') {
+        p = probe('', [{ read: `document.querySelectorAll('.sh-nav a').length === document.querySelectorAll('section.section').length`, as: 'links' },
+          { click: '.sh-nav a:last-of-type' }, { wait: 1200 },
+          { read: `(document.querySelector('.sh-nav a[aria-current]') || {}).textContent === [...document.querySelectorAll('.sh-nav a')].pop().textContent`, as: 'marked' }]);
+        why = p.error || (!p.values.links ? 'the menu does not have one link per section' : !p.values.marked ? 'a click on a link did not mark it' : '');
+      } else {
+        p = probe('', [{ read: `!document.querySelector('[data-shell] .sh-main > section[hidden]') && document.querySelectorAll('.sh-group').length`, as: 'groups' }]);
+        why = p.error || (!(p.values.groups >= 3) ? 'not every page is shown in the one scroll' : '');
+      }
+      record(`${id} shell (${kind})`, why);
+    }
+    quiet([path.join(dash, 'Tools', 'frame.mjs'), 'shell', 'SH-03']);
+  } finally {
+    spawnSync(process.execPath, [path.join(dash, 'Tools', 'stop.mjs')], { cwd: dash, stdio: 'ignore' });
+    try { dev.kill(); } catch (e) { /* stopped */ }
+  }
 }
 
 /* ---------- run, then summarise ---------- */

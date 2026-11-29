@@ -9,6 +9,7 @@ import path from 'node:path';
 import * as format from '../Src/Lib/format.js';
 import { SAMPLE_WORDS, goodFormat, pretty } from '../Src/Lib/fill.js';
 import { ROOT, pythonCommand, readJsonFile } from './py.mjs';
+import { TYPES, TYPE_CONTROLS, controlOf, typeOf, validValue, startValue } from '../Src/Filters/kinds.js';
 
 export { ROOT };
 export const PYTHON = pythonCommand();
@@ -83,7 +84,8 @@ export async function loadProject({ analysis: runAnalysis = true, describe = fal
   const FILTERS = Object.fromEntries(
     Object.entries(config.filters ?? {})
       .filter(([k]) => !k.startsWith('_'))
-      .map(([k, s]) => [k, { label: s.label ?? k, column: s.column ?? k, tab: s.tab ?? null, section: s.section ?? null, options: analysis.filters?.[k] ?? [ALL] }]),
+      .map(([k, s]) => [k, { label: s.label ?? k, column: s.column ?? k, tab: s.tab ?? null, section: s.section ?? null, options: analysis.filters?.[k] ?? [ALL],
+        type: typeOf(s), control: controlOf(s), spec: s }]),
   );
   return {
     registry: registryModule.default,
@@ -166,6 +168,34 @@ function librarySamples(ids, config) {
   return out;
 }
 
+/** The page's frame: the masthead and shell copies (Src/Shell/), and each filter's type and control copy. */
+function frameChecks(p, errors, warnings) {
+  // a dashboard made before the library frame (no Src/Components/Shell.jsx) keeps its own header, tabs and lists
+  if (!fs.existsSync(path.join(ROOT, 'Src', 'Components', 'Shell.jsx'))) return;
+  const shellDir = path.join(ROOT, 'Src', 'Shell');
+  const useOf = (file) => {
+    const f = path.join(shellDir, file);
+    return fs.existsSync(f) ? /export const use = '([A-Z]{2}-\d\d)'/.exec(fs.readFileSync(f, 'utf8'))?.[1] ?? '?' : null;
+  };
+  for (const [file, key, cmd, kind] of [['masthead.jsx', 'masthead', 'masthead', 'MH'], ['shell.jsx', 'shell', 'shell', 'SH']]) {
+    const used = useOf(file);
+    if (!used) errors.push(`Src/Shell/${file} not found: npm run ${cmd} -- ${kind === 'MH' ? 'MH-04' : 'SH-03'} copies one from the design library`);
+    else if (p.config[key] && p.config[key] !== used) warnings.push(`dashboard.config.json "${key}" says ${p.config[key]} but Src/Shell/${file} is a copy of ${used}; npm run ${cmd} -- ${p.config[key]} to change it`);
+  }
+  if (!p.config.title) errors.push('dashboard.config.json: "title" is empty; the masthead needs it');
+  const lib = path.join(ROOT, 'Src', 'Controls', 'Library');
+  for (const [name, f] of Object.entries(p.FILTERS)) {
+    const where = `dashboard.config.json filter "${name}"`;
+    const s = f.spec ?? {};
+    if (s.type !== undefined && !TYPES.includes(String(s.type).toLowerCase())) errors.push(`${where}: type "${s.type}" is not one of ${TYPES.join(', ')}`);
+    if (s.control !== undefined && !TYPE_CONTROLS[f.type].includes(String(s.control).toUpperCase())) {
+      warnings.push(`${where}: control "${s.control}" does not suit a ${f.type} filter (${TYPE_CONTROLS[f.type].join(' or ')}), so ${f.control} is used`);
+    }
+    if (!fs.existsSync(path.join(lib, `${f.control}.jsx`))) errors.push(`${where}: its control ${f.control} has no copy in Src/Controls/Library; npm run controls copies it from the design library`);
+  }
+  if (!fs.existsSync(path.join(lib, 'CL-01.jsx'))) warnings.push('Src/Controls/Library/CL-01.jsx not found, so the page shows no chips for the filters in force; npm run controls copies it');
+}
+
 /** Validate registry, section files, analytics, notes, commentary ids, config. -> { errors, warnings, cardErrors: {id: [msg]} } */
 export function validateProject(p) {
   const errors = [];
@@ -181,6 +211,7 @@ export function validateProject(p) {
   const samples = librarySamples((p.registry ?? []).map((m) => m?.meta?.use), p.config);
 
   if (!p.themes.includes(p.config.theme)) errors.push(`dashboard.config.json: theme "${p.config.theme}" not found in Themes/`);
+  frameChecks(p, errors, warnings);
   const noCardsYet = Array.isArray(p.registry) && !p.registry.length;
   if (a.error) (noCardsYet && /^No data yet/.test(a.error) ? warnings : errors).push(`Analysis: ${a.error}`);
   for (const [mod, err] of Object.entries(a.modules ?? {})) if (err) errors.push(`Analysis/${mod}.py does not import, so its cards are missing: ${err}`);
@@ -389,12 +420,12 @@ export function reportPlan(report, p) {
       if (options.length && !options.includes(value)) problems.push(`filter "${f}" starts at "${value}", which is not in its options (${options.join(', ')})`);
       locked = false;
     } else {
-      value = String(spec.value ?? ALL);
+      value = String(spec.value ?? startValue({ ...p.FILTERS[f], options: known }));   // unlisted: All (a period switch: its grain)
       options = [value];
       locked = true;
       if (spec.locked === false) notes.push(`filter "${f}" has no "options", so it is fixed at "${value}"; add "options" to let viewers choose`);
     }
-    for (const o of options) if (!known.includes(o)) problems.push(`filter "${f}": "${o}" not found in the data (values: ${known.join(', ')})`);
+    for (const o of options) if (!validValue({ ...p.FILTERS[f], options: known }, o)) problems.push(`filter "${f}": "${o}" not found in the data (values: ${known.join(', ')})`);
     filters[f] = { value, locked, options };
   }
 

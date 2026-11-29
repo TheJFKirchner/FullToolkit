@@ -1,10 +1,11 @@
-# Change the theme, spacing or where a visual sits
+# Change the theme, the page top, the frame, spacing or where a visual sits
 
 What this does
 1. Theme: copies a design-library theme's colours and fonts into `page.html` in the report folder (needs Node.js).
    A theme with its own font also copies the font's licence file beside the report; another theme removes it.
-2. Spacing and widths: you edit the settings block at the top of `page.html`.
-3. Where a visual sits: you edit `LAYOUT` (and optionally `HEIGHT`) in that section's file.
+2. Masthead (the page top) and shell (the frame: one column, side menu or tabs): copies a library masthead or shell into `page.html`.
+3. Spacing and widths: you edit the settings block at the top of `page.html`.
+4. Where a visual sits: you edit `LAYOUT` (and optionally `HEIGHT`) in that section's file.
 
 Step 1: see the themes
   The library is the first that exists: the folder named on the project map's `Design library:` line;
@@ -14,6 +15,10 @@ Step 1: see the themes
 Step 2: change it (in the report folder)
   Theme:      python run.py theme TH-02
   New report: add  --theme TH-02  to the `new_report.py` command.
+  Masthead:   python run.py masthead MH-02     ids: `support/index/mastheads.md`. Its fields stay in `report.py` and are kept.
+  Shell:      python run.py shell SH-03        ids: `support/index/shells.md`. Sections are kept. A side menu or tabs list
+              "The answer", then each section by `LABEL` in its file (else its title); the "In this report" list is dropped.
+              Tabs: printing and `run.py shot` show every section.
   Spacing:    in `page.html`, the block marked "Page settings":
                 --section-gap: 40px;   space between sections
                 --text-share: 5fr;  --visual-share: 7fr;   widths when text and visual sit side by side
@@ -37,6 +42,7 @@ Step 2: change it (in the report folder)
 If a part is missing
   An id that is not a theme: the command stops and says so; nothing changes.
   The library not found: add `--library <folder>` once; it is remembered.
+  A report made before mastheads and shells: `masthead` and `shell` stop and say how to take the template's `page.html`.
   A report made before themes existed (no theme block in `page.html`): edit its colours by hand.
 
 Step 3: build and look

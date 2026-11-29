@@ -1,6 +1,7 @@
 import { Component, useState } from 'react';
-import { ALL, useFilters } from '../Filters/FilterContext.jsx';
-import Select from '../Controls/Select.jsx';
+import { useFilters } from '../Filters/FilterContext.jsx';
+import FilterControl from '../Controls/FilterControl.jsx';
+import { narrows } from '../Filters/kinds.js';
 import { useSection } from '../Lib/useSection.js';
 import { commentaryFor } from '../Lib/commentary.js';
 import Commentary from './Commentary.jsx';
@@ -34,10 +35,10 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
   const calm = result?.notIncluded || result?.noData;
   const failed = result?.error;
   const match = showCommentary ? commentaryFor(meta.commentary, values, filterMeta, filterNames) : null;
-  const ignored = Object.keys(filterMeta).filter((n) => values[n] !== undefined && values[n] !== ALL && !filterNames.includes(n));
+  const ignored = Object.keys(filterMeta).filter((n) => narrows(filterMeta[n], values[n]) && !filterNames.includes(n));
 
   return (
-    <section className={`section${half ? ' half' : ''}${loading && result ? ' refreshing' : ''}`} id={meta.id}>
+    <section className={`section${half ? ' half' : ''}${loading && result ? ' refreshing' : ''}`} id={meta.id} data-label={meta.title}>
       <header className="section-head">
         <h2>{meta.title}</h2>
         {ignored.map((n) => (
@@ -46,7 +47,7 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
         {filters.length > 0 && (
           <div className="section-filters">
             {filters.map((f) => (
-              <Select key={f.name} label={f.label} value={values[f.name]} options={f.options} onChange={(v) => setFilter(f.name, v)} />
+              <FilterControl key={f.name} name={f.name} spec={f} value={values[f.name]} onChange={(v) => setFilter(f.name, v)} />
             ))}
           </div>
         )}

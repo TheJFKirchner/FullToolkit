@@ -10,7 +10,15 @@ Brief
 
 TITLE = "__TITLE__"
 QUESTION = "__QUESTION__"
-FOR = "__FOR__"           # the reader, shown at the top: "For <reader> · <date>"
+FOR = "__FOR__"           # the reader (the brief; not shown on the page)
+
+# The page top (the masthead: `python run.py masthead MH-02` swaps it). Empty "" leaves a field out and the masthead
+# closes up round it. DESCRIPTION and PERIOD may hold placeholders: "Data through {section_name.last_month}".
+DESCRIPTION = "__DESCRIPTION__"   # one or two lines under the title
+PREPARED_BY = ""          # who made it: a team or a name
+DATE = None               # None: the build date; or your own words ("Updated 3 July")
+PERIOD = ""               # the data's period: "Data through June"
+LOGO = ""                 # an image file beside this report (.svg follows the theme's colours), or ""
 
 # name -> file, or a function returning a DataFrame. Paths are relative to this report folder.
 # Sections call src("name"). A .sql file needs run_query(sql) below.
@@ -29,8 +37,11 @@ ANSWER = {
 }
 
 # The order of the sections; each one is a file in sections/. `python run.py add-section` adds one.
-# Page look: `python run.py theme TH-02`; spacing and widths: the settings block at the top of page.html.
+# Page look: `python run.py theme TH-02`; frame: `python run.py shell SH-02`; spacing: the top of page.html.
 SECTIONS = []
+
+# Reader inputs: control name -> "masthead" (under it) or a section id. `python run.py add-control` adds one.
+CONTROLS = {}
 
 
 # Only when a source is a .sql file. Must return a pandas DataFrame.

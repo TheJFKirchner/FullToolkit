@@ -14,9 +14,9 @@ Each is a folder in `.claude/skills/`. The reports, presentation and dashboard s
 | Skill | What it does |
 | --- | --- |
 | [work](.claude/skills/work) | The way into any piece of work: interviews you, writes the plan or brief that comes out of it, then assigns each item to a builder sub-agent. Holds the interview and output templates |
-| [reports](.claude/skills/reports) | Builds a short HTML report, its sections added from the design library; changes or reruns one; writes a production guide for a finished report |
+| [reports](.claude/skills/reports) | Builds a short HTML report, its sections added from the design library; the page top (masthead), frame (shell: one column, side menu or tabs) and reader controls also come from the library by id, defaulting to the report cover and one column; changes or reruns one; writes a production guide for a finished report |
 | [dashboard-commentary](.claude/skills/dashboard-commentary) | Dashboard text across many filters or refreshes |
-| [dashboard](.claude/skills/dashboard) | Starts a dashboard or changes one: sections added from the design library, then edited |
+| [dashboard](.claude/skills/dashboard) | Starts a dashboard or changes one: sections added from the design library, then edited; masthead, shell and controls also come from the library by id, defaulting to the compact bar and tabs; filters come in six kinds (choice, multi-select, date range, search, toggle, time grain) |
 | [presentation](.claude/skills/presentation) | Builds a reveal.js deck; slides and charts added from the design library |
 | [design-library-maintenance](.claude/skills/design-library-maintenance) | Upkeep of the design library: write an item by hand, add a theme, rename or retire an item, rebuild the gallery and indexes, run the add-test. Not needed to use the library |
 | [offline-html](.claude/skills/offline-html) | Checks whether a report or deck opens as one file with no internet; if not, packs it into a single-file copy and tests it with the network cut off |
@@ -43,7 +43,7 @@ Each is one file in `.claude/agents/`.
 
 | Folder | What it is |
 | --- | --- |
-| [design-library](design-library) | Shared slides, charts, tables, hero cards, animations, layout pieces, mastheads (the top of a report or dashboard page), page shells (readout, side menu, tabs), controls (dropdowns, date range, toggle, search and so on) and themes; open `gallery.html` to see them all, with search, filters by type and library, and sorting. The folder holds only `gallery.html`, `items/` (one folder per type) and `support/` (the scripts and text indexes projects use); charts can be drawn in any library ("freeform" charts: D3, Chart.js, Plotly, Vega-Lite or hand-drawn SVG) and are added with the same commands as the ECharts ones; three examples are in the library; the gallery grid shows pictures (kept in `design-library/support/thumbs/`, retaken by the build only for items that changed), with the live item on hover or click; item inputs are named for the role a column plays, not a field; rules and upkeep are in the `design-library-maintenance` skill |
+| [design-library](design-library) | Shared slides, charts, tables, hero cards, animations, layout pieces, mastheads (the top of a report or dashboard page), page shells (readout, side menu, tabs), controls (dropdowns, date range, toggle, search and so on) and themes; open `gallery.html` to see them all, with search, filters by type and library, and sorting. The folder holds only `gallery.html`, `items/` (one folder per type) and `support/` (the scripts and text indexes projects use); charts can be drawn in any library ("freeform" charts: D3, Chart.js, Plotly, Vega-Lite or hand-drawn SVG) and are added with the same commands as the ECharts ones; three examples are in the library; the gallery grid shows live previews (a dozen at a time, loaded as you scroll) and a pop-up for each item; item inputs are named for the role a column plays, not a field; rules and upkeep are in the `design-library-maintenance` skill |
 | [brain](brain) | `scripts/wiki_index.py`, which lists every page of one wiki for the brain agents; `scripts/sessions.py`, which finds session documents not yet filed and marks them filed |
 | [cosmo-overview](cosmo-overview) | A small static website introducing Cosmo; open `index.html` in a browser |
 | [test-wiki](test-wiki) | A made-up sample team wiki and personal wiki (pages, templates, rules, raw documents, a session document and a sample project) for trying the brain skills |
@@ -74,7 +74,7 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 | reports | Python with pandas; pyarrow for kept or `.parquet` sources; openpyxl for `.xlsx` sources and Excel exports; Edge or Chrome for screenshots |
 | dashboard | Node.js; Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas; Edge or Chrome for screenshots |
 | presentation | Node.js; Edge or Chrome for screenshots |
-| design-library | Node.js to save items or rebuild the gallery and indexes; Edge or Chrome for the gallery's pictures |
+| design-library | Node.js to save items or rebuild the gallery and indexes |
 | brain skills | Python |
 | Reports, decks, library items | Internet when opened: the chart library loads from a CDN |
 | Agents | Sign-in that allows the `sonnet` and `haiku` models |

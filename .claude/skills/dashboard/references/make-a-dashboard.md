@@ -2,7 +2,7 @@
 
 What this does
 1. Makes a new folder and copies the starter dashboard into it. Do not make the folder first.
-2. Takes the theme you name from the design library and writes it to `Themes/<TH id>/`.
+2. Takes the theme you name from the design library and writes it to `Themes/<TH id>/`, and copies in the masthead (default MH-04, a compact bar), the shell (default SH-03, tabs) and the filter controls.
 3. Writes `dashboard.config.json` (title, theme, a free server port, the Python to use, the library's folder).
 4. Installs the page's packages (`npm install`, a minute or two) and runs the first check.
 
@@ -17,7 +17,7 @@ Step 2: pick the folder
   The project's `CLAUDE.md` map (its `## Map` section) has a `dashboard/` row naming a folder: use that one.
 
 Step 3: make it
-  python "<this skill>/tools/setup.py" "C:/work/claims/dashboard" --title "Claims watch" --source "Claims extract; months are paid months" --theme TH-01 --library "<design library>"
+  python "<this skill>/tools/setup.py" "C:/work/claims/dashboard" --title "Claims watch" --source "Claims extract; months are paid months" --theme TH-01 --description "Paid cost by month and line" --prepared-by "Finance Analytics" --library "<design library>"
   -> ends with a "check: check OK: 0 section(s) ..." line and three next steps; a "TO DO:" line names anything missing
   Keep the quotes: a path with a space in it breaks without them.
 
@@ -29,6 +29,9 @@ Step 3: make it
   | `--title` | what readers call it, from the plan |
   | `--source` | where the data comes from, in a few words, from the plan's "Source line". It shows as "Source: ..." at the bottom of the page. Left out: `npm run check` warns until `dataSource` in `dashboard.config.json` is set |
   | `--theme TH-01` | a theme id from the library's `support/index/themes.md`; TH-01 when unsure |
+  | `--description`, `--prepared-by` | optional: the line under the title and who made it; later in `dashboard.config.json` |
+  | `--masthead MH-02` | optional: the page top, from the library's `support/index/mastheads.md`; leave it out for MH-04 |
+  | `--shell SH-01` | optional: SH-03 tabs (a page per tab, the default), SH-01 readout (every section in one scrolling column), SH-02 side menu |
   | `--library "<design library>"` | the design library's folder, as a full path: the project map's `Design library:` line; else
     the `design-library` folder beside `.claude`. Always give it: without it setup only finds a library that sits
     above the new folder or above this skill, and a dashboard made without one cannot add sections |

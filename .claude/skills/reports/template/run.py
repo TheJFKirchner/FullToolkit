@@ -14,6 +14,11 @@ traceback (not a STOP: line) whose last lines are in this file.
   python run.py add-section NAME --own chart|html --source SRC
                                  a blank section to draw your own visual in
   python run.py theme TH-02      put a design-library theme on page.html
+  python run.py masthead MH-02   put a design-library masthead (the page top) on page.html; its fields: report.py
+  python run.py shell SH-02      put a design-library shell (the page frame: one column, side menu, tabs) on page.html
+  python run.py add-control NAME --use CL-05 [--in SECTION | --under-masthead]
+                                 copy a design-library control into controls/NAME.html; blocks marked
+                                 data-when="NAME=value" show only while it has that value
   python run.py shot [OUT.png]   screenshot the built report with Edge or Chrome
   python run.py data NAME [TABLE] [--json] [--out FILE]
                                  one table of an analytic (or TABLE=metrics) as CSV or JSON;
@@ -101,7 +106,7 @@ SECTION_ATTRS = {"TITLE": "title", "BULLETS": "bullets", "CHART": "chart", "HTML
                  "BASIS": "basis", "KPIS": "kpis", "LAYOUT": "layout", "EXPORT": "export", "HEIGHT": "height",
                  "DESCRIPTION": "description", "USE": "use", "DATA": "data", "SLOTS": "slots", "NAMES": "names",
                  "FORMAT": "format", "CSS": "css", "SCRIPT": "script",
-                 "MOTION": "motion", "SCRIPTS": "scripts"}
+                 "MOTION": "motion", "SCRIPTS": "scripts", "LABEL": "label", "WHEN": "when"}
 
 
 def load_sections(rep) -> dict:
@@ -1290,13 +1295,21 @@ def build(rep, runner: Runner):
     shown, scratch = [], []
     a_bul = bullets_html(ans.get("bullets"), filler, "ANSWER", warns, scratch)
     a_kpi = kpis_html(ans.get("kpis"), filler, "ANSWER", warns, scratch, shown)
-    answer = ('<section class="answer"><div class="label">The answer</div>'
+    answer = ('<section class="answer" data-label="The answer"><div class="label">The answer</div>'
               f'<p class="headline">{rich(headline)}</p><p class="basis">{rich(basis)}</p>'
               f'{a_bul}{a_kpi}</section>')
 
+    # controls (controls/NAME.html, placed by report.py CONTROLS): under the masthead or inside a section
+    controls = load_controls(rep, warns)
+    item_css, item_js, item_libs = [], [], []
+    for c in controls:
+        for part, store in ((c["css"], item_css), (c["js"], item_js)):
+            for p in part:
+                if p.strip() and p.strip() not in store:
+                    store.append(p.strip())
+
     # sections
     secs_html, contents, method, exported = [], [], [], []
-    item_css, item_js, item_libs = [], [], []
     for i, sec in enumerate(rep.SECTIONS, 1):
         res = runner.run(sec["analytic"])
         where = f"sections/{sec['file']}"
@@ -1337,9 +1350,15 @@ def build(rep, runner: Runner):
             raise Stop(f"{where}: add bullets or a visual")
         parts = (f'<div class="text">{bul}</div>' if bul else "") + (f'<div class="visual">{vis}</div>' if vis else "")
         lay = layout if (bul and vis) else "one"
+        label = str(sec.get("label") or "").strip()
+        when = str(sec.get("when") or "").strip()
+        attrs = (f' data-label="{html.escape(label, quote=True)}"' if label else "") + \
+                (f' data-when="{html.escape(when, quote=True)}"' if when else "")
+        own = [c["html"] for c in controls if c["where"] == rep.SECTION_IDS[i - 1]]
+        ctl = f'<div class="sec-controls">{"".join(own)}</div>' if own else ""
         secs_html.append(
-            f'<section class="sec" id="s{i}"><div class="sec-head"><span class="num">{i:02d}</span>'
-            f'<h2>{rich(title)}</h2></div>{kpi}<div class="body lay-{lay}">{parts}</div>{exp}</section>')
+            f'<section class="sec" id="s{i}"{attrs}><div class="sec-head"><span class="num">{i:02d}</span>'
+            f'<h2>{rich(title)}</h2></div>{ctl}{kpi}<div class="body lay-{lay}">{parts}</div>{exp}</section>')
         contents.append(f'<a href="#s{i}"><span class="num">{i:02d}</span>{html.escape(title)}</a>')
         m = f"<li><b>{i:02d}</b> " + html.escape(res["question"]) + (
             f" <i>{html.escape(res['notes'])}</i>" if res["notes"] else "")
@@ -1351,11 +1370,11 @@ def build(rep, runner: Runner):
                    + f"{u['rows']:,} rows"
                    + (f", {html.escape(u['note'])}" if u["note"] else "") + "</li>"
                    for n, u in runner.src.used.items()) or "<li>none read</li>"
-    footer = ('<h3>How this was made</h3><div class="foot-grid">'
+    footer = ('<div class="foot-body"><h3>How this was made</h3><div class="foot-grid">'
               f'<div><h4>Data</h4><ul>{srcs}</ul></div>'
               f'<div><h4>What each section answers</h4><ul>{"".join(method)}</ul></div></div>'
               f'<p class="foot-line">Every figure and chart is filled from the data when the report is built '
-              f'({now()}).</p>')
+              f'({now()}).</p></div>')
 
     page_file = ROOT / "page.html"
     if not page_file.exists():
@@ -1377,7 +1396,13 @@ def build(rep, runner: Runner):
                if lib.exists() else f'<script src="{ECHARTS_CDN}"></script>')
     echarts += "".join(f'\n<script src="{html.escape(u, quote=True)}"></script>' for u in item_libs)
     toc = (f'<nav class="contents"><div class="label">In this report</div>{"".join(contents)}</nav>'
-           if len(contents) >= 3 else "")
+           if len(contents) >= 3 and 'data-spot="nav"' not in page else "")   # a side menu or tabs list them already
+    page = fill_masthead(page, rep, filler, warns)
+    top = [c["html"] for c in controls if c["where"] == "masthead"]
+    if top and "__CONTROLS__" not in page:
+        raise Stop("report.py CONTROLS puts a control under the masthead, but page.html has no place for it (it predates "
+                   "mastheads). Put it in a section instead: CONTROLS = {\"<name>\": \"<section id>\"}")
+    item_js.append(PAGE_JS)
     today = dt.date.today()
     date = f"{today.day} {today:%B %Y}"
     reader = str(getattr(rep, "FOR", "") or "").strip()
@@ -1390,6 +1415,7 @@ def build(rep, runner: Runner):
         "__QUESTION__": html.escape(rep.QUESTION),
         "__DATE__": date, "__ANSWER__": answer, "__CONTENTS__": toc,
         "__SECTIONS__": "\n".join(secs_html), "__FOOTER__": footer, "__ECHARTS__": echarts,
+        "__CONTROLS__": f'<div class="report-controls">{"".join(top)}</div>' if top else "",
         "__ITEM_CSS__": "\n".join(item_css).replace("</", "<\\/"), "__ITEM_JS__": js,
     }.items():
         page = page.replace(token, value)
@@ -1543,6 +1569,494 @@ def set_theme(rep, tid: str, given: str | None) -> int:
         print(f"Its font travels with its licence: copied {keep} beside the report.")
     print(f"Theme {tid} ({info.get('name')}) is on page.html. Next: python run.py report")
     return 0
+
+
+# ------------------------------------------------------------------ the page frame: masthead, shell, controls
+# page.html holds a copied shell (the frame: <!-- frame SH-nn --> ... <!-- /frame -->) with a copied masthead in its
+# masthead spot (<!-- masthead MH-nn --> ... <!-- /masthead -->), their CSS (style#masthead-css, #shell-css) and scripts
+# (script#masthead-js, #shell-js). The build fills the masthead's spots from report.py and the shell's spots with the
+# answer, the sections and the footer. Controls are files in controls/, placed by report.py CONTROLS.
+
+FRAME_RE = re.compile(r"<!-- frame (SH-\d+) -->\n[\s\S]*?<!-- /frame -->")
+MASTHEAD_RE = re.compile(r"<!-- masthead (MH-\d+) -->\n([\s\S]*?)\n?<!-- /masthead -->")
+FIELDS = {"title": "TITLE", "description": "DESCRIPTION", "prepared-by": "PREPARED_BY", "date": "DATE",
+          "period": "PERIOD", "logo": "LOGO"}
+OLD_PAGE = ("page.html predates mastheads and shells (it has no frame block), so this report keeps its own header. "
+            "To use them: keep a copy of page.html, copy page.html from the reports skill's template/ over it, put back "
+            "any page settings you had changed, then python run.py theme <id> if the report had a theme, and "
+            "python run.py masthead <id> / shell <id>")
+CONTROLS_DIR = ROOT / "controls"
+
+
+def item_copy(lib: Path, iid: str, kind: str) -> dict:
+    c = json.loads(node_item(lib, iid, "--json"))[0]
+    if c.get("type") != kind:
+        raise Stop(f"{iid} is a {c.get('type')}, not a {kind} (the library's support/index/{kind}s.md lists them)")
+    return c
+
+
+def _inner(block: str) -> str:
+    """The markup inside an item's <div data-item="..."> wrapper."""
+    b = block.strip()
+    return b[b.index(">") + 1:b.rindex("</div>")].strip("\n")
+
+
+def _all(n) -> list:
+    out = []
+    h_walk(n, lambda x, _: out.append(x))
+    return out
+
+
+def put_block(page: str, tag: str, ident: str, body: str, attrs: str = "") -> str:
+    pat = re.compile(rf'<{tag} id="{ident}"[^>]*>[\s\S]*?</{tag}>')
+    if not pat.search(page):
+        raise Stop(OLD_PAGE)
+    body = body.strip().replace("</" + tag, "<\\/" + tag)
+    return pat.sub(lambda _: f'<{tag} id="{ident}"{attrs}>\n{body}\n</{tag}>', page, count=1)
+
+
+def masthead_block(c: dict) -> str:
+    """A masthead's copy for page.html: its spots emptied (the build fills them from report.py) and the item's own
+    demonstration (buttons, chips, a sample chart or card: anything holding no spot) left out."""
+    tree = h_parse(_inner(c["html"]))
+
+    def spotted(n):
+        return any(h_attr(x, "data-spot") is not None for x in _all(n))
+
+    def sample(n):
+        return not spotted(n) and any(x["tag"] == "button" or any(h_has_class(x, k) for k in ("chart", "lib-card", "lib-chips"))
+                                      for x in _all(n))
+
+    def prune(n):
+        n["children"] = [k for k in n["children"] if not (is_el(k) and sample(k))]
+        for k in h_elements(n):
+            if h_attr(k, "data-spot") is not None:
+                k["children"] = []
+            else:
+                prune(k)
+    prune(tree)
+    body = re.sub(r"\n\s*\n", "\n", h_serialize(tree)).strip()
+    return f'<!-- masthead {c["id"]} -->\n<div data-item="{c["id"]}">\n{body}\n</div>\n<!-- /masthead -->'
+
+
+def shell_block(c: dict, mast: str) -> str:
+    """A shell's copy for page.html: the masthead in its masthead spot (controls under it), the answer, contents and
+    sections in its sections spot, the footer in its footer spot; its sample menu links or tabs left out (its script
+    builds them from the sections)."""
+    tree, seen = h_parse(_inner(c["html"])), set()
+
+    def fill(n, _):
+        spot = h_attr(n, "data-spot")
+        put = {"masthead": "\n" + mast + "\n__CONTROLS__\n", "sections": "\n__ANSWER__\n__CONTENTS__\n__SECTIONS__\n",
+               "footer": "__FOOTER__"}
+        if spot in put:
+            n["children"] = [put[spot]]
+            seen.add(spot)
+            return False
+        if spot == "nav":
+            def drop(m):
+                m["children"] = [k for k in m["children"] if not (is_el(k) and (k["tag"] == "a" or h_attr(k, "role") == "tab"))]
+                for k in h_elements(m):
+                    drop(k)
+            drop(n)
+            return False
+    h_walk(tree, fill)
+    lack = [s for s in ("masthead", "sections", "footer") if s not in seen]
+    if lack:
+        raise Stop(f"{c['id']} has no {', '.join(lack)} spot, so a report cannot use it")
+    return f'<!-- frame {c["id"]} -->\n<div data-item="{c["id"]}">\n{h_serialize(tree).strip()}\n</div>\n<!-- /frame -->'
+
+
+def _same(a: str, b: str) -> bool:
+    norm = lambda s: re.sub(r"[^a-z0-9 ]", "", s.lower())  # noqa: E731
+    return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio() >= 0.7
+
+
+def logo_html(v, warns: list) -> str:
+    """LOGO: an image file beside the report (.svg is put in as markup, so a one-colour logo drawn in currentColor
+    follows the theme; others are embedded), or <svg> markup as is."""
+    import base64
+    v = str(v or "").strip()
+    if not v:
+        return ""
+    if v.startswith("<svg"):
+        return v
+    p = Path(v).expanduser()
+    p = p if p.is_absolute() else ROOT / p
+    kinds = {".svg": "", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+    if not p.is_file() or p.suffix.lower() not in kinds:
+        warns.append(f"report.py LOGO: {v} is not an image file (.svg .png .jpg .gif .webp) beside the report "
+                     f"(looked for {p}); the masthead shows no logo")
+        return ""
+    if p.suffix.lower() == ".svg":
+        s = p.read_text(encoding="utf-8")
+        return s[s.find("<svg"):].strip()
+    return f'<img src="data:{kinds[p.suffix.lower()]};base64,{base64.b64encode(p.read_bytes()).decode()}" alt="Logo">'
+
+
+def masthead_fields(rep, filler, warns: list) -> dict:
+    """Each masthead spot's content from report.py. Missing settings: DESCRIPTION is the question (unless it repeats the
+    title), DATE the build date, the rest empty. An empty field empties its spot; the masthead closes up round it."""
+    out = {"title": html.escape(rep.TITLE)}
+    desc = getattr(rep, "DESCRIPTION", None)
+    if desc is None:
+        desc = "" if _same(rep.TITLE, rep.QUESTION) else rep.QUESTION
+    for spot, key, v in (("description", "DESCRIPTION", desc), ("prepared-by", "PREPARED_BY", getattr(rep, "PREPARED_BY", "")),
+                         ("period", "PERIOD", getattr(rep, "PERIOD", ""))):
+        v = str(v or "").strip()
+        out[spot] = rich(filler.fill(v, f"report.py {key}", warns, check=False)) if v else ""
+    d = getattr(rep, "DATE", None)
+    if d is None:
+        today = dt.date.today()
+        d = f"{today.day} {today:%B %Y}"
+    out["date"] = html.escape(str(d).strip())
+    out["logo"] = logo_html(getattr(rep, "LOGO", ""), warns)
+    return out
+
+
+def fill_masthead(page: str, rep, filler, warns: list) -> str:
+    m = MASTHEAD_RE.search(page)
+    if not m:
+        return page
+    fields, tree = masthead_fields(rep, filler, warns), h_parse(m.group(2))
+
+    def put(n, _):
+        s = h_attr(n, "data-spot")
+        if s in fields:
+            n["children"] = [fields[s]] if fields[s] else []
+            return False
+    h_walk(tree, put)
+    return page[:m.start(2)] + h_serialize(tree) + page[m.end(2):]
+
+
+def _page() -> str:
+    f = ROOT / "page.html"
+    if not f.exists():
+        raise Stop("page.html is missing. Copy it from the reports skill's template/")
+    return f.read_text(encoding="utf-8")
+
+
+def set_masthead(rep, mid: str, given: str | None) -> int:
+    """masthead MH-nn: the masthead's copy into page.html (its fields stay in report.py)."""
+    if not re.fullmatch(r"MH-\d{2,}", mid or ""):
+        raise Stop("use: python run.py masthead MH-03 (mastheads: the library's support/index/mastheads.md)")
+    page = _page()
+    if not MASTHEAD_RE.search(page):
+        raise Stop(OLD_PAGE)
+    c = item_copy(find_library(rep, given), mid, "masthead")
+    page = MASTHEAD_RE.sub(lambda _: masthead_block(c), page, count=1)
+    page = put_block(page, "style", "masthead-css", c.get("css") or "", f' data-item="{mid}"')
+    page = put_block(page, "script", "masthead-js", c.get("js") or "")
+    (ROOT / "page.html").write_text(page, encoding="utf-8")
+    print(f"Masthead {mid} ({c['name']}) is on page.html. Its fields come from report.py:")
+    src = (ROOT / "report.py").read_text(encoding="utf-8")
+    lack = []
+    for spot, key in FIELDS.items():
+        has = re.search(rf"(?m)^{key}\s*=", src) is not None
+        if not has and key not in ("TITLE", "DESCRIPTION", "DATE"):
+            lack.append(key)
+        v = getattr(rep, key, None)
+        said = ("the question" if key == "DESCRIPTION" and v is None else "the build date" if key == "DATE" and v is None
+                else repr(v) if str(v or "").strip() else "empty: left out")
+        shown = f'data-spot="{spot}"' in c["html"]
+        print(f"  {spot:<12} {key:<12} {said[:60]}" + ("" if shown else "   (this masthead does not show it)"))
+    if lack:
+        lines = ", ".join(f'{k} = "..."' for k in lack)
+        print(f"note: report.py has no {', '.join(lack)} line; add {lines} to fill those fields "
+              "(all optional; left out or empty, the masthead closes up)")
+    print("Next: python run.py report")
+    return 0
+
+
+def set_shell(rep, sid: str, given: str | None) -> int:
+    """shell SH-nn: the page frame rebuilt from the shell's copy, with the masthead kept in it. The sections are filled
+    in at every build from the section files, so nothing of them is lost."""
+    if not re.fullmatch(r"SH-\d{2,}", sid or ""):
+        raise Stop("use: python run.py shell SH-01 (shells: the library's support/index/shells.md)")
+    page = _page()
+    m = FRAME_RE.search(page)
+    if not m:
+        raise Stop(OLD_PAGE)
+    mh = MASTHEAD_RE.search(m.group(0))
+    c = item_copy(find_library(rep, given), sid, "shell")
+    page = page[:m.start()] + shell_block(c, mh.group(0) if mh else "") + page[m.end():]
+    page = put_block(page, "style", "shell-css", c.get("css") or "", f' data-item="{sid}"')
+    page = put_block(page, "script", "shell-js", c.get("js") or "")
+    (ROOT / "page.html").write_text(page, encoding="utf-8")
+    print(f"Shell {sid} ({c['name']}) is on page.html" + (f", with masthead {mh.group(1)} kept in it." if mh else "."))
+    if 'data-spot="nav"' in c["html"]:
+        print("  Its menu lists \"The answer\", then each section by its LABEL (in its file), else its title. "
+              "The \"In this report\" contents list is left out: the menu does that job.")
+    print("Next: python run.py report")
+    return 0
+
+
+# Controls: a copy of a library control in controls/NAME.html; report.py CONTROLS says where it shows.
+CONTROL_DROP = {   # the item's own demonstration in its script (it shows the control at work on sample content)
+    "CL-02": [r"^var OPTS = .*\n", r"^.*#pace script.*\n", r"^\s*if \(window\.itemRedraw\) window\.itemRedraw\(\);\n"],
+    "CL-03": [r"^.*getElementById\('shown'\).*\n"],
+    "CL-04": [r"^/\* CSV of the sample rows.*\n", r"^function saveCsv\([\s\S]*?^\}\n", r"^.*getElementById\('csv'\).*\n"],
+}
+CONTROL_DROP_IDS = {"CL-03": ["shown"], "CL-04": ["csv"]}   # sample elements in the control itself
+CONTROL_SAYS = {   # value shape, how a block names it, and what to know
+    "chips": ("the labels of the chips left (a list)", 'data-when="{n}=<a chip\'s label>"',
+              "a block shows while its chip is there, and every block shows once no chip is left; a chip removed comes "
+              "back only on reload, so this suits naming filters more than switching views"),
+    "segmented": ("the pressed button's data-k", 'data-when="{n}=<data-k>" (several: a|b)',
+                  "rename the buttons and their data-k to your views"),
+    "range": ("{low, high}", 'data-when="{n}" data-value="<number>"',
+              "a block shows while its data-value lies in the range (data-slot=\"col@data-value\" fills it from a table "
+              "row); set the sliders' min, max, step and value to your range"),
+    "buttons": ("the pressed button's data-value", 'data-when="{n}=<data-value>"',
+                "until a button is pressed every block shows. A button that does something (download, print) is not "
+                "a view switch: write your own listener for it"),
+    "select": ("the chosen option's data-value", 'data-when="{n}=<data-value>" (several: a|b)',
+               "rewrite the options (text and data-value) to your values"),
+    "multiselect": ("the ticked values (a list; none means all)", 'data-when="{n}=<value>" (several: a|b)',
+                    "a block shows while any of its values is ticked, and every block shows when none is; rewrite the "
+                    "checkboxes to your values"),
+    "daterange": ("{from, to, preset}, ISO dates", 'data-when="{n}" data-value="YYYY-MM-DD" (or YYYY-MM)',
+                  "a block shows while its date lies in the range; set data-latest and data-earliest on the control to "
+                  "your data's last and first dates"),
+    "toggle": ("true or false", 'data-when="{n}=true" (shown while on) or "{n}=false"', ""),
+    "search": ("the typed text", 'data-when="{n}"',
+               "a block shows while its text, or its data-search words, holds what is typed (any case); every block "
+               "shows while the box is empty"),
+}
+
+
+def load_controls(rep, warns: list) -> list:
+    spec = getattr(rep, "CONTROLS", None) or {}
+    if not isinstance(spec, dict):
+        raise Stop('report.py: CONTROLS is a dict: control name -> "masthead" or a section id ("s2_trend")')
+    out = []
+    for name, where in spec.items():
+        f = CONTROLS_DIR / f"{name}.html"
+        if not f.is_file():
+            raise Stop(f"report.py CONTROLS names '{name}', but controls/{name}.html is missing. Take it out of "
+                       f"CONTROLS, or add it again: python run.py add-control {name} --use CL-..")
+        where = str(where)
+        if where != "masthead" and where not in rep.SECTION_IDS:
+            raise Stop(f"report.py CONTROLS: '{name}' goes in '{where}', which is not a section. Use \"masthead\" or one of: "
+                       f"{', '.join(rep.SECTION_IDS) or 'no sections yet'}")
+        tree = h_parse(f.read_text(encoding="utf-8"))
+        kids = tree["children"]
+        css = [k["raw"] for k in kids if is_el(k) and k["tag"] == "style"]
+        js = [k["raw"] for k in kids if is_el(k) and k["tag"] == "script"]
+        tree["children"] = [k for k in kids if not (is_el(k) and k["tag"] in ("style", "script")) and not (isinstance(k, dict) and "comment" in k)]
+        out.append({"name": name, "where": where, "html": h_serialize(tree).strip(), "css": css, "js": js})
+    if CONTROLS_DIR.is_dir():
+        for f in sorted(CONTROLS_DIR.glob("*.html")):
+            if f.stem not in spec:
+                warns.append(f"controls/{f.name} is not on the page: add \"{f.stem}\": \"masthead\" (or a section id) to report.py CONTROLS, or delete it")
+    return out
+
+
+def _section_of(rep, given: str) -> str:
+    ids = rep.SECTION_IDS
+    if given in ids:
+        return given
+    named = [s for s in ids if SECTION_FILE_RE.match(s).group(2) == given]
+    if named:
+        return named[0]
+    if given.isdigit() and 1 <= int(given) <= len(ids):
+        return ids[int(given) - 1]
+    raise Stop(f"--in {given}: no such section. Sections: {', '.join(ids) or 'none yet'} (a file id, a name or a number)")
+
+
+def _set_controls(spec: dict):
+    """report.py CONTROLS rewritten (added when report.py predates controls)."""
+    import ast
+    f = ROOT / "report.py"
+    src = f.read_text(encoding="utf-8")
+    lit = "CONTROLS = {\n" + "".join(f"    {json.dumps(k)}: {json.dumps(v)},\n" for k, v in spec.items()) + "}"
+    node = next((n for n in ast.parse(src).body if isinstance(n, ast.Assign)
+                 and any(getattr(t, "id", "") == "CONTROLS" for t in n.targets)), None)
+    if node is None:
+        src = src.rstrip("\n") + ('\n\n# Reader inputs: control name -> "masthead" (under it) or a section id. '
+                                  "python run.py add-control adds one.\n" + lit + "\n")
+    else:   # ast offsets are utf-8 bytes
+        b = src.encode("utf-8")
+        starts = [0]
+        for line in b.splitlines(keepends=True):
+            starts.append(starts[-1] + len(line))
+        at, to = starts[node.lineno - 1] + node.col_offset, starts[node.end_lineno - 1] + node.end_col_offset
+        src = (b[:at] + lit.encode("utf-8") + b[to:]).decode("utf-8")
+    f.write_text(src, encoding="utf-8")
+
+
+def add_control(rep, rest, a) -> int:
+    """add-control NAME --use CL-nn [--in SECTION | --under-masthead]: a control copied into controls/NAME.html."""
+    use = "use: python run.py add-control NAME --use CL-05 [--in SECTION | --under-masthead]"
+    if len(rest) != 1 or not re.fullmatch(r"[a-z][a-z0-9_-]*", rest[0]):
+        raise Stop(f"{use} (NAME: lower case letters, digits, - or _; blocks name it in data-when)")
+    name = rest[0]
+    if not re.fullmatch(r"CL-\d{2,}", a.use or ""):
+        raise Stop(f"{use} (controls: the library's support/index/controls.md)")
+    if a.in_section and a.under_masthead:
+        raise Stop("give --in SECTION or --under-masthead, not both")
+    spec = getattr(rep, "CONTROLS", None)
+    if spec is not None and not isinstance(spec, dict):
+        raise Stop('report.py: CONTROLS is a dict: control name -> "masthead" or a section id ("s2_trend")')
+    spec = dict(spec or {})
+    if name in spec or (CONTROLS_DIR / f"{name}.html").exists():
+        raise Stop(f"a control named '{name}' is already there (report.py CONTROLS, controls/{name}.html). Pick another NAME")
+    if a.in_section:
+        where = _section_of(rep, a.in_section)
+    else:
+        where = "masthead"
+        if "__CONTROLS__" not in _page():
+            raise Stop("page.html has no place for controls under the masthead (it predates mastheads). Put it in a "
+                       "section: --in <section>")
+    c = item_copy(find_library(rep, a.library), a.use, "control")
+    found = []
+    h_walk(h_parse(_inner(c["html"])), lambda n, _: (found.append(n), False)[1] if h_attr(n, "data-control") is not None and not found else None)
+    if not found:
+        raise Stop(f"{a.use} has no element marked data-control, so it cannot be copied as a control")
+    root = found[0]
+    kind = h_attr(root, "data-control")
+    drop = CONTROL_DROP_IDS.get(a.use, [])
+
+    def prune(n):
+        n["children"] = [k for k in n["children"] if not (is_el(k) and h_attr(k, "id") in drop)]
+        for k in h_elements(n):
+            prune(k)
+    prune(root)
+    ids = [h_attr(x, "id") for x in _all(root) if h_attr(x, "id")]
+    if ids and CONTROLS_DIR.is_dir():   # fixed element ids: the item works once per page
+        other = next((f for f in CONTROLS_DIR.glob("*.html") if f'data-item="{a.use}"' in f.read_text(encoding="utf-8")), None)
+        if other:
+            raise Stop(f"{a.use} uses fixed element ids ({', '.join(ids)}), so it works once per page, and "
+                       f"controls/{other.name} is one already")
+    h_set(root, "data-name", name)
+    h_set(root, "class", " ".join(x for x in (h_attr(root, "class") or "").split() if x != "on-band") or None)
+    h_set(root, "style", None)
+    js = c.get("js") or ""
+    for pat in CONTROL_DROP.get(a.use, []):
+        js = re.sub(pat, "", js, count=1, flags=re.M)
+    markup = h_serialize(root)
+    have = set(re.findall(r'\bid="([^"]+)"', markup))
+    asked = set(re.findall(r"getElementById\('([\w-]+)'\)", js))
+    for sel in re.findall(r"querySelector(?:All)?\('([^']*)'\)", js):
+        asked |= set(re.findall(r"#([A-Za-z][\w-]*)", sel))
+    lost = sorted(asked - have)
+    where_said = "under the masthead" if where == "masthead" else f"in section {where}"
+    text = (f'<!-- Control "{name}": a copy of {a.use} {c["name"]} from the design library; edit it freely. It shows {where_said}\n'
+            f'     (report.py CONTROLS). Blocks marked data-when="{name}=<value>" show only while it has that value:\n'
+            f'     the reports skill, references/add-a-control.md. -->\n'
+            f'<div data-item="{a.use}">\n{markup}\n</div>\n'
+            + (f"<style>\n{c['css'].strip()}\n</style>\n" if (c.get("css") or "").strip() else "")
+            + (f"<script>\n{js.strip()}\n</script>\n" if js.strip() else ""))
+    CONTROLS_DIR.mkdir(exist_ok=True)
+    (CONTROLS_DIR / f"{name}.html").write_text(text, encoding="utf-8")
+    spec[name] = where
+    _set_controls(spec)
+    says = CONTROL_SAYS.get(kind, ("its item:change value", 'data-when="{n}=<value>"', "the page does not know this kind "
+                                   "of control: write your own listener for its item:change event"))
+    vals = [h_attr(x, "data-value") or h_attr(x, "data-k") or (h_attr(x, "value") if x["tag"] == "input" and h_attr(x, "type") == "checkbox" else None)
+            for x in _all(root)]
+    vals = [v for v in vals if v] or ([h_text("".join(k for k in x["children"] if isinstance(k, str)).strip())
+                                       for x in _all(root) if h_has_class(x, "lib-chip")] if kind == "chips" else [])
+    print(f"Added controls/{name}.html ({a.use} {c['name']}), {where_said}.")
+    print(f"  It sends: {says[0]}" + (f"; values in the copy: {', '.join(vals)}" if vals else ""))
+    print(f"  A block (a section: WHEN = \"{name}=...\" in its file; or any element in a section's HTML) shows only "
+          f"for some values: {says[1].format(n=name)}")
+    if says[2]:
+        print(f"  note: {says[2]}")
+    if lost:
+        print(f"MANUAL: controls/{name}.html: its script looks up #{', #'.join(lost)}, which the copy does not have; "
+              "edit the script or the control will not work")
+    print("Next: python run.py report")
+    return 0
+
+
+PAGE_JS = r"""/* The page's controls, written by run.py. A block marked data-when="NAME=a|b" (several conditions: "x=a; y=b") or
+   data-when-NAME="a|b" shows only while control NAME has one of those values; a list value (chips, multi-select) shows
+   it when any chosen value matches or nothing is chosen; true or false for a toggle; with a search box or a range, a
+   block named by data-when="NAME" shows while its text (or data-search) holds the typed words, or its data-value lies in
+   the range. Each control sends item:change { id, value } from its root: listen for it to do more. */
+(function () {
+  var doc = document, arr = function (x) { return Array.prototype.slice.call(x); };
+  var st = doc.createElement('style');
+  st.textContent = '[data-off] { display: none !important; }';
+  doc.head.appendChild(st);
+  var kind = {}, state = {};
+  function valueOf(c) {
+    var k = c.getAttribute('data-control'), b;
+    if (k === 'chips') return arr(c.querySelectorAll('.lib-chip')).map(function (x) { return (x.firstChild ? x.firstChild.textContent : '').trim(); });
+    if (k === 'segmented') { b = c.querySelector('[aria-pressed="true"]'); return b ? b.getAttribute('data-value') || b.getAttribute('data-k') : null; }
+    if (k === 'range') { var r = arr(c.querySelectorAll('input[type="range"]')).map(function (i) { return +i.value; }); return r.length ? { low: Math.min.apply(null, r), high: Math.max.apply(null, r) } : null; }
+    if (k === 'buttons') { b = c.querySelector('[data-value][aria-pressed="true"]'); return b ? b.getAttribute('data-value') : null; }
+    if (k === 'select') { b = c.querySelector('[role="option"][aria-selected="true"]'); return b ? b.getAttribute('data-value') : null; }
+    if (k === 'multiselect') return arr(c.querySelectorAll('input[type="checkbox"]:checked')).map(function (i) { return i.value; });
+    if (k === 'daterange') { var f = c.querySelector('.cl-from'), t = c.querySelector('.cl-to'); return f && t && f.value && t.value ? { from: f.value, to: t.value } : null; }
+    if (k === 'toggle') return c.getAttribute('aria-checked') === 'true';
+    if (k === 'search') { b = c.querySelector('input'); return b ? b.value.trim() : ''; }
+    return null;
+  }
+  function list(s) { return s.split('|').map(function (x) { return x.trim(); }); }
+  function conds(el) {
+    var out = [];
+    (el.getAttribute('data-when') || '').split(';').forEach(function (p) {
+      p = p.trim(); if (!p) return;
+      var i = p.indexOf('=');
+      out.push(i < 0 ? [p, null] : [p.slice(0, i).trim(), list(p.slice(i + 1))]);
+    });
+    arr(el.attributes).forEach(function (a) { if (a.name.indexOf('data-when-') === 0) out.push([a.name.slice(10), list(a.value)]); });
+    return out;
+  }
+  function holds(el, name, want, v) {
+    if (v === undefined || v === null) return true;                       /* no such control, or nothing chosen yet */
+    if (Array.isArray(v)) return !v.length || !want || v.some(function (x) { return want.indexOf(String(x)) !== -1; });
+    if (typeof v === 'boolean') return want ? want.some(function (w) { return /^(true|on|yes)$/i.test(w) === v; }) : v;
+    if (typeof v === 'object') {
+      var d = el.getAttribute('data-value-' + name); if (d === null) d = el.getAttribute('data-value');
+      if (d === null || d === '') return true;
+      if ('low' in v) { var n = parseFloat(d); return isNaN(n) || (n >= v.low && n <= v.high); }
+      if ('from' in v) return d >= String(v.from).slice(0, d.length) && d <= String(v.to).slice(0, d.length);
+      return true;
+    }
+    v = String(v);
+    if (kind[name] === 'search') return !v || ((el.getAttribute('data-search') || '') + ' ' + el.textContent).toLowerCase().indexOf(v.toLowerCase()) !== -1;
+    return v === '' || !want || want.indexOf(v) !== -1;
+  }
+  var blocks = arr(doc.querySelectorAll('body *')).filter(function (el) {
+    return el.hasAttribute('data-when') || arr(el.attributes).some(function (a) { return a.name.indexOf('data-when-') === 0; });
+  });
+  function nav() {   /* a section hidden by a control leaves the side menu or the tabs too */
+    arr(doc.querySelectorAll('[data-spot="sections"] > section[id]')).forEach(function (s) {
+      var off = s.hasAttribute('data-off');
+      arr(doc.querySelectorAll('[data-spot="nav"] a[href="#' + s.id + '"], [data-spot="nav"] [aria-controls="' + s.id + '"]')).forEach(function (a) {
+        if (off) a.setAttribute('data-off', ''); else a.removeAttribute('data-off');
+        if (off && a.getAttribute('aria-selected') === 'true') { var next = doc.querySelector('[data-spot="nav"] [role="tab"]:not([data-off])'); if (next) next.click(); }
+      });
+    });
+  }
+  function apply() {
+    var changed = false;
+    blocks.forEach(function (el) {
+      var on = conds(el).every(function (c) { return holds(el, c[0], c[1], state[c[0]]); });
+      if (on === el.hasAttribute('data-off')) { changed = true; if (on) el.removeAttribute('data-off'); else el.setAttribute('data-off', ''); }
+    });
+    nav();
+    return changed;
+  }
+  arr(doc.querySelectorAll('[data-control][data-name]')).forEach(function (c) { var n = c.getAttribute('data-name'); kind[n] = c.getAttribute('data-control'); state[n] = valueOf(c); });
+  apply();
+  doc.addEventListener('item:change', function (e) {
+    var d = e.detail || {};
+    if (d.id === undefined) return;
+    state[d.id] = d.value;
+    if (kind[d.id] === 'buttons' && e.target && e.target.querySelectorAll) arr(e.target.querySelectorAll('[data-value]')).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-value') === d.value)); });
+    if (apply() && window.ItemHost) window.ItemHost.draw();   /* charts that were hidden draw at their size */
+  });
+  /* tabs: print (and a screenshot) shows every section, its charts drawn at their size */
+  if (doc.querySelector('[data-shell="tabs"]')) {
+    var all = function (on) { doc.documentElement.classList.toggle('all-tabs', on); if (window.ItemHost) window.ItemHost.draw(); };
+    window.addEventListener('beforeprint', function () { all(true); });
+    window.addEventListener('afterprint', function () { all(false); });
+  }
+})();"""
 
 
 # ------------------------------------------------------------------ list and add-section
@@ -1824,6 +2338,7 @@ def _own_section(name, src, kind, df, sid, bullets) -> str:
          f'    return {{"question": "How many rows fall in each {pretty(col).lower()}?", "tables": {{"{tname}": t}},',
          '            "metrics": m, "notes": ""}', "", "",
          f'TITLE = "{pretty(col)}: {{total:,}} rows in all"   # reword: the finding, as a sentence',
+         f'LABEL = "{pretty(name)}"   # its name in a side menu or a tab (a few words)',
          *(['BULLETS = [   # reword each; keep the {placeholders}', '    "**Total:** {total:,} rows.",', "]"]
            if bullets else []),
          'LAYOUT = "side"   # side, flip (visual left), above or below the text', ""]
@@ -2305,7 +2820,8 @@ def _library_section(rep, runner, name, sid, df, a):
           f"NAMES = {py_lit(labels)}   # words the reader sees for a column: legend, table headings",
           f"FORMAT = {py_lit(fmts)}   # number format per column: \"$short\", \".0%\", \",\", \"$,.0f\"",
           "", "", code.rstrip("\n"), "", "",
-          f"TITLE = {q(title)}   # reword: the finding, as a sentence"]
+          f"TITLE = {q(title)}   # reword: the finding, as a sentence",
+          f"LABEL = {q(pretty(name))}   # its name in a side menu or a tab (a few words)"]
     if a.bullets:
         L += ["BULLETS = [   # reword each: what the figure means; keep the {placeholders}"]
         L += [f"    {q(b)}," for b in pool[:a.bullets]] + ["]"]
@@ -2613,8 +3129,12 @@ def inventory(rep, runner) -> int:
     out = [f"{rep.TITLE}  ({page.name}: {built})",
            "basis: " + (basis[:140] + " ..." if len(basis) > 140 else basis),
            f"DEFAULTS (sections/_shared.py): {_short(f'{k}={v}' for k, v in runner.all_params().items() if k not in rep.PARAMS)}"
-           f" | PARAMS: {_short(f'{k}={v}' for k, v in rep.PARAMS.items())}",
-           ""]
+           f" | PARAMS: {_short(f'{k}={v}' for k, v in rep.PARAMS.items())}"]
+    pg = (ROOT / "page.html").read_text(encoding="utf-8") if (ROOT / "page.html").exists() else ""
+    fr, mh = FRAME_RE.search(pg), MASTHEAD_RE.search(pg)
+    ctl = getattr(rep, "CONTROLS", None) or {}
+    out += [f"page: shell {fr.group(1) if fr else '(none: page.html predates shells)'}, masthead {mh.group(1) if mh else '(none)'}"
+            + (f"; controls: {', '.join(f'{k} ({v})' for k, v in ctl.items())}" if isinstance(ctl, dict) and ctl else ""), ""]
     live = _live(rep)
     out.append(f"Sections ({len(rep.SECTIONS)}), in order"
                + ("" if live else "; tables and metrics come from running each analytic once") + ":")
@@ -2723,6 +3243,8 @@ def main(argv=None) -> int:
     ap.add_argument("--top", type=int, help="with add-section: keep the N largest groups")
     ap.add_argument("--compare", help="with add-section: COL=A,B, two periods or groups side by side")
     ap.add_argument("--after", type=int, help="with add-section: put it after section N (default last)")
+    ap.add_argument("--in", dest="in_section", help="with add-control: the section it goes in (file id, name or number)")
+    ap.add_argument("--under-masthead", action="store_true", help="with add-control: under the masthead (the default)")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -2734,6 +3256,12 @@ def main(argv=None) -> int:
         what = args.what
         if what[:1] == ["theme"]:
             return set_theme(rep, what[1] if len(what) > 1 else "", args.library)
+        if what[:1] == ["masthead"]:
+            return set_masthead(rep, what[1] if len(what) > 1 else "", args.library)
+        if what[:1] == ["shell"]:
+            return set_shell(rep, what[1] if len(what) > 1 else "", args.library)
+        if what[:1] == ["add-control"]:
+            return add_control(rep, what[1:], args)
         runner = Runner(rep, load_sections(rep), args.refresh)
         if what == ["list"]:
             return inventory(rep, runner)

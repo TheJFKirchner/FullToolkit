@@ -22,7 +22,8 @@ const only = target && /^s\d+_/.test(target) ? target : null; // a section id: t
 let tab = only ? null : target;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function browser() {
+/** Every Edge or Chrome found, in order: a browser that writes no picture is followed by the next. */
+function browsers() {
   const home = os.homedir();
   const places = {
     win32: ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
@@ -30,14 +31,14 @@ function browser() {
       path.join(home, 'AppData/Local/Google/Chrome/Application/chrome.exe'), path.join(home, 'AppData/Local/Microsoft/Edge/Application/msedge.exe')],
     darwin: ['/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'],
   }[process.platform] ?? [];
-  const found = places.find((p) => fs.existsSync(p));
-  if (found) return found;
+  const found = places.filter((p) => fs.existsSync(p));
   const names = process.platform === 'win32' ? ['msedge', 'chrome'] : ['microsoft-edge', 'msedge', 'google-chrome', 'chromium', 'chromium-browser'];
   for (const n of names) {
     const r = spawnSync(process.platform === 'win32' ? 'where' : 'which', [n], { encoding: 'utf8' });
     const hit = r.status === 0 && r.stdout.trim().split(/\r?\n/)[0];
-    if (hit) return hit;
+    if (hit && !found.includes(hit)) found.push(hit);
   }
+  if (found.length) return found;
   console.log(`shot: no browser found. Looked for Edge or Chrome in ${places.join(', ') || 'the standard places'} and for ${names.join(', ')} on the path.`);
   process.exit(1);
 }
@@ -67,7 +68,8 @@ if (tab && !tabIds.includes(tab)) {
   process.exit(1);
 }
 
-const exe = browser();
+const exes = browsers();
+let exe = exes[0];
 let started = null;
 let page = fs.existsSync(RUNNING) ? JSON.parse(fs.readFileSync(RUNNING, 'utf8')).page : null;
 if (!page || !(await pageUp(page))) {
@@ -88,7 +90,9 @@ const url = `${page.replace(/\/$/, '/')}${hash ? `#${hash}` : ''}`;
 // a bare file name goes in the temporary folder too; a path with a folder is used as given
 const file = path.resolve(out ? (/[\\/]/.test(out) ? out : path.join(SHOTS, out)) : path.join(SHOTS,`${target ?? 'page'}-${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}.png`));
 fs.mkdirSync(path.dirname(file), { recursive: true });
-const base = ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${path.join(SHOTS, '.profile')}`];
+// each browser its own profile: one that is still closing must not lock out the next
+const flags = (e) => ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${path.join(SHOTS, `.profile-${path.basename(e, '.exe')}`)}`];
+let base = flags(exe);
 let budget = 15000;
 let height = 1800;
 let dom = null;
@@ -99,7 +103,13 @@ for (let i = 0; i < 3; i++) {   // wait until no section says Loading; read the 
   if (!/Loading…/.test(dom.stdout ?? '')) break;
   budget *= 2;
 }
-spawnSync(exe, [...base, `--window-size=1280,${height}`, `--virtual-time-budget=${budget}`, `--screenshot=${file}`, url], { stdio: 'ignore' });
+fs.rmSync(file, { force: true });
+for (const e of exes) {   // headless Edge writes no picture on some machines: the next browser found tries
+  exe = e;
+  base = flags(e);
+  spawnSync(exe, [...base, `--window-size=1280,${height}`, `--virtual-time-budget=${budget}`, `--screenshot=${file}`, url], { stdio: 'ignore' });
+  if (fs.existsSync(file)) break;
+}
 
 if (started) {
   const { pids = [] } = fs.existsSync(RUNNING) ? JSON.parse(fs.readFileSync(RUNNING, 'utf8')) : {};

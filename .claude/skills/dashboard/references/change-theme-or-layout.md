@@ -1,4 +1,4 @@
-# Change the theme, spacing, widths or order
+# Change the theme, the page top, the layout, spacing, widths or order
 
 What this does
 1. Theme: `npm run theme` takes a theme from the design library by its id, writes it to `Themes/<id>/` and sets
@@ -15,6 +15,19 @@ Step 1: switch the theme
   | Part | Where it comes from |
   | --- | --- |
   | `TH-02` | an id from the list above (the library's `support/index/themes.md`) |
+
+Step 1b: the page top (masthead) and the layout (shell)
+  npm run masthead               -> lists the mastheads
+  npm run masthead -- MH-02      -> "masthead: MH-02 executive-band ..., now the dashboard's masthead"
+  npm run shell -- SH-01         -> SH-03 tabs, SH-01 readout (one scrolling column), SH-02 side menu
+  The masthead's fields are in `dashboard.config.json`: `title`, `description`, `preparedBy`, `date`, `period`,
+  `logo` (a file in `Assets/`). `{asOf}`, `{asOfMonth}`, `{updated}` and `{today}` in `date` or `period` follow the data.
+  An empty field closes up. Fields and sections are kept on a swap.
+  Tabs come from `Src/Sections/index.js`; in SH-01 and SH-02 each tab becomes a numbered heading or a menu group, with
+  its own filters at its top.
+  To change a copy's look, edit `Src/Shell/masthead.jsx` or `Src/Shell/shell.jsx`. A copy you had edited is kept beside
+  the new one as `Src/Shell/<file>.edited-<id>.jsx`.
+  A filter's look: `add-data-and-filters.md`, step 3.
 
 Step 2: spacing and sizes
   In `Src/custom.css`, change the numbers:

@@ -4,13 +4,15 @@
 Usage:
   new_report.py [<parent folder>] <name> --title "Report title" --question "The question"
                 [--for "who reads it"] [--source NAME=FILE ...] [--map <project CLAUDE.md>]
-                [--theme TH-02] [--library <design library folder>]
+                [--theme TH-02] [--masthead MH-03] [--shell SH-01] [--library <design library folder>]
 
 No parent folder: reports/<name>/ under the folder you run this from.
 Creates <parent>/<name>/ with report.py, run.py, page.html and sections/_shared.py.
 --source: fill SOURCES (FILE as seen from where you run this; stored relative to the report folder).
 --map: add a row for the new folder to the "| Folder or file | Holds |" table in that file.
 --theme: a design-library theme for the page (needs Node.js); default the library's TH-01.
+--masthead: the page top (default MH-03, a report cover); its fields are filled from report.py.
+--shell: the page frame (default SH-01, one column; SH-02 a side menu; SH-03 tabs), built round the sections.
 The design library (for --theme and later add-section) is found: --library; the map's `Design library:`
 line; design-library beside .claude; Toolkit Update/design-library (a library folder holds support/item.js).
 Its host files (support/host.css, host-runtime.js, host-motion.js) are copied into page.html.
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import difflib
 import json
 import os
 import re
@@ -105,6 +108,26 @@ def dress_page(page: Path, lib, theme) -> str:
     return r.stdout.strip()
 
 
+def frame_page(dest: Path, lib, masthead: str, shell: str) -> str:
+    """The library's current shell and masthead into page.html (the template carries MH-03 in SH-01 for when the
+    library is not found)."""
+    if lib is None:
+        if (masthead, shell) != ("MH-03", "SH-01"):
+            return (f"note: design library not found, so page.html keeps the template's MH-03 and SH-01. Later: "
+                    f"python run.py shell {shell} and python run.py masthead {masthead} --library <folder>")
+        return ""
+    out = []
+    for cmd, iid in (("masthead", masthead), ("shell", shell)):
+        r = subprocess.run([sys.executable, str(dest / "run.py"), cmd, iid, "--library", str(lib)],
+                           capture_output=True, text=True, encoding="utf-8", cwd=dest)
+        said = r.stdout.strip().splitlines()
+        if r.returncode:
+            out.append(f"note: {cmd} {iid} not set: " + " ".join(said).replace("STOP: ", ""))
+        elif said:
+            out.append(said[0])
+    return "\n".join(out)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("where", nargs="+", metavar="[parent] name",
@@ -115,6 +138,9 @@ def main(argv=None) -> int:
     ap.add_argument("--source", action="append", default=[], help="NAME=FILE, repeatable")
     ap.add_argument("--for", dest="reader", default="", help="who reads it, from the brief")
     ap.add_argument("--theme", help="a design-library theme id, e.g. TH-02")
+    ap.add_argument("--masthead", default="MH-03", help="the page top: a design-library masthead id (default MH-03)")
+    ap.add_argument("--shell", default="SH-01", help="the page frame: a design-library shell id (default SH-01: one "
+                                                     "column; SH-02 side menu; SH-03 tabs)")
     ap.add_argument("--library", help="the design library folder, when it is not found by itself")
     args = ap.parse_args(argv)
 
@@ -150,8 +176,11 @@ def main(argv=None) -> int:
 
     one = lambda s: " ".join(s.split())  # noqa: E731
     esc = lambda s: one(s).replace("\\", "\\\\").replace('"', '\\"')  # noqa: E731
+    norm = lambda s: re.sub(r"[^a-z0-9 ]", "", s.lower())  # noqa: E731
+    same = difflib.SequenceMatcher(None, norm(args.title), norm(args.question)).ratio() >= 0.7
     text = (TEMPLATE / "report.py").read_text(encoding="utf-8")
-    text = (text.replace('"__TITLE__"', f'"{esc(args.title)}"').replace('"__QUESTION__"', f'"{esc(args.question)}"')
+    text = (text.replace('"__DESCRIPTION__"', '""' if same else f'"{esc(args.question)}"')   # the question, unless it repeats the title
+                .replace('"__TITLE__"', f'"{esc(args.title)}"').replace('"__QUESTION__"', f'"{esc(args.question)}"')
                 .replace('"__FOR__"', f'"{esc(args.reader)}"')
                 .replace("__TITLE__", one(args.title)).replace("__QUESTION__", one(args.question))
                 .replace("__FOR__", one(args.reader))
@@ -162,6 +191,9 @@ def main(argv=None) -> int:
 
     print(f"Created {dest}")
     said = dress_page(dest / "page.html", lib, args.theme)
+    if said:
+        print(said)
+    said = frame_page(dest, lib, args.masthead, args.shell)
     if said:
         print(said)
     if args.map:

@@ -52,15 +52,22 @@ def in_reach(spec: dict, section_id: str, tab: str | None) -> bool:
     return True
 
 
-def section_filters(section_id: str, table_names: list[str]) -> list[str]:
-    """Fast filters that apply to a section: in reach, and one of its tables has the filter's column."""
+def section_filters(section_id: str, table_names: list[str], time: bool = False) -> list[str]:
+    """Fast filters that apply to a section: in reach, and one of its tables has the filter's column. A period switch
+    (type period) has no column: it reaches the sections grouped by a date (time) and those its "sections" list names."""
     from . import tables
     m = tables.manifest()
     tab = section_tab(section_id)
     out = []
     for name, spec in tables.specs("filters").items():
+        if not in_reach(spec, section_id, tab):
+            continue
+        if tables.filter_type(spec) == "period":
+            if time or section_id in (spec.get("sections") or []):
+                out.append(name)
+            continue
         col = spec.get("column", name)
-        if in_reach(spec, section_id, tab) and any(col in m["tables"].get(t, {}).get("columns", {}) for t in table_names):
+        if any(col in m["tables"].get(t, {}).get("columns", {}) for t in table_names):
             out.append(name)
     return out
 
@@ -73,10 +80,11 @@ class Card:
     declared: list[str] | None = None   # explicit filters=[...]; None = worked out from levels
     module: str = ""
     ignore: tuple = ()                   # filters that must not narrow it (meta ignore: [...], e.g. it compares regions)
+    time: bool = False                   # grouped by a date (meta x a date column, or meta period): a period switch reaches it
 
     @property
     def filters(self) -> list[str]:
-        base = list(self.declared) if self.declared is not None else section_filters(self.id, self.tables)
+        base = list(self.declared) if self.declared is not None else section_filters(self.id, self.tables, self.time)
         return [f for f in base if f not in self.ignore]
 
 
@@ -96,7 +104,9 @@ SHAPE = "(meta)"   # module name shown for sections whose numbers are declared i
 def register_shapes() -> None:
     """Sections that declare x (or shape: 'totals') and tables in their .jsx meta and have no @section function:
     computed by Shared.shapes.compute, in Python, on the filtered table."""
-    from . import shapes
+    from . import shapes, tables
+    m = tables.manifest()
+    periods = [n for n, s in tables.specs("filters").items() if tables.filter_type(s) == "period"]
     for f in sorted(SECTIONS.glob("s*.jsx")):
         try:
             spec = shapes.spec_from_jsx(f.read_text(encoding="utf-8"))
@@ -104,10 +114,14 @@ def register_shapes() -> None:
             continue
         if not spec or (spec["id"] in CARDS and CARDS[spec["id"]].module != SHAPE):
             continue
+        kind = (m["tables"].get(spec["table"], {}).get("columns") or {}).get(spec["x"] or "")
+        time = bool(spec.get("period")) or kind == "date"
 
         def shape(t, spec=spec):
-            return shapes.compute(t, spec)
-        CARDS[spec["id"]] = Card(spec["id"], shape, [spec["table"]], None, SHAPE, tuple(spec["ignore"]))
+            # a period switch (m, q, y) in reach sets the grain of a section grouped by a date
+            grain = next((tables.PERIODS[t.filters[n]] for n in periods if t.filters.get(n) in tables.PERIODS), None)
+            return shapes.compute(t, {**spec, "period": grain} if grain else spec)
+        CARDS[spec["id"]] = Card(spec["id"], shape, [spec["table"]], None, SHAPE, tuple(spec["ignore"]), time)
     for card_id, c in CARDS.items():   # meta ignore: [...] also holds for a section with its own analytic
         if c.module != SHAPE and not c.ignore:
             try:

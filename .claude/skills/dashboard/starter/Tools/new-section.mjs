@@ -6,6 +6,7 @@ import path from 'node:path';
 import { ROOT, pythonCommand, readJsonFile } from './py.mjs';
 import { findLibrary, itemJs } from './library.mjs';
 import { SAMPLE_WORDS, checkSlots, fillChart, seriesPerSlot } from '../Src/Lib/fill.js';
+import { typeOf } from '../Src/Filters/kinds.js';
 
 const SECTIONS = path.join(ROOT, 'Src', 'Sections');
 const INDEX = path.join(SECTIONS, 'index.js');
@@ -376,8 +377,10 @@ if (tabIds.length) {
 const analysisName = page ?? tab ?? 'overview';
 if (['server', 'check', 'precompute'].includes(analysisName) || analysisName.startsWith('_')) fail(`"${analysisName}" can't be a tab name (it's reserved)`);
 const config = readJsonFile(path.join(ROOT, 'dashboard.config.json'));
+// a one-value filter on the column the section compares would leave one bar: the section ignores it. A multi-select,
+// a date range or a search on that column narrows the comparison instead, so those are kept (Src/Filters/kinds.js)
 const ignore = X && !flag('keep-filter')
-  ? Object.entries(config.filters ?? {}).filter(([k, f]) => !k.startsWith('_') && [X].includes(f?.column ?? k)).map(([k]) => k)
+  ? Object.entries(config.filters ?? {}).filter(([k, f]) => !k.startsWith('_') && typeOf(f ?? {}) === 'choice' && [X].includes(f?.column ?? k)).map(([k]) => k)
   : [];
 
 // ---- the copy

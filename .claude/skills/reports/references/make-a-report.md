@@ -26,6 +26,8 @@ Step 2: create the folder
   | `claims=data/claims.csv` | a name you choose = a file (.csv .tsv .parquet .xlsx .sql); repeat for more |
   | `--map <project>/CLAUDE.md` | only if the project has a map; it may name the reports folder to use |
   | `--theme TH-02` | optional: a theme id from the library's `support/index/themes.md`; leave it out (or `default`) for the standard look |
+  | `--masthead MH-02` | optional: the page top, from the library's `support/index/mastheads.md`; leave it out for MH-03 (a report cover) |
+  | `--shell SH-02` | optional: the frame, from `support/index/shells.md`; leave it out for SH-01 (one column); SH-02 is a side menu, SH-03 tabs |
 
   A `.sql` source also needs a `run_query(sql)` function in `report.py`; ask how this machine connects and never
   write a password or connection string into the project.
@@ -37,6 +39,8 @@ Step 3: see the data (in the new folder)
 Step 4: write the answer and add sections
   In `report.py`: `ANSWER` needs a `headline` (one sentence) and a `basis` (which date, against what, data through
   when). Figures are placeholders like `{section_name.metric:$short}`.
+  The page top, also in `report.py`: `DESCRIPTION`, `PREPARED_BY`, `DATE` (`None` is the build date), `PERIOD` ("Data through June"),
+  `LOGO` (an image file). All optional: an empty one is left off the page with no gap. The reader (`--for`) stays in the brief and is not shown.
   Then add one section per point: see `add-a-chart.md`. Words that carry a figure or a name from the data (a month, a group):
   `change-a-section.md`, lines 8 and 9 of its section layout (TITLE and BULLETS placeholders).
   The page's "How this was made" footer is written by the tool and names each source by its label and row count only. Leave it.

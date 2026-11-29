@@ -1,9 +1,11 @@
-// Shared shell for both outputs:
+// Shared page for both outputs:
 //   dashboard mode (Src/main.jsx): every registered section, data from the Analysis server (/api); fast filters
 //     recompute sections, slow parameters (e.g. "Data as of") re-run the pipeline after a confirmation
 //   report mode (.export/entry.jsx): chosen sections, results precomputed for the report's filter combinations,
 //     header + footer stamp, plus the report's own settings: theme overrides, hidden parts, a notice line, text tabs
-// Tabs: sections with meta.tab are grouped under the tabs defined in Src/Sections/index.js.
+// Tabs: sections with meta.tab are grouped under the tabs defined in Src/Sections/index.js: the shell's pages.
+// The page's frame comes from the design library: the masthead (Src/Shell/masthead.jsx, fields from the config), the
+// shell (Src/Shell/shell.jsx: tabs, readout or side menu) and each filter's control (Src/Controls/Library/).
 // Filters sit at one of three levels: the whole dashboard, one tab, or one section (dashboard.config.json).
 // The current tab and the reader's fast filter choices live in the URL hash (#tab=<id>&region=East), so links
 // and reloads keep them, in exports too (Src/Lib/hash.js).
@@ -16,14 +18,16 @@ import { applyTheme, setReportThemeOverrides } from './Lib/theme.js';
 import { dataAsOf, daysBetween, todayIso } from './Lib/dates.js';
 import { ALL, FilterProvider, useFilters } from './Filters/FilterContext.jsx';
 import { readHash, writeHash } from './Lib/hash.js';
-import FilterBar from './Controls/FilterBar.jsx';
-import TabBar from './Controls/TabBar.jsx';
+import { formatDate } from './Lib/dates.js';
+import { startValue, validValue } from './Filters/kinds.js';
+import FilterBar, { ActiveChips } from './Controls/FilterBar.jsx';
 import SectionFrame from './Components/SectionFrame.jsx';
-import ReportHeader from './Components/ReportHeader.jsx';
-import ReportFooter from './Components/ReportFooter.jsx';
+import Masthead, { hasChipsPlace } from './Components/Masthead.jsx';
+import Shell, { shellKind } from './Components/Shell.jsx';
 import './styles.css';
 import './host.css'; // the design library's page styles for copied items (copied verbatim; never edited)
 import './Lib/host-runtime.js'; // the design library's drawing rules for copied items (copied verbatim)
+import './frame.css'; // how the masthead, shell and controls sit together on a dashboard page (machinery)
 import './custom.css'; // looks-only overrides and page settings, hand-written; wins over styles.css
 
 export function mount(props) {
@@ -38,11 +42,12 @@ const hashTab = () => readHash().tab ?? null;
  *  (locked report filters are never written or read); `valid(name, value)` = the value is one of its options.
  *  A hash edited by hand switches the tab and applies the filters it names, keeping the
  *  others. One listener handles both, so a tab change can't re-render and overwrite the hash before it's read. */
-function HashSync({ tab, names, valid, onTab }) {
+function HashSync({ tab, names, valid, onTab, starts = {} }) {
   const { values, setFilter } = useFilters();
   const latest = useRef(null);
   latest.current = { tab, names, valid, values, onTab };
-  const pick = (vals, ns) => Object.fromEntries(ns.map((n) => [n, vals[n]]));
+  // a filter at its starting value (All; a period switch's own grain) stays out of the address
+  const pick = (vals, ns) => Object.fromEntries(ns.filter((n) => vals[n] !== starts[n]).map((n) => [n, vals[n]]));
 
   useEffect(() => {
     writeHash(tab, pick(values, names));
@@ -164,10 +169,14 @@ function App({ sections, tabs = [], notes, report = null }) {
 
   const tabList = tabs.filter((t) => t.text || sections.some((s) => s.meta.tab === t.id));
   const activeTab = tabList.some((t) => t.id === tab) ? tab : tabList[0]?.id;
-  const visible = only ? sections.filter((s) => s.meta.id === only) : tabList.length ? sections.filter((s) => s.meta.tab === activeTab) : sections;
   const selectTab = (id) => {
     setTab(id); // HashSync writes it to the URL
-    window.scrollTo({ top: 0 });
+    const main = document.querySelector('[data-shell] .sh-main');   // a page further down: back to its top, under the tabs
+    const bar = document.querySelector('[data-shell] .sh-tabbar');
+    if (main) {
+      const top = main.getBoundingClientRect().top + window.scrollY - (bar?.offsetHeight ?? 0);
+      if (window.scrollY > top) window.scrollTo({ top });
+    }
   };
 
   // filter state covers every section; the bar shows only filters used on the current tab
@@ -176,22 +185,22 @@ function App({ sections, tabs = [], notes, report = null }) {
   const reportFilters = report?.filters ?? {};
   // filters the reader may change, so the URL may carry them; a value must be one of the filter's options
   const changeable = hidden.has('filters') ? [] : usedFilters.filter((n) => !reportFilters[n]?.locked);
-  const validChoice = (n, v) => (meta.filters[n]?.options ?? []).includes(v);
+  const validChoice = (n, v) => Boolean(meta.filters[n]) && validValue(meta.filters[n], v);
+  const starts = Object.fromEntries(usedFilters.map((n) => [n, reportFilters[n]?.value ?? startValue(meta.filters[n])]));
   const fromHash = readHash();
   const initial = Object.fromEntries(usedFilters.map((n) => [
     n,
-    changeable.includes(n) && validChoice(n, fromHash[n]) ? fromHash[n] : reportFilters[n]?.value ?? ALL,
+    changeable.includes(n) && fromHash[n] !== undefined && validChoice(n, fromHash[n]) ? fromHash[n] : starts[n] ?? ALL,
   ]));
   // Where a filter lives (dashboard.config.json "filters"): no "tab"/"section" = the whole dashboard (bar above the
   // tabs), "tab" = a bar under the tab names, shown on that tab, "section" = in that section's header.
   const showable = (n) => !hidden.has('filters') && !reportFilters[n]?.locked;
   const levelOf = (n) => (meta.filters[n].section ? 'section' : meta.filters[n].tab ? 'tab' : 'dashboard');
   const dashFilters = usedFilters.filter((n) => levelOf(n) === 'dashboard' && showable(n));
-  const tabFilters = usedFilters.filter((n) => levelOf(n) === 'tab' && meta.filters[n].tab === activeTab && showable(n));
+  const tabFilters = (tabId) => usedFilters.filter((n) => levelOf(n) === 'tab' && meta.filters[n].tab === tabId && showable(n));
   const sectionFilters = (id) =>
     usedFilters.filter((n) => meta.filters[n].section === id && showable(n)).map((n) => ({ name: n, ...meta.filters[n] }));
   const params = report ? [] : Object.keys(meta.parameters ?? {});
-  const textTab = tabList.find((t) => t.id === activeTab)?.text;
 
   const usedTables = [...new Set(sections.flatMap((s) => cardInfo(s.meta.id)?.tables ?? []))];
   const asOf = dataAsOf(manifest, usedTables);
@@ -214,31 +223,72 @@ function App({ sections, tabs = [], notes, report = null }) {
   };
 
   // meta.size "half" is honored only when two half sections are adjacent; a lone half goes full width
-  const half = visible.map((s) => s.meta.size === 'half');
-  const paired = half.map(() => false);
-  for (let i = 0; i < half.length - 1; i++) {
-    if (half[i] && half[i + 1]) {
-      paired[i] = paired[i + 1] = true;
-      i++;
+  const pairs = (list) => {
+    const half = list.map((x) => x.meta.size === 'half');
+    const paired = half.map(() => false);
+    for (let i = 0; i < half.length - 1; i++) {
+      if (half[i] && half[i + 1]) {
+        paired[i] = paired[i + 1] = true;
+        i++;
+      }
     }
-  }
+    return paired;
+  };
+  const drawSections = (list, text) => {
+    const paired = pairs(list);
+    return (
+      <div className="sections">
+        {text && <TextTab text={text} />}
+        {list.map((mod, i) => (
+          <SectionFrame
+            key={mod.meta.id}
+            module={mod}
+            info={cardInfo(mod.meta.id)}
+            filters={sectionFilters(mod.meta.id)}
+            filterMeta={meta.filters}
+            version={meta.version}
+            note={hidden.has('notes') ? undefined : notes[mod.meta.id]}
+            showCommentary={!hidden.has('commentary')}
+            half={paired[i]}
+            inspect={report?.inspect ? { meta, reportFilters } : null}
+          />
+        ))}
+      </div>
+    );
+  };
+  // the shell's pages: one per tab (or one page), each with its own filters (config "tab") and its sections
+  const pageOf = (id, label, list, text) => ({
+    id, label, text,
+    sections: list.map((m) => ({ id: m.meta.id, title: m.meta.title })),
+    bar: <FilterBar names={id === '_page' ? [] : tabFilters(id)} meta={meta} className="tab-level" />,
+    render: () => drawSections(list, text),
+  });
+  const pages = only
+    ? [pageOf('_page', report?.title ?? config.title, sections.filter((s) => s.meta.id === only))]
+    : tabList.length
+      ? tabList.map((t) => pageOf(t.id, t.label, sections.filter((s) => s.meta.tab === t.id), t.text))
+      : [pageOf('_page', report?.title ?? config.title, sections)];
 
   document.title = report?.title ?? config.title;
-
-  return (
-    <FilterProvider initial={initial}>
-      <HashSync tab={tabList.length > 1 ? activeTab : null} names={changeable} valid={validChoice} onTab={setTab} />
-      <div className="page">
-        <ReportHeader
-          title={report?.title ?? config.title}
-          audience={report?.audience}
-          asOf={asOf}
-          staleDays={!report && pulled !== null && pulled > (config.staleDays ?? 7) ? pulled : null}
-        />
+  const fields = {
+    title: report?.title ?? config.title,
+    description: [config.description, report?.audience && `Prepared for ${report.audience}`].filter(Boolean).join(' · '),
+    preparedBy: config.preparedBy, date: config.date, period: config.period, logo: config.logo, logoAlt: config.logoAlt,
+  };
+  const dates = { asOf, updated: manifest.generated_at ? String(manifest.generated_at).slice(0, 10) : null };
+  const chipNames = usedFilters.filter(showable);
+  const staleDays = !report && pulled !== null && pulled > (config.staleDays ?? 7) ? pulled : null;
+  const top = (
+    <div className="dash-top">
+      <div className="page-body">
+        <FilterBar names={dashFilters} meta={meta} params={params} onParam={askParam} busy={status?.state === 'running'}
+          chips={hasChipsPlace ? null : <ActiveChips names={chipNames} meta={meta} />} />
+        {staleDays !== null && (
+          <div className="stale-banner" role="status">
+            Data was pulled {staleDays} days ago. Refresh with <code>npm run pipeline</code>.
+          </div>
+        )}
         {report?.notice && <div className="report-notice" role="note">{report.notice}</div>}
-        <FilterBar names={dashFilters} meta={meta} params={params} onParam={askParam} busy={status?.state === 'running'} />
-        {tabList.length > 1 && <TabBar tabs={tabList} active={activeTab} onSelect={selectTab} />}
-        <FilterBar names={tabFilters} meta={meta} className="tab-level" />
         <PipelineBanner
           pending={pending}
           status={status}
@@ -247,29 +297,28 @@ function App({ sections, tabs = [], notes, report = null }) {
           onCancel={() => setPending(null)}
           onDismiss={() => setStatus(null)}
         />
-        <main className="sections" key={activeTab}>
-          {textTab && <TextTab text={textTab} />}
-          {visible.map((mod, i) => (
-            <SectionFrame
-              key={mod.meta.id}
-              module={mod}
-              info={cardInfo(mod.meta.id)}
-              filters={sectionFilters(mod.meta.id)}
-              filterMeta={meta.filters}
-              version={meta.version}
-              note={hidden.has('notes') ? undefined : notes[mod.meta.id]}
-              showCommentary={!hidden.has('commentary')}
-              half={paired[i]}
-              inspect={report?.inspect ? { meta, reportFilters } : null}
-            />
-          ))}
-        </main>
-        {/* where the data came from: one line at the bottom of the page (dashboard.config.json "dataSource") */}
-        {!hidden.has('source') && (config.dataSource || sources.length > 0) && (
-          <div className="page-source">Source: {config.dataSource || sources.join('; ')}</div>
-        )}
-        {report && !hidden.has('footer') && <ReportFooter reportName={report.name} exportDate={report.exportDate} asOf={asOf} />}
       </div>
+    </div>
+  );
+  // where the data came from (dashboard.config.json "dataSource"), and an offline report's stamp: the shell's footer
+  const footer = [
+    !hidden.has('source') && (config.dataSource || sources.length > 0) ? `Source: ${config.dataSource || sources.join('; ')}` : null,
+    report && !hidden.has('footer') ? `Report: ${report.name}` : null,
+    report && !hidden.has('footer') ? `Exported ${formatDate(report.exportDate)}` : null,
+    report && !hidden.has('footer') && asOf ? `Data as of ${formatDate(asOf)}` : null,
+  ].filter(Boolean).map((t) => <span key={t}>{t}</span>);
+
+  return (
+    <FilterProvider initial={initial}>
+      <HashSync tab={shellKind === 'tabs' && tabList.length > 1 ? activeTab : null} names={changeable} valid={validChoice} onTab={setTab} starts={starts} />
+      <Shell
+        masthead={<Masthead fields={fields} dates={dates} chips={hasChipsPlace ? <ActiveChips names={chipNames} meta={meta} onBand /> : null} />}
+        top={top}
+        pages={pages}
+        active={pages.some((p) => p.id === activeTab) ? activeTab : pages[0].id}
+        onSelect={selectTab}
+        footer={footer}
+      />
     </FilterProvider>
   );
 }

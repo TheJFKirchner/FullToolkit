@@ -110,9 +110,7 @@ def meta():
     if not m["tables"]:
         return JSONResponse({"error": "No data yet. Add write_source lines to Pipeline/sources.py, then npm run pipeline", "pipeline": pipeline.public()}, status_code=503)
     options = tables.filter_options(m)
-    filters = {n: {"label": s.get("label", n), "column": s.get("column", n), "options": options.get(n, [tables.ALL]),
-                   "tab": s.get("tab"), "section": s.get("section")}
-               for n, s in tables.specs("filters").items()}
+    filters = {n: tables.filter_meta(n, s, options, ranges) for ranges in [tables.filter_ranges(m)] for n, s in tables.specs("filters").items()}
     return {
         "filters": filters,
         "parameters": parameters(m),

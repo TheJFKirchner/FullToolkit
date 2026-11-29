@@ -17,3 +17,17 @@ To add library items to it, copy these from this skill's `starter/` folder into 
   Analysis/Shared/shapes.py, Analysis/Shared/registry.py, Analysis/Shared/tables.py, Analysis/check.py
   the `theme` and `show` lines of package.json's "scripts"
 Old sections keep working beside the new ones. Then use `add-a-section.md`.
+
+A dashboard made before library frames
+  How to tell: it has no `Src/Shell/` folder. It keeps its own header, tab bar and plain dropdowns, and runs and
+  checks on its own tools. Adding library items to it (above) now also needs `Src/Filters/kinds.js`.
+  To give it the library frame, copy from `starter/`:
+    Src/App.jsx, Src/frame.css, Src/Filters/
+    Src/Components/Masthead.jsx, Shell.jsx, SectionFrame.jsx, Item.jsx
+    Src/Controls/FilterBar.jsx, FilterControl.jsx
+    Tools/frame.mjs, probe.mjs, project.mjs, new-section.mjs, status.mjs, Tools/controls/
+    Analysis/Shared/tables.py, registry.py, Analysis/server.py, Analysis/precompute.py
+    the `masthead`, `shell`, `controls` and `probe` lines of package.json's "scripts"
+  Then run `npm run masthead -- MH-04`, `npm run shell -- SH-03`, `npm run controls`; add `title`, `description`,
+  `preparedBy`, `date` and `period` to the config; run `npm run check`. Hand edits to the copied files are replaced:
+  tell the user before doing it.

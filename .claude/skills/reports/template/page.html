@@ -129,25 +129,122 @@ html.is-export .item-replay { display: none; } @media print { .item-replay { dis
 .lib-scroll { overflow-x: auto; } .lib-scroll .lib-table { min-width: 560px; }
 @media (prefers-reduced-motion: reduce) { html:not(.forced) * { transition: none !important; animation: none !important; } }
 </style>
+<!-- The page top (masthead) and frame (shell): copies of design-library items. Change them with
+     `python run.py masthead MH-02` and `python run.py shell SH-02`, not by hand; the masthead's fields come from report.py. -->
+<style id="masthead-css" data-item="MH-03">
+[data-item="MH-03"] .cv { display: flex; flex-direction: column; padding: 40px 56px 0; background: var(--paper); color: var(--ink); border-bottom: 1px solid var(--rule); }
+[data-item="MH-03"] .cv:not(:has(.meta [data-spot]:not(:empty))) { padding-bottom: 40px; }
+[data-item="MH-03"] .cv-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 44px; }
+[data-item="MH-03"] .cv-top:not(:has([data-spot]:not(:empty))) { display: none; }
+[data-item="MH-03"] .cv-logo { color: var(--navy); }
+[data-item="MH-03"] .cv-logo > * { display: block; width: auto; height: 34px; max-width: 200px; }
+[data-item="MH-03"] .cv-period { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+[data-item="MH-03"] .cv-period::before { content: ""; width: 24px; border-top: 2px solid var(--blue); }
+[data-item="MH-03"] .cv h1 { margin: 0; max-width: 17em; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 50px; line-height: 1.06; letter-spacing: -.02em; color: var(--navy); text-wrap: balance; }
+[data-item="MH-03"] .cv-stand { margin: 20px 0 0; max-width: 36em; font-size: 20px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
+[data-item="MH-03"] .meta { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 8px; margin: 0; }
+[data-item="MH-03"] .meta .f { display: flex; align-items: baseline; gap: 8px; margin: 0; padding-right: 18px; }
+[data-item="MH-03"] .meta .f:has(> [data-spot]:not(:empty)) ~ .f { padding-left: 18px; border-left: 1px solid var(--rule); }
+[data-item="MH-03"] .meta .f:not(:has(> [data-spot]:not(:empty))), [data-item="MH-03"] .meta:not(:has([data-spot]:not(:empty))) { display: none; }
+[data-item="MH-03"] .meta dt { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+[data-item="MH-03"] .meta dd { margin: 0; font-size: 14px; font-weight: 600; }
+[data-item="MH-03"] .cv .meta { position: relative; margin-top: 36px; padding: 16px 0 18px; border-top: 1px solid var(--rule); }
+[data-item="MH-03"] .cv .meta::before { content: ""; position: absolute; left: 0; top: -2px; width: 64px; border-top: 3px solid var(--blue); }
+[data-item="MH-03"] .cv .meta dt { color: var(--muted); }
+[data-item="MH-03"] .cv .meta dd { color: var(--navy); }
+[data-item="MH-03"] .cv-logo:empty, [data-item="MH-03"] .cv-period:empty, [data-item="MH-03"] .cv-stand:empty { display: none; }
+@media (max-width: 640px) {
+[data-item="MH-03"] .cv { padding: 28px 20px 0; }
+[data-item="MH-03"] .cv:not(:has(.meta [data-spot]:not(:empty))) { padding-bottom: 28px; }
+[data-item="MH-03"] .cv-top { margin-bottom: 28px; }
+[data-item="MH-03"] .cv h1 { font-size: 32px; }
+[data-item="MH-03"] .cv-stand { margin-top: 14px; font-size: 17px; }
+[data-item="MH-03"] .cv .meta { margin-top: 24px; }
+[data-item="MH-03"] .meta { flex-direction: column; row-gap: 6px; }
+[data-item="MH-03"] .meta .f, [data-item="MH-03"] .meta .f:has(> [data-spot]:not(:empty)) ~ .f { padding: 0; border-left: 0; }}
+</style>
+<style id="shell-css" data-item="SH-01">
+[data-item="SH-01"] .sh { background: var(--wash); color: var(--ink); font-family: var(--body-font); }
+[data-item="SH-01"] .sh-col { width: min(960px, calc(100% - 80px)); margin-left: auto; margin-right: auto; }
+[data-item="SH-01"] .mh { padding: 44px 0 36px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+[data-item="SH-01"] .mh-kick { margin: 0 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+[data-item="SH-01"] .mh h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 40px; line-height: 1.08; letter-spacing: -.015em; color: var(--navy); }
+[data-item="SH-01"] .mh-desc { margin: 14px 0 0; max-width: 40em; font-size: 18px; line-height: 1.5; color: var(--muted); }
+[data-item="SH-01"] .mh-meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 22px 0 0; font-size: 13px; color: var(--muted); }
+[data-item="SH-01"] .mh-meta span + span { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--rule); }
+[data-item="SH-01"] .sh-main { padding-top: 48px; counter-reset: sec; }
+[data-item="SH-01"] .sh-main > section { counter-increment: sec; }
+[data-item="SH-01"] .sh-main > section + section { margin-top: 56px; }
+[data-item="SH-01"] .sh-main > section > h2::before { content: counter(sec, decimal-leading-zero); display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--blue); }
+[data-item="SH-01"] .sec h2 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 22px; line-height: 1.25; color: var(--navy); }
+[data-item="SH-01"] .sec .cap { margin: 4px 0 18px; font-size: 15px; line-height: 1.45; color: var(--muted); }
+[data-item="SH-01"] .ph { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); padding: 22px 24px; }
+[data-item="SH-01"] .ph-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; padding: 0; background: transparent; border: 0; }
+[data-item="SH-01"] .ph-tiles i { display: flex; flex-direction: column; justify-content: center; gap: 14px; height: 112px; padding: 0 22px; box-sizing: border-box; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); }
+[data-item="SH-01"] .ph-tiles i::before { content: ""; width: 40%; height: 8px; background: var(--track); }
+[data-item="SH-01"] .ph-tiles i::after { content: ""; width: 56%; height: 26px; background: color-mix(in srgb, var(--chart-muted) 55%, transparent); }
+[data-item="SH-01"] .ph-bars { display: flex; align-items: flex-end; gap: 14px; height: 180px; padding: 0 4px; border-bottom: 1px solid var(--rule); }
+[data-item="SH-01"] .ph-bars span { flex: 1; background: var(--track); }
+[data-item="SH-01"] .ph-bars span.on { background: color-mix(in srgb, var(--chart-muted) 70%, transparent); }
+[data-item="SH-01"] .ph-key { display: flex; gap: 18px; margin-bottom: 18px; }
+[data-item="SH-01"] .ph-key i { width: 72px; height: 8px; background: var(--track); }
+[data-item="SH-01"] .ph-rows i { display: flex; justify-content: space-between; align-items: center; height: 42px; border-bottom: 1px solid var(--rule); }
+[data-item="SH-01"] .ph-rows i::before { content: ""; width: 30%; height: 8px; background: var(--track); }
+[data-item="SH-01"] .ph-rows i::after { content: ""; width: 12%; height: 8px; background: var(--track); }
+[data-item="SH-01"] .ph-rows i:first-child { border-bottom: 2px solid var(--chart-muted); }
+[data-item="SH-01"] .ph-rows i:first-child::before { width: 16%; }
+[data-item="SH-01"] .ph-rows i:last-child { border-bottom: 0; }
+[data-item="SH-01"] .ph-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+[data-item="SH-01"] .ph-pair .ph-bars { height: 140px; }
+@media (max-width: 640px) {
+[data-item="SH-01"] .ph-pair { grid-template-columns: 1fr; }
+[data-item="SH-01"] .ph-tiles i { height: 88px; padding: 0 16px; }}
+[data-item="SH-01"] .sh-foot { display: flex; flex-wrap: wrap; row-gap: 4px; margin-top: 56px; padding: 16px 0 28px; border-top: 1px solid var(--rule); font-size: 12px; line-height: 1.5; color: var(--muted); }
+[data-item="SH-01"] .sh-foot > * { padding-right: 14px; }
+[data-item="SH-01"] .sh-foot > :not(:empty) ~ :not(:empty) { padding-left: 14px; border-left: 1px solid var(--rule); }
+[data-item="SH-01"] .sh-foot > :empty, [data-item="SH-01"] .sh-foot:empty { display: none; }
+@media (max-width: 640px) {
+[data-item="SH-01"] .sh-col { width: calc(100% - 32px); }
+[data-item="SH-01"] .mh { padding: 28px 0 24px; }
+[data-item="SH-01"] .mh h1 { font-size: 28px; }
+[data-item="SH-01"] .mh-desc { font-size: 16px; }
+[data-item="SH-01"] .sh-main { padding-top: 32px; }
+[data-item="SH-01"] .sh-main > section + section { margin-top: 40px; }}
+@media print {
+[data-item="SH-01"] .sh { background: transparent; }
+[data-item="SH-01"] .sh-main > section { break-inside: avoid; }}
+</style>
 <style>
   /* The report's own look. Uses only the theme's tokens, so a theme change restyles it. */
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--body-font);
          font-variant-numeric: lining-nums; }
-  .wrap { max-width: var(--page-width); margin: 0 auto; padding: 0 40px; }
   a { color: var(--blue); text-decoration: none; }
   a:hover { text-decoration: underline; }
   code { font-size: .92em; background: var(--wash); border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; }
   .label { font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--blue); }
   h1, h2, h3 { font-family: var(--heading-font); }
 
-  /* header band */
-  .top { background: var(--wash); border-top: 5px solid var(--navy); border-bottom: 1px solid var(--rule); padding: 34px 0 36px; }
-  .eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-  h1 { font-size: 32px; line-height: 1.18; margin: 8px 0 8px; color: var(--navy); font-weight: var(--heading-weight); max-width: 30em; }
-  h1 + .answer { margin-top: 24px; }
-  .question { font-size: 16.5px; color: var(--muted); margin: 0 0 26px; max-width: 48em; }
+  /* the frame: how the report sits in the shell and under the masthead (by the shell's kind, so any shell fits) */
+  [data-item] > [data-shell] { background: var(--paper); }
+  [data-shell="readout"] .sh-col { width: min(calc(var(--page-width) - 80px), calc(100% - 80px)); }
+  [data-shell="readout"] > [data-spot="masthead"] [data-masthead], [data-shell="readout"] .report-controls {
+    padding-left: max(40px, calc((100% - var(--page-width)) / 2 + 40px));
+    padding-right: max(40px, calc((100% - var(--page-width)) / 2 + 40px)); }
+  [data-spot="sections"] > .sec + .sec { margin-top: calc(var(--section-gap) * .8); }
+  [data-spot="sections"] > .answer { margin-bottom: 8px; }
+  [data-shell="tabs"] [data-spot="sections"] > section { margin-top: 0; padding-top: 4px; border-top: 0; }
+  html.is-export [data-shell="tabs"] [data-spot="sections"] > section[hidden],
+  html.all-tabs [data-shell="tabs"] [data-spot="sections"] > section[hidden] { display: block; }
+  html.is-export [data-shell="tabs"] [data-spot="sections"] > section + section,
+  html.all-tabs [data-shell="tabs"] [data-spot="sections"] > section + section { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--rule); }
+  [data-spot="footer"] > .foot-body { flex: 1 1 100%; }
+
+  /* controls: under the masthead, or at the top of a section */
+  .report-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; padding: 16px 56px;
+                     background: var(--paper); border-bottom: 1px solid var(--rule); }
+  .sec-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; margin: 0 0 22px; }
 
   /* the answer */
   .answer { background: var(--paper); border: 1px solid var(--rule); border-left: 5px solid var(--blue);
@@ -202,7 +299,6 @@ html.is-export .item-replay { display: none; } @media print { .item-replay { dis
   .export { font-size: 13px; color: var(--muted); margin: 14px 0 0; }
 
   /* footer */
-  footer { margin-top: 48px; background: var(--wash); border-top: 1px solid var(--rule); padding: 28px 0 40px; font-size: 13px; color: var(--muted); }
   footer h3 { font-size: 11.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--navy); margin: 0 0 14px; }
   footer h4 { font-size: 12.5px; color: var(--ink); margin: 0 0 4px; }
   footer ul { margin: 0 0 14px; padding-left: 18px; }
@@ -211,8 +307,12 @@ html.is-export .item-replay { display: none; } @media print { .item-replay { dis
   .foot-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 36px; }
   .foot-line { border-top: 1px solid var(--rule); padding-top: 12px; margin-top: 4px; }
 
+  @media screen and (max-width: 640px) {
+    [data-shell="readout"] .sh-col { width: calc(100% - 32px); }
+    [data-shell="readout"] > [data-spot="masthead"] [data-masthead], [data-shell="readout"] .report-controls { padding-left: 16px; padding-right: 16px; }
+    .report-controls { padding: 14px 16px; }
+  }
   @media screen and (max-width: 820px) {
-    .wrap { padding: 0 20px; }
     .lay-side, .lay-flip { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "visual"; }
     .foot-grid { grid-template-columns: 1fr; gap: 22px; }
     .kpis { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
@@ -221,13 +321,12 @@ html.is-export .item-replay { display: none; } @media print { .item-replay { dis
   @media print {
     @page { margin: 14mm 12mm; }
     body { font-size: 10.5pt; }
-    .wrap { max-width: none; padding: 0; }
-    .top { padding: 16px 0 18px; }
-    .top .wrap, footer .wrap { padding: 0 14px; }
+    [data-shell="readout"] .sh-col { width: auto; margin-left: 14px; margin-right: 14px; }
+    [data-shell="readout"] > [data-spot="masthead"] [data-masthead], [data-shell="readout"] .report-controls { padding-left: 14px; padding-right: 14px; }
     .contents { display: none; }
     .sec { padding-top: 22px; }
     .sec-head, h2 { break-after: avoid; }
-    .body, .answer, .kpis, [data-item] { break-inside: avoid; }
+    .body, .answer, .kpis, .sec-controls, [data-item]:not([data-item^="SH-"]) { break-inside: avoid; }
     footer { break-inside: avoid; }
   }
 </style>
@@ -237,19 +336,37 @@ __ITEM_CSS__
 </style>
 </head>
 <body>
-<div class="top">
-  <div class="wrap">
-    <div class="eyebrow">__EYEBROW__</div>
-    <h1>__TITLE__</h1>
-    __SUBTITLE__
-    __ANSWER__
-  </div>
+<!-- frame SH-01 -->
+<div data-item="SH-01">
+<div class="sh" data-shell="readout">
+<div class="sh-mast" data-spot="masthead">
+<!-- masthead MH-03 -->
+<div data-item="MH-03">
+<header class="cv" data-masthead="report-cover">
+<div class="cv-top">
+<div class="cv-logo" data-spot="logo"></div>
+<span class="cv-period" data-spot="period"></span>
 </div>
-<main class="wrap">
-  __CONTENTS__
-  __SECTIONS__
+<h1 data-spot="title"></h1>
+<p class="cv-stand" data-spot="description"></p>
+<dl class="meta">
+<div class="f"><dt>Prepared by</dt><dd data-spot="prepared-by"></dd></div>
+<div class="f"><dt>Published</dt><dd data-spot="date"></dd></div>
+</dl>
+</header>
+</div>
+<!-- /masthead -->
+__CONTROLS__
+</div>
+<main class="sh-main sh-col" data-spot="sections">
+__ANSWER__
+__CONTENTS__
+__SECTIONS__
 </main>
-<footer><div class="wrap">__FOOTER__</div></footer>
+<footer class="sh-foot sh-col" data-spot="footer">__FOOTER__</footer>
+</div>
+</div>
+<!-- /frame -->
 __ECHARTS__
 <script id="host-motion" type="text/x-host-motion">
 /* host-motion.js: plays copied design-library animations (support/using-items.md, "Adding an animation"). Copy verbatim once,
@@ -330,6 +447,13 @@ __ECHARTS__
   window.addEventListener('beforeprint', function () { recs.forEach(function (r) { r.el.classList.remove('play'); }); if (window.ItemHost) ItemHost.draw(); });
   window.ItemMotion = { attach: attach, play: function (el, explicit) { play(el, explicit); } };
 })();
+</script>
+<script id="masthead-js">
+/* a spot left holding only spaces counts as empty, so the masthead closes up around it (CSS :empty does the rest) */
+Array.prototype.forEach.call(document.querySelectorAll('[data-masthead] [data-spot]'), function (s) { if (!s.children.length && !s.textContent.trim()) s.textContent = ''; });
+</script>
+<script id="shell-js">
+
 </script>
 __ITEM_JS__
 <script>

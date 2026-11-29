@@ -154,6 +154,8 @@ Reader inputs. A control changes nothing by itself: the page decides what its va
 
 CL-02 and CL-03 use fixed element ids: once per page.
 
+In a report: `run.py masthead`, `run.py shell` and `run.py add-control` (the reports skill); the page shows or hides blocks marked `data-when="<name>=<value>"` from each control's `item:change`.
+
 ## Kit classes (in every table, hero card, animation and layout item)
 
 | For | Classes |

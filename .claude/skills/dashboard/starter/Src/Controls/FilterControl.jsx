@@ -1,0 +1,43 @@
+// One filter, drawn with the design-library control its type or config names (Src/Filters/kinds.js), from the
+// dashboard's own copy in Src/Controls/Library/<id>.jsx (npm run controls copies them). The control only draws and
+// reports a change; the filter state, the queries and the ignore rules stay where they are (FilterContext, the server).
+// An offline report can only offer the values it precomputed, so there a multi-select, a date range or a search
+// offers the report's listed values as a dropdown (CL-05).
+import Select from './Select.jsx';
+import { isStatic } from '../Lib/source.js';
+import { ALL, PERIOD_LABELS, controlOf, typeOf, valueText } from '../Filters/kinds.js';
+
+const copies = import.meta.glob('./Library/CL-*.jsx', { eager: true });
+export const LIBRARY = Object.fromEntries(Object.entries(copies).map(([file, m]) => [m.use ?? /CL-\d\d/.exec(file)[0], m]));
+
+/** A control copy's own CSS, once per page (React hoists and de-duplicates it by href). */
+export function ControlStyle({ id }) {
+  const css = LIBRARY[id]?.css;
+  return css ? <style href={`control-${id}`} precedence="default">{css}</style> : null;
+}
+
+const optionList = (spec, type) => (spec.options ?? []).map((o) => (o && typeof o === 'object' ? { value: String(o.value), label: String(o.label ?? o.value) } : {
+  value: o,
+  label: type === 'period' ? spec.labels?.[o] ?? PERIOD_LABELS[o] ?? o : type === 'choice' ? String(o) : o === ALL ? 'All' : valueText(spec, o),
+}));
+
+/** spec: the filter as the server describes it ({ label, options, type, control, range, labels, text }). */
+export default function FilterControl({ name, spec, value, onChange, label, disabled, title, onBand }) {
+  const type = typeOf(spec);
+  let id = controlOf(spec);
+  if (isStatic && ['multi', 'dates', 'search'].includes(type)) id = 'CL-05';   // only the report's precomputed values
+  const copy = LIBRARY[id];
+  const words = label ?? spec.label;
+  if (!copy?.default) {
+    console.warn(`filter ${name}: no copy of control ${id} in Src/Controls/Library (npm run controls); drawn as a plain list`);
+    return <Select label={words} value={value} options={optionList(spec, type)} onChange={onChange} disabled={disabled} title={title} />;
+  }
+  const Control = copy.default;
+  return (
+    <>
+      <ControlStyle id={id} />
+      <Control name={name} label={words} value={value ?? ALL} options={id === 'CL-05' ? optionList(spec, type) : spec.options} spec={spec}
+        onChange={onChange} disabled={disabled} title={title} onBand={onBand} />
+    </>
+  );
+}

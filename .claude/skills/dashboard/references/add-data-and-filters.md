@@ -46,6 +46,27 @@ Step 3: add a filter
   check warns "filter ... narrows no section", every section ignores it or lacks its column: delete the name from
   one section's `ignore` if it should follow, or delete the filter.
 
+  Kinds of filter: add `"type"` to a filter; its look is a control copied from the library.
+
+  | type | Control | Value it holds |
+  | --- | --- | --- |
+  | choice (the default) | CL-05 dropdown (or CL-02 switch) | `East` |
+  | multi | CL-06 multi-select | `East\|West` |
+  | dates | CL-07 date range | `2026-01-01..2026-06-30` |
+  | search | CL-09 search box | text, matched in any case |
+  | toggle | CL-08 toggle | `on` |
+  | period (time grain) | CL-02 switch (or CL-05) | `m`, `q` or `y` |
+
+  - `"control": "CL-02"` picks the other control where one is allowed.
+  - toggle: `"value"` is the column value that "on" keeps (default true, 1 or yes); `"text"` is its label.
+  - period: `"options": ["m","q"]`, `"labels"`, `"default"`; it changes sections grouped by a date, and any listed in `"sections"`.
+  - dates: `"preset": "12"` opens on the last 12 months.
+  - search: `"placeholder"`.
+  - Filters in force show as removable chips.
+  - Each control is the dashboard's own copy, `Src/Controls/Library/<id>.jsx`: edit it to change its look. `npm run controls` copies a missing one.
+  - new-section writes `ignore` only for a one-value filter on the column a section compares; a multi-select, date range or search narrows the comparison.
+  - In an offline report a multi-select, date range or search is offered as a dropdown of the report's `options`.
+
 Step 4 (rare): a slow filter, whose data must be pulled again for each value
   "parameters": { "as_of": { "label": "Data as of", "type": "month_end", "default": "latest", "options": { "month_ends": 12 } } }
   A pipeline script reads it with `params()["as_of"]`. The page asks before re-pulling, for everyone.

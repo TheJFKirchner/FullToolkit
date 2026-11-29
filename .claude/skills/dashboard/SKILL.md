@@ -11,7 +11,8 @@ A dashboard is a small web page that reads tables of data and shows them in tabs
 
 ```
 <dashboard>/
-  dashboard.config.json   title, theme, filters, the library's folder           edit
+  dashboard.config.json   title, description, preparedBy, date, period, logo,
+                          masthead, shell, theme, filters, the library's folder edit
   PLAN.md                 who it is for, the questions, tabs and sections        edit
   Pipeline/sources.py     one line per input file that loads it as a table      edit
   Pipeline/<table>.py     a script for a table that needs preparing             edit
@@ -20,9 +21,13 @@ A dashboard is a small web page that reads tables of data and shows them in tabs
   Src/Sections/index.js   the tabs and the order of the sections                edit
   Src/Sections/sN_*.jsx   one section each: item copy, columns, title, note     edit
   Src/custom.css          page width, spacing, chart height, small looks        edit
+  Src/Shell/masthead.jsx  the page top, copied from the library                 edit
+  Src/Shell/shell.jsx     the page skeleton (tabs, one scroll, side menu), copied edit
+  Src/Controls/Library/   the filter controls, copied from the library          edit
+  Assets/                 a logo file                                           edit
   Themes/<TH id>/         the theme taken from the library                      never edit
   Reports/<name>.json/.py offline report files                                  edit
-  Src/Lib, Src/Components, Tools, Analysis/Shared   the machinery              never edit
+  Src/Lib, Src/Components, Src/Filters, Src/frame.css, Tools, Analysis/Shared   the machinery   never edit
 ```
 
 ## How it works
@@ -34,6 +39,8 @@ A dashboard is a small web page that reads tables of data and shows them in tabs
 5. Edit that file: words, names, formats, colours, extra series.
 6. Check; when every section is in, look at one picture of each tab changed.
 7. A visual the user likes goes back to the library.
+
+The page top (masthead), its layout (shell) and each filter's look (control) are library items too, copied by id when the dashboard is made.
 
 ## Where it goes
 
@@ -60,7 +67,7 @@ A dashboard is a small web page that reads tables of data and shows them in tabs
 | Add a chart, table or hero card | `references/add-a-section.md` |
 | Change a section | `references/change-a-section.md` |
 | Make a section with no library item to start from | `references/make-your-own-section.md` |
-| Change the theme, spacing, widths or order | `references/change-theme-or-layout.md` |
+| Change the theme, the page top (masthead), the layout (tabs, one scroll, side menu), spacing, widths or order | `references/change-theme-or-layout.md` |
 | Make an offline report file | `references/export-an-offline-report.md` |
 | Put it on a server | `references/host-it.md` |
 | Move notebooks, scripts, a report or an old dashboard into one | `references/port-existing-work.md` |

@@ -449,7 +449,7 @@ export function fillHtml(markup, rows, wiring, text = null, mark = null) {
     if (el.closest('[data-rows]')) continue;
     apply(el, null, Boolean(el.closest('thead')));
   }
-  if (mark) mark(root);   // the dev page marks the text blocks before the plain fill
+  if (import.meta.env?.DEV && mark) mark(root);   // the dev page marks the text blocks before the plain fill (a build drops it)
   if (text) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {

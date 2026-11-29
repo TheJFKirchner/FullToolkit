@@ -20,6 +20,6 @@ export default function Commentary({ match }) {
       )}
     </div>
   );
-  const K = devKit();   // the author's dev page: the whole unit is marked, with its C id
+  const K = import.meta.env.DEV ? devKit() : null;   // the author's dev page: the whole unit is marked, with its C id
   return K ? <K.Unit item={match.item}>{body}</K.Unit> : body;
 }

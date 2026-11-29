@@ -314,7 +314,7 @@ function App({ sections, tabs = [], notes, report = null }) {
     report && !hidden.has('footer') && asOf ? `Data as of ${formatDate(asOf)}` : null,
   ].filter(Boolean).map((t) => <span key={t}>{t}</span>);
 
-  const K = devKit();
+  const K = import.meta.env.DEV ? devKit() : null;
   K?.setFilters(usedFilters);   // dev page: F1, F2 ... follow this order
   return (
     <FilterProvider initial={initial} cascade={cascade}>

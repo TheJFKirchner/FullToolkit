@@ -25,37 +25,56 @@ function resultsLog(project) {
   return periods.length ? path.join(dir, periods.at(-1), 'results.md') : null;
 }
 
-/** Rows of the log's table: { n, finding, source }. Columns are found by their headings (# Finding ... Source). */
+/** Rows of the log's tables that have Finding and Source columns: { n, finding, source }. A pipe written \| stays in its cell. */
 function rows(text) {
   const out = [];
   let cols = null;
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim().startsWith('|')) { cols = null; continue; }
-    const cells = line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    const cells = line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
     if (!cols) { cols = cells.map((c) => c.toLowerCase()); continue; }
     if (cells.every((c) => /^:?-+:?$/.test(c))) continue;
+    if (!cols.includes('finding') || !cols.includes('source')) continue;
     const at = (name) => cells[cols.indexOf(name)] ?? '';
     out.push({ n: at('#'), finding: at('finding'), source: at('source') });
   }
   return out;
 }
 
-/** A row is tied to a section only through its Source cell: it names this dashboard and the section's id or file. */
-export function findingsFor(id) {
-  const log = resultsLog(projectFolder());
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The dashboard's sections: their ids, from the section files' names. */
+const sectionIds = () => {
+  try { return fs.readdirSync(path.join(ROOT, 'Src', 'Sections')).filter((f) => /^s\d+_.*\.jsx$/.test(f)).map((f) => f.slice(0, -4)); } catch { return []; }
+};
+
+/** The results log's rows for this dashboard: { piece: { id: [line] }, whole: [line] }. A row is tied only through its
+ *  Source cell: it names the dashboard by its folder as the project sees it (`dashboard`, `dashboards/claims`), and a
+ *  section by its id or file (`s2_paid_by_month`, `s2_paid_by_month.jsx`); naming no section, it is the whole dashboard's. */
+export function findings() {
+  const project = projectFolder();
+  const log = resultsLog(project);
   const text = log && read(log);
-  if (!text) return [];
-  const dash = path.basename(ROOT).toLowerCase();
-  return rows(text)
-    .filter((r) => { const s = r.source.toLowerCase(); return s.includes(dash) && (s.includes(id.toLowerCase())); })
-    .map((r) => `finding ${r.n}: ${r.finding}`);
+  const out = { piece: {}, whole: [] };
+  if (!text) return out;
+  const folder = path.relative(project, ROOT).split(path.sep).join('/') || path.basename(ROOT);
+  const names = new RegExp(`(?:^|[\\s\`'"(\\[])(?:\\./)?${esc(folder)}(?=$|[\\s\`'")\\]/:,;])`, 'i');
+  const ids = sectionIds();
+  for (const r of rows(text)) {
+    if (!names.test(r.source)) continue;
+    const line = `finding ${r.n}: ${r.finding}`;
+    const hit = ids.filter((id) => new RegExp(`(?<![\\w])${esc(id)}(?![\\w])`, 'i').test(r.source));
+    if (hit.length) for (const id of hit) (out.piece[id] ??= []).push(line);
+    else if (!/(?<![\w])s\d+_\w/i.test(r.source.replace(names, ' '))) out.whole.push(line);   // a section no longer here: nowhere
+  }
+  return out;
 }
 
 export function cardInfo(id) {
   let m = null;
   try { m = readJsonFile(path.join(ROOT, 'Data', 'Current', 'manifest.json')); } catch { /* no data loaded yet */ }
+  const f = findings();
   return { id, file: fs.existsSync(path.join(ROOT, 'Src', 'Sections', `${id}.jsx`)) ? `Src/Sections/${id}.jsx` : null,
-    tables: m?.tables ?? {}, loaded: m?.generated_at ?? null, findings: findingsFor(id) };
+    tables: m?.tables ?? {}, loaded: m?.generated_at ?? null, findings: f.piece[id] ?? [], dashboardFindings: f.whole };
 }
 
 export function devCard() {

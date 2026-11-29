@@ -5,11 +5,15 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import config from '../../dashboard.config.json';
 import { filterLabel, sectionLabel, shortLabel } from '../Lib/labels.js';
 import { parseBlocks, parseRefs, renderTemplate } from '../Lib/format.js';
-import { tracking } from '../Lib/words.js';
-import { markBlock, splitMarkers, strip } from './marks.js';
+import { trackWords } from '../Lib/words.js';
+import { markBlock, splitMarkers, strip, stripTags } from './marks.js';
 import './dev.css';
 
-tracking.on = true;   // words.js tags the figures it prints, so a sentence built by code can still be told apart
+// words.js tags the figures it prints only inside track(): around a section's headline, note and text item, whose
+// words this page marks. Everywhere else (charts, tables, cards, tooltips) its helpers print plain text, as on any page.
+const tracking = { on: false };
+trackWords(tracking);
+const track = (fn) => { const was = tracking.on; tracking.on = true; try { return fn(); } finally { tracking.on = was; } };
 let filterOrder = [];
 
 // ---- the card store: the source card follows the mouse over a label; a click pins it
@@ -30,17 +34,19 @@ const copy = (text) => {
 const shown = (v) => (typeof v === 'number' ? String(+v.toPrecision(6)) : String(v));
 
 /** The label pill, top-right of its piece. lines(): the card's [name, text] rows (may be async-filled by `load`). */
+let hover = null;   // the label under the mouse: a card whose lines arrive after the mouse has left is dropped
 function Pill({ label, lines }) {
   const [copied, setCopied] = useState(false);
   const open = async (e, pinned) => {
-    const base = { x: e.clientX, y: e.clientY, pinned: pinned || (store.card?.label === label && store.card.pinned), label, lines: [] };
-    setCard({ ...base, lines: await lines() });
+    const base = { x: e.clientX, y: e.clientY, pinned: pinned || (store.card?.label === label && store.card.pinned), label };
+    const got = await lines();
+    if (base.pinned || hover === label) setCard({ ...base, lines: got });
   };
   return (
     <button type="button" className="dv-pill" data-dv-label=""
-      onMouseEnter={(e) => { if (!store.card?.pinned) open(e, false); }}
+      onMouseEnter={(e) => { hover = label; if (!store.card?.pinned) open(e, false); }}
       onMouseMove={(e) => { if (store.card && !store.card.pinned && store.card.label === label) setCard({ ...store.card, x: e.clientX, y: e.clientY }); }}
-      onMouseLeave={() => { if (!store.card?.pinned) setCard(null); }}
+      onMouseLeave={() => { hover = null; if (!store.card?.pinned) setCard(null); }}
       onClick={(e) => { e.stopPropagation(); copy(label); setCopied(true); setTimeout(() => setCopied(false), 900); open(e, true); }}>
       {copied ? 'copied' : label}
     </button>
@@ -68,12 +74,12 @@ function Card() {
 
 // ---- text marks
 function Pieces({ pieces }) {
-  return pieces.map((p, i) => (p.cls
+  return pieces.map((p, i) => (p.missing ? <mark key={i} className="missing">{p.text}</mark> : p.cls
     ? <span key={i} className={p.cls} title={p.title} {...(p.w ? { 'data-dv-w': '' } : {})} {...(p.t ? { 'data-dv-t': '' } : {})}>{p.text}</span>
     : <span key={i}>{p.text}</span>));
 }
-/** segments of one text: placeholders from the filler, marker-tagged words, the rest wording */
-const withMarkers = (segs, code = false) => segs.flatMap((s) => (s.calc || s.code ? [s] : splitMarkers(s.text, code)));
+/** segments of one text: placeholders from the filler, marker-tagged words, the rest wording (code: made by code) */
+const withMarkers = (segs, code = false) => segs.flatMap((s) => (s.calc || s.code || s.missing ? [s] : splitMarkers(s.text, code)));
 
 function Title({ parts, label }) {
   const segs = parts.code ? splitMarkers(parts.text, true) : withMarkers(parts.segments);
@@ -84,7 +90,7 @@ function Title({ parts, label }) {
 function Note({ markdown, metrics, code, label }) {
   const blocks = parseBlocks(markdown);
   const one = (text) => {
-    const segs = code ? splitMarkers(text, true) : withMarkers(renderTemplate(text, metrics ?? {}, true).segments);
+    const segs = withMarkers(renderTemplate(text, metrics ?? {}, true).segments, code);   // a note made by code may hold placeholders too
     return <Pieces pieces={markBlock([segs])[0]} />;
   };
   return (
@@ -95,6 +101,9 @@ function Note({ markdown, metrics, code, label }) {
     </div>
   );
 }
+
+/** A text item's markup: its code run with words.js tagging, the markers kept out of tags and script blocks. */
+const textMarkup = (html, metrics) => stripTags(typeof html === 'function' ? track(() => html(metrics)) : html);
 
 /** A text item's filled block (a DocumentFragment): mark its headline, text and bullet sentences. */
 function markHtml(root, metrics) {
@@ -110,7 +119,13 @@ function markHtml(root, metrics) {
       }
       return withMarkers(renderTemplate(n.nodeValue, metrics ?? {}, true).segments);
     });
-    const marked = markBlock(nodes);
+    // a bold lead-in ("<b>Volume.</b> The data holds ...") belongs to the sentence after it
+    const lead = block.querySelector(':scope > b:first-child, :scope > strong:first-child');
+    const leads = lead && !(block.firstChild?.nodeType === 3 && block.firstChild.nodeValue.trim());
+    let leadIn = -1;
+    let pos = 0;
+    nodes.forEach((segs, i) => { pos += segs.reduce((a, x) => a + x.text.length, 0); if (leads && lead.contains(texts[i])) leadIn = pos; });
+    const marked = markBlock(nodes, leadIn);
     texts.forEach((n, i) => {
       const frag = document.createDocumentFragment();
       for (const p of marked[i]) {
@@ -153,6 +168,7 @@ async function sectionLines({ meta, metrics, values, noteText, headline, note, f
   const names = made ? Object.keys(metrics ?? {}) : [...new Set([...refsOf(headline), ...refsOf(noteText)])];
   if (names.length) lines.push(['Figures', `${made ? '(title or note made by code: every metric) ' : ''}${names.map((n) => `${n} = ${shown(metrics?.[n])}`).join('; ')}`]);
   for (const f of info.findings ?? []) lines.push(['Findings', f]);
+  for (const f of info.dashboardFindings ?? []) lines.push(["This dashboard's findings", f]);   // rows that name no section
   if (info.loaded) lines.push(['Built', `data loaded ${String(info.loaded).slice(0, 16).replace('T', ' ')}`]);
   return lines;
 }
@@ -223,6 +239,8 @@ export default {
   Title,
   Note,
   markHtml,
+  textMarkup,
+  track,
   strip,
   sectionLabel,
   setFilters: (names) => { filterOrder = names; },

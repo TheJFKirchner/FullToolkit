@@ -418,9 +418,10 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
 
   const filled = useMemo(() => {
     if (!html || missing) return null;
+    const K = import.meta.env.DEV && /^LY-/.test(use) ? devKit() : null;   // dev page: a text item's sentences are marked as it is filled
+    if (K) return fillHtml(K.textMarkup(html, metrics ?? {}), rows, wiring, (t) => text(t, metrics), (root) => K.markHtml(root, metrics));
     const markup = typeof html === 'function' ? html(metrics ?? {}) : html;
-    const K = devKit();   // dev page: a text item's sentences are marked as the block is filled
-    return fillHtml(markup, rows, wiring, (t) => text(t, metrics), K && /^LY-/.test(use) ? (root) => K.markHtml(root, metrics) : null);
+    return fillHtml(markup, rows, wiring, (t) => text(t, metrics));
   }, [html, rows, wiring, metrics, missing, use]);
 
   useEffect(() => {

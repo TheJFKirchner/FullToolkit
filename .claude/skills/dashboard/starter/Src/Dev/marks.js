@@ -1,13 +1,13 @@
 // Dev page only. Decides, per sentence, what is calculated, written or typed, from segments that say where each part
 // came from. Segment: { text, calc?: { metric, format } } (a placeholder filled from data), { text, code: true } (text a
-// function in code made) or { text } (wording). Returns pieces to draw: { text, cls, title, w, t }.
+// function in code made) or { text } (wording). Returns pieces to draw: { text, cls, title, w, t, missing }.
 //   w on the first piece of each written sentence, t on each typed figure: what the corner counts.
 // a number in the words with its sign or unit ($8.5M, -6.0%, 30 days, 12 percent); not the digits inside a name (Q3,
 // COVID-19, s1_paid), not a bare year (1900 to 2099)
-const TYPED = /(?:(?<!\w)[-+])?(?<![A-Za-z_.,$]|[A-Za-z_]-)\$?\d+(?:,\d{3})*(?:\.\d+)?(?:%|[KMB]\b|\s(?:percent|points?|pts|bps|days?|weeks?|months?|years?)\b)?/g;
+const TYPED = /(?:(?<!\w)[-+])?(?<![\w.,$]|[A-Za-z_]-)\$?\d+(?:,\d{3})*(?:\.\d+)?(?:%|[KMB]\b|\s(?:percent|points?|pts|bps|days?|weeks?|months?|years?)\b)?/g;
 const YEAR = /^(?:19|20)\d\d$/;
-// a point that does not end a sentence: after these words, or before a small letter ("e.g. in May", "U.S. rate")
-const NOT_END = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|No|vs|e\.g|i\.e|approx)$/i;
+// a point that does not end a sentence: after these words or dotted letters (e.g., i.e., U.S.)
+const NOT_END = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|No|vs|approx|(?:[A-Za-z]\.)+[A-Za-z])$/i;
 const MARK = /([^]*)([\s\S]*?)/g;
 const STRAY = /[]/g;
 
@@ -38,7 +38,7 @@ export function markBlock(nodes, leadIn = -1) {
   const ends = [];
   for (const m of whole.matchAll(/[.!?]+(?=\s|$)/g)) {
     const end = m.index + m[0].length;
-    if (end === leadIn || /^\s*[a-z]/.test(whole.slice(end)) || NOT_END.test(whole.slice(0, m.index))) continue;
+    if (end === leadIn || NOT_END.test(whole.slice(0, m.index))) continue;
     ends.push(end);
   }
   const sentences = [];
@@ -62,6 +62,7 @@ export function markBlock(nodes, leadIn = -1) {
   const out = nodes.map(() => []);
   const firstDone = new Set();
   for (const s of flat) {
+    if (s.missing) { out[s.ni].push({ text: s.text, missing: true }); continue; }   // [missing: ...], as the plain page shows it
     const end = s.start + s.text.length;
     const cuts = new Set([s.start, end]);
     for (const x of sentences) for (const c of [x.from, x.to]) if (c > s.start && c < end) cuts.add(c);

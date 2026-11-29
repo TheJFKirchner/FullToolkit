@@ -10,7 +10,7 @@ import DataOrigin from './DataOrigin.jsx';
 import { dataOrigin } from '../Lib/origin.js';
 import { renderTemplate } from '../Lib/format.js';
 import { SectionContext } from './SectionContext.js';
-import { devKit } from '../Lib/devkit.js';   // the author's dev page only; empty everywhere else
+import { devKit } from '../Lib/devkit.js';   // the author's dev page only; a build drops it (import.meta.env.DEV)
 
 class ErrorBoundary extends Component {
   state = { error: null };
@@ -47,21 +47,22 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
   const match = showCommentary ? commentaryFor(meta.commentary, values, filterMeta, filterNames) : null;
   const ignored = Object.keys(filterMeta).filter((n) => narrows(filterMeta[n], values[n]) && !filterNames.includes(n));
 
-  const K = devKit();
+  const K = import.meta.env.DEV ? devKit() : null;
   let title = meta.title;
   let titleParts = { segments: [{ text: meta.title }] };   // dev page: how the heading was made
   if (result && !failed && module.headline !== undefined) {
     try {
       let h;
       if (typeof module.headline === 'function') {
-        h = module.headline(result.metrics ?? {}, values);
-        if (K) { titleParts = { code: true, text: String(h ?? '') }; h = K.strip(h); }
+        if (K) { h = K.track(() => module.headline(result.metrics ?? {}, values)); titleParts = { code: true, text: String(h ?? '') }; h = K.strip(h); }
+        else h = module.headline(result.metrics ?? {}, values);
       } else {
         const r = renderTemplate(String(module.headline), result.metrics ?? {}, Boolean(K));
         h = r.segments.map((x) => x.text).join('');
         titleParts = { segments: r.segments };
       }
       title = (h && String(h).trim()) || meta.title;
+      if (K && title === meta.title) titleParts = { segments: [{ text: meta.title }] };   // an empty heading falls back, as above
     } catch (e) {
       console.warn(`${meta.id}: its headline failed: ${e.message}`);
     }
@@ -69,7 +70,7 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
   let noteText = note === false ? null : note;   // a note may be a function of the metrics: bullets whose words switch with the numbers
   if (typeof module.note === 'function' && note !== false) {
     try {
-      noteText = result && !failed ? module.note(result.metrics ?? {}, values) : null;
+      noteText = result && !failed ? (K ? K.track(() => module.note(result.metrics ?? {}, values)) : module.note(result.metrics ?? {}, values)) : null;
     } catch (e) {
       noteText = null;
       console.warn(`${meta.id}: its note failed: ${e.message}`);

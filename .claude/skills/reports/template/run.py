@@ -4172,7 +4172,9 @@ def _py_spans(b: bytes, node):
     for ln in b.splitlines(keepends=True):
         starts.append(off)
         off += len(ln)
-    return starts[node.lineno - 1] + node.col_offset, starts[node.end_lineno - 1] + node.end_col_offset
+    bom = 3 if b.startswith(b"\xef\xbb\xbf") else 0   # the parser's columns on line 1 do not count a BOM
+    return (starts[node.lineno - 1] + node.col_offset + (bom if node.lineno == 1 else 0),
+            starts[node.end_lineno - 1] + node.end_col_offset + (bom if node.end_lineno == 1 else 0))
 
 
 def py_edit_text(b: bytes, node, text: str) -> bytes:
@@ -4207,20 +4209,27 @@ def py_edit_list(b: bytes, lst, items: list) -> bytes:
         a, z = line_of(s, e)
         return (not b[a:s].strip()) and re.fullmatch(rb"[ \t]*,?[ \t]*(#[^\r\n]*)?\r?\n?", b[e:z]) is not None
 
-    edits = []
+    edits, cuts = [], []
     for i in range(len(elts)):
         s, e = spans[i]
         if i not in kept:
             if own_lines(i):
                 a, z = line_of(s, e)
-                edits.append((a, z, b""))
+                cuts.append([a, z])
             else:
                 m = re.match(rb"[ \t]*,[ \t]*", b[e:])
                 if m:
-                    edits.append((s, e + m.end(), b""))
+                    cuts.append([s, e + m.end()])
                 else:
                     pm = re.search(rb",[ \t]*$", b[:s])
-                    edits.append((pm.start() if pm else s, e, b""))
+                    cuts.append([pm.start() if pm else s, e])
+    merged = []   # two removed bullets side by side can claim the same comma: one cut over both
+    for c in sorted(cuts):
+        if merged and c[0] <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], c[1])
+        else:
+            merged.append(c)
+    edits += [(a, z, b"") for a, z in merged]
     for idx, (i, text) in enumerate(items):
         if i is not None:
             if text != old[i]:
@@ -4360,11 +4369,14 @@ def dev_apply(dev: "Dev", p: dict) -> tuple:
             raise Stop(f"past the limit of {DEV_MAX_BULLETS} bullets: nothing saved")
         new = py_edit_list(cur, node, final)
         want = [t for _, t in final]
-    tree2 = ast.parse(new)
-    probe.files = {file: (new, tree2)}
-    chk = Dev.py_find(probe, file, ref["var"], ref["key"])
-    got = [chk.value] if lst is None and ref["index"] is None else (
-        [chk.elts[ref["index"]].value] if lst is None else [e.value for e in chk.elts])
+    try:
+        tree2 = ast.parse(new)
+        probe.files = {file: (new, tree2)}
+        chk = Dev.py_find(probe, file, ref["var"], ref["key"])
+        got = [chk.value] if lst is None and ref["index"] is None else (
+            [chk.elts[ref["index"]].value] if lst is None else [e.value for e in chk.elts])
+    except (SyntaxError, ValueError, AttributeError, IndexError):
+        got = None
     if got != want:
         raise Stop("the text could not be written back safely; nothing saved")
     return file, new
@@ -4494,6 +4506,8 @@ def dev_serve(port: int = 0) -> int:
                         out = {"ok": True, "changed": True, "warnings": [w for w in warns if dev_about(w, p, state["dev_prev"])]}
                 except Stop as e:
                     out = {"ok": False, "error": str(e)}
+                except Exception as e:   # never leave the page without an answer; the file is as it was
+                    out = {"ok": False, "error": f"not saved: {type(e).__name__}: {e}"}
             self._send(200 if out["ok"] else 400, json.dumps(out).encode(), "application/json")
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)

@@ -106,7 +106,7 @@ export function renderTemplate(template, values = {}, track = false) {
     else {
       try {
         const seg = { text: FORMATS[ref.format](values[ref.metric], ref.arg) };
-        if (track) seg.calc = { metric: ref.metric, format: ref.arg ? `${ref.format}:${ref.arg}` : ref.format };
+        if (import.meta.env?.DEV && track) seg.calc = { metric: ref.metric, format: ref.arg ? `${ref.format}:${ref.arg}` : ref.format };
         segments.push(seg);
       } catch (e) {
         fail(e.message);

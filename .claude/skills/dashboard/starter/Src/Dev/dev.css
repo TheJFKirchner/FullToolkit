@@ -2,11 +2,13 @@
 html:not(.dv-off) .section, html:not(.dv-off) .dv-host, html:not(.dv-off) .dv-unit { position: relative; }
 .dv-host { display: inline-flex; }
 .dv-pill {
-  position: absolute; top: -9px; right: 8px; z-index: 30; margin: 0; padding: 1px 7px; border: 0; border-radius: 9px;
+  position: absolute; top: 3px; right: 4px;   /* just inside its piece's top-right corner */ z-index: 30; margin: 0; padding: 1px 7px; border: 0; border-radius: 9px;
   background: #0f172a; color: #e5e7eb; font: 500 10px/16px ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0;
   opacity: 0.55; cursor: pointer; white-space: nowrap; min-height: 0; text-transform: none;
 }
-.section:not(.bare) > .dv-pill { top: 7px; }   /* inside the card, clear of its top bar */
+.section:not(.bare) > .dv-pill { top: 7px; right: 8px; }   /* inside the card, clear of its top bar */
+.section.bare > .dv-pill { top: 12px; right: 12px; }   /* inside the item's own panel */
+.dv-host > .dv-pill { top: 0; right: 0; }
 .section:hover > .dv-pill, .dv-host:hover > .dv-pill, .dv-unit:hover > .dv-pill, .dv-pill:hover { opacity: 1; }
 html.dv-off .dv-pill, html.dv-off .dv-card { display: none; }
 .dv-unit { background: rgba(220, 38, 38, 0.13); padding: 8px 10px; margin-top: 8px; }

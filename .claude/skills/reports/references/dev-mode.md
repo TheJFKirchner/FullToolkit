@@ -6,7 +6,7 @@ What this does
 3. Standard library only. The page is rebuilt when a file in the folder, or a data file it reads, changes (reload to see it).
 
 Step 1: start it (in the report folder)
-  python run.py dev                 prints `Dev mode: http://127.0.0.1:<port>/`; open it; Ctrl+C stops it
+  python run.py dev                 prints `Dev mode: http://127.0.0.1:<port>/`; open it; Ctrl+C stops it (when it runs in a terminal's foreground)
   python run.py dev --port 8765     a port of your choice
   python run.py shot --dev          the picture of the dev page (temporary folder, like `shot`); once, after the sections are in
 
@@ -16,6 +16,7 @@ Step 2: read the labels (the same label is in `python run.py list`, beside the f
   | `S5 · paid-by-month` | a section | its file `sections/s5_paid_by_month.py` |
   | `T1 · exec-summary` | a text (summary, note, callout) | its order on the page and `texts/exec-summary.html` |
   | `F1 · region` | a control | its order on the page and `controls/region.html` |
+  | `A · answer` | the answer box | fixed; its card: File `report.py`, Figures, This report's findings, Built |
   Parts show on hover: `S5.title`, `S5.chart` (or `.table`, `.tiles`, `.animation`), `S5.bullets`, `S5.bullet-2`, `S5.basis`; a text's `T1.headline`, `T1.bullet-2`; the answer box `A.headline`, `A.bullet-1`.
   Hovering any part shows its name. Clicking a label copies it. Hovering a label shows the source card beside the mouse (it follows the mouse); clicking pins it, selectable, until a click elsewhere.
   The corner switch "Dev marks: on / off" hides and shows labels and marks. Beside it: "N written", "N typed"; clicking one jumps to the next (skipping any in a hidden tab or section).
@@ -51,7 +52,7 @@ Step 5: reword by clicking
   - In a bullet list Enter adds a bullet, an emptied bullet is removed; past 3 bullets the page says so and saves nothing.
   - A save writes only that text: a section's `TITLE` or `BULLETS`, report.py `ANSWER` headline or bullets, or the piece inside `texts/<name>.html`. The rest of the file stays byte for byte (comments, spacing, the other bullets). Then the page rebuilds and reloads at the same place (the same tab in a tabbed page; a control is back at its first value); the build's warnings about that text show at the bottom left.
   - A title or bullets that is not a plain string (made by code: an f-string, a name assigned twice) is not editable; hovering says to ask for the change by label. Nor is a piece of a texts file whose words cannot be found at its place in the file (a tag left unclosed): change it in the file.
-  - A save is refused when the page is older than the server's build or the file changed on disk since (reload), when a figure is not one the text held, for a stray `{` or `}` (type braces freely in the page: they are saved doubled), when the result would not read back as exactly the text saved, and when the build would stop (the file is put back).
+  - A save is refused when the page is older than the server's build, or the same file changed on disk since the page was built (a change to another file does not refuse it; reload, then edit again; the typed words stay in the box to copy), when a figure is not one the text held, for a stray `{` or `}` (type braces freely in the page: they are saved doubled), when the result would not read back as exactly the text saved, and when the build would stop (the file is put back).
 
 Step 6: ask for a change by label (agents)
   python run.py list        each section's label beside its file, then `Texts and controls` with their labels and files (not for a report with a live query: it would run it)

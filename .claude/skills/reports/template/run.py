@@ -1362,6 +1362,8 @@ def build(rep, runner: Runner, dev=None):
     filler.answer = {"headline": headline, "basis": basis}
     said = [("report.py TITLE", rep.TITLE), ("report.py ANSWER headline", headline), ("report.py ANSWER basis", basis)]
     shown, scratch = [], []
+    if dev:
+        dev.figs = []
     a_bul = bullets_html(ans.get("bullets"), filler, "ANSWER", warns, scratch, dev=dev,
                          ref={"file": "report.py", "var": "ANSWER", "key": "bullets", "part": "A", "max": 3} if dev else None)
     a_kpi = kpis_html(ans.get("kpis"), filler, "ANSWER", warns, scratch, shown)
@@ -1370,7 +1372,10 @@ def build(rep, runner: Runner, dev=None):
     if dev:
         h_attrs, h_inner = dev.py_unit(filler, str(ans["headline"]), {"file": "report.py", "var": "ANSWER", "key": "headline",
                                                                        "part": "A"}, None, "A.headline")
-    answer = ('<section class="answer" data-label="The answer"><div class="label">The answer</div>'
+    a_host, a_pill = "", ""
+    if dev:
+        a_host, a_pill = " data-dv-host", dev.answer_pill()
+    answer = (f'<section class="answer" data-label="The answer"{a_host}>{a_pill}<div class="label">The answer</div>'
               f'<p class="headline"{h_attrs}>{h_inner}</p><p class="basis">{rich(basis)}</p>'
               f'{a_bul}{a_kpi}</section>')
 
@@ -3718,6 +3723,7 @@ DEV_SENT_RE = re.compile(FIG_O + r"(.*?)" + FIG_S + r"(.*?)" + FIG_C + "|" + TYP
 DEV_UNIT_SPOT = re.compile(r"(headline|text|figure)(-\d+)?")
 DEV_TOKEN_T, DEV_TOKEN_F = ("", ""), ("", "")
 DEV_MAX_BULLETS = 3
+DEV_KEPT = "Your typed words are still in the box: copy them before you reload."
 
 
 def html_is_unit(tag: str, spot: str) -> bool:
@@ -3778,7 +3784,15 @@ def dev_render(children, prefix: str) -> str:
     ev: list = []
     _dev_events(children, ev)
     vis = "".join(e[1] if e[0] == "txt" else "•" for e in ev if e[0] in ("txt", "fig", "typ"))
-    cuts = sorted({m.end() for m in DEV_SENTENCE_END.finditer(vis) if m.end() < len(vis) and dev_ends(vis, m)})
+    bold_ends, p0 = set(), 0   # a bold lead-in is part of the sentence after it: no cut where a bold run ends
+    for e in ev:
+        if e[0] == "txt":
+            p0 += len(e[1])
+        elif e[0] in ("fig", "typ"):
+            p0 += 1
+        elif e[0] == "close" and e[1]["tag"] in ("strong", "b"):
+            bold_ends.add(p0)
+    cuts = sorted({m.end() for m in DEV_SENTENCE_END.finditer(vis) if m.end() < len(vis) and dev_ends(vis, m)} - bold_ends)
     sid = lambda p: bisect.bisect_right(cuts, p)  # noqa: E731
     with_fig, pos = set(), 0
     for e in ev:
@@ -4017,6 +4031,13 @@ class Dev:
         card = self.card_rows(rows, {sec["analytic"], stem})
         self.pieces.append((label, where))
         return self.pill(label, card)
+
+    def answer_pill(self) -> str:
+        """The label of the answer box (A · answer) with its source card."""
+        card = self.card_rows([("File", "report.py"), ("Figures", self._fig_lines())])
+        self.figs = []
+        self.pieces.append(("A · answer", "report.py"))
+        return self.pill("A · answer", card)
 
     def wrap_text(self, t, inner: str) -> str:
         label = f"{self.tt} · {t['name'].replace('_', '-')}"
@@ -4358,7 +4379,7 @@ def dev_apply(dev: "Dev", p: dict) -> tuple:
     """A save from the page: -> (file, new bytes). Checks the page is the build the server holds and the file is as it was."""
     import ast
     if p.get("build") != dev.build_id:
-        raise Stop("this page is out of date: reload it, then edit again")
+        raise Stop("this page is out of date: reload it, then edit again. " + DEV_KEPT)
     if "list" in p:
         lst = dev.lists.get(p["list"])
         if not lst:
@@ -4380,7 +4401,7 @@ def dev_apply(dev: "Dev", p: dict) -> tuple:
     path = ROOT / file
     cur = path.read_bytes()
     if dev._hashlib.sha256(cur).hexdigest() != dev.hashes.get(file):
-        raise Stop(f"{file} changed on disk since this page was built: reload it, then edit again")
+        raise Stop(f"{file} changed on disk since this page was built: reload it, then edit again. " + DEV_KEPT)
     allowed = set()
     for i in infos:
         allowed |= _placeholders(i["orig"]) if i["kind"] == "py" else set()
@@ -4607,6 +4628,7 @@ html.dv-off .dv-fig { border-bottom: 0; }
 [data-dv-id]:not(.dv-editing):hover { outline: 1px dashed rgba(37, 99, 235, .5); outline-offset: 2px; cursor: text; }
 .dv-editing { outline: 2px solid #2563eb !important; outline-offset: 3px; cursor: text; }
 .dv-editing [contenteditable="true"] { outline: none; }
+.dv-editing .dv-fig { background: #e5e7eb; border-bottom: 0; border-radius: 3px; padding: 0 3px; cursor: not-allowed; }
 .dv-flash { outline: 3px solid #f59e0b !important; outline-offset: 3px; }
 .dv-bar { display: flex; gap: 8px; align-items: center; margin: 8px 0 4px; font: 12px/1.3 system-ui, sans-serif; color: #374151; }
 .dv-bar button { font: 600 12px system-ui, sans-serif; padding: 4px 12px; border-radius: 4px; border: 1px solid #1f2937; cursor: pointer; }
@@ -4780,9 +4802,10 @@ DEV_JS = r"""
     if (r && unit.contains(r.startContainer)) { var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
   }
   function items() {
-    if (!cur.list) return [{ id: cur.unit.getAttribute('data-dv-id'), text: ser(cur.unit, cur.mode).trim() }];
-    return qa(':scope > li', cur.unit).map(function (l) { return { id: l.getAttribute('data-dv-id') || null, text: ser(l, cur.mode).trim() }; });
+    if (!cur.list) return [{ id: cur.unit.getAttribute('data-dv-id'), text: clean(ser(cur.unit, cur.mode).trim()) }];
+    return qa(':scope > li', cur.unit).map(function (l) { return { id: l.getAttribute('data-dv-id') || null, text: clean(ser(l, cur.mode).trim()) }; });
   }
+  function clean(t) { return t.replace(/\*\*\*\*/g, ''); }   // adjacent bold runs merge, an empty one goes: never ****
   function snapshot() { return JSON.stringify(items()); }
   function endEdit(restore) {
     var u = cur.unit;

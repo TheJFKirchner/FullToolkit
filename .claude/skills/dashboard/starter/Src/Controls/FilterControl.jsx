@@ -35,17 +35,18 @@ export default function FilterControl({ name, spec: given, value, onChange, labe
   const copy = LIBRARY[id];
   const words = label ?? spec.label;
   const K = import.meta.env.DEV && !onBand ? devKit() : null;   // the author's dev page: a label on each filter (not its chip on the band)
-  const labelled = (control) => (K ? <K.Filter name={name} spec={spec}>{control}</K.Filter> : control);
   if (!copy?.default) {
     console.warn(`filter ${name}: no copy of control ${id} in Src/Controls/Library (npm run controls); drawn as a plain list`);
-    return labelled(<Select label={words} value={value} options={optionList(spec, type)} onChange={onChange} disabled={disabled} title={title} />);
+    const select = <Select label={words} value={value} options={optionList(spec, type)} onChange={onChange} disabled={disabled} title={title} />;
+    return K ? <K.Filter name={name} spec={spec}>{select}</K.Filter> : select;
   }
   const Control = copy.default;
-  return labelled(
+  const control = (
     <>
       <ControlStyle id={id} />
       <Control name={name} label={words} value={value ?? ALL} options={id === 'CL-05' ? optionList(spec, type) : spec.options} spec={spec}
         onChange={onChange} disabled={disabled} title={title} onBand={onBand} />
-    </>,
+    </>
   );
+  return K ? <K.Filter name={name} spec={spec}>{control}</K.Filter> : control;
 }

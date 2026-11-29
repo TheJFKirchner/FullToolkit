@@ -418,11 +418,11 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
 
   const filled = useMemo(() => {
     if (!html || missing) return null;
-    const K = import.meta.env.DEV && /^LY-/.test(use) ? devKit() : null;   // dev page: a text item's sentences are marked as it is filled
-    if (K) return fillHtml(K.textMarkup(html, metrics ?? {}), rows, wiring, (t) => text(t, metrics), (root) => K.markHtml(root, metrics));
+    const K = import.meta.env.DEV && /^LY-/.test(use) ? devKit() : null;   // dev page: a text item's sentences are marked once it is filled
+    if (K) return K.markFilled(fillHtml(K.textMarkup(html, metrics ?? {}), rows, wiring, (t) => K.text(t, metrics)));
     const markup = typeof html === 'function' ? html(metrics ?? {}) : html;
     return fillHtml(markup, rows, wiring, (t) => text(t, metrics));
-  }, [html, rows, wiring, metrics, missing, use]);
+  }, [html, rows, wiring, metrics, missing]);   // eslint-disable-line react-hooks/exhaustive-deps -- use: the item's id, fixed
 
   useEffect(() => {
     if (!filled) return;

@@ -318,7 +318,6 @@ function App({ sections, tabs = [], notes, report = null }) {
   K?.setFilters(usedFilters);   // dev page: F1, F2 ... follow this order
   return (
     <FilterProvider initial={initial} cascade={cascade}>
-      {K && <K.Layer />}
       <HashSync tab={shellKind === 'tabs' && tabList.length > 1 ? activeTab : null} names={changeable} valid={validChoice} onTab={setTab} starts={starts} />
       <Shell
         masthead={<Masthead fields={fields} dates={dates} chips={hasChipsPlace ? <ActiveChips names={chipNames} meta={meta} onBand /> : null} />}

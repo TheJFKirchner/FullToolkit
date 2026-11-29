@@ -421,11 +421,9 @@ class Filler(string.Formatter):
                 obj, _ = self.get_field(field, (), {})
                 if conv:
                     obj = self.convert_field(obj, conv)
-                if "{" in (spec or ""):
-                    out.append(self.format_field(obj, self.format(spec)))
-                    continue
                 raw = "{" + field + ("!" + conv if conv else "") + (":" + spec if spec else "") + "}"
-                out.append(f"{FIG_O}{raw}{FIG_S}{self.format_field(obj, spec or '')}{FIG_C}")
+                val = self.format_field(obj, self.format(spec) if "{" in (spec or "") else spec or "")
+                out.append(f"{FIG_O}{raw}{FIG_S}{val}{FIG_C}")
         except (Stop, ValueError, IndexError, KeyError):
             return None
         return "".join(out)
@@ -3686,8 +3684,8 @@ def inventory(rep, runner) -> int:
             if extra:
                 out.append("Texts and controls (dev labels, in page order):")
                 out += [f"  {l:<26} {f}" for l, f in extra]
-        except Stop as e:
-            out.append(f"Texts and controls: dev labels not shown, the build stops: {e}")
+        except Exception as e:   # list still answers when the page cannot be built
+            out.append(f"Texts and controls: dev labels not shown, the build stops: {str(e).strip().splitlines()[-1] if str(e).strip() else type(e).__name__}")
     out.append("Sources:")
     for n in rep.SOURCES:
         if n in live:
@@ -3713,7 +3711,9 @@ def inventory(rep, runner) -> int:
 # from memory. `python run.py shot --dev` pictures the same page. The normal build (`python run.py report`) never calls
 # anything below with a Dev, so its page holds no dev label, mark, style or script.
 
-DEV_SENTENCE_END = re.compile(r"[.!?]+[\"')\]]*(?=\s|$)")
+DEV_SENTENCE_END = re.compile(r"[.!?]+[\"')\]]*(?=\s+[\"'(\[*]*[A-Z0-9$\u2022])")   # \u2022: a figure; the next sentence starts
+DEV_NOT_END = {"e.g", "i.e", "vs", "approx", "est", "incl", "excl", "no", "nos", "mr", "mrs", "ms", "dr", "st", "u.s", "u.k", "jan",
+               "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"}   # a dot after these ends no sentence
 DEV_SENT_RE = re.compile(FIG_O + r"(.*?)" + FIG_S + r"(.*?)" + FIG_C + "|" + TYP_O + r"(.*?)" + TYP_C, re.S)
 DEV_UNIT_SPOT = re.compile(r"(headline|text|figure)(-\d+)?")
 DEV_TOKEN_T, DEV_TOKEN_F = ("", ""), ("", "")
@@ -3760,6 +3760,14 @@ def _dev_events(children, ev: list):
             ev.append(("raw", c["comment"]))
 
 
+def dev_ends(vis: str, m) -> bool:
+    """Does this stop end a sentence? Not the dot of an abbreviation (e.g., vs., Sep.) or of an initial."""
+    if not m.group(0).startswith("."):
+        return True
+    w = re.search(r"[A-Za-z.]*$", vis[:m.start()]).group(0).strip(".")
+    return not (w.lower() in DEV_NOT_END or len(w) == 1)
+
+
 def dev_render(children, prefix: str) -> str:
     """The unit's words as HTML with the marks: a calculated figure is a chip carrying its placeholder, a typed number a typed
     mark, and a sentence with no calculated figure a written mark (decided per sentence)."""
@@ -3767,7 +3775,7 @@ def dev_render(children, prefix: str) -> str:
     ev: list = []
     _dev_events(children, ev)
     vis = "".join(e[1] if e[0] == "txt" else "•" for e in ev if e[0] in ("txt", "fig", "typ"))
-    cuts = sorted({m.end() for m in DEV_SENTENCE_END.finditer(vis) if m.end() < len(vis)})
+    cuts = sorted({m.end() for m in DEV_SENTENCE_END.finditer(vis) if m.end() < len(vis) and dev_ends(vis, m)})
     sid = lambda p: bisect.bisect_right(cuts, p)  # noqa: E731
     with_fig, pos = set(), 0
     for e in ev:
@@ -3791,7 +3799,7 @@ def dev_render(children, prefix: str) -> str:
             out.append(e[1])
         elif k == "fig":
             raw = e[1]
-            metric, _, spec = raw.strip("{}").partition(":")
+            metric, _, spec = raw[1:-1].partition(":")
             out.append(f'<span class="dv-fig" contenteditable="false" data-ph="{html.escape(raw)}" '
                        f'data-dv-tip="{html.escape(metric.split("!")[0])} · format {html.escape(spec) if spec else "none"}">{esc(e[2])}</span>')
             pos += 1
@@ -3831,10 +3839,15 @@ def project_results(folder: Path):
     if f is None:
         return proj, []
     rows, head = [], None
-    for ln in f.read_text(encoding="utf-8").splitlines():
+    try:
+        lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return proj, []
+    for ln in lines:
         if not ln.strip().startswith("|"):
+            head = None   # a table ends at the first line that is not a row
             continue
-        cells = [c.strip() for c in re.split(r"(?<!\\)\|", ln.strip().strip("|"))]
+        cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", ln.strip().strip("|"))]
         if head is None:
             if "Source" in cells and "Finding" in cells:
                 head = cells
@@ -3854,7 +3867,7 @@ class Dev:
         import hashlib
         import secrets
         self.rep, self.units, self.lists, self.n = rep, {}, {}, 0
-        self.cards, self.pieces, self.figs = {}, [], []
+        self.cards, self.pieces, self.figs, self.outer_figs = {}, [], [], []
         self.files: dict = {}
         self.hashes: dict = {}
         self._list_ok: dict = {}
@@ -3928,7 +3941,7 @@ class Dev:
     def _fig_lines(self) -> str:
         out = []
         for raw, val in self.figs:
-            metric, _, spec = raw.strip("{}").partition(":")
+            metric, _, spec = raw[1:-1].partition(":")
             out.append(f"{metric.split('!')[0]} · {spec or 'no format'} · now {val}")
         return "\n".join(out)
 
@@ -3937,16 +3950,23 @@ class Dev:
         if self.proj is None or not self.rows:
             return "", ""
         rel = Path(os.path.relpath(ROOT, self.proj)).as_posix()
+        texts = getattr(self.rep, "TEXTS", None)
+        every = set(self.section_names or set()) | {f"{n}.html" for n in (texts if isinstance(texts, dict) else {})}
+        filelike = lambda n: bool(SECTION_FILE_RE.match(n.removesuffix(".py"))) or n.endswith(".html")  # noqa: E731
         tied, general = [], []
         for r in self.rows:
-            src = r["source"].replace("`", "")
-            if not re.search(rf"(^|[\s/]){re.escape(rel)}/run\.py", src) and not (rel == "." and "run.py" in src):
+            src = r["source"].replace("`", "").replace("\\", "/")   # a path written the Windows way names the same files
+            if not re.search(rf"(^|[\s/:(]){re.escape(rel)}(/|$|[\s:,;)])", src) and not (rel == "." and "run.py" in src):
                 continue
             line = f"finding {r['n']}: {r['finding']}"
             args = re.findall(r"python\s+run\.py\s+([A-Za-z0-9_]+)", src)
-            if names and any(a in names for a in args):
+            words = [w.rstrip(".").removesuffix(".py") for w in re.findall(r"[\w.-]+", src.replace("/", " "))]
+
+            def hits(pool):
+                return any(a in pool for a in args) or any(w in pool and filelike(w) for w in words)
+            if names and hits(names):
                 tied.append(line)
-            elif not any(a in (self.section_names or set()) for a in args):
+            elif not hits(every):
                 general.append(line)
         return "\n".join(tied), "\n".join(general)
 
@@ -3998,7 +4018,8 @@ class Dev:
     def wrap_text(self, t, inner: str) -> str:
         label = f"{self.tt} · {t['name'].replace('_', '-')}"
         file = f"texts/{t['name']}.html"
-        card = self.card_rows([("File", file), ("Figures", self._fig_lines())])
+        card = self.card_rows([("File", file), ("Figures", self._fig_lines())], {f"{t['name']}.html"})
+        self.figs = self.outer_figs
         self.pieces.append((label, file))
         return f'<div class="dv-host" data-dv-host>{self.pill(label, card)}{inner}</div>'
 
@@ -4006,7 +4027,11 @@ class Dev:
         label = f"{DEV_TOKEN_F[0]}{c['name']}{DEV_TOKEN_F[1]} · {c['name'].replace('_', '-')}"
         file = f"controls/{c['name']}.html"
         self.pieces.append((label, file))
-        return (f'<div class="dv-host" data-dv-host>{self.pill(label, [("File", file), ("Built", self.built)])}{c["html"]}</div>')
+        item, kind = re.search(r'data-item="([^"]+)"', c["html"]), re.search(r'data-control="([^"]+)"', c["html"])
+        vals = len(re.findall(r"\sdata-value=", c["html"]))
+        card = [("File", file), ("Name", c["name"]), ("Library item", item.group(1) if item else ""),
+                ("Type", kind.group(1) if kind else ""), ("Values", str(vals) if vals else ""), ("Built", self.built)]
+        return f'<div class="dv-host" data-dv-host>{self.pill(label, [(k, v) for k, v in card if v])}{c["html"]}</div>'
 
     # ---- text written in a .py file
     def list_check(self, ref, bullets):
@@ -4024,6 +4049,7 @@ class Dev:
         ok = self._is_str(node, raw)
         if index is not None:
             ok = ok and self._list_ok.get((ref["file"], ref["var"], ref["key"]), False)
+        ok = ok and marked is not None   # a figure that cannot be shown as a chip would be saved as typed words
         self.n += 1
         uid = f"u{self.n}"
         if ok:
@@ -4047,36 +4073,47 @@ class Dev:
         self.tt = f"{DEV_TOKEN_T[0]}{t['name']}{DEV_TOKEN_T[1]}"
         self.cur_file = f"texts/{t['name']}.html"
         self.ordinal = 0
-        self.figs = []
+        self.outer_figs, self.figs = self.figs, []   # a note inside a section: the section's own figures come back after it
         self.read(self.cur_file)
 
-    def mark_nodes(self, nodes, filler, where):
+    def mark_nodes(self, nodes, filler, where, bad: list):
+        """The unit's nodes with figures and typed numbers marked and **bold** as <strong>, as render_text shows them.
+        bad gets an entry when a text cannot be marked."""
         out = []
         for c in nodes:
             if isinstance(c, str):
                 if c.strip():
                     m = filler.fill_marked(html.unescape(c), where)
-                    c = m if m is not None else html.unescape(c)
                     self._note_figs(m)
-                out.append(c)
+                    if m is None:
+                        bad.append(c)
+                    out += dev_nodes(m if m is not None else html.unescape(c))
+                else:
+                    out.append(c)
             elif is_el(c) and "raw" not in c and c["tag"] not in ("script", "style"):
-                c["children"] = self.mark_nodes(c["children"], filler, where)
+                c["children"] = self.mark_nodes(c["children"], filler, where, bad)
                 out.append(c)
             else:
                 out.append(c)
         return out
 
     def text_unit(self, n, orig, filler, where, label):
-        marked = self.mark_nodes(orig, filler, where)
-        units = html_units(self.read(self.cur_file)[0].decode("utf-8", "replace"))
+        src = plain_text(h_serialize({"tag": "#root", "attrs": [], "children": orig}))
+        bad: list = []
+        marked = self.mark_nodes(orig, filler, where, bad)
+        text = self.read(self.cur_file)[0].decode("utf-8", "replace")
+        units = html_units(text)
         k = self.ordinal
         self.ordinal += 1
-        ok = k < len(units) and units[k]["tag"] == n["tag"]
+        # the piece found in the file must be this one: same tag, same words (a list item left unclosed, say, would
+        # otherwise shift the count and send a save into the next piece)
+        ok = (not bad and k < len(units) and units[k]["tag"] == n["tag"] and "close_end" in units[k]
+              and plain_text(text[units[k]["inner_start"]:units[k]["inner_end"]]) == src)
         self.n += 1
         uid = f"u{self.n}"
         part = f"{self.tt}.{label.replace(' ', '-')}"
         if ok:
-            self.units[uid] = {"kind": "html", "file": self.cur_file, "ordinal": k, "tag": n["tag"]}
+            self.units[uid] = {"kind": "html", "file": self.cur_file, "ordinal": k, "tag": n["tag"], "label": label}
         n["children"] = [dev_render(marked, uid)]
         for a, v in re.findall(r' ([\w-]+)="([^"]*)"', dev_unit_attrs(uid, part, "html", ok)):
             h_set(n, a, v)
@@ -4158,7 +4195,7 @@ def html_units(text: str) -> list:
             entry["unit"] = True
             units.append(entry)
         stack.append(entry)
-    return [u for u in units if "close_end" in u]
+    return units   # a piece never closed has no close_end: it keeps its place in the count and is not editable
 
 
 # ---- writing a saved text back into its file
@@ -4269,7 +4306,7 @@ def html_edit(text: str, units: list, ords: list, new: list, tag: str) -> str:
         return text[:u["inner_start"]] + new[0] + text[u["inner_end"]:]
     group = [u for u in units if u["tag"] == "li" and u["parent"] == units[next(o for o in ords if o is not None)]["parent"]] \
         if any(o is not None for o in ords) else []
-    if not group:
+    if not group or any("close_end" not in u for u in group):
         raise Stop("this list cannot be rewritten here; ask for the change by label")
     for a, z in zip(group, group[1:]):
         if text[a["close_end"]:z["open_start"]].strip():
@@ -4395,18 +4432,28 @@ def dev_page_text(token: str = "") -> tuple:
     return dev, warns
 
 
-def dev_signature() -> tuple:
+def dev_signature(dev=None) -> tuple:
+    """When and how big each file the page is built from is: the report's own files and the data files it reads."""
     files = [ROOT / "report.py", ROOT / "page.html"] + [p for d in ("sections", "texts", "controls") for p in sorted((ROOT / d).glob("*"))
                                                            if p.is_file()]
-    return tuple((p.name, p.stat().st_mtime_ns) for p in files if p.exists())
+    if dev is not None:
+        files += [ROOT / str(v) for v in dev.rep.SOURCES.values() if isinstance(v, (str, Path))]
+    out = []
+    for p in files:
+        try:
+            st = p.stat()
+            out.append((str(p), st.st_mtime_ns, st.st_size))
+        except OSError:
+            out.append((str(p), None, None))
+    return tuple(out)
 
 
 def dev_about(warning: str, payload: dict, dev: "Dev") -> bool:
     """Is this build warning about the text that was just saved (its file, and its kind of text)?"""
     infos = [dev.units[i] for i in (dev.lists[payload["list"]]["ids"] if "list" in payload else [payload.get("id")]) if i in dev.units]
     for i in infos:
-        if i["kind"] == "html":
-            if i["file"] in warning:
+        if i["kind"] == "html":   # warnings name a text's piece: "texts/NAME.html headline: ...", "... bullet 2: ..."
+            if f"{i['file']} {i.get('label', '')}" in warning or ("list" in payload and f"{i['file']} bullet" in warning):
                 return True
         elif i["file"] == "report.py":
             if "ANSWER" in warning and ("headline" if i["key"] == "headline" else "bullet") in warning:
@@ -4425,10 +4472,13 @@ def dev_serve(port: int = 0) -> int:
     lock = threading.Lock()
 
     def rebuild():
-        state["sig"] = dev_signature()
+        first = state["dev"] is None
+        state["sig"] = dev_signature(state["dev"])
         try:
             state["dev"], state["warns"] = dev_page_text()
             state["err"] = ""
+            if first:   # the data files are known once the report has been read
+                state["sig"] = dev_signature(state["dev"])
         except Stop as e:
             state["err"] = str(e)
         except Exception:   # a traceback in a section file: show it in the page, keep serving
@@ -4448,6 +4498,7 @@ def dev_serve(port: int = 0) -> int:
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Frame-Options", "DENY")   # no other page can frame it and steer clicks into it
             self.end_headers()
             self.wfile.write(body)
 
@@ -4459,7 +4510,7 @@ def dev_serve(port: int = 0) -> int:
                 return self._send(204, b"", "image/x-icon")
             if path == "/":
                 with lock:
-                    if state["dev"] is None or state["sig"] != dev_signature():
+                    if state["dev"] is None or state["sig"] != dev_signature(state["dev"]):
                         rebuild()
                     if state["err"]:
                         msg = html.escape(state["err"])
@@ -4506,7 +4557,7 @@ def dev_serve(port: int = 0) -> int:
                         out = {"ok": True, "changed": True, "warnings": [w for w in warns if dev_about(w, p, state["dev_prev"])]}
                 except Stop as e:
                     out = {"ok": False, "error": str(e)}
-                except Exception as e:   # never leave the page without an answer; the file is as it was
+                except Exception as e:   # a malformed request or an unexpected error: the page still gets an answer
                     out = {"ok": False, "error": f"not saved: {type(e).__name__}: {e}"}
             self._send(200 if out["ok"] else 400, json.dumps(out).encode(), "application/json")
 
@@ -4599,7 +4650,7 @@ DEV_JS = r"""
   }
   var last = { w: -1, t: -1 };
   function jump(kind) {
-    var list = kind === 'w' ? writtenFirsts() : qa('.dv-typed');
+    var list = (kind === 'w' ? writtenFirsts() : qa('.dv-typed')).filter(function (e) { return e.getClientRects().length; });   // not in a hidden tab or section
     if (!list.length) return;
     if (!marksOn()) { R.classList.remove('dv-off'); try { localStorage.setItem('dv-off', ''); } catch (e) {} paintSwitch(); }
     last[kind] = (last[kind] + 1) % list.length;
@@ -4669,9 +4720,10 @@ DEV_JS = r"""
       if (c.nodeType === 3) { out += esc(c.nodeValue, mode === 'html'); return; }
       if (c.nodeType !== 1) return;
       if (c.classList.contains('dv-fig')) { out += c.getAttribute('data-ph'); return; }
-      var tag = c.tagName.toLowerCase();
-      if (tag === 'br') return;
-      var inner = ser(c, mode), orig = c.hasAttribute('data-dv-o');
+      var tag = c.tagName.toLowerCase(), orig = c.hasAttribute('data-dv-o');
+      var empty = /^(br|img|wbr|hr)$/.test(tag);
+      if (empty && !(orig && mode === 'html')) return;
+      var inner = empty ? '' : ser(c, mode);
       if (c.classList.contains('dv-s') || c.classList.contains('dv-typed')) { out += inner; return; }
       if (c.hasAttribute('data-dv-md') || ((tag === 'b' || tag === 'strong') && (mode === 'py' || !orig))) { out += inner.trim() ? '**' + inner + '**' : inner; return; }
       if (orig && mode === 'html') {
@@ -4680,7 +4732,7 @@ DEV_JS = r"""
           if (a.name.indexOf('data-dv') === 0 || a.name === 'contenteditable' || a.name === 'spellcheck') return;
           at += ' ' + a.name + '="' + a.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"';
         });
-        out += '<' + tag + at + '>' + inner + '</' + tag + '>'; return;
+        out += '<' + tag + at + '>' + (empty ? '' : inner + '</' + tag + '>'); return;
       }
       out += inner;
     });
@@ -4688,7 +4740,7 @@ DEV_JS = r"""
   }
   function modeOf(unit) { return unit.getAttribute('data-dv-mode') || 'py'; }
   function setEditable(e, on) { if (on) e.setAttribute('contenteditable', 'true'); else e.removeAttribute('contenteditable'); }
-  function startEdit(target) {
+  function startEdit(target, x, y) {
     if (cur) return;
     var li = target.closest('li[data-dv-id]'), list = li && li.closest('[data-dv-list]');
     var unit = list || target.closest('[data-dv-id]');
@@ -4711,6 +4763,8 @@ DEV_JS = r"""
     sv.onclick = save; cn.onclick = cancel;
     unit.parentNode.insertBefore(bar, unit.nextSibling); cur.bar = bar;
     (lis.indexOf(li) >= 0 ? li : lis[0]).focus();
+    var r = x != null && document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;   // the caret where the click was
+    if (r && unit.contains(r.startContainer)) { var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
   }
   function items() {
     if (!cur.list) return [{ id: cur.unit.getAttribute('data-dv-id'), text: ser(cur.unit, cur.mode).trim() }];
@@ -4765,9 +4819,41 @@ DEV_JS = r"""
       }
     }
   }, true);
+  // cut, copy and paste: a figure chip stays a chip when it is pasted back into the text it came from
+  var clip = null;
+  function editRange() {
+    var s = getSelection();
+    return cur && s.rangeCount && !s.isCollapsed && cur.unit.contains(s.getRangeAt(0).commonAncestorContainer) ? s.getRangeAt(0) : null;
+  }
+  function onCopy(e) {
+    var r = editRange(); if (!r) return;
+    var box = mk('div'); box.appendChild(r.cloneContents());
+    var parts = [];
+    (function walk(n) {
+      Array.prototype.forEach.call(n.childNodes, function (c) {
+        if (c.nodeType === 3) parts.push(c.nodeValue);
+        else if (c.nodeType === 1 && c.classList.contains('dv-fig')) parts.push(c.cloneNode(true));
+        else if (c.nodeType === 1) walk(c);
+      });
+    })(box);
+    var text = box.textContent.replace(/\s+/g, ' ');
+    clip = { unit: cur.unit, text: text, parts: parts };
+    e.clipboardData.setData('text/plain', text); e.preventDefault();
+    if (e.type === 'cut') { r.deleteContents(); }
+  }
+  document.addEventListener('copy', onCopy); document.addEventListener('cut', onCopy);
   document.addEventListener('paste', function (e) {
     if (!cur) return; e.preventDefault();
     var t = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\s+/g, ' ');
+    var s = getSelection();
+    if (clip && clip.unit === cur.unit && t === clip.text && s.rangeCount && cur.unit.contains(s.getRangeAt(0).startContainer)) {
+      var r = s.getRangeAt(0), frag = document.createDocumentFragment(), last = null;
+      r.deleteContents();
+      clip.parts.forEach(function (p) { last = typeof p === 'string' ? document.createTextNode(p) : p.cloneNode(true); frag.appendChild(last); });
+      r.insertNode(frag);
+      if (last) { r.setStartAfter(last); r.collapse(true); s.removeAllRanges(); s.addRange(r); }
+      return;
+    }
     document.execCommand('insertText', false, t);
   });
   document.addEventListener('input', function () { if (cur) { cur.msg.textContent = ''; } });
@@ -4780,7 +4866,7 @@ DEV_JS = r"""
     }
     if (pinned && !(e.target.closest && e.target.closest('#dv-card'))) hideCard(true);
     if (cur || (e.target.closest && e.target.closest('#dv-corner, .dv-bar, #dv-toast'))) return;
-    if (e.target.closest && e.target.closest('[data-dv-id]')) { e.preventDefault(); startEdit(e.target); }
+    if (e.target.closest && e.target.closest('[data-dv-id]')) { e.preventDefault(); startEdit(e.target, e.clientX, e.clientY); }
   }, true);
 
   // after a save: same place, and the build's warnings about the text

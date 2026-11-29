@@ -12,7 +12,7 @@ const notes = Object.fromEntries(sections.filter((m) => typeof m.note === 'strin
 const start = () => mount({ sections, tabs, notes });
 
 if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('dev') === '1') {
-  import('./Dev/kit.jsx').then((m) => { installDevKit(m.default); start(); }, (e) => { console.warn(`dev mode did not load: ${e.message}`); start(); });
+  import('./Dev/kit.jsx').then((m) => { installDevKit(m.default); start(); m.default.mountLayer(); }, (e) => { console.warn(`dev mode did not load: ${e.message}`); start(); });
 } else {
   start();
 }

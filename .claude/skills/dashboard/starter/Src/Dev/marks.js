@@ -17,7 +17,8 @@ export function splitMarkers(text, code = false) {
   let last = 0;
   for (const m of String(text).matchAll(MARK)) {
     if (m.index > last) out.push(code ? { text: text.slice(last, m.index), code: true } : { text: text.slice(last, m.index) });
-    out.push({ text: m[2], calc: { metric: m[1], format: 'made by code' } });
+    const [metric, format] = m[1].split('|');   // w.pct (a words.js helper) or metric|format (a placeholder in a text item)
+    out.push({ text: m[2], calc: { metric, format: format ?? 'made by code' } });
     last = m.index + m[0].length;
   }
   if (last < text.length) out.push(code ? { text: text.slice(last), code: true } : { text: text.slice(last) });

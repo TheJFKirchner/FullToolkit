@@ -9,5 +9,5 @@ export const filterLabel = (name, order) => {
   const i = order.indexOf(name);
   return `F${i < 0 ? '?' : i + 1} · ${String(name).replace(/_/g, '-')}`;
 };
-/** The short form that is copied and named in a request: S5, F1, C1. */
+/** The short form, used in part names (S5.title) and requests: S5, F1, C1. */
 export const shortLabel = (label) => String(label).split(' ')[0];

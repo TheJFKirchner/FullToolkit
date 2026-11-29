@@ -2,9 +2,11 @@
 // Labels (S5 · paid-by-lob, F1 · region, C1), marks on text, the source card, the corner switch and counts.
 // Nothing here is imported by the served or offline page: it sits behind `import.meta.env.DEV` in Src/main.jsx.
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { createRoot } from 'react-dom/client';
 import config from '../../dashboard.config.json';
 import { filterLabel, sectionLabel, shortLabel } from '../Lib/labels.js';
 import { parseBlocks, parseRefs, renderTemplate } from '../Lib/format.js';
+import Commentary from '../Components/Commentary.jsx';
 import { trackWords } from '../Lib/words.js';
 import { markBlock, splitMarkers, strip, stripTags } from './marks.js';
 import './dev.css';
@@ -81,8 +83,34 @@ function Pieces({ pieces }) {
 /** segments of one text: placeholders from the filler, marker-tagged words, the rest wording (code: made by code) */
 const withMarkers = (segs, code = false) => segs.flatMap((s) => (s.calc || s.code || s.missing ? [s] : splitMarkers(s.text, code)));
 
-function Title({ parts, label }) {
-  const segs = parts.code ? splitMarkers(parts.text, true) : withMarkers(parts.segments);
+/** renderTemplate's segments, each filled placeholder also carrying calc: { metric, format }. Its segments come in the
+ *  template's order: the wording before a placeholder (when there is any), then one segment for the placeholder. */
+function tracked(template, values) {
+  const r = renderTemplate(template, values);
+  let i = 0;
+  let last = 0;
+  for (const ref of parseRefs(template)) {
+    const at = template.indexOf(ref.raw, last);
+    if (at > last) i += 1;
+    last = at + ref.raw.length;
+    const seg = r.segments[i++];
+    if (seg && !seg.missing) seg.calc = { metric: ref.metric, format: ref.arg ? `${ref.format}:${ref.arg}` : ref.format };
+  }
+  return r;
+}
+/** A text item's free text filled as on any page, each filled placeholder wrapped in markers for markHtml. */
+const text = (t, metrics) => tracked(String(t ?? ''), metrics ?? {}).segments
+  .map((x) => (x.calc ? `\uE000${x.calc.metric}|${x.calc.format}\uE001${x.text}\uE002` : x.text)).join('');
+
+/** The section's heading, worked out again with words.js tagging (title: what SectionFrame shows; fallback: meta.title). */
+function Title({ headline, metrics, values, title, fallback, label }) {
+  let segs = [{ text: title }];
+  if (metrics && title !== fallback) {
+    try {
+      segs = typeof headline === 'function' ? splitMarkers(String(track(() => headline(metrics, values)) ?? '').trim(), true)
+        : withMarkers(tracked(String(headline), metrics).segments);
+    } catch { /* SectionFrame has said so */ }
+  }
   const [pieces] = markBlock([segs]);
   return <h2 data-dev-part={`${shortLabel(label)}.title`}><Pieces pieces={pieces} /></h2>;
 }
@@ -90,7 +118,7 @@ function Title({ parts, label }) {
 function Note({ markdown, metrics, code, label }) {
   const blocks = parseBlocks(markdown);
   const one = (text) => {
-    const segs = withMarkers(renderTemplate(text, metrics ?? {}, true).segments, code);   // a note made by code may hold placeholders too
+    const segs = withMarkers(tracked(text, metrics ?? {}).segments, code);   // a note made by code may hold placeholders too
     return <Pieces pieces={markBlock([segs])[0]} />;
   };
   return (
@@ -105,8 +133,14 @@ function Note({ markdown, metrics, code, label }) {
 /** A text item's markup: its code run with words.js tagging, the markers kept out of tags and script blocks. */
 const textMarkup = (html, metrics) => stripTags(typeof html === 'function' ? track(() => html(metrics)) : html);
 
-/** A text item's filled block (a DocumentFragment): mark its headline, text and bullet sentences. */
-function markHtml(root, metrics) {
+/** A text item's filled block (fillHtml's result, filled with `text`): its headline, text and bullet sentences marked. */
+function markFilled(filled) {
+  const t = document.createElement('template');
+  t.innerHTML = filled.html;
+  markHtml(t.content);
+  return { ...filled, html: t.innerHTML };
+}
+function markHtml(root) {
   const blocks = [...root.querySelectorAll('[data-spot^="headline"], [data-spot^="text"], [data-spot^="lede"], [data-spot="bullets"] li')];
   for (const block of blocks) {
     const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
@@ -117,7 +151,7 @@ function markHtml(root, metrics) {
       if (spot && block.contains(spot)) {
         return [{ text: strip(n.nodeValue), calc: { metric: spot.getAttribute('data-spot') ?? spot.getAttribute('data-slot'), format: 'figure spot' } }];
       }
-      return withMarkers(renderTemplate(n.nodeValue, metrics ?? {}, true).segments);
+      return splitMarkers(n.nodeValue);
     });
     // a bold lead-in ("<b>Volume.</b> The data holds ...") belongs to the sentence after it
     const lead = block.querySelector(':scope > b:first-child, :scope > strong:first-child');
@@ -234,11 +268,30 @@ function Layer() {
   );
 }
 
+/** A section's commentary: a unit with items is marked whole, with its C id (Components/Commentary.jsx draws it). */
+function CommentaryUnit({ match }) {
+  const has = match?.hasItems && (match.item?.commentary ?? []).some((l) => typeof l === 'string' && l.trim());
+  return has ? <Unit item={match.item}><Commentary match={match} /></Unit> : <Commentary match={match} />;
+}
+const Unit = ({ item, children }) => (
+  <div className="dv-unit" data-dv-c="">
+    <Pill label={item.id} lines={async () => [['File', 'commentary.json'], ['Filters', Object.entries(item.filters ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ') || 'none (all)'], ['Source', item.source ?? 'none']]} />
+    {children}
+  </div>
+);
+
 export default {
-  Layer,
+  /** the corner and the card, in a root of their own beside the page */
+  mountLayer: () => {
+    const el = document.createElement('div');
+    el.setAttribute('data-dv-layer', '');
+    document.body.appendChild(el);
+    createRoot(el).render(<Layer />);
+  },
   Title,
   Note,
-  markHtml,
+  markFilled,
+  text,
   textMarkup,
   track,
   strip,
@@ -254,11 +307,6 @@ export default {
       {children}
     </span>
   )),
-  /** a generated commentary unit */
-  Unit: ({ item, children }) => (
-    <div className="dv-unit" data-dv-c="">
-      <Pill label={item.id} lines={async () => [['File', 'commentary.json'], ['Filters', Object.entries(item.filters ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ') || 'none (all)'], ['Source', item.source ?? 'none']]} />
-      {children}
-    </div>
-  ),
+  /** a section's commentary, the unit marked */
+  Commentary: CommentaryUnit,
 };

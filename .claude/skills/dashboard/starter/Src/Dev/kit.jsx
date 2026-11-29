@@ -60,7 +60,7 @@ function Pill({ label, lines, file, parts }) {
       onMouseEnter={(e) => { hover = label; if (!store.card?.pinned) open(e, false); }}
       onMouseMove={(e) => { if (store.card && !store.card.pinned && store.card.label === label) setCard({ ...store.card, x: e.clientX, y: e.clientY }); }}
       onMouseLeave={() => { hover = null; if (!store.card?.pinned) setCard(null); }}
-      onClick={(e) => { e.stopPropagation(); loadRef.then(() => copy(refLine(label, file))); copy(refLine(label, file)); setCopied(true); setTimeout(() => setCopied(false), 900); open(e, true); }}>
+      onClick={(e) => { e.stopPropagation(); copy(refLine(label, file)); setCopied(true); setTimeout(() => setCopied(false), 900); open(e, true); }}>
       {copied ? 'copied' : label}
     </button>
   );
@@ -247,6 +247,43 @@ async function sectionLines({ meta, metrics, values, noteText, headline, note, f
   return lines;
 }
 
+// ---- checked marks: dev-checked.json, kept through the dev server; { "S1": [fingerprint, ...], "C1": [...] }
+let checked = {};
+const seen = {};   // label -> fingerprints of the sentences drawn this session (what is still there when the file is written)
+const isChecked = (label, fp) => !!checked[label]?.includes(fp);
+const loadChecked = fetch('/__dev/checked').then((r) => r.json()).then((o) => { if (o && typeof o === 'object') checked = o; }).catch(() => { /* the dev server only */ });
+const canon = (filters) => Object.entries(filters ?? {}).filter(([, v]) => String(v) !== 'All').map(([k, v]) => `${k}=${v}`).sort().join('&');
+/** A commentary bullet's fingerprint: its scenario's filters and its words. */
+const bulletFp = (item, line) => fingerprint(`${canon(item.filters)}\n${line.replace(/\s+/g, ' ').trim()}`);
+const liveBullets = () => new Set(ITEMS.flatMap((it) => it.commentary.filter((l) => typeof l === 'string' && l.trim()).map((l) => `${it.id}:${bulletFp(it, l)}`)));
+/** the entries still worth keeping: commentary bullets still in commentary.json, sections' sentences still drawn */
+function pruned() {
+  const live = liveBullets();
+  const out = {};
+  for (const [label, fps] of Object.entries(checked)) {
+    const keep = fps.filter((f) => (/^C/.test(label) ? live.has(`${label}:${f}`) : !seen[label] || seen[label].has(f)));
+    if (keep.length) out[label] = keep;
+  }
+  return out;
+}
+let saving = Promise.resolve();
+const saveChecked = () => {
+  checked = pruned();
+  saving = saving.then(() => fetch('/__dev/save-checked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ checked }) })
+    .then((r) => r.json()).then((o) => { if (o && typeof o === 'object' && !o.error) checked = o; }).catch(() => {}));
+};
+/** the label a marked text belongs to: a commentary bullet's unit id, else its section's label (S5) */
+const labelOf = (el) => el.closest('[data-dv-key]')?.getAttribute('data-dv-key') ?? (el.closest('section.section[id]') ? shortLabel(sectionLabel(el.closest('section.section[id]').id)) : null);
+function applyChecks() {
+  for (const el of document.querySelectorAll('[data-dv-s]')) {
+    const label = labelOf(el);
+    if (!label) continue;
+    const fp = el.getAttribute('data-dv-s');
+    if (!/^C/.test(label) || !el.hasAttribute('data-dv-cb')) (seen[label] ??= new Set()).add(fp);
+    el.toggleAttribute('data-dv-ck', isChecked(label, fp));
+  }
+}
+
 // ---- the corner: switch, counts, jump
 const KINDS = [['w', 'Written sentences', '[data-dv-w]'], ['t', 'Typed figures', '[data-dv-t]'], ['c', 'Generated commentary', '[data-dv-c]']];
 const visible = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
@@ -280,28 +317,70 @@ function syncTitles(on) {
   }
 }
 
+/** where the tick goes: just after the last line of the sentence (the pieces of one sentence in one block, or a bullet's text) */
+function tickAt(el) {
+  const fp = el.getAttribute('data-dv-s');
+  let last;
+  if (el.hasAttribute('data-dv-cb')) { const r = document.createRange(); r.selectNodeContents(el); last = [...r.getClientRects()].at(-1); }
+  else {
+    const block = el.closest('li, p, h2, [data-spot]') ?? el.parentElement;
+    const pieces = [...block.querySelectorAll(`[data-dv-s="${fp}"]`)];
+    last = [...(pieces.at(-1)?.getClientRects() ?? [])].at(-1);
+  }
+  return last ? { x: last.right + 3, y: last.top + (last.height - 18) / 2 } : null;
+}
+
 function Layer() {
   const [on, setOn] = useState(true);
   const onNow = useRef(true);
-  const [counts, setCounts] = useState({ w: 0, t: 0, c: 0 });
+  const [counts, setCounts] = useState({ w: 0, t: 0, c: 0, wk: 0, tk: 0, ck: 0 });
   const at = useState(() => ({ w: -1, t: -1, c: -1 }))[0];
-  useEffect(() => { onNow.current = on; document.documentElement.classList.toggle('dv-off', !on); syncTitles(on); }, [on]);
+  const [tick, setTick] = useState(null);   // { x, y, label, fp }
+  const [, redraw] = useState(0);
+  const hide = useRef(0);
+  const runNow = useRef(() => {});
+  useEffect(() => { onNow.current = on; document.documentElement.classList.toggle('dv-off', !on); syncTitles(on); if (!on) setTick(null); }, [on]);
   useEffect(() => {
     let timer = 0;
     const run = () => {
       tagParts();
       syncTitles(onNow.current);
-      const next = Object.fromEntries(KINDS.map(([k, , sel]) => [k, visible(sel).length]));
-      setCounts((c) => (KINDS.every(([k]) => c[k] === next[k]) ? c : next));
+      applyChecks();
+      const next = {};
+      for (const [k, , sel] of KINDS) { const list = visible(sel); next[k] = list.length; next[`${k}k`] = list.filter((e) => e.hasAttribute('data-dv-ck')).length; }
+      setCounts((c) => (Object.keys(next).every((k) => c[k] === next[k]) ? c : next));
     };
+    runNow.current = run;
     const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 120); };
     const obs = new MutationObserver(schedule);
     obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'title'] });
+    loadChecked.then(run);
     run();
-    return () => { obs.disconnect(); clearTimeout(timer); };
+    const over = (e) => {
+      const el = e.target.closest?.('[data-dv-s]');
+      if (!el || !onNow.current || el.querySelector('textarea') || e.target.closest('textarea')) return;
+      const label = labelOf(el);
+      const pos = tickAt(el);
+      clearTimeout(hide.current);
+      if (label && pos) setTick({ ...pos, label, fp: el.getAttribute('data-dv-s') });
+    };
+    const out = (e) => { if (e.target.closest?.('[data-dv-s]')) { clearTimeout(hide.current); hide.current = setTimeout(() => setTick(null), 300); } };
+    const away = () => setTick(null);
+    document.addEventListener('mouseover', over);
+    document.addEventListener('mouseout', out);
+    window.addEventListener('scroll', away, true);
+    return () => { obs.disconnect(); clearTimeout(timer); document.removeEventListener('mouseover', over); document.removeEventListener('mouseout', out); window.removeEventListener('scroll', away, true); };
   }, []);
+  const toggle = () => {
+    const { label, fp } = tick;
+    const list = checked[label] ?? [];
+    checked = { ...checked, [label]: list.includes(fp) ? list.filter((f) => f !== fp) : [...list, fp] };
+    saveChecked();
+    runNow.current();
+    redraw((n) => n + 1);
+  };
   const jump = (k, sel) => {
-    const list = visible(sel);
+    const list = visible(sel).filter((e) => !e.hasAttribute('data-dv-ck'));
     if (!list.length) return;
     at[k] = (at[k] + 1) % list.length;
     const el = list[at[k]];
@@ -309,29 +388,108 @@ function Layer() {
     el.classList.add('dv-flash');
     setTimeout(() => el.classList.remove('dv-flash'), 1200);
   };
+  const ticked = tick && isChecked(tick.label, tick.fp);
   return (
     <>
       <div className="dv-corner" data-dv-corner="">
         <button type="button" className="dv-switch" aria-pressed={on} onClick={() => setOn((v) => !v)}>Dev marks: {on ? 'on' : 'off'}</button>
         {on && KINDS.map(([k, name, sel]) => (
-          <button type="button" key={k} className="dv-count" title={`${name} on this tab: click to jump to the next`} onClick={() => jump(k, sel)}>
-            {counts[k]} {name.toLowerCase()}
+          <button type="button" key={k} className="dv-count" title={`${name} on this tab: click to jump to the next one not checked`} onClick={() => jump(k, sel)}>
+            {counts[k]} {name.toLowerCase()} ({counts[`${k}k`]} checked)
           </button>
         ))}
       </div>
+      {on && tick && (
+        <button type="button" className={`dv-tick${ticked ? ' checked' : ''}`} style={{ left: tick.x, top: tick.y }} title={ticked ? 'Checked: click to uncheck' : 'Mark as checked'}
+          onMouseEnter={() => clearTimeout(hide.current)} onMouseLeave={() => { hide.current = setTimeout(() => setTick(null), 300); }} onClick={toggle}>
+          {'✓'}
+        </button>
+      )}
       <Card />
     </>
   );
 }
 
-/** A section's commentary: a unit with items is marked whole, with its C id (Components/Commentary.jsx draws it). */
+// the commentary.json text as this page read it: a save is refused when the file on disk is no longer this
+const rawFound = import.meta.glob('../../commentary.json', { query: '?raw', import: 'default', eager: true });
+const RAW = Object.values(rawFound)[0] ?? '';
+
+/** A commentary unit's bullets: click one to edit in place; Enter adds a bullet, an emptied one goes; Save / Ctrl+Enter; Esc cancels. */
+function Bullets({ item }) {
+  const lines = item.commentary.filter((l) => typeof l === 'string' && l.trim());
+  const [draft, setDraft] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const refs = useRef([]);
+  const focus = useRef(null);   // { i, caret } to apply after the next draw
+  useEffect(() => {
+    if (draft && focus.current) { const { i, caret } = focus.current; focus.current = null; const t = refs.current[i]; if (t) { t.focus(); t.setSelectionRange(caret, caret); } }
+  });
+  const start = (i) => { setMsg(''); focus.current = { i, caret: lines[i].length }; setDraft([...lines]); };
+  const put = (i, v) => setDraft((d) => d.map((x, j) => (j === i ? v : x)));
+  const cancel = () => { setDraft(null); setMsg(''); };
+  const save = async () => {
+    const out = draft.map((l) => l.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+    setBusy(true);
+    try {
+      const r = await fetch('/__dev/commentary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: item.id, filters: item.filters ?? null, commentary: out, base: RAW }) });
+      if (r.status === 409) setMsg('commentary.json changed on disk since this page read it, so nothing was saved. Reload the page; the words you typed are still in the box (copy them first).');
+      else if (!r.ok) setMsg(`Not saved: ${(await r.json().catch(() => ({}))).error ?? r.status}`);
+      else { setMsg('Saved. The page reloads with the new text.'); setTimeout(() => window.location.reload(), 1500); }   // the file's change reloads it sooner
+    } catch (e) { setMsg(`Not saved: ${e.message}`); }
+    setBusy(false);
+  };
+  const keys = (i) => (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      const at = e.target.selectionStart;
+      focus.current = { i: i + 1, caret: 0 };
+      setDraft((d) => [...d.slice(0, i), d[i].slice(0, at), d[i].slice(e.target.selectionEnd), ...d.slice(i + 1)]);
+    } else if ((e.key === 'Backspace' || e.key === 'Delete') && draft[i] === '') {
+      e.preventDefault();
+      focus.current = { i: Math.max(0, i - 1), caret: (draft[i - 1] ?? '').length };
+      setDraft((d) => d.filter((_, j) => j !== i));
+    }
+  };
+  return (
+    <div className="commentary">
+      {draft ? (
+        <>
+          <ul>{draft.map((l, i) => (
+            <li key={i}><textarea className="dv-edit" rows={1} value={l} ref={(el) => { refs.current[i] = el; }} onChange={(e) => put(i, e.target.value)} onKeyDown={keys(i)} /></li>
+          ))}</ul>
+          <div className="dv-edit-bar">
+            <button type="button" disabled={busy} onClick={save}>Save</button>
+            <button type="button" onClick={cancel}>Cancel</button>
+            <span>Enter adds a bullet, Ctrl+Enter saves, Esc cancels</span>
+          </div>
+        </>
+      ) : (
+        <ul>{lines.map((l, i) => (
+          <li key={i} className="dv-w dv-bullet" data-dv-c="" data-dv-cb="" data-dv-key={item.id} data-dv-s={bulletFp(item, l)} title="Click to edit this commentary" onClick={() => start(i)}>{l}</li>
+        ))}</ul>
+      )}
+      {msg && <div className="dv-edit-msg">{msg}</div>}
+      {item.source && (
+        <details className="commentary-source">
+          <summary>Source</summary>
+          {item.source}
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** A section's commentary: a unit with items is marked whole, with its C id (Components/Commentary.jsx draws it when there are none). */
 function CommentaryUnit({ match }) {
   const has = match?.hasItems && (match.item?.commentary ?? []).some((l) => typeof l === 'string' && l.trim());
-  return has ? <Unit item={match.item}><Commentary match={match} /></Unit> : <Commentary match={match} />;
+  return has ? <Unit item={match.item}><Bullets item={match.item} /></Unit> : <Commentary match={match} />;
 }
 const Unit = ({ item, children }) => (
-  <div className="dv-unit" data-dv-c="">
-    <Pill label={item.id} lines={async () => [['File', 'commentary.json'], ['Filters', Object.entries(item.filters ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ') || 'none (all)'], ['Source', item.source ?? 'none']]} />
+  <div className="dv-unit">
+    <Pill label={item.id} file="commentary.json" lines={async () => [['File', 'commentary.json'], ['Filters', Object.entries(item.filters ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ') || 'none (all)'], ['Source', item.source ?? 'none']]} />
     {children}
   </div>
 );
@@ -354,11 +512,12 @@ export default {
   sectionLabel,
   setFilters: (names) => { filterOrder = names; },
   /** the label pill for a section */
-  SectionPill: ({ live }) => <Pill label={sectionLabel(live.meta.id)} lines={() => sectionLines(live)} />,
+  SectionPill: ({ live }) => <Pill label={sectionLabel(live.meta.id)} file={`Src/Sections/${live.meta.id}.jsx`} lines={() => sectionLines(live)}
+    parts={() => [...(document.getElementById(live.meta.id)?.querySelectorAll('[data-dev-part]') ?? [])].map((e) => e.getAttribute('data-dev-part').split('.').slice(1).join('.'))} />,
   /** a filter's control with its label */
   Filter: ({ name, spec, children }) => (!filterOrder.includes(name) ? children : (
     <span className="dv-host">
-      <Pill label={filterLabel(name, filterOrder)} lines={async () => [['Filter', name], ['Column', spec?.column ?? name], ['Shown as', spec?.label ?? name], ['Type', spec?.type ?? 'choice'],
+      <Pill label={filterLabel(name, filterOrder)} file="dashboard.config.json" lines={async () => [['Filter', name], ['Column', spec?.column ?? name], ['Shown as', spec?.label ?? name], ['Type', spec?.type ?? 'choice'],
         ...((spec?.options?.length ?? 0) ? [['Values', `${spec.options.length}`]] : [])]} />
       {children}
     </span>

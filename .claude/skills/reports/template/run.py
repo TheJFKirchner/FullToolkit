@@ -1364,6 +1364,7 @@ def build(rep, runner: Runner, dev=None):
     shown, scratch = [], []
     if dev:
         dev.figs = []
+        dev.cur_label = "A · answer"
     a_bul = bullets_html(ans.get("bullets"), filler, "ANSWER", warns, scratch, dev=dev,
                          ref={"file": "report.py", "var": "ANSWER", "key": "bullets", "part": "A", "max": 3} if dev else None)
     a_kpi = kpis_html(ans.get("kpis"), filler, "ANSWER", warns, scratch, shown)
@@ -3777,10 +3778,13 @@ def dev_ends(vis: str, m) -> bool:
     return not (w.lower() in DEV_NOT_END or len(w) == 1)
 
 
-def dev_render(children, prefix: str) -> str:
+def dev_render(children, prefix: str, sink=None) -> str:
     """The unit's words as HTML with the marks: a calculated figure is a chip carrying its placeholder, a typed number a typed
-    mark, and a sentence with no calculated figure a written mark (decided per sentence)."""
+    mark, a sentence with no calculated figure a written mark and one with a calculated figure a formula mark (decided per
+    sentence). Each sentence that can be checked (written, or holding a typed figure) carries data-dv-s and data-dv-fp, the
+    fingerprint of its words (a calculated figure as its placeholder); sink(list) gets those fingerprints."""
     import bisect
+    import hashlib
     ev: list = []
     _dev_events(children, ev)
     vis = "".join(e[1] if e[0] == "txt" else "•" for e in ev if e[0] in ("txt", "fig", "typ"))
@@ -3794,14 +3798,24 @@ def dev_render(children, prefix: str) -> str:
             bold_ends.add(p0)
     cuts = sorted({m.end() for m in DEV_SENTENCE_END.finditer(vis) if m.end() < len(vis) and dev_ends(vis, m)} - bold_ends)
     sid = lambda p: bisect.bisect_right(cuts, p)  # noqa: E731
-    with_fig, pos = set(), 0
+    with_fig, with_typ, words, pos = set(), set(), {}, 0
     for e in ev:
         if e[0] == "txt":
+            for a, b in zip([0] + [c - pos for c in cuts if pos < c < pos + len(e[1])], [c - pos for c in cuts if pos < c < pos + len(e[1])] + [len(e[1])]):
+                words.setdefault(sid(pos + a), []).append(e[1][a:b])
             pos += len(e[1])
         elif e[0] in ("fig", "typ"):
             if e[0] == "fig":
                 with_fig.add(sid(pos))
+            else:
+                with_typ.add(sid(pos))
+            words.setdefault(sid(pos), []).append(e[1] if e[0] == "fig" else e[1])
             pos += 1
+    fps = {i: hashlib.sha1(re.sub(r"\s+", " ", "".join(w)).strip().encode("utf-8")).hexdigest()[:12] for i, w in words.items()}
+    if sink is not None:
+        sink([fps[i] for i in sorted(fps) if i not in with_fig or i in with_typ])
+    cutset, started = set(cuts), set()
+    ck = lambda i: f' data-dv-s="{prefix}-{i}" data-dv-fp="{fps[i]}"' if i in fps and (i not in with_fig or i in with_typ) else ""  # noqa: E731
     esc = lambda s: html.escape(s, quote=False)  # noqa: E731
     out, pos = [], 0
     for e in ev:
@@ -3817,22 +3831,31 @@ def dev_render(children, prefix: str) -> str:
         elif k == "fig":
             raw = e[1]
             metric, _, spec = raw[1:-1].partition(":")
-            out.append(f'<span class="dv-fig" contenteditable="false" data-ph="{html.escape(raw)}" '
+            i = sid(pos)
+            started.add(i)
+            out.append(f'<span class="dv-fig" contenteditable="false"{ck(i)} data-ph="{html.escape(raw)}" '
                        f'data-dv-tip="{html.escape(metric.split("!")[0])} · format {html.escape(spec) if spec else "none"}">{esc(e[2])}</span>')
             pos += 1
         elif k == "typ":
-            out.append(f'<span class="dv-typed" data-dv-tip="typed figure: not filled from data">{esc(e[1])}</span>')
+            i = sid(pos)
+            started.add(i)
+            out.append(f'<span class="dv-typed"{ck(i)} data-dv-tip="typed figure: not filled from data">{esc(e[1])}</span>')
             pos += 1
         else:
             s = e[1]
             bounds = [0] + [c - pos for c in cuts if pos < c < pos + len(s)] + [len(s)]
             for a, b in zip(bounds, bounds[1:]):
                 seg, i = s[a:b], sid(pos + a)
-                lead, core, trail = re.match(r"(\s*)(.*?)(\s*)$", seg, re.S).groups()
-                if core and i not in with_fig:
-                    out.append(f'{esc(lead)}<span class="dv-s dv-w" data-dv-s="{prefix}-{i}">{esc(core)}</span>{esc(trail)}')
-                else:
+                if not seg.strip():
                     out.append(esc(seg))
+                    continue
+                # the span runs from the sentence's first word to its last: spaces inside the sentence stay inside the mark
+                last = pos + b in cutset or pos + b == len(vis)
+                lead = re.match(r"\s*", seg).group(0) if i not in started else ""
+                trail = re.search(r"\s*$", seg).group(0) if last else ""
+                started.add(i)
+                kind = "dv-w" if i not in with_fig else "dv-f"
+                out.append(f'{esc(lead)}<span class="dv-s {kind}"{ck(i)}>{esc(seg[len(lead):len(seg) - len(trail)])}</span>{esc(trail)}')
             pos += len(s)
     return "".join(out)
 
@@ -3890,6 +3913,9 @@ class Dev:
         self._list_ok: dict = {}
         self._hashlib = hashlib
         self.build_id = secrets.token_hex(8)
+        self.cur_label, self.outer_label = "", ""   # the piece whose words are being marked (for dev-checked.json)
+        self.sents: list = []                        # (piece label, fingerprint) of every sentence that can be checked
+        self.sent_set: dict = {}
         self.built = now()
         self.page = ""
         self.tt = ""
@@ -3949,6 +3975,7 @@ class Dev:
 
     def start_piece(self, sec):
         self.figs = []
+        self.cur_label = f"{self.slabel(sec)} · {sec['analytic'].replace('_', '-')}"
 
     def _note_figs(self, marked):
         for m in DEV_SENT_RE.finditer(marked or ""):
@@ -3998,6 +4025,9 @@ class Dev:
         rows.append(("Built", self.built))
         return [(k, v) for k, v in rows if v]
 
+    def _sink(self):
+        return lambda fps: self.sents.extend((self.cur_label, f) for f in fps)
+
     def pill(self, label: str, card: list) -> str:
         self.cards[label] = card
         return f'<span class="dv-pill" data-dv-label="{html.escape(label)}">{html.escape(label)}</span>'
@@ -4044,6 +4074,7 @@ class Dev:
         file = f"texts/{t['name']}.html"
         card = self.card_rows([("File", file), ("Figures", self._fig_lines())], {f"{t['name']}.html"})
         self.figs = self.outer_figs
+        self.cur_label = self.outer_label
         self.pieces.append((label, file))
         return f'<div class="dv-host" data-dv-host>{self.pill(label, card)}{inner}</div>'
 
@@ -4078,7 +4109,7 @@ class Dev:
         uid = f"u{self.n}"
         if ok:
             self.units[uid] = {"kind": "py", "file": ref["file"], "var": ref["var"], "key": ref["key"], "index": index, "orig": raw}
-        inner = dev_render(dev_nodes(marked), uid) if marked is not None else rich(filler.fill(raw, part, []))
+        inner = dev_render(dev_nodes(marked), uid, self._sink()) if marked is not None else rich(filler.fill(raw, part, []))
         return dev_unit_attrs(uid, part, "py", ok), inner
 
     def list_attrs(self, ref, unit_attrs: list) -> str:
@@ -4095,6 +4126,8 @@ class Dev:
     # ---- text written in a texts/NAME.html file
     def start_text(self, t):
         self.tt = f"{DEV_TOKEN_T[0]}{t['name']}{DEV_TOKEN_T[1]}"
+        self.outer_label = self.cur_label
+        self.cur_label = f"{self.tt} · {t['name'].replace('_', '-')}"
         self.cur_file = f"texts/{t['name']}.html"
         self.ordinal = 0
         self.outer_figs, self.figs = self.figs, []   # a note inside a section: the section's own figures come back after it
@@ -4138,7 +4171,7 @@ class Dev:
         part = f"{self.tt}.{label.replace(' ', '-')}"
         if ok:
             self.units[uid] = {"kind": "html", "file": self.cur_file, "ordinal": k, "tag": n["tag"], "label": label}
-        n["children"] = [dev_render(marked, uid)]
+        n["children"] = [dev_render(marked, uid, self._sink())]
         for a, v in re.findall(r' ([\w-]+)="([^"]*)"', dev_unit_attrs(uid, part, "html", ok)):
             h_set(n, a, v)
 
@@ -4165,7 +4198,7 @@ class Dev:
             for i, name in enumerate(names, 1):
                 toks[o + name + c] = f"{kind}{i}"
         cards = json.dumps(self.cards, ensure_ascii=False).replace("</", "<\\/")
-        dev_js = (f'<script>window.__DV = {{token: "__DVTOKEN__", build: "{self.build_id}"}};</script>\n'
+        dev_js = (f'<script>window.__DV = {{token: "__DVTOKEN__", build: "{self.build_id}", checked: __DVCHECKED__}};</script>\n'
                   f'<script type="application/json" id="dv-cards">{cards}</script>\n<script>\n{DEV_JS}</script>\n')
         page = page.replace("</head>", f'<style id="dev-style">\n{DEV_CSS}</style>\n</head>', 1)
         i = page.rfind("</body>")
@@ -4173,6 +4206,8 @@ class Dev:
         for t, v in toks.items():
             page = page.replace(t, v)
         self.pieces = [(self._untok(l, toks), f) for l, f in self.pieces]
+        for l, f in self.sents:
+            self.sent_set.setdefault(self._untok(l, toks), set()).add(f)
         return page
 
     @staticmethod
@@ -4466,6 +4501,38 @@ def dev_page_text(token: str = "") -> tuple:
     return dev, warns
 
 
+DEV_CHECKED = "dev-checked.json"   # the one file dev mode writes in the report folder: {piece label: [sentence fingerprints]}
+
+
+def dev_checked_read() -> dict:
+    """The checked sentences kept by dev mode; {} when there is no file or it is not as written here. Only dev mode reads it."""
+    try:
+        d = json.loads((ROOT / DEV_CHECKED).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(d, dict):
+        return {}
+    return {k: [f for f in v if isinstance(f, str)] for k, v in d.items() if isinstance(k, str) and isinstance(v, list)}
+
+
+def dev_checked_set(dev: "Dev", piece, fp, on) -> dict:
+    """Mark one sentence checked or not and write dev-checked.json; entries for sentences no longer in the build are dropped."""
+    if not (isinstance(piece, str) and isinstance(fp, str) and isinstance(on, bool)):
+        raise Stop("not a check request")
+    if on and fp not in dev.sent_set.get(piece, set()):
+        raise Stop("this sentence is not on the current build: reload the page")
+    cur = dev_checked_read()
+    cur.setdefault(piece, [])
+    if on and fp not in cur[piece]:
+        cur[piece].append(fp)
+    if not on:
+        cur[piece] = [f for f in cur[piece] if f != fp]
+    kept = {k: sorted({f for f in v if f in dev.sent_set.get(k, set())}) for k, v in sorted(cur.items())}
+    kept = {k: v for k, v in kept.items() if v}
+    (ROOT / DEV_CHECKED).write_text(json.dumps(kept, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return kept
+
+
 def dev_signature(dev=None) -> tuple:
     """When and how big each file the page is built from is: the report's own files and the data files it reads."""
     files = [ROOT / "report.py", ROOT / "page.html"] + [p for d in ("sections", "texts", "controls") for p in sorted((ROOT / d).glob("*"))
@@ -4549,16 +4616,17 @@ def dev_serve(port: int = 0) -> int:
                     if state["err"]:
                         msg = html.escape(state["err"])
                         return self._send(200, f"<pre style='font:14px monospace;padding:20px'>STOP: {msg}\n\nFix the file and reload.</pre>".encode())
-                    return self._send(200, state["dev"].page.replace("__DVTOKEN__", token).encode("utf-8"))
+                    chk = json.dumps(dev_checked_read(), ensure_ascii=False).replace("</", "<\\/")
+                    return self._send(200, state["dev"].page.replace("__DVTOKEN__", token).replace("__DVCHECKED__", chk).encode("utf-8"))
             f = (ROOT / path.lstrip("/")).resolve()   # files the page links to (a logo, a map): read-only, inside the folder
             ok_ext = f.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".csv", ".js", ".css", ".ico", ".json")
-            if ROOT in f.parents and f.is_file() and ok_ext and f.name != "report.py":
+            if ROOT in f.parents and f.is_file() and ok_ext and f.name not in ("report.py", DEV_CHECKED):
                 import mimetypes
                 return self._send(200, f.read_bytes(), mimetypes.guess_type(f.name)[0] or "application/octet-stream")
             self._send(404, b"not found", "text/plain")
 
         def do_POST(self):
-            if not self._ok_host() or self.path != "/save" or self.headers.get("X-Dev-Token") != token \
+            if not self._ok_host() or self.path not in ("/save", "/check") or self.headers.get("X-Dev-Token") != token \
                     or self.headers.get("Origin", f"http://127.0.0.1:{self.server.server_port}") not in (
                         f"http://127.0.0.1:{self.server.server_port}", f"http://localhost:{self.server.server_port}"):
                 return self._send(403, b'{"ok": false, "error": "not allowed"}', "application/json")
@@ -4569,6 +4637,17 @@ def dev_serve(port: int = 0) -> int:
                 p = json.loads(self.rfile.read(n).decode("utf-8"))
             except (ValueError, Stop) as e:
                 return self._send(400, json.dumps({"ok": False, "error": f"bad request: {e}"}).encode(), "application/json")
+            if self.path == "/check":
+                with lock:
+                    try:
+                        if state["dev"] is None:
+                            raise Stop("no build yet: reload the page")
+                        out = {"ok": True, "checked": dev_checked_set(state["dev"], p.get("piece"), p.get("fp"), p.get("on"))}
+                    except Stop as e:
+                        out = {"ok": False, "error": str(e)}
+                    except (OSError, AttributeError) as e:
+                        out = {"ok": False, "error": f"not saved: {type(e).__name__}: {e}"}
+                return self._send(200 if out["ok"] else 400, json.dumps(out).encode(), "application/json")
             with lock:
                 try:
                     if state["dev"] is None:
@@ -4969,7 +5048,7 @@ def screenshot(rep, args: list, dev: bool = False) -> int:
     page = ROOT / f"{ROOT.name}.html"
     dev_text = ""
     if dev:
-        dev_text = dev_page_text()[0].page.replace("__DVTOKEN__", "")
+        dev_text = dev_page_text()[0].page.replace("__DVTOKEN__", "").replace("__DVCHECKED__", "{}")
     elif not page.exists():
         raise Stop(f"{page.name} is not built yet. Run `python run.py report` first")
     found = []

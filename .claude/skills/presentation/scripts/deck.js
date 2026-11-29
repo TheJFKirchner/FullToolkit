@@ -1873,6 +1873,15 @@ function slideCard(dir, proj, rows, f, text, built, mine) {
   return lines;
 }
 const DEV_CLIENT = path.join(__dirname, 'dev-client.js');
+/* dev-checked.json in the deck folder: per slide file, the fingerprints of the sentences marked as checked. Only dev mode reads and writes it; build never does. */
+const CHECKED_FILE = dir => path.join(dir, 'dev-checked.json');
+function readChecked(dir) {
+  try {
+    const j = JSON.parse(fs.readFileSync(CHECKED_FILE(dir), 'utf8')), out = {};
+    for (const f of Object.keys(j)) if (Array.isArray(j[f])) out[f] = j[f].filter(x => typeof x === 'string' && /^[0-9a-f]{16}$/.test(x));
+    return out;
+  } catch (e) { return {}; }
+}
 const fileVersion = text => require('crypto').createHash('sha1').update(text).digest('hex').slice(0, 12);   // a save is refused when the file changed since the page loaded
 /* The deck's page with dev labels, marks and click-to-edit added; held in memory or the temporary folder, never in the deck folder. */
 function devPage(dir, opt) {
@@ -1888,7 +1897,7 @@ function devPage(dir, opt) {
       spots: spotsOf(text).map(s => ({ name: s.name, nth: s.nth, kind: s.kind, editable: s.editable, reason: s.reason })),
       warnings: problems.filter(p => p.startsWith(`slides/${f}`)) };
   });
-  const meta = JSON.stringify({ slides, server: !!opt.server }).replace(/</g, '\\u003c');
+  const meta = JSON.stringify({ slides, server: !!opt.server, checked: readChecked(dir) }).replace(/</g, '\\u003c');
   // each slide says which file it came from (ids can be missing or repeated)
   return html.replace(/<!-- slides\/(\S+?) -->\n<section\b/g, (m, f) => `${m} data-dev-file="${escA(f)}"`).replace('</body>', () => `  <script id="dev-meta" type="application/json">${meta}</script>\n  <script id="dev-script">\n${fs.readFileSync(DEV_CLIENT, 'utf8')}\n  </script>\n</body>`);
 }
@@ -1905,6 +1914,24 @@ function cmdDev(a) {
       if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return send(res, 403, 'forbidden');
       const url = new URL(req.url, `http://127.0.0.1:${port}`);
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) return send(res, 200, devPage(dir, { server: true }), 'text/html; charset=utf-8');
+      if (req.method === 'POST' && url.pathname === '/checked') {   // the checked marks: same protections as a save; writes only dev-checked.json
+        if (req.headers['x-dev-mode'] !== '1' || (req.headers.origin && req.headers.origin !== `http://${host}`)) return send(res, 403, 'forbidden');
+        let raw = '';
+        req.on('data', c => { raw += c; if (raw.length > 200000) req.destroy(); });
+        req.on('end', () => {
+          try {
+            const body = JSON.parse(raw), files = slideFiles(dir), out = {};
+            if (!body || typeof body.checked !== 'object' || body.checked === null || Array.isArray(body.checked)) return send(res, 400, JSON.stringify({ error: 'no checked marks' }), 'application/json');
+            for (const f of files) {   // a slide that no longer exists is dropped
+              const a = body.checked[f];
+              if (Array.isArray(a)) { const u = [...new Set(a.filter(x => typeof x === 'string' && /^[0-9a-f]{16}$/.test(x)))].slice(0, 2000).sort(); if (u.length) out[f] = u; }
+            }
+            fs.writeFileSync(CHECKED_FILE(dir), JSON.stringify(out, null, 2) + '\n');
+            send(res, 200, JSON.stringify({ ok: true }), 'application/json');
+          } catch (e) { send(res, 400, JSON.stringify({ error: String(e.message || e) }), 'application/json'); }
+        });
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/save') {
         if (req.headers['x-dev-mode'] !== '1' || (req.headers.origin && req.headers.origin !== `http://${host}`)) return send(res, 403, 'forbidden');
         let raw = '';
@@ -1937,7 +1964,7 @@ function cmdDev(a) {
     const done = () => { if (server.closeAllConnections) server.closeAllConnections(); server.close(() => { console.log('dev mode stopped'); process.exit(0); }); setTimeout(() => { console.log('dev mode stopped'); process.exit(0); }, 1500).unref(); };
     process.once('SIGINT', done); process.once('SIGTERM', done);
     console.log(`Dev mode for ${titleOf(dir)}: http://127.0.0.1:${port}/  (Ctrl+C stops it; presentation.html stays the normal build)`);
-    console.log('Edits save into slides/ only; the page is rebuilt on every load.');
+    console.log('Edits save into slides/ only, checked marks into dev-checked.json; the page is rebuilt on every load.');
   });
 }
 

@@ -2,14 +2,23 @@
 (function () {
   var META = JSON.parse(document.getElementById('dev-meta').textContent);
   var EXPORT = location.search.indexOf('export') !== -1;
+  if (EXPORT) document.body.classList.add('dev-export');   // a contact sheet has no mouse: its labels stay shown
   var INK = '#0b1f3a', LIGHT = '#e6edf5', MONO = 'Consolas, Menlo, "DejaVu Sans Mono", monospace';
   var css = [
-    '.dev-pill{position:absolute;top:6px;right:6px;z-index:60;transform-origin:100% 0;transform:scale(var(--dev-inv,1));background:' + INK + ';color:' + LIGHT + ';font:13px ' + MONO + ';padding:2px 7px;border-radius:3px;cursor:pointer;opacity:.75;white-space:nowrap;line-height:1.3}',
-    '.reveal .slides section:hover > .dev-pill,.dev-pill:hover{opacity:1}',
+    '.dev-pill{position:absolute;top:6px;right:6px;z-index:60;transform-origin:100% 0;transform:scale(var(--dev-inv,1));background:' + INK + ';color:' + LIGHT + ';font:13px ' + MONO + ';padding:2px 7px;border-radius:3px;cursor:pointer;opacity:0;white-space:nowrap;line-height:1.3}',
+    '.reveal .slides section:hover > .dev-pill,.reveal .slides section.dev-hot > .dev-pill,.dev-pill.dev-pin,body.dev-export .dev-pill{opacity:.75}',
+    '.reveal .slides section > .dev-pill:hover,.dev-pill.dev-pin{opacity:1}',
     'body.dev-off .dev-pill,body.dev-off #dev-tip{display:none!important}',
     '.dev-s{-webkit-box-decoration-break:clone;box-decoration-break:clone}',
+    'body:not(.dev-off) .dev-f{background:rgba(22,163,74,0.12)}',
+    'body:not(.dev-off) .dev-k{border-bottom:1px dotted #0b1f3a}',
     'body:not(.dev-off) .dev-w{background:rgba(220,38,38,0.13)}',
     'body:not(.dev-off) .dev-n{background:rgba(220,38,38,0.30);border-bottom:2px solid #dc2626}',
+    'body:not(.dev-off) .dev-c{background:rgba(245,158,11,0.20)}',
+    'body:not(.dev-off) .dev-c .dev-n,body:not(.dev-off) .dev-n.dev-c{background:rgba(245,158,11,0.45);border-bottom:2px solid #d97706}',
+    '#dev-tick{position:fixed;display:none;z-index:9998;width:22px;height:22px;padding:0;box-sizing:border-box;font:13px/20px ' + MONO + ';text-align:center;color:' + LIGHT + ';background:' + INK + ';border:1px solid #5b7189;border-radius:3px;cursor:pointer}',
+    '#dev-tick:hover{background:#1c3a63}#dev-tick.on{background:#d97706;border-color:#d97706;color:#fff}',
+    'body.dev-off #dev-tick{display:none!important}',
     'body:not(.dev-off) [data-dev-edit]{cursor:text}',
     'body:not(.dev-off) [data-dev-edit]:hover{outline:1px dashed rgba(220,38,38,.7);outline-offset:3px}',
     '.dev-editing{outline:2px solid #1d4ed8!important;outline-offset:3px!important}',
@@ -36,10 +45,11 @@
 
   /* ---- marks: per sentence; a deck's words are all written (the tool ties no figure in the words to the data) ---- */
   var FIG = /(?<![\w.$]|(?:19|20)\d\d[-\u2013/])\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?(?:K|M|B|bn|k|m)\b|%)?/g;
-  function flat(node, bold, out) {
+  /* a figure the data fills is an element with data-calc (a deck has none today: no figure in its words follows the data); its sentence is a formula sentence */
+  function flat(node, bold, out, calc) {
     Array.prototype.forEach.call(node.childNodes, function (c) {
-      if (c.nodeType === 3) { var s = c.nodeValue; for (var i = 0; i < s.length; i++) out.push([s[i], bold]); }
-      else if (c.nodeType === 1) { if (c.tagName === 'BR') out.push([' ', bold]); else flat(c, bold || c.tagName === 'STRONG' || c.tagName === 'B', out); }
+      if (c.nodeType === 3) { var s = c.nodeValue; for (var i = 0; i < s.length; i++) out.push([s[i], bold, !!calc]); }
+      else if (c.nodeType === 1) { if (c.tagName === 'BR') out.push([' ', bold, !!calc]); else flat(c, bold || c.tagName === 'STRONG' || c.tagName === 'B', out, calc || c.hasAttribute('data-calc')); }
     });
   }
   function markHtml(block) {
@@ -54,14 +64,15 @@
     segs.forEach(function (sg, si) {
       if (sg[1] <= sg[0]) return;
       html += esc(txt.slice(gap, sg[0]));
-      html += '<span class="dev-s dev-w' + (sample ? ' dev-sample' : '') + '">';
-      var b = false, f = false;
+      var formula = false; for (var q = sg[0]; q < sg[1]; q++) if (out[q][2]) { formula = true; break; }
+      html += '<span class="dev-s ' + (formula ? 'dev-f' : 'dev-w') + (sample ? ' dev-sample' : '') + '">';
+      var b = false, f = false, k = false;
       for (var i = sg[0]; i < sg[1]; i++) {
-        var nb = out[i][1], nf = !!fig[i];
-        if (nb !== b || nf !== f) { if (f) html += '</span>'; if (b) html += '</strong>'; b = nb; f = nf; if (b) html += '<strong>'; if (f) html += '<span class="dev-n">'; }
+        var nb = out[i][1], nf = !!fig[i] && !out[i][2], nk = out[i][2];
+        if (nb !== b || nf !== f || nk !== k) { if (k) html += '</span>'; if (f) html += '</span>'; if (b) html += '</strong>'; b = nb; f = nf; k = nk; if (b) html += '<strong>'; if (f) html += '<span class="dev-n">'; if (k) html += '<span class="dev-k">'; }
         html += esc(out[i][0]);
       }
-      if (f) html += '</span>'; if (b) html += '</strong>';
+      if (k) html += '</span>'; if (f) html += '</span>'; if (b) html += '</strong>';
       html += '</span>'; gap = sg[1];
     });
     return html + esc(txt.slice(gap));
@@ -70,6 +81,20 @@
     b._clean = b.innerHTML;
     if (readonly) { if (b.textContent.trim()) b.classList.add('dev-w'); return; }   // markup the editor cannot keep: the block is marked whole
     var h = markHtml(b); if (h !== null) b.innerHTML = h;
+  }
+
+  /* ---- checked state: per slide file, a fingerprint of each checked sentence's words (kept in dev-checked.json through the dev server) ---- */
+  function fpOf(s) { var h1 = 0xdeadbeef, h2 = 0x41c6ce57, c; for (var i = 0; i < s.length; i++) { c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return ('00000000' + (h2 >>> 0).toString(16)).slice(-8) + ('00000000' + (h1 >>> 0).toString(16)).slice(-8); }
+  function words(n) { return n.textContent.replace(/\s+/g, ' ').trim(); }
+  var checked = {};   // file -> { fingerprint: true }
+  Object.keys(META.checked || {}).forEach(function (f) { checked[f] = {}; (META.checked[f] || []).forEach(function (x) { checked[f][x] = true; }); });
+  var UNIT = '.dev-w,.dev-c,[data-spot].dev-n';   // what a tick can check: a written sentence, a block marked whole, a typed hero number
+  function isHero(u) { return u.hasAttribute('data-spot') && u.classList.contains('dev-n'); }
+  function stamp(sec, file) {
+    Array.prototype.forEach.call(sec.querySelectorAll(UNIT), function (u) {
+      u.dataset.devFp = fpOf((isHero(u) ? 'hero|' + u.getAttribute('data-spot') + '|' : '') + words(u));
+      if (checked[file] && checked[file][u.dataset.devFp]) { u.classList.add('dev-c'); u.classList.remove('dev-w'); }
+    });
   }
 
   var sections = {};
@@ -88,6 +113,7 @@
         } else if (sp.kind === 'list') Array.prototype.forEach.call(node.children, function (li, i) { li.dataset.i = i; markBlock(li, !sp.editable); });
         if (sp.editable && META.server) node.setAttribute('data-dev-edit', '1');
       });
+      stamp(sec, sm.file);
     });
   }
 
@@ -96,7 +122,8 @@
 
   /* ---- hover: part names, and the source card on a label ---- */
   var tip = el('div'); tip.id = 'dev-tip'; document.body.appendChild(tip);
-  var pinned = false;
+  var pinned = false, pinPill = null;
+  function unpin() { pinned = false; tip.classList.remove('pinned'); tip.style.display = 'none'; if (pinPill) pinPill.classList.remove('dev-pin'); pinPill = null; }
   function place(e) {
     var w = tip.offsetWidth, h = tip.offsetHeight, x = e.clientX + 14, y = e.clientY + 16;
     if (x + w > innerWidth - 6) x = Math.max(6, e.clientX - w - 14);
@@ -112,9 +139,11 @@
   function showPart(e, spot, target) {
     var sec = spot.closest('section[data-dev-label]'); if (!sec) return false;
     var lines = [short(sec.dataset.devLabel) + '.' + spot.getAttribute('data-spot')];
-    if (target.closest('.dev-n')) lines.push('typed figure: typed into the words, not tied to data');
+    if (target.closest('.dev-n')) lines.push('typed figure: typed into the words, not tied to data' + (target.closest('.dev-c') ? ' (checked)' : ''));
     else if (target.closest('.dev-sample') || /^\s*WORD:/.test(spot.textContent)) lines.push('written sentence: sample wording');
+    else if (target.closest('.dev-f')) lines.push('formula sentence: follows the data');
     else if (target.closest('.dev-s') || spot.classList.contains('dev-w')) lines.push('written sentence');
+    if (target.closest('.dev-c')) lines.push('checked: click the tick to uncheck');
     if (spot.dataset.devReason) lines.push(spot.dataset.devReason);
     else if (spot.hasAttribute('data-dev-edit') && !spot.classList.contains('dev-editing')) lines.push('click to edit');
     tip.innerHTML = ''; lines.forEach(function (l, i) { var d = el('div', i ? 'ln' : '', l); if (!i) d.innerHTML = '<b>' + esc(l) + '</b>'; tip.appendChild(d); });
@@ -136,11 +165,66 @@
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t.closest) return;
     var pill = t.closest('.dev-pill');
-    if (pill) { copy(pill._slide.label); showCard(pill._slide); var d = el('div', 'ln'); d.innerHTML = '<b>copied</b>'; tip.appendChild(d); pinned = true; tip.classList.add('pinned'); place(e); e.stopPropagation(); return; }
-    if (pinned && !t.closest('#dev-tip')) { pinned = false; tip.classList.remove('pinned'); tip.style.display = 'none'; }
+    if (pill) { copy(pill._slide.label); showCard(pill._slide); var d = el('div', 'ln'); d.innerHTML = '<b>copied</b>'; tip.appendChild(d); if (pinPill) pinPill.classList.remove('dev-pin'); pinned = true; pinPill = pill; pill.classList.add('dev-pin'); tip.classList.add('pinned'); place(e); e.stopPropagation(); return; }
+    if (pinned && !t.closest('#dev-tip')) unpin();
     var spot = t.closest('[data-dev-edit]');
     if (spot && !document.body.classList.contains('dev-off')) startEdit(spot, e);
   }, true);
+
+  /* ---- tick: a small button at the end of a hovered sentence checks or unchecks it ---- */
+  var tick = el('button', '', '\u2713'); tick.id = 'dev-tick'; tick.type = 'button'; document.body.appendChild(tick);
+  var tickUnit = null, tickTimer = null, note = null;
+  function hideTick() { clearTimeout(tickTimer); tickTimer = null; tick.style.display = 'none'; if (tickUnit) { var s = tickUnit.closest('section'); if (s) s.classList.remove('dev-hot'); } tickUnit = null; }
+  function showTick(u) {
+    clearTimeout(tickTimer); tickTimer = null;
+    if (tickUnit && tickUnit !== u) { var o = tickUnit.closest('section'); if (o) o.classList.remove('dev-hot'); }
+    tickUnit = u; var sec = u.closest('section'); if (sec) sec.classList.add('dev-hot');   // the slide's label stays while the mouse is on the tick
+    var rs = u.getClientRects(); if (!rs.length) { hideTick(); return; }
+    var r = rs[rs.length - 1], on = u.classList.contains('dev-c');
+    tick.classList.toggle('on', on); tick.title = on ? 'Checked: click to uncheck' : 'Mark as checked';
+    tick.style.left = Math.max(2, Math.min(r.right + 4, innerWidth - 26)) + 'px';
+    tick.style.top = Math.max(2, Math.min(r.top + (r.height - 22) / 2, innerHeight - 26)) + 'px';
+    tick.style.display = 'block';
+  }
+  document.addEventListener('mousemove', function (e) {
+    var t = e.target; if (!t.closest || document.body.classList.contains('dev-off') || EXPORT || !META.server) { return; }
+    if (t === tick) { clearTimeout(tickTimer); tickTimer = null; return; }
+    var u = editing ? null : t.closest(UNIT);
+    if (u && u.dataset.devFp && !u.closest('.dev-editing') && u.closest('.reveal .slides')) { if (u !== tickUnit) showTick(u); else { clearTimeout(tickTimer); tickTimer = null; } }
+    else if (tickUnit && !tickTimer) tickTimer = setTimeout(hideTick, 300);
+  });
+  Reveal.on('slidechanged', hideTick); Reveal.on('resize', hideTick);
+  tick.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  tick.addEventListener('click', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    if (!tickUnit) return;
+    toggleChecked(tickUnit); showTick(tickUnit);
+  });
+  function liveFps(sec) {
+    var out = {};
+    Array.prototype.forEach.call(sec.querySelectorAll('[data-dev-fp]'), function (u) { out[u.dataset.devFp] = u.classList.contains('dev-c'); });
+    if (editing && sec.contains(editing.sp)) { var d = el('div'); d.innerHTML = editing.marked; Array.prototype.forEach.call(d.querySelectorAll('[data-dev-fp]'), function (u) { out[u.dataset.devFp] = u.classList.contains('dev-c'); }); }
+    return out;
+  }
+  function toggleChecked(u) {
+    var sec = u.closest('section[data-dev-file]'), file = sec.dataset.devFile, fp = u.dataset.devFp, to = !u.classList.contains('dev-c');
+    Array.prototype.forEach.call(sec.querySelectorAll('[data-dev-fp="' + fp + '"]'), function (x) {   // the same words twice on a slide go together
+      x.classList.toggle('dev-c', to); if (!isHero(x)) x.classList.toggle('dev-w', !to);
+    });
+    checked[file] = checked[file] || {}; if (to) checked[file][fp] = true; else delete checked[file][fp];
+    updateCounts();
+    var out = {};   // what is written: only checked words that are still on their slide; other slides and gone sentences are dropped
+    Object.keys(sections).forEach(function (f) { var live = liveFps(sections[f]), a = Object.keys(checked[f] || {}).filter(function (x) { return live[x] !== undefined; }); if (a.length) out[f] = a.sort(); });
+    fetch('/checked', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-Mode': '1' }, body: JSON.stringify({ checked: out }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(r.error || 'unknown'); checked = {}; Object.keys(out).forEach(function (f) { checked[f] = {}; out[f].forEach(function (x) { checked[f][x] = true; }); }); say(''); })
+      .catch(function (err) {
+        Array.prototype.forEach.call(sec.querySelectorAll('[data-dev-fp="' + fp + '"]'), function (x) { x.classList.toggle('dev-c', !to); if (!isHero(x)) x.classList.toggle('dev-w', to); });
+        if (to) delete checked[file][fp]; else checked[file][fp] = true;
+        updateCounts(); say('Not saved: ' + err.message);
+      });
+  }
+  function say(msg) { if (!note) return; note.textContent = msg; note.style.display = msg ? 'block' : 'none'; }
 
   /* ---- editing ---- */
   var editing = null, bar = el('div'); bar.id = 'dev-bar'; document.body.appendChild(bar);
@@ -251,7 +335,7 @@
   var flashed = null, flashTimer = null, flashClear = null;
   function clearFlash() { clearTimeout(flashTimer); clearTimeout(flashClear); Array.prototype.forEach.call(document.querySelectorAll('.dev-flash'), function (x) { x.classList.remove('dev-flash'); }); }
   function jump(kind) {
-    var all = Array.prototype.slice.call(document.querySelectorAll('.reveal .slides ' + (kind === 'w' ? '.dev-w' : '.dev-n')));
+    var all = Array.prototype.slice.call(document.querySelectorAll('.reveal .slides ' + (kind === 'w' ? '.dev-w' : '.dev-n'))).filter(function (x) { return !x.matches('.dev-c') && !x.closest('.dev-c'); });   // checked text is skipped
     if (!all.length) return;
     var cur = Reveal.getCurrentSlide(), i;
     if (last[kind] && cur.contains(last[kind])) i = all.indexOf(last[kind]) + 1;
@@ -262,6 +346,14 @@
     clearFlash();   // the one flashed before goes quiet when the jump moves on; the last one goes quiet after a moment
     flashTimer = setTimeout(function () { target.classList.add('dev-flash'); flashClear = setTimeout(clearFlash, 1600); }, 450);
   }
+  var countBtn = null;
+  function updateCounts() {
+    if (!countBtn) return;
+    var q = function (sel) { return document.querySelectorAll('.reveal .slides ' + sel).length; };
+    var wc = q('.dev-c:not(.dev-n)'), nc = q('.dev-c .dev-n') + q('.dev-n.dev-c');
+    countBtn.w.textContent = 'Written sentences: ' + (q('.dev-w') + wc) + ' (' + wc + ' checked)';
+    countBtn.n.textContent = 'Typed figures: ' + q('.dev-n') + ' (' + nc + ' checked)';
+  }
   function panelSetup() {
     var row = el('div', 'row'), sw = el('button', '', 'Dev marks: on');
     sw.onclick = function () { var off = document.body.classList.toggle('dev-off'); sw.textContent = 'Dev marks: ' + (off ? 'off' : 'on'); };
@@ -269,8 +361,7 @@
     w.title = 'Written sentences: click to jump to the next'; n.title = 'Typed figures: click to jump to the next';
     w.onclick = function () { jump('w'); }; n.onclick = function () { jump('n'); };
     row.appendChild(sw); row.appendChild(w); row.appendChild(n); panel.appendChild(row);
-    var nw = document.querySelectorAll('.reveal .slides .dev-w').length, nn = document.querySelectorAll('.reveal .slides .dev-n').length;
-    w.textContent = 'Written sentences: ' + nw; n.textContent = 'Typed figures: ' + nn;
+    countBtn = { w: w, n: n }; updateCounts();
     var saved = null; try { saved = JSON.parse(sessionStorage.getItem('devSaved') || 'null'); sessionStorage.removeItem('devSaved'); } catch (e) { saved = null; }
     if (saved) {
       var wn = el('div', 'warn'), x = el('button', '', 'close'); x.style.float = 'right'; x.onclick = function () { wn.remove(); };
@@ -278,6 +369,7 @@
       saved.warnings.forEach(function (l) { wn.appendChild(el('div', '', '- ' + l)); });
       panel.appendChild(wn);
     }
+    note = el('div', 'warn'); note.style.display = 'none'; panel.appendChild(note);
     document.body.appendChild(panel);
   }
 

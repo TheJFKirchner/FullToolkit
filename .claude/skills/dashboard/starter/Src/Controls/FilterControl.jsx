@@ -6,6 +6,7 @@
 import Select from './Select.jsx';
 import { isStatic } from '../Lib/source.js';
 import { useFilters } from '../Filters/FilterContext.jsx';
+import { devKit } from '../Lib/devkit.js';
 import { ALL, PERIOD_LABELS, controlOf, typeOf, valueText } from '../Filters/kinds.js';
 
 const copies = import.meta.glob('./Library/CL-*.jsx', { eager: true });
@@ -38,11 +39,13 @@ export default function FilterControl({ name, spec: given, value, onChange, labe
     return <Select label={words} value={value} options={optionList(spec, type)} onChange={onChange} disabled={disabled} title={title} />;
   }
   const Control = copy.default;
-  return (
+  const K = devKit();   // the author's dev page: a label on each filter
+  const control = (
     <>
       <ControlStyle id={id} />
       <Control name={name} label={words} value={value ?? ALL} options={id === 'CL-05' ? optionList(spec, type) : spec.options} spec={spec}
         onChange={onChange} disabled={disabled} title={title} onBand={onBand} />
     </>
   );
+  return K && !onBand ? <K.Filter name={name} spec={spec}>{control}</K.Filter> : control;
 }

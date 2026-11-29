@@ -10,6 +10,7 @@ import DataOrigin from './DataOrigin.jsx';
 import { dataOrigin } from '../Lib/origin.js';
 import { renderTemplate } from '../Lib/format.js';
 import { SectionContext } from './SectionContext.js';
+import { devKit } from '../Lib/devkit.js';   // the author's dev page only; empty everywhere else
 
 class ErrorBoundary extends Component {
   state = { error: null };
@@ -46,11 +47,20 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
   const match = showCommentary ? commentaryFor(meta.commentary, values, filterMeta, filterNames) : null;
   const ignored = Object.keys(filterMeta).filter((n) => narrows(filterMeta[n], values[n]) && !filterNames.includes(n));
 
+  const K = devKit();
   let title = meta.title;
+  let titleParts = { segments: [{ text: meta.title }] };   // dev page: how the heading was made
   if (result && !failed && module.headline !== undefined) {
     try {
-      const h = typeof module.headline === 'function' ? module.headline(result.metrics ?? {}, values)
-        : renderTemplate(String(module.headline), result.metrics ?? {}).segments.map((x) => x.text).join('');
+      let h;
+      if (typeof module.headline === 'function') {
+        h = module.headline(result.metrics ?? {}, values);
+        if (K) { titleParts = { code: true, text: String(h ?? '') }; h = K.strip(h); }
+      } else {
+        const r = renderTemplate(String(module.headline), result.metrics ?? {}, Boolean(K));
+        h = r.segments.map((x) => x.text).join('');
+        titleParts = { segments: r.segments };
+      }
       title = (h && String(h).trim()) || meta.title;
     } catch (e) {
       console.warn(`${meta.id}: its headline failed: ${e.message}`);
@@ -70,10 +80,11 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
 
   return (
     <section className={`section${half ? ' half' : ''}${bare ? ' bare' : ''}${loading && result ? ' refreshing' : ''}`} id={meta.id} data-label={meta.title}>
+      {K && <K.SectionPill live={{ meta, metrics: result?.metrics, values, noteText: typeof noteText === 'string' ? noteText : null, headline: module.headline, note: module.note, filterMeta }} />}
       {bare && <h2 className="sr-only">{title}</h2>}
       {head && (
         <header className="section-head">
-          {!bare && <h2>{title}</h2>}
+          {!bare && (K ? <K.Title parts={titleParts} label={K.sectionLabel(meta.id)} /> : <h2>{title}</h2>)}
           {ignored.map((n) => (
             <span key={n} className="scope-tag" title={`${filterMeta[n].label} does not narrow this section`}>{filterMeta[n].label}: all</span>
           ))}
@@ -96,7 +107,7 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
       {failed && <div className={calm ? 'section-note' : 'section-error'}>{calm ? result.error : `Analysis failed: ${result.error}`}</div>}
       <SectionContext.Provider value={{ title, id: meta.id }}>
         <ErrorBoundary>
-          {noteText && result && !failed && <Note markdown={noteText} metrics={result.metrics} />}
+          {noteText && result && !failed && <Note markdown={noteText} metrics={result.metrics} code={typeof module.note === 'function'} label={meta.id} />}
           {result && !failed && <module.default data={result.data} metrics={result.metrics} filters={values} />}
           {match && <Commentary match={match} />}
         </ErrorBoundary>

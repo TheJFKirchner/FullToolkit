@@ -20,6 +20,7 @@ import { LabelLayout } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
 import { codeFormats, fillChart, fillDraw, fillHtml, fmt } from '../Lib/fill.js';
 import { renderTemplate } from '../Lib/format.js';
+import { devKit } from '../Lib/devkit.js';
 import { currentTheme } from '../Lib/theme.js';
 import { SectionContext } from './SectionContext.js';
 
@@ -418,8 +419,9 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
   const filled = useMemo(() => {
     if (!html || missing) return null;
     const markup = typeof html === 'function' ? html(metrics ?? {}) : html;
-    return fillHtml(markup, rows, wiring, (t) => text(t, metrics));
-  }, [html, rows, wiring, metrics, missing]);
+    const K = devKit();   // dev page: a text item's sentences are marked as the block is filled
+    return fillHtml(markup, rows, wiring, (t) => text(t, metrics), K && /^LY-/.test(use) ? (root) => K.markHtml(root, metrics) : null);
+  }, [html, rows, wiring, metrics, missing, use]);
 
   useEffect(() => {
     if (!filled) return;

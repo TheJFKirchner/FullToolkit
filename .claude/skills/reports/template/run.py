@@ -163,9 +163,11 @@ class Sources:
         self.rep, self.refresh = rep, refresh
         self.cache: dict = {}
         self.used: dict = {}
+        self.calls: list = []
 
     def __call__(self, name: str):
         import pandas as pd
+        self.calls.append(name)
         if name in self.cache:
             return self.cache[name].copy()
         if name not in self.rep.SOURCES:
@@ -261,6 +263,7 @@ class Runner:
             raise Stop(f"no section or analytic named '{name}'. Sections: {', '.join(self.analytics) or 'none'}")
         fn, where, defaults = self.analytics[name]
         print(f"  running {name} ...", file=sys.stderr, flush=True)
+        self.src.calls = []
         try:
             out = fn(self.src, {**defaults, **self.rep.PARAMS})
         except Stop:
@@ -295,7 +298,7 @@ class Runner:
                 raise Stop(f"{where}: {name}() metric '{m}' must be one value, not {type(v).__name__}")
             clean[m] = v
         res = {"name": name, "where": where, "question": q, "tables": tables, "metrics": clean,
-               "notes": str(out.get("notes") or "").strip()}
+               "notes": str(out.get("notes") or "").strip(), "reads": list(dict.fromkeys(self.src.calls))}
         self.results[name] = res
         return res
 
@@ -334,6 +337,9 @@ def fmt_value(v, spec: str = "") -> str:
         s = f"{a:,.0f}" if isinstance(a, int) or (float(a).is_integer() and a >= 1000) else f"{a:,.2f}"
     sign = "-" if neg and s.strip("0.,%$KMB") else ("+" if plus and v > 0 and s.strip("0.,%$KMB") else "")
     return sign + ("$" if cur else "") + s
+
+
+FIG_O, FIG_S, FIG_C, TYP_O, TYP_C = "\ue000", "\ue001", "\ue002", "\ue003", "\ue004"   # dev mode marker characters
 
 
 class _NS:
@@ -400,6 +406,27 @@ class Filler(string.Formatter):
                 warns.append(f"{where}: typed {', '.join(bad)}. Pull results from a metric; "
                              "a threshold must equal a PARAMS value")
         return out
+
+    def fill_marked(self, text: str, where: str):
+        """Dev mode only: the same text as fill(), with each filled figure wrapped in marker characters that carry its
+        placeholder (FIG_O raw FIG_S value FIG_C) and each typed number in TYP_O ... TYP_C. None when it cannot be marked."""
+        out = []
+        try:
+            for lit, field, spec, conv in string.Formatter().parse(str(text)):
+                out.append(NUM_RE.sub(lambda m: m.group(0) if self._allowed(m.group(0)) else TYP_O + m.group(0) + TYP_C, lit))
+                if field is None:
+                    continue
+                obj, _ = self.get_field(field, (), {})
+                if conv:
+                    obj = self.convert_field(obj, conv)
+                if "{" in (spec or ""):
+                    out.append(self.format_field(obj, self.format(spec)))
+                    continue
+                raw = "{" + field + ("!" + conv if conv else "") + (":" + spec if spec else "") + "}"
+                out.append(f"{FIG_O}{raw}{FIG_S}{self.format_field(obj, spec or '')}{FIG_C}")
+        except (Stop, ValueError, IndexError, KeyError):
+            return None
+        return "".join(out)
 
     def _allowed(self, token: str) -> bool:
         """Years 1900-2099, and numbers equal to a PARAMS value (5000 = $5,000, 0.25 = 25%)."""
@@ -1182,15 +1209,27 @@ def kpis_html(kpis, filler: Filler, where: str, warns: list, text: list, values:
     return f'<div class="kpis n{len(tiles)}">{"".join(tiles)}</div>' if tiles else ""
 
 
-def bullets_html(bullets, filler: Filler, where: str, warns: list, text: list, cls: str = "") -> str:
+def bullets_html(bullets, filler: Filler, where: str, warns: list, text: list, cls: str = "", dev=None, ref=None) -> str:
+    """dev, ref: dev mode only (marks and editing); ref names the file and variable the bullets were written in."""
+    was_list = not isinstance(bullets, str)
     if isinstance(bullets, str):
         bullets = [bullets]
-    lis = []
+    lis, units = [], []
+    if dev and ref:
+        dev.list_check(ref, bullets if was_list else None)
     for i, b in enumerate(bullets or []):
         t = filler.fill(b, f"{where} bullet {i + 1}", warns)
         text.append(f"  - {t.replace('**', '')}")
-        lis.append(f"<li>{rich(t)}</li>")
-    return f'<ul class="bullets{cls}">{"".join(lis)}</ul>' if lis else ""
+        if dev and ref:
+            attrs, inner = dev.py_unit(filler, str(b), ref, i, f"{ref['part']}.bullet-{i + 1}")
+            units.append(attrs)
+            lis.append(f"<li{attrs}>{inner}</li>")
+        else:
+            lis.append(f"<li>{rich(t)}</li>")
+    if not lis:
+        return ""
+    lattrs = dev.list_attrs(ref, units) if dev and ref else ""
+    return f'<ul class="bullets{cls}"{lattrs}>{"".join(lis)}</ul>'
 
 
 def as_cols(v) -> list:
@@ -1223,7 +1262,7 @@ def section_fill(sec: dict, res: dict, where: str) -> Fill | None:
     return Fill(rows, smap, set(cols), sec.get("names"), sec.get("format"), where, res.get("metrics"))
 
 
-def visual_html(sec: dict, res: dict, filler, where: str, warns: list, said: list | None = None) -> str:
+def visual_html(sec: dict, res: dict, filler, where: str, warns: list, said: list | None = None, dev_part: str = "") -> str:
     """The section's copied item, filled from its table: <div data-item>...</div>, or ''."""
     chart, markup = sec.get("chart"), sec.get("html")
     if chart is None and markup is None:
@@ -1289,12 +1328,19 @@ def visual_html(sec: dict, res: dict, filler, where: str, warns: list, said: lis
         warns.append(f"{where}: still has the library sample's words ({said} ...). Write the real ones")
     h = sec.get("height")
     style = f' style="--chart-height: {int(h)}px"' if h else ""
-    out = (f'<div data-item="{html.escape(item)}"{style}>\n{body}\n'
-           + (f'<p class="basis">{rich(basis)}</p>\n' if basis else "") + "</div>")
+    part = (f' data-dv-part="{dev_part}.' + ("chart" if chart is not None else DEV_KINDS.get(item[:2], "visual")) + '"') if dev_part else ""
+    bpart = f' data-dv-part="{dev_part}.basis"' if dev_part else ""
+    out = (f'<div data-item="{html.escape(item)}"{style}{part}>\n{body}\n'
+           + (f'<p class="basis"{bpart}>{rich(basis)}</p>\n' if basis else "") + "</div>")
     return f'<div data-item="AN-count-up">\n{out}\n</div>' if motion else out
 
 
-def build(rep, runner: Runner):
+DEV_KINDS = {"TB": "table", "HC": "tiles", "AN": "animation"}
+
+
+def build(rep, runner: Runner, dev=None):
+    """The report page. dev: a Dev (dev mode): the page gets labels, marks and editing, is kept in dev.page and is
+    never written; without it the page is written to <folder>.html exactly as before."""
     warns: list = []
     filler = Filler(runner)
 
@@ -1316,11 +1362,16 @@ def build(rep, runner: Runner):
     filler.answer = {"headline": headline, "basis": basis}
     said = [("report.py TITLE", rep.TITLE), ("report.py ANSWER headline", headline), ("report.py ANSWER basis", basis)]
     shown, scratch = [], []
-    a_bul = bullets_html(ans.get("bullets"), filler, "ANSWER", warns, scratch)
+    a_bul = bullets_html(ans.get("bullets"), filler, "ANSWER", warns, scratch, dev=dev,
+                         ref={"file": "report.py", "var": "ANSWER", "key": "bullets", "part": "A", "max": 3} if dev else None)
     a_kpi = kpis_html(ans.get("kpis"), filler, "ANSWER", warns, scratch, shown)
     said += [(f"report.py ANSWER {'bullet' if s.startswith('  - ') else 'kpi'}", s.strip(" -")) for s in scratch]
+    h_attrs, h_inner = "", rich(headline)
+    if dev:
+        h_attrs, h_inner = dev.py_unit(filler, str(ans["headline"]), {"file": "report.py", "var": "ANSWER", "key": "headline",
+                                                                       "part": "A"}, None, "A.headline")
     answer = ('<section class="answer" data-label="The answer"><div class="label">The answer</div>'
-              f'<p class="headline">{rich(headline)}</p><p class="basis">{rich(basis)}</p>'
+              f'<p class="headline"{h_attrs}>{h_inner}</p><p class="basis">{rich(basis)}</p>'
               f'{a_bul}{a_kpi}</section>')
 
     # controls (controls/NAME.html, placed by report.py CONTROLS): under the masthead or inside a section
@@ -1334,6 +1385,9 @@ def build(rep, runner: Runner):
                     store.append(p.strip())
     for c in controls:
         said.append((f"controls/{c['name']}.html", plain_text(c["html"])))
+    if dev:
+        for c in controls:
+            c["html"] = dev.control_html(c)
     if texts:
         item_css.append(TEXT_CSS)
     top_texts = [t for t in texts if t["where"] == "masthead"]
@@ -1343,8 +1397,8 @@ def build(rep, runner: Runner):
             warns.append(f"report.py ANSWER bullets and kpis are not shown: texts/{summary['name']}.html takes the answer "
                          "box's place. Put those points in the summary's spots, or delete them from ANSWER")
         answer = (f'<section class="answer-summary" data-label="The answer">'
-                  f'{render_text(summary, filler, warns, said)}</section>')
-    answer += "".join(f'<div class="text-item">{render_text(t, filler, warns, said)}</div>'
+                  f'{render_text(summary, filler, warns, said, dev=dev)}</section>')
+    answer += "".join(f'<div class="text-item">{render_text(t, filler, warns, said, dev=dev)}</div>'
                       for t in top_texts if t is not summary)
 
     # sections
@@ -1362,6 +1416,13 @@ def build(rep, runner: Runner):
         title = filler.fill(sec.get("title") or "", f"{where} TITLE", warns)
         if not title:
             raise Stop(f"{where}: needs a TITLE (the finding, as a sentence)")
+        if dev:
+            dev.start_piece(sec)
+            h2_attrs, h2_inner = dev.py_unit(filler, str(sec.get("title") or ""), {"file": where, "var": "TITLE", "key": None,
+                                                                                   "part": dev.slabel(sec)}, None,
+                                             f"{dev.slabel(sec)}.title")
+        else:
+            h2_attrs, h2_inner = "", rich(title)
         said.append((f"{where} TITLE", title))
         kpi = kpis_html(sec.get("kpis"), filler, where, warns, scratch, shown)
         layout = {"wide": "above"}.get(sec.get("layout"), sec.get("layout") or "side")
@@ -1374,9 +1435,10 @@ def build(rep, runner: Runner):
         holder = next((t for t in in_t if t["chart"]), None)   # a note beside a chart (LY-15): the section's visual goes in it
         if holder:
             layout = "above"
-        vis = visual_html(sec, res, filler, where, warns, said)
+        vis = visual_html(sec, res, filler, where, warns, said, dev.slabel(sec) if dev else "")
         said_bul = []
-        bul = bullets_html(sec.get("bullets"), filler, where, warns, said_bul, " cols" if layout == "above" else "")
+        bul = bullets_html(sec.get("bullets"), filler, where, warns, said_bul, " cols" if layout == "above" else "", dev=dev,
+                           ref={"file": where, "var": "BULLETS", "key": None, "part": dev.slabel(sec), "max": 3} if dev else None)
         said += [(f"{where} bullet {k}", s.strip(" -")) for k, s in enumerate(said_bul, 1)]
         if not filler.refs(sec.get("title") or "") and not data_word(title, res):
             warns.append(thin_title(where, title, sec, res))
@@ -1387,9 +1449,9 @@ def build(rep, runner: Runner):
             if not vis:
                 raise Stop(f"texts/{holder['name']}.html holds a chart, and {where} has no visual (CHART or HTML) to put in "
                            f"it. Give the section a visual, or move the note: report.py TEXTS \"{holder['name']}\": \"after {sid}\"")
-            vis = render_text(holder, filler, warns, said, visual=vis)
-        notes = "".join(f'<div class="text-item">{render_text(t, filler, warns, said)}</div>' for t in in_t if t is not holder)
-        after = "".join(f'<div class="text-item after">{render_text(t, filler, warns, said)}</div>' for t in after_t)
+            vis = render_text(holder, filler, warns, said, visual=vis, dev=dev)
+        notes = "".join(f'<div class="text-item">{render_text(t, filler, warns, said, dev=dev)}</div>' for t in in_t if t is not holder)
+        after = "".join(f'<div class="text-item after">{render_text(t, filler, warns, said, dev=dev)}</div>' for t in after_t)
         bul += notes
         for part, store in ((sec.get("css"), item_css), (sec.get("script"), item_js)):
             if part and str(part).strip() not in store:
@@ -1403,7 +1465,8 @@ def build(rep, runner: Runner):
             if t not in res["tables"]:
                 raise Stop(f"{where}: EXPORT names '{t}', which {res['name']}() did not return")
             fn = f"{ROOT.name}_{t}.csv"
-            res["tables"][t].to_csv(ROOT / fn, index=False)
+            if not dev:
+                res["tables"][t].to_csv(ROOT / fn, index=False)
             exported.append(fn)
             links.append(f'<a href="{html.escape(fn)}">{html.escape(fn)}</a> ({len(res["tables"][t]):,} rows)')
         exp = f'<p class="export">Full list, saved beside this report: {"; ".join(links)}</p>' if links else ""
@@ -1417,9 +1480,13 @@ def build(rep, runner: Runner):
                 (f' data-when="{html.escape(when, quote=True)}"' if when else "")
         own = [c["html"] for c in controls if c["where"] == rep.SECTION_IDS[i - 1]]
         ctl = f'<div class="sec-controls">{"".join(own)}</div>' if own else ""
+        pill = ""
+        if dev:
+            attrs += " data-dv-host"
+            pill = dev.section_pill(sec, res, rep, filler, where)
         secs_html.append(
-            f'<section class="sec" id="s{i}"{attrs}><div class="sec-head"><span class="num">{i:02d}</span>'
-            f'<h2>{rich(title)}</h2></div>{ctl}{kpi}<div class="body lay-{lay}">{parts}</div>{after}{exp}</section>')
+            f'<section class="sec" id="s{i}"{attrs}>{pill}<div class="sec-head"><span class="num">{i:02d}</span>'
+            f'<h2{h2_attrs}>{h2_inner}</h2></div>{ctl}{kpi}<div class="body lay-{lay}">{parts}</div>{after}{exp}</section>')
         contents.append(f'<a href="#s{i}"><span class="num">{i:02d}</span>{html.escape(title)}</a>')
         m = f"<li><b>{i:02d}</b> " + html.escape(res["question"]) + (
             f" <i>{html.escape(res['notes'])}</i>" if res["notes"] else "")
@@ -1487,6 +1554,9 @@ def build(rep, runner: Runner):
         "__ITEM_CSS__": "\n".join(item_css).replace("</", "<\\/"), "__ITEM_JS__": js,
     }.items():
         page = page.replace(token, value)
+    if dev:
+        dev.page = dev.finish(page)
+        return None, warns
     out = ROOT / f"{ROOT.name}.html"
     out.write_text(page, encoding="utf-8")
     return out, warns
@@ -2102,19 +2172,24 @@ def load_texts(rep, warns: list) -> list:
     return out
 
 
-def render_text(t: dict, filler, warns: list, said: list, visual: str = "") -> str:
+def render_text(t: dict, filler, warns: list, said: list, visual: str = "", dev=None) -> str:
     """A text item filled: every placeholder from the metrics (or {answer.headline}), a typed number flagged, a sentence
     still starting WORD: flagged as sample wording; a chart spot holds the section's visual."""
     where = f"texts/{t['name']}.html"
     tree, spots, samples = h_parse(t["html"]), [], []
+    if dev:
+        dev.start_text(t)
 
-    def go(n, label, sample):
+    def go(n, label, sample, in_unit=False):
         if not is_el(n) or n["tag"] in ("script", "style"):
             return
         spot = h_attr(n, "data-spot") or ""
         if re.fullmatch(r"chart(-\d+)?", spot):
             n["children"] = ["\n" + visual + "\n"] if visual else []
             return
+        unit = bool(dev) and not in_unit and html_is_unit(n["tag"], spot)
+        if unit:
+            orig = copy.deepcopy(n["children"])
         if n["tag"] == "li" or (spot and not spot.startswith("figure") and spot != "bullets"):
             label = spot or label
             plain = plain_text(h_serialize(n))
@@ -2132,15 +2207,21 @@ def render_text(t: dict, filler, warns: list, said: list, visual: str = "") -> s
             new.append(c)
             if is_el(c) and c["tag"] == "li":
                 k += 1
-                go(c, f"bullet {k}", sample)
+                go(c, f"bullet {k}", sample, in_unit or unit)
             else:
-                go(c, label, sample)
+                go(c, label, sample, in_unit or unit)
         n["children"] = new
+        if unit:
+            dev.text_unit(n, orig, filler, where, label)
+        elif dev and not in_unit and n["tag"] in ("ul", "ol"):
+            dev.text_list(n)
     go(tree, "text", False)
     if samples:
         warns.append(f"{where}: still sample wording in {', '.join(samples)}. Write each line that starts WORD: "
                      "and delete WORD:; keep its figures as placeholders")
     said += [(f"{where} {label}", plain_text(h_serialize(n))) for label, n in spots]
+    if dev:
+        return dev.wrap_text(t, h_serialize(tree))
     return h_serialize(tree)
 
 

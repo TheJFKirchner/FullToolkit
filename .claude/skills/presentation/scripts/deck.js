@@ -12,6 +12,7 @@
  *       an animation as a slide of its own, or into the spot of an existing slide that holds what it moves
  *   node deck.js own <deck> [--after <slide>] [--id <name>] [--section <name>] [--headline "..."]
  *   node deck.js list <deck>
+ *   node deck.js dev <deck> [--port N]      the deck in dev mode on 127.0.0.1: labels, marks, click a text to reword it
  *   node deck.js refill <deck> [<slide>]
  *   node deck.js theme <deck> <TH id>
  *   node deck.js place <deck> <slide> left|right|full
@@ -1750,6 +1751,177 @@ function cmdRefill(a) {
   else console.log('No typed figure that matched the old data is out of date; figures worked out by hand (ratios, differences) are not checked.');
 }
 
+/* ---------------------------------------------------------------- dev mode */
+/* A slide's label: its place in the deck and its id ("S3 · paid-by-month"). The number moves with the slide; the name does not. */
+const slideLabel = (i, id, file) => `S${i + 1} \u00b7 ${id || file.replace(/^\d+[a-z]?-/, '').replace(/\.html$/, '')}`;
+const TEXT_SPOT = /^(headline|title|kicker|text(-\d+)?|bullets(-\d+)?)$/;
+const READONLY = 'contains markup the editor cannot keep: ask for the change by label';
+/* every data-spot element of a slide file, in order, with where its inner text starts and ends (scripts skipped) */
+function closeOf(text, tag, from) {
+  const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi'); re.lastIndex = from;
+  let depth = 1, m;
+  while ((m = re.exec(text))) { if (m[1]) { if (!--depth) return { end: m.index, after: re.lastIndex }; } else if (!/\/\s*>$/.test(m[0])) depth++; }
+  return null;
+}
+function listItems(text, a, b) {   // the <li>s inside text[a,b]; null when anything but whitespace sits between them
+  const out = []; let pos = a;
+  const re = /<li\b[^>]*>/gi;
+  for (;;) {
+    re.lastIndex = pos; const m = re.exec(text);
+    if (!m || m.index >= b) break;
+    if (text.slice(pos, m.index).trim()) return null;
+    const c = closeOf(text, 'li', re.lastIndex);
+    if (!c || c.after > b) return null;
+    out.push({ start: m.index, innerStart: re.lastIndex, innerEnd: c.end, end: c.after, open: m[0] });
+    pos = c.after;
+  }
+  return text.slice(pos, b).trim() || !out.length ? null : out;
+}
+const keepable = inner => !/[<]/.test(inner.replace(/<\/?strong>/g, '')) && (inner.match(/<strong>/g) || []).length === (inner.match(/<\/strong>/g) || []).length;
+function spotsOf(text) {
+  const scripts = [...text.matchAll(/<script\b[\s\S]*?<\/script>/gi)].map(m => [m.index, m.index + m[0].length]);
+  const section = (text.match(/data-section="([^"]*)"/) || [])[1];
+  const seen = {}, out = [];
+  for (const m of text.matchAll(/<([a-zA-Z][\w-]*)\b[^>]*?\bdata-spot="([^"]+)"[^>]*>/g)) {
+    if (scripts.some(([a, b]) => m.index >= a && m.index < b)) continue;
+    const name = m[2], tag = m[1].toLowerCase(), nth = seen[name] = (seen[name] === undefined ? 0 : seen[name] + 1);
+    const s = { name, nth, tag, kind: 'other', editable: false, reason: '' };
+    const c = /^(br|img|input|hr)$/.test(tag) ? null : closeOf(text, tag, m.index + m[0].length);
+    if (c) {
+      s.innerStart = m.index + m[0].length; s.innerEnd = c.end;
+      const inner = text.slice(s.innerStart, s.innerEnd);
+      if (TEXT_SPOT.test(name) && !(name === 'kicker' && section !== undefined && inner.trim() === section)) {
+        if (/^(ul|ol)$/.test(tag)) {
+          s.kind = 'list'; s.items = listItems(text, s.innerStart, s.innerEnd);
+          s.editable = !!s.items && s.items.every(i => keepable(text.slice(i.innerStart, i.innerEnd)));
+        } else { s.kind = 'text'; s.editable = keepable(inner); }
+        if (!s.editable) s.reason = READONLY;
+      } else if (name === 'kicker') s.reason = 'the section name: it comes from data-section; ask for the change by label';
+    }
+    out.push(s);
+  }
+  return out;
+}
+const okInner = h => typeof h === 'string' && h.length < 5000 && !/[\r\n]/.test(h) && !/[<>]/.test(h.replace(/<\/?strong>/g, '')) && !/&(?!(amp|lt|gt);)/.test(h.replace(/<\/?strong>/g, ''))
+  && (() => { let d = 0; for (const m of h.matchAll(/<(\/?)strong>/g)) { d += m[1] ? -1 : 1; if (d < 0 || d > 1) return false; } return d === 0; })();
+/* Put new text into one spot; every other byte of the file is kept. Returns the new file text, or { error }. */
+function applyEdit(text, body) {
+  const spot = spotsOf(text).find(s => s.name === body.name && s.nth === body.nth);
+  if (!spot || !spot.editable) return { error: spot && spot.reason ? `${body.name} ${spot.reason}` : 'that spot cannot be edited' };
+  const wrap = (orig, h) => `${(orig.match(/^\s*/) || [''])[0]}${h}${orig.trim() ? (orig.match(/\s*$/) || [''])[0] : ''}`;
+  if (spot.kind === 'text') {
+    if (!okInner(body.html)) return { error: 'the text holds something the editor cannot keep' };
+    return { text: text.slice(0, spot.innerStart) + wrap(text.slice(spot.innerStart, spot.innerEnd), body.html) + text.slice(spot.innerEnd) };
+  }
+  const items = body.items, lis = spot.items;
+  if (!Array.isArray(items) || !items.length || items.length > 50) return { error: 'a bullet list needs at least one bullet' };
+  if (!items.every(x => okInner(x.html) && x.html.trim() && (x.i === null || (Number.isInteger(x.i) && x.i >= 0 && x.i < lis.length)))) return { error: 'a bullet holds something the editor cannot keep' };
+  if (new Set(items.filter(x => x.i !== null).map(x => x.i)).size !== items.filter(x => x.i !== null).length) return { error: 'bullets repeat' };
+  const inPlace = items.length === lis.length && items.every((x, k) => x.i === k);
+  const li = (l, h) => `${l.open}${wrap(text.slice(l.innerStart, l.innerEnd), h)}</li>`;
+  if (inPlace) {
+    let out = text;
+    for (let k = lis.length - 1; k >= 0; k--) if (items[k].changed) out = out.slice(0, lis[k].start) + li(lis[k], items[k].html) + out.slice(lis[k].end);
+    return { text: out };
+  }
+  const first = lis[0], pre = text.slice(spot.innerStart, first.start), post = text.slice(lis[lis.length - 1].end, spot.innerEnd);
+  const sep = lis.length > 1 ? text.slice(first.end, lis[1].start) : pre;
+  const pieces = items.map(x => (x.i === null ? `<li>${x.html}</li>` : x.changed ? li(lis[x.i], x.html) : text.slice(lis[x.i].start, lis[x.i].end)));
+  return { text: text.slice(0, spot.innerStart) + pre + pieces.join(sep) + post + text.slice(spot.innerEnd) };
+}
+/* The project's results log rows tied to a slide: the row's Source cell names the slide's data-source file (or the report and
+   section it was filled from). Read at dev-build time; nothing else is matched (never wording). */
+function resultsRows(dir) {
+  let proj = null;
+  for (let d = path.resolve(dir), i = 0; i < 10; i++, d = path.dirname(d)) { if (fs.existsSync(path.join(d, 'CLAUDE.md'))) { proj = d; break; } if (d === path.dirname(d)) break; }
+  if (!proj) return { proj, rows: [] };
+  const vdir = path.join(proj, 'versions');
+  const latest = fs.existsSync(vdir) ? fs.readdirSync(vdir).filter(x => fs.existsSync(path.join(vdir, x, 'results.md'))).sort().pop() : null;
+  const file = latest ? path.join(vdir, latest, 'results.md') : path.join(proj, 'results.md');
+  if (!fs.existsSync(file)) return { proj, rows: [] };
+  const rows = fs.readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('|')).map(l => l.replace(/^\||\|$/g, '').split('|').map(c => c.trim()))
+    .filter(c => /^\d+$/.test(c[0]) && c.length >= 4).map(c => ({ n: c[0], finding: c[1], source: c[3] }));
+  return { proj, rows };
+}
+function slideCard(dir, proj, rows, f, text, built) {
+  const lines = [], rel2 = p => path.relative(proj || dir, p).split(path.sep).join('/');
+  lines.push(['File', `slides/${f}`]);
+  const from = (text.match(/data-from="([^"]*)"/) || [])[1];
+  if (from) lines.push(['Library item', from]);
+  const srcs = [...new Set([...text.matchAll(/data-source="([^"]+)"/g)].map(m => unesc(m[1])))];
+  if (!srcs.length) lines.push(['Data', 'no data']);
+  else lines.push(['Data', srcs.map(s => { const w = s.split('::')[0], p = path.resolve(dir, w); return fs.existsSync(p) ? `${s} (changed ${fs.statSync(p).mtime.toISOString().slice(0, 10)})` : `${s} (not found)`; }).join('; ')]);
+  const foot = (text.match(/data-spot="footnote"[^>]*>([\s\S]*?)<\/div>/) || [])[1];
+  if (foot && foot.replace(/<[^>]+>/g, '').trim()) lines.push(['Source line', normText(foot.replace(/<[^>]+>/g, ' '))]);
+  const has = (cell, w) => new RegExp(`(^|[^\\w/.-])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(cell);
+  rows.forEach(r => {
+    const hit = srcs.some(s => { const parts = s.split('::'), file = rel2(path.resolve(dir, parts[0])); return parts.length > 1 ? has(r.source, file.replace(/\/$/, '')) && parts.slice(1).some(x => x && has(r.source, x)) : has(r.source, file) || has(r.source, path.basename(file)); });
+    if (hit) lines.push([`finding ${r.n}`, r.finding]);
+  });
+  lines.push(['Built', built]);
+  return lines;
+}
+const DEV_CLIENT = path.join(__dirname, 'dev-client.js');
+/* The deck's page with dev labels, marks and click-to-edit added; held in memory or the temporary folder, never in the deck folder. */
+function devPage(dir, opt) {
+  opt = opt || {};
+  refreshHost(dir);
+  const { html, parts, files } = render(dir);
+  const problems = checkStatic(dir, parts);
+  const { proj, rows } = resultsRows(dir), built = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  const slides = files.map((f, i) => {
+    const text = fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), id = readSlide(dir, f).id;
+    return { id, file: f, label: slideLabel(i, id, f), card: slideCard(dir, proj, rows, f, text, built),
+      spots: spotsOf(text).map(s => ({ name: s.name, nth: s.nth, kind: s.kind, editable: s.editable, reason: s.reason })),
+      warnings: problems.filter(p => p.startsWith(`slides/${f}`)) };
+  });
+  const meta = JSON.stringify({ slides, server: !!opt.server }).replace(/</g, '\\u003c');
+  return html.replace('</body>', () => `  <script id="dev-meta" type="application/json">${meta}</script>\n  <script id="dev-script">\n${fs.readFileSync(DEV_CLIENT, 'utf8')}\n  </script>\n</body>`);
+}
+const MIME = { '.css': 'text/css', '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.txt': 'text/plain' };
+function cmdDev(a) {
+  const dir = deckOf(a.pos[0]);
+  slideFiles(dir);
+  build(dir, true);   // the normal page stays current
+  let port = 0;
+  const send = (res, code, body, type) => { res.writeHead(code, { 'Content-Type': type || 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(body); };
+  const server = http.createServer((req, res) => {
+    try {
+      const host = req.headers.host;
+      if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return send(res, 403, 'forbidden');
+      const url = new URL(req.url, `http://127.0.0.1:${port}`);
+      if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) return send(res, 200, devPage(dir, { server: true }), 'text/html; charset=utf-8');
+      if (req.method === 'POST' && url.pathname === '/save') {
+        if (req.headers['x-dev-mode'] !== '1' || (req.headers.origin && req.headers.origin !== `http://${host}`)) return send(res, 403, 'forbidden');
+        let raw = '';
+        req.on('data', c => { raw += c; if (raw.length > 200000) req.destroy(); });
+        req.on('end', () => {
+          try {
+            const body = JSON.parse(raw), f = slideFiles(dir).find(x => readSlide(dir, x).id === body.slide);
+            if (!f) return send(res, 400, JSON.stringify({ error: 'no such slide' }), 'application/json');
+            const file = path.join(dir, 'slides', f), r = applyEdit(fs.readFileSync(file, 'utf8'), body);
+            if (r.error) return send(res, 400, JSON.stringify({ error: r.error }), 'application/json');
+            fs.writeFileSync(file, r.text);
+            const problems = build(dir, true);
+            send(res, 200, JSON.stringify({ ok: true, warnings: problems.filter(p => p.startsWith(`slides/${f}`)) }), 'application/json');
+          } catch (e) { send(res, 400, JSON.stringify({ error: String(e.message || e) }), 'application/json'); }
+        });
+        return;
+      }
+      if (req.method === 'GET') {   // the deck's own files (styles, fonts, maps): only inside the deck folder
+        const p = path.resolve(dir, '.' + decodeURIComponent(url.pathname));
+        if ((p === dir || p.startsWith(dir + path.sep)) && !/(^|[\\/])\./.test(path.relative(dir, p)) && fs.existsSync(p) && fs.statSync(p).isFile()) return send(res, 200, fs.readFileSync(p), MIME[path.extname(p).toLowerCase()] || 'application/octet-stream');
+      }
+      send(res, 404, 'not found');
+    } catch (e) { send(res, 500, String(e.message || e)); }
+  });
+  server.listen(Number(a.opt.port) || 0, '127.0.0.1', () => {
+    port = server.address().port;
+    console.log(`Dev mode for ${titleOf(dir)}: http://127.0.0.1:${port}/  (Ctrl+C stops it; presentation.html stays the normal build)`);
+    console.log('Edits save into slides/ only; the page is rebuilt on every load.');
+  });
+}
+
 /* ---------------------------------------------------------------- list, theme, place */
 /* Where a slide's chart (or table) sits: left, right, full, above or below its text; '' when it has none. */
 function chartPlace(text) {
@@ -1773,7 +1945,7 @@ function cmdList(a) {
     const from = (t.match(/data-from="([^"]*)"/) || [])[1];
     const where = chartPlace(t);
     const flags = [/WORD/.test(t) ? 'to word' : '', /data-sample/.test(t) ? 'sample values' : '', /data-source=/.test(t) ? 'has data' : '', /data-manual=/.test(t) ? 'MANUAL slot' : '', where ? `chart ${where}` : ''].filter(Boolean);
-    console.log(`${String(i + 1).padStart(2)}  slides/${f}${from ? `  [${from}]` : ''}${flags.length ? `  (${flags.join(', ')})` : ''}\n    ${h.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 120)}`);
+    console.log(`${String(i + 1).padStart(2)}  slides/${f}  ${slideLabel(i, readSlide(dir, f).id, f)}${from ? `  [${from}]` : ''}${flags.length ? `  (${flags.join(', ')})` : ''}\n    ${h.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 120)}`);
   });
 }
 function cmdTheme(a) {
@@ -1953,7 +2125,7 @@ function cmdCheck(a) {
   const file = path.join(tmp, 'check.html');
   fs.writeFileSync(file, page);
   const n = (html.match(/<section\b/g) || []).length;
-  const r = spawnSync(findBrowser(a.opt.browser), ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${path.join(tmp, 'p')}`,
+  const r = spawnSync(findBrowser(a.opt.browser), [...SANDBOX, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${path.join(tmp, 'p')}`,
     '--window-size=1280,720', `--virtual-time-budget=${4000 + n * 600}`, '--dump-dom', pathToFileURL(file).href + '?export'], { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* the profile may still be locked */ }
   const m = (r.stdout || '').match(/<pre id="deck-check">([\s\S]*?)<\/pre>/);
@@ -1971,7 +2143,7 @@ function cmdCheck(a) {
 function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const a = parseArgs(rest);
-  const run = { new: cmdNew, show: cmdShow, add: cmdAdd, animate: cmdAnimate, own: cmdOwn, list: cmdList, refill: cmdRefill, theme: cmdTheme, place: cmdPlace, check: cmdCheck, build: x => {
+  const run = { new: cmdNew, show: cmdShow, add: cmdAdd, animate: cmdAnimate, own: cmdOwn, list: cmdList, dev: cmdDev, refill: cmdRefill, theme: cmdTheme, place: cmdPlace, check: cmdCheck, build: x => {
     const d = deckOf(x.pos[0]), p = path.join(d, 'presentation.html');
     if (x.opt.title && fs.existsSync(p)) fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(x.opt.title)}</title>`));   // a new title for the bottom bar
     build(d);
@@ -1979,5 +2151,5 @@ function main() {
   if (!run) { console.log(fs.readFileSync(__filename, 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim()); process.exit(cmd ? 1 : 0); }
   run(a);
 }
-module.exports = { resolveDeck };
+module.exports = { resolveDeck, devPage };
 if (require.main === module) main();

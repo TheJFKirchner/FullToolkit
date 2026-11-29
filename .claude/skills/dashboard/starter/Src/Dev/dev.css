@@ -1,0 +1,36 @@
+/* Dev mode (the author's ?dev=1 page only). Loaded by Src/Dev/kit.jsx; never part of the served or offline page. */
+html:not(.dv-off) .section, html:not(.dv-off) .dv-host, html:not(.dv-off) .dv-unit { position: relative; }
+.dv-host { display: inline-flex; }
+.dv-pill {
+  position: absolute; top: -9px; right: 8px; z-index: 30; margin: 0; padding: 1px 7px; border: 0; border-radius: 9px;
+  background: #0f172a; color: #e5e7eb; font: 500 10px/16px ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0;
+  opacity: 0.55; cursor: pointer; white-space: nowrap; min-height: 0; text-transform: none;
+}
+.section:hover > .dv-pill, .dv-host:hover > .dv-pill, .dv-unit:hover > .dv-pill, .dv-pill:hover { opacity: 1; }
+html.dv-off .dv-pill, html.dv-off .dv-card { display: none; }
+.dv-unit { background: rgba(220, 38, 38, 0.13); padding: 8px 10px; margin-top: 8px; }
+html.dv-off .dv-unit { background: none; padding: 0; }
+html:not(.dv-off) .dv-w { background: rgba(220, 38, 38, 0.13); }
+html:not(.dv-off) .dv-t { background: rgba(220, 38, 38, 0.30); text-decoration: underline; text-decoration-color: #dc2626; }
+html:not(.dv-off) .dv-calc { text-decoration: underline dotted; text-underline-offset: 3px; }
+html:not(.dv-off) .dv-flash { outline: 2px solid #dc2626; outline-offset: 2px; }
+/* a part's name on hover: S5.title, S5.chart, S5.note, S5.basis */
+html:not(.dv-off) [data-dev-part] { position: relative; }
+html:not(.dv-off) [data-dev-part]:hover::after {
+  content: attr(data-dev-part); position: absolute; right: 0; top: -15px; z-index: 29; padding: 0 5px; border-radius: 6px;
+  background: #334155; color: #e5e7eb; font: 500 10px/14px ui-monospace, Consolas, monospace; pointer-events: none;
+}
+.dv-corner {
+  position: fixed; right: 10px; bottom: 10px; z-index: 40; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: 60vw;
+  font: 500 11px/16px ui-monospace, Consolas, monospace;
+}
+.dv-corner button { border: 0; border-radius: 10px; padding: 2px 9px; background: #0f172a; color: #e5e7eb; font: inherit; cursor: pointer; min-height: 0; }
+.dv-corner .dv-count { background: #7f1d1d; }
+.dv-card {
+  position: fixed; z-index: 50; max-width: 460px; padding: 8px 10px; border-radius: 6px; background: #0f172a; color: #e5e7eb; pointer-events: none;
+  font: 400 11px/1.45 ui-monospace, Consolas, monospace; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.dv-card.pinned { pointer-events: auto; user-select: text; outline: 1px solid #64748b; }
+.dv-card-head { font-weight: 700; margin-bottom: 4px; }
+.dv-card-row { margin: 2px 0; overflow-wrap: anywhere; }
+.dv-card-row b { color: #93c5fd; font-weight: 600; margin-right: 4px; }

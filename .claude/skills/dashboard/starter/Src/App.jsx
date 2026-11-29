@@ -22,6 +22,7 @@ import { formatDate } from './Lib/dates.js';
 import { startValue, validValue } from './Filters/kinds.js';
 import FilterBar, { ActiveChips, FilterNotice } from './Controls/FilterBar.jsx';
 import SectionFrame from './Components/SectionFrame.jsx';
+import { devKit } from './Lib/devkit.js';   // the author's dev page only
 import Masthead, { hasChipsPlace } from './Components/Masthead.jsx';
 import Shell, { shellKind } from './Components/Shell.jsx';
 import './styles.css';
@@ -313,8 +314,11 @@ function App({ sections, tabs = [], notes, report = null }) {
     report && !hidden.has('footer') && asOf ? `Data as of ${formatDate(asOf)}` : null,
   ].filter(Boolean).map((t) => <span key={t}>{t}</span>);
 
+  const K = devKit();
+  K?.setFilters(usedFilters);   // dev page: F1, F2 ... follow this order
   return (
     <FilterProvider initial={initial} cascade={cascade}>
+      {K && <K.Layer />}
       <HashSync tab={shellKind === 'tabs' && tabList.length > 1 ? activeTab : null} names={changeable} valid={validChoice} onTab={setTab} starts={starts} />
       <Shell
         masthead={<Masthead fields={fields} dates={dates} chips={hasChipsPlace ? <ActiveChips names={chipNames} meta={meta} onBand /> : null} />}

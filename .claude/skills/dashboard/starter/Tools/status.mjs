@@ -6,6 +6,7 @@
 // last status are listed (after a refresh: tell the user). Changes nothing.
 import fs from 'node:fs';
 import path from 'node:path';
+import { filterLabel, sectionLabel } from '../Src/Lib/labels.js';   // the labels the dev page shows
 import { ROOT, dependentFilters, loadProject, readJson, reportSectionIds, validateProject } from './project.mjs';
 
 const asJson = process.argv.includes('--json');
@@ -34,7 +35,7 @@ const sections = (p?.registry ?? []).map((m) => {
   const a = p.cards[id] ?? {};
   const src = safe(() => fs.readFileSync(path.join(ROOT, 'Src', 'Sections', `${id}.jsx`), 'utf8'), '');
   return {
-    id, title: m.meta?.title, tab: m.meta?.tab ?? null, chart: m.meta?.library, size: m.meta?.size ?? 'full',
+    id, label: sectionLabel(id), title: m.meta?.title, tab: m.meta?.tab ?? null, chart: m.meta?.library, size: m.meta?.size ?? 'full',
     analytic: a.module === '(meta)' ? 'numbers from its meta' : a.module ? `${a.function ?? '?'}() in Analysis/${a.module}.py` : '(no analytic)',
     chartKind: m.meta?.use ?? m.meta?.chart ?? m.meta?.library, description: m.meta?.description ?? '(no description)',
     tables: a.tables ?? [], filters: a.filters ?? [], metrics: Object.keys(a.metrics ?? {}), commentary: m.meta?.commentary ?? null,
@@ -81,7 +82,7 @@ for (const [head, list] of groups) {
   if (!list.length) line('  none yet: npm run new-section -- <name> ...');
   for (const s of list) {
     const flags = [s.size === 'half' ? 'half' : null, s.built ? null : 'NOT BUILT', s.problems.length ? `${s.problems.length} problem(s)` : null, s.commentary ? `commentary ${s.commentary}` : null].filter(Boolean);
-    line(`  ${s.id}  ${s.id}.jsx  "${s.title}"  ${s.chartKind}  ${s.tables.join(', ') || '-'}  ${s.description}${flags.length ? `  [${flags.join(', ')}]` : ''}`);
+    line(`  ${s.label}  ${s.id}.jsx  "${s.title}"  ${s.chartKind}  ${s.tables.join(', ') || '-'}  ${s.description}${flags.length ? `  [${flags.join(', ')}]` : ''}`);
     line(`      ${s.analytic}; filters ${s.filters.join(', ') || 'none'}; metrics ${s.metrics.join(', ') || 'none'}`);
     if (s.says) line(`      says: ${s.says}`);
   }
@@ -96,7 +97,8 @@ for (const [name, t] of Object.entries(described)) {
 }
 line();
 const F = p?.FILTERS ?? {};
-line(`Filters: ${Object.keys(F).length ? Object.entries(F).map(([k, f]) => `${k} (${f.section ? `section ${f.section}` : f.tab ? `tab ${f.tab}` : 'dashboard'}, ${f.type === 'choice' || f.type === 'multi' ? `${f.type === 'multi' ? 'multi-select, ' : ''}${f.options.length - 1} values` : { dates: 'date range', search: 'search', toggle: 'on/off', period: `grain: ${f.options.join(', ')}`, range: `number range${f.spec?.measure ? ` of ${f.spec.measure}` : ''}, ${f.range?.[0] ?? '?'} to ${f.range?.[1] ?? '?'}` }[f.type]}; ${f.control})`).join(', ') : 'none'}`);
+const usedByPage = [...new Set(sections.flatMap((s) => s.filters))].filter((n) => F[n]);   // the page's order: first use by the sections
+line(`Filters: ${Object.keys(F).length ? Object.entries(F).map(([k, f]) => `${usedByPage.includes(k) ? filterLabel(k, usedByPage) : k} (${f.section ? `section ${f.section}` : f.tab ? `tab ${f.tab}` : 'dashboard'}, ${f.type === 'choice' || f.type === 'multi' ? `${f.type === 'multi' ? 'multi-select, ' : ''}${f.options.length - 1} values` : { dates: 'date range', search: 'search', toggle: 'on/off', period: `grain: ${f.options.join(', ')}`, range: `number range${f.spec?.measure ? ` of ${f.spec.measure}` : ''}, ${f.range?.[0] ?? '?'} to ${f.range?.[1] ?? '?'}` }[f.type]}; ${f.control})`).join(', ') : 'none'}`);
 const dep = p ? dependentFilters(p) : { names: [], narrowing: {}, within: {}, problems: {} };
 if (dep.names.length || Object.keys(dep.problems).length) {
   line(`Dependent filters: ${dep.names.join(', ') || 'none'} (a change resets a value it leaves with no data)`);

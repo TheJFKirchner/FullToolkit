@@ -1,6 +1,7 @@
 // npm run dev [-- --open] [-- --port 5173] [-- --host]      npm run stop stops it
 //
-// Keeps running. Prints the page address (Local: http://localhost:<port>/). Starts the Analysis server (Analysis/server.py, with the Python named in dashboard.config.json) first, then the
+// Keeps running. Prints the page address (Local: http://localhost:<port>/) and the dev view's (the same with ?dev=1:
+// labels on every section and filter, marks on written text, a source card on each label; only here, never in a build). Starts the Analysis server (Analysis/server.py, with the Python named in dashboard.config.json) first, then the
 // dashboard (Vite), which forwards /api to it. Every setting comes from dashboard.config.json; nothing is read
 // from environment variables. Closing this window (or Ctrl+C) stops both.
 import { spawn } from 'node:child_process';
@@ -89,6 +90,8 @@ server = await createServer({
 });
 await server.listen();
 server.printUrls();
+const page = server.resolvedUrls?.local?.[0];
+if (page) console.log(`  ➜  Dev view (labels, marks, source cards): ${page}?dev=1`);
 fs.mkdirSync(path.dirname(RUNNING), { recursive: true });
 fs.writeFileSync(RUNNING, `${JSON.stringify({ pids: [process.pid, ...children.map((c) => c.pid)], page: server.resolvedUrls?.local?.[0] ?? null, apiPort: port })}
 `);

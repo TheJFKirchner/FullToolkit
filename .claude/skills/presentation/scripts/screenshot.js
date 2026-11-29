@@ -6,7 +6,8 @@
  * not each slide. Prints the deck's console errors and failed requests as check: lines ("page errors: none" when clean).
  * No dependencies. Images are for checking the deck, not for sending it.
  *
- * Usage: node screenshot.js <deck folder or presentation.html> [<output-dir> or -] [slide-id ...] [--browser <path>]
+ * Usage: node screenshot.js <deck folder or presentation.html> [<output-dir> or -] [slide-id ...] [--browser <path>] [--dev]
+ * --dev: the same sheet of the deck's dev view (labels and marks), built in memory and kept in the temporary folder.
  * Default output: the temporary folder, deck-shots/<deck folder name>/. Never the deck folder.
  */
 
@@ -28,7 +29,9 @@ const BROWSERS = [   // Chrome first: hidden Edge writes no picture on some mach
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
   '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   '/usr/bin/microsoft-edge',
+  ...(() => { try { return fs.readdirSync('/opt/pw-browsers').filter(d => /^chromium/.test(d)).flatMap(d => ['chrome-linux', 'chrome-linux64'].map(x => path.join('/opt/pw-browsers', d, x, 'chrome'))); } catch (e) { return []; } })(),   // Playwright's Chromium, when that is all there is
 ];
+const SANDBOX = process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : [];   // a browser started as root needs it
 /* Put first in a copy of the deck that only this script reads: console errors, uncaught errors and files that did not
    load (reveal.js, ECharts, styles.css, an image), written on <html> for --dump-dom. */
 const RECORDER = `<script>(function () {
@@ -48,12 +51,12 @@ const unesc = t => String(t).replace(/&quot;/g, '"').replace(/&#39;/g, "'").repl
 
 /* The deck's console errors and failed requests: one --dump-dom of a copy with the recorder first and the deck folder
    as its base. Returns check: lines. */
-function pageErrors(browser, htmlPath, html, profile) {
+function pageErrors(browser, htmlPath, html, profile, baseDir) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-errors-'));
   const file = path.join(tmp, 'probe.html');
-  const base = pathToFileURL(path.dirname(path.resolve(htmlPath)) + path.sep).href;
+  const base = pathToFileURL((baseDir || path.dirname(path.resolve(htmlPath))) + path.sep).href;
   fs.writeFileSync(file, html.replace(/<head[^>]*>/i, m => `${m}\n<base href="${base}">\n${RECORDER}`));
-  const r = spawnSync(browser, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${profile}`,
+  const r = spawnSync(browser, [...SANDBOX, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${profile}`,
     '--window-size=1280,720', '--virtual-time-budget=6000', '--dump-dom', pathToFileURL(file).href + '?export'],
     { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* ignore */ }
@@ -72,6 +75,8 @@ function main() {
   const given = b !== -1 ? args.splice(b, 2)[1] : null;
   // Git Bash paths (/c/Users/...) as Windows paths
   const fix = p => (process.platform === 'win32' && typeof p === 'string' ? p.replace(/^\/([a-zA-Z])(?=\/|$)/, (m, d) => `${d.toUpperCase()}:`) : p);
+  const di = args.indexOf('--dev'), dev = di !== -1;
+  if (dev) args.splice(di, 1);
   let [htmlPath, outDir, ...only] = args.map(fix);
   if (!htmlPath) {
     console.error('Usage: node screenshot.js <deck folder or presentation.html> [<output-dir> or -] [slide-id ...] [--browser <path>]');
@@ -80,6 +85,14 @@ function main() {
   if (!fs.existsSync(htmlPath)) { const d = require('./deck.js').resolveDeck(htmlPath); if (d) htmlPath = d; }   // a deck's name: decks/<name>
   if (fs.existsSync(htmlPath) && fs.statSync(htmlPath).isDirectory()) htmlPath = path.join(htmlPath, 'presentation.html');
   if (!fs.existsSync(htmlPath)) { console.error(`STOP: ${htmlPath} not found`); process.exit(1); }
+  let deckDir = path.dirname(path.resolve(htmlPath));
+  if (dev) {   // the dev view: built in memory, written to the temporary folder with the deck folder as its base
+    const dtmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-dev-')), page = path.join(dtmp, 'presentation.html');
+    const base = pathToFileURL(deckDir + path.sep).href;
+    fs.writeFileSync(page, require('./deck.js').devPage(deckDir, { server: false }).replace(/<head[^>]*>/i, m => `${m}\n<base href="${base}">`));
+    htmlPath = page;
+    if (!outDir || outDir === '-') outDir = path.join(os.tmpdir(), 'deck-shots', path.basename(deckDir) + '-dev');
+  }
   // default (no folder, or -): the temporary folder; for looking, never kept with the deck
   if (!outDir || outDir === '-') outDir = path.join(os.tmpdir(), 'deck-shots', path.basename(path.dirname(path.resolve(htmlPath))));
   const browsers = [...new Set([given, ...BROWSERS].filter(Boolean).filter(p => fs.existsSync(p)).map(p => path.resolve(p)))];
@@ -114,7 +127,7 @@ function main() {
     const file = path.resolve(outDir, `${n}-${id}.png`);
     if (fs.existsSync(file)) fs.rmSync(file);
     const shoot = b => spawnSync(b, [
-      '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
+      ...SANDBOX, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
       `--user-data-dir=${profile}`,
       '--window-size=1280,720', '--virtual-time-budget=6000',
       `--screenshot=${file}`,
@@ -145,13 +158,13 @@ function main() {
     fs.writeFileSync(page, '<!doctype html><html><body style="margin:0;padding:10px;background:#5B6770;font:600 13px Segoe UI,sans-serif;">' +
       '<style>div{display:grid;grid-template-columns:640px 640px;gap:10px}figure{margin:0;background:#fff}img{display:block;width:640px;height:360px}' +
       `figcaption{padding:3px 8px;color:#002D72}</style><div>${tiles}</div></body></html>`);
-    spawnSync(browser, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${profile}`,
+    spawnSync(browser, [...SANDBOX, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${profile}`,
       `--window-size=1310,${20 + Math.ceil(shots.length / 2) * 394}`, '--virtual-time-budget=2000', `--screenshot=${sheet}`,
       pathToFileURL(page).href], { stdio: 'ignore', timeout: 60000 });
     try { fs.rmSync(page); } catch (e) { /* ignore */ }
   }
 
-  const checks = empty ? [] : pageErrors(browser, htmlPath, html, profile);
+  const checks = empty ? [] : pageErrors(browser, htmlPath, html, profile, deckDir);
   try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* profile may still be locked */ }
   if (fs.existsSync(sheet)) console.log(`Contact sheet (read this one image): ${sheet}`);
   console.log(`\n${wanted.length - failed} of ${wanted.length} slides saved to ${path.resolve(outDir)} (${path.basename(browser)}${tried.length ? '; ' + tried.join('; ') : ''})`);

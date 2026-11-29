@@ -1,4 +1,5 @@
-// npm run shot -- [tab or section id] [out.png] [filter=value ...]
+// npm run shot -- [tab or section id] [out.png] [filter=value ...] [--dev]
+// --dev: the dev view (address ending ?dev=1): labels and marks; also prints the corner's counts.
 // A screenshot of the dashboard, e.g. npm run shot -- costs costs-west.png region=West, or of one section alone:
 // npm run shot -- s8_paid_by_month s8.png
 // Uses the running npm run dev, or starts its own and stops it afterwards (no npm run stop needed). Drives a headless
@@ -17,8 +18,9 @@ import { browsers, connect, devPage, pageErrors, sleep, stopDev } from './cdp.mj
 const SHOTS = path.join(os.tmpdir(), 'dashboard-shots', path.basename(ROOT));   // never kept with the dashboard
 const args = process.argv.slice(2);
 const filters = Object.fromEntries(args.filter((a) => a.includes('=')).map((a) => a.split(/=(.*)/s).slice(0, 2)));
+const dev = args.includes('--dev');
 const out = args.find((a) => /\.png$/i.test(a));
-const target = args.find((a) => !a.includes('=') && a !== out) ?? null;
+const target = args.find((a) => !a.includes('=') && !a.startsWith('--') && a !== out) ?? null;
 const only = target && /^s\d+_/.test(target) ? target : null; // a section id: that section alone
 let tab = only ? null : target;
 
@@ -53,7 +55,7 @@ if (!page) {
 if (started) console.log('shot: started npm run dev for this shot');
 
 const hash = new URLSearchParams({ ...(only ? { only } : {}), ...(tab ? { tab } : {}), ...filters }).toString();
-const url = `${page.replace(/\/$/, '/')}${hash ? `#${hash}` : ''}`;
+const url = `${page.replace(/\/$/, '/')}${dev ? '?dev=1' : ''}${hash ? `#${hash}` : ''}`;
 // a bare file name goes in the temporary folder too; a path with a folder is used as given
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 const file = path.resolve(out ? (/[\\/]/.test(out) ? out : path.join(SHOTS, out)) : path.join(SHOTS, `${target ?? 'page'}-${stamp}.png`));
@@ -64,6 +66,7 @@ const width = 1280;
 let faults = [];
 let errors = [];
 let wrote = false;
+let devLine = null;
 for (const exe of exes) {
   let b = null;
   try {
@@ -80,6 +83,7 @@ for (const exe of exes) {
     fs.writeFileSync(file, Buffer.from(data, 'base64'));
     // faults the page found in library items (Src/Components/Item.jsx writes them on each section)
     faults = await b.evaluate(`[...document.querySelectorAll('section.section[data-faults]')].filter((s) => s.offsetParent !== null).map((s) => [s.id, s.dataset.faults])`);
+    if (dev) devLine = await b.evaluate(`document.querySelector('[data-dv-corner]')?.textContent ?? ''`);
     errors = b.errors;
     wrote = fs.existsSync(file);
   } catch (e) {
@@ -91,6 +95,7 @@ for (const exe of exes) {
 }
 stopDev(started);
 console.log(wrote ? `shot: ${file} (${url})` : `shot: the browser wrote no file for ${url}`);
+if (dev) console.log(devLine ? `dev: ${devLine}` : 'dev: the dev layer did not load (is this the npm run dev page?)');
 for (const [sid, list] of faults) for (const line of list.split(' | ')) console.log(`check ${sid} (Src/Sections/${sid}.jsx): ${line}`);
 const pe = pageErrors(errors);
 for (const line of pe.lines) console.log(line);

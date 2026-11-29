@@ -377,7 +377,7 @@ export function codeFormats(o) {
 
 // ---- HTML items (tables, hero cards): browser only
 /** The block with its rows repeated and slots filled. text(s) fills free text ({metric|format}). */
-export function fillHtml(markup, rows, wiring, text = null) {
+export function fillHtml(markup, rows, wiring, text = null, mark = null) {
   const f = new Fill(rows, wiring);
   const records = [];   // an item that builds itself from records keeps them in JSON marked like a chart
   markup = String(markup).replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, a, j, b) => {
@@ -449,6 +449,7 @@ export function fillHtml(markup, rows, wiring, text = null) {
     if (el.closest('[data-rows]')) continue;
     apply(el, null, Boolean(el.closest('thead')));
   }
+  if (mark) mark(root);   // the dev page marks the text blocks before the plain fill
   if (text) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {

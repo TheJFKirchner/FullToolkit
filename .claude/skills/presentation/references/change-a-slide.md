@@ -12,6 +12,7 @@ Step 1: find the file
   -> 2  slides/02-paid-by-month.html  [CH-01 CT-35]  (has data)
          Paid claims have eased since October
   Open only that file. Never edit presentation.html.
+  A part named by its dev label (`S3`, `S3.chart`): `list` prints the label beside each file; match on the slide's name when the number differs (`dev-mode.md`).
 
 The parts of a slide file
   <section id="paid-by-month" data-section="Results" data-from="CH-01 CT-35">     <- id, bottom-bar section, library ids

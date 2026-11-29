@@ -6,13 +6,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { readJsonFile } from './Tools/py.mjs';
+import { devCard } from './Tools/devcard.mjs';   // the dev page's source card; serve only, never in a build
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const config = readJsonFile(here('./dashboard.config.json'));
 const apiPort = config.server?.port || 8765;
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), devCard()],
   resolve: { alias: { '@precomputed': here('./Src/Lib/no-precomputed.js') } },
   server: {
     proxy: { '/api': `http://127.0.0.1:${apiPort}` },

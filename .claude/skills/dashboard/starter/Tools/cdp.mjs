@@ -21,6 +21,13 @@ export function browsers() {
     darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'],
   }[process.platform] ?? [];
   const found = places.filter((p) => fs.existsSync(p));
+  // Playwright's Chromium, where a machine has one installed (Linux)
+  if (process.platform === 'linux' && fs.existsSync('/opt/pw-browsers')) {
+    for (const d of fs.readdirSync('/opt/pw-browsers').filter((x) => /^chromium-\d+$/.test(x)).sort().reverse()) {
+      const exe = path.join('/opt/pw-browsers', d, 'chrome-linux64', 'chrome');
+      if (fs.existsSync(exe) && !found.includes(exe)) found.push(exe);
+    }
+  }
   for (const n of process.platform === 'win32' ? ['chrome', 'msedge'] : ['google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge']) {
     const r = spawnSync(process.platform === 'win32' ? 'where' : 'which', [n], { encoding: 'utf8' });
     const hit = r.status === 0 && r.stdout.trim().split(/\r?\n/)[0];
@@ -63,7 +70,7 @@ export function stopDev(started) {
  *  console error, uncaught exception and failed request from the moment it connects. */
 export async function connect(exe, width, height) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-cdp-'));
-  const proc = spawn(exe, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+  const proc = spawn(exe, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', ...(process.platform === 'linux' && process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--no-default-browser-check',
     `--user-data-dir=${profile}`, '--remote-debugging-port=0', `--window-size=${width},${height}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   let err = '';
   const port = await new Promise((resolve, reject) => {

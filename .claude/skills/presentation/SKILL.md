@@ -57,6 +57,7 @@ To send a deck: `presentation.html` and `styles.css` (and the licence file, if t
 | Add a slide, chart, table or hero card, with or without data | `references/add-a-slide.md` |
 | Add an animation | `references/add-an-animation.md` |
 | Reword a slide or change its chart | `references/change-a-slide.md` |
+| Open a deck in dev mode: labels, marked text, reword by clicking | `references/dev-mode.md` |
 | Make a slide the library does not have | `references/make-your-own-slide.md` |
 | Refresh the figures after the data changed | `references/refresh-the-data.md` |
 | Change the theme, spacing, title or where the chart sits | `references/change-theme-or-layout.md` |

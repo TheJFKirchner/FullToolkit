@@ -54,3 +54,8 @@ Step 3: build and look
   python run.py report
   python run.py shot
   -> `check:` lines are things to fix; `STOP:` names the file and the fix. Open the screenshot and look at the section, once, when all your sections are in; twice at most.
+
+Warnings the build prints
+  `check: thin section:` the TITLE is a label, or there are no BULLETS; the line gives a finding to start from.
+  `check: wording:` names words to change; `check this is supported:` names a word that needs evidence.
+  They are warnings: fix them, or leave one that does not apply.

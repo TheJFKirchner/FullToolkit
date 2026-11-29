@@ -5,30 +5,39 @@
 // After drawing, a chart whose text runs past its edge is given the room and drawn again (fit, below). What is
 // still cut off, overlapping or hidden is noted on the section (data-faults), each fault with the element, the one
 // setting to change and a value to try; npm run shot prints them.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import {
-  BarChart, BoxplotChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart, HeatmapChart, LineChart, PieChart,
-  RadarChart, SankeyChart, ScatterChart, TreemapChart,
+  BarChart, BoxplotChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart, HeatmapChart, LineChart, LinesChart, MapChart,
+  PieChart, RadarChart, SankeyChart, ScatterChart, TreemapChart,
 } from 'echarts/charts';
 import {
-  AxisPointerComponent, DataZoomComponent, DatasetComponent, GraphicComponent, GridComponent, LegendComponent,
+  AxisPointerComponent, DataZoomComponent, DatasetComponent, GeoComponent, GraphicComponent, GridComponent, LegendComponent,
   MarkAreaComponent, MarkLineComponent, MarkPointComponent, PolarComponent, TitleComponent, TooltipComponent,
   VisualMapComponent,
 } from 'echarts/components';
 import { LabelLayout } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
-import { codeFormats, fillChart, fillDraw, fillHtml } from '../Lib/fill.js';
+import { codeFormats, fillChart, fillDraw, fillHtml, fmt } from '../Lib/fill.js';
 import { renderTemplate } from '../Lib/format.js';
 import { currentTheme } from '../Lib/theme.js';
+import { SectionContext } from './SectionContext.js';
 
 echarts.use([
-  BarChart, BoxplotChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart, HeatmapChart, LineChart, PieChart,
-  RadarChart, SankeyChart, ScatterChart, TreemapChart,
-  AxisPointerComponent, DataZoomComponent, DatasetComponent, GraphicComponent, GridComponent, LegendComponent,
+  BarChart, BoxplotChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart, HeatmapChart, LineChart, LinesChart, MapChart,
+  PieChart, RadarChart, SankeyChart, ScatterChart, TreemapChart,
+  AxisPointerComponent, DataZoomComponent, DatasetComponent, GeoComponent, GraphicComponent, GridComponent, LegendComponent,
   MarkAreaComponent, MarkLineComponent, MarkPointComponent, PolarComponent, TitleComponent, TooltipComponent,
   VisualMapComponent, LabelLayout, SVGRenderer,
 ]);
+
+/** Maps from the design library (Src/Lib/maps/<name>.js, imported by the section that draws one, set window.ItemMaps):
+ *  registered once with this page's ECharts before a chart draws (host-runtime.js gives the shapes: ItemHost.maps()). */
+const mapsDone = new Set();
+function registerMaps() {
+  const all = window.ItemHost?.maps?.() ?? {};
+  for (const [name, geo] of Object.entries(all)) if (!mapsDone.has(name)) { echarts.registerMap(name, geo); mapsDone.add(name); }
+}
 
 const text = (t, metrics) => renderTemplate(String(t ?? ''), metrics ?? {}).segments.map((s) => s.text).join('');
 
@@ -128,7 +137,8 @@ function drawingFaults(box, parts) {
   const bigPct = texts.find((x) => /(\d{1,3}(,\d{3})+|\d{4,})(\.\d+)?%/.test(x.t));
   if (bigPct) out.unshift({ type: 'pct', t: bigPct.t });
   const all = squash(texts.map((x) => x.t).join(''));
-  const hidden = parts.cats.filter((c) => c.text && !all.includes(c.text));
+  // an axis whose labels the section thinned on purpose (axisLabel.interval above 0) is no fault
+  const hidden = parts.cats.filter((c) => c.text && !all.includes(c.text) && !(c.axis.axisLabel?.interval > 0 || typeof c.axis.axisLabel?.interval === 'function'));
   if (hidden.length) out.unshift({ type: 'hidden', n: hidden.length, of: parts.cats.length, is: hidden[0], t: String(hidden[0].axis.data.map((d) => (d && typeof d === 'object' ? d.value : d)).find((d) => squash(d) === hidden[0].text)) });
   return out;
 }
@@ -245,6 +255,37 @@ function note(el, problems) {
   else delete section.dataset.faults;
 }
 
+/** A chart's values as text for screen readers: a visually hidden table of the rows it draws, one column per slot
+ *  column (or the `table` list), headed by the reader's words (`names`) and printed in the column's format. */
+function ChartTable({ rows, slots, names, format, columns, caption }) {
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const have = new Set(rows.flatMap((r) => (r && typeof r === 'object' ? Object.keys(r) : [])));
+  const cols = (columns ?? [...new Set(Object.values(slots ?? {}).flatMap((v) => [].concat(v)))]).filter((c) => typeof c === 'string' && have.has(c));
+  if (!cols.length) return null;
+  const head = (c) => names?.[c] ?? c.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase());
+  return (
+    <table className="sr-only">
+      {caption && <caption>{caption}</caption>}
+      <thead><tr>{cols.map((c) => <th key={c} scope="col">{head(c)}</th>)}</tr></thead>
+      <tbody>
+        {rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c}>{r?.[c] === null || r?.[c] === undefined ? '' : fmt(r[c], format?.[c] ?? format?.['*'] ?? '')}</td>)}</tr>)}
+      </tbody>
+    </table>
+  );
+}
+
+/** A section's own hover text (a tooltip formatter function on the chart or on a series, a readout in words) is kept:
+ *  the page's runtime puts its own readout in while it prepares the option, and it must not replace the section's. */
+const ownTip = (t) => (t && typeof t === 'object' && !Array.isArray(t) && typeof t.formatter === 'function' ? t.formatter : null);
+function ownTips(o) {
+  return { top: [].concat(o.tooltip ?? []).map(ownTip), series: [].concat(o.series ?? []).map((s) => ownTip(s?.tooltip)) };
+}
+function keepTips(o, saved) {
+  [].concat(o.tooltip ?? []).forEach((t, i) => { if (saved.top[i] && t && typeof t === 'object') t.formatter = saved.top[i]; });
+  const list = [].concat(o.series ?? []);
+  saved.series.forEach((f, i) => { if (f && list[i]) list[i].tooltip = { ...(list[i].tooltip ?? {}), formatter: f }; });
+}
+
 /**
  * use: the library id it was copied from (CT-34 ...), or own-chart / own-html.
  * chart: ECharts option with "slot" marks; html: the item's HTML block; css, script: its own styles and script.
@@ -253,8 +294,14 @@ function note(el, problems) {
  * A freeform item (any drawing library) gives draw instead of chart or html: draw(el, data, theme) empties el and draws
  * data ({ names, figures, rows }, rows keyed by slot name; template gives its shape) with the page theme's resolved tokens;
  * scripts: its library's files, loaded once. It is called again at every data or filter change, theme change and resize.
+ * chart may also be a function (rows, metrics) returning the option: a readout in words (tooltip.formatter) built from
+ * the rows, a series per chosen group. html may also be a function of the metrics returning the block (a text item
+ * whose sentences switch with the numbers). A section's own tooltip formatter is kept as written.
+ * Every chart is an image to a screen reader, described by the section's title and the basis line, with its values in
+ * a visually hidden table (table: the columns to list, default the slot columns). Hover readouts carry class chart-tip.
  */
-export default function Item({ use, chart, html, css, script, rows, slots, names, format, metrics, keyHtml, basis, height, draw, template, scripts }) {
+export default function Item({ use, chart, html, css, script, rows, slots, names, format, metrics, keyHtml, basis, height, draw, template, scripts, table }) {
+  const section = useContext(SectionContext);
   const wiring = useMemo(() => ({ slots, names, format }), [slots, names, format]);
   const todo = Object.entries(slots ?? {}).filter(([, v]) => v === null).map(([k]) => k);   // MANUAL: not filled yet
   const box = useRef(null);
@@ -343,7 +390,11 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
     const option = typeof chart === 'function' ? chart(rows, metrics) : JSON.parse(JSON.stringify(chart));
     const problems = fillChart(option, rows, wiring);
     fitCategories(option, box.current.clientWidth);
+    registerMaps();
+    const tips = ownTips(option);
     codeFormats(window.ItemHost.prepare(option, box.current));
+    keepTips(option, tips);
+    if (option.tooltip && !Array.isArray(option.tooltip) && option.tooltip.show !== false) option.tooltip.className = 'chart-tip';   // the hover readout, for npm run probe
     c.setOption(option, { notMerge: true });
     const parts = partsOf(option);
     const ownGrid = typeof chart !== 'function' && Boolean(chart.grid);
@@ -354,7 +405,7 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
       const faults = drawingFaults(el, parts);
       if (rounds < 3 && faults.length && fit(option, el, faults)) {   // room made: draw again, then look again
         rounds += 1;
-        c.setOption(option, { notMerge: true });
+        setTimeout(() => { if (!c.isDisposed()) c.setOption(option, { notMerge: true }); }, 0);   // not inside ECharts' own draw
         return;
       }
       note(el, [...problems, ...faultLines(faults, option, el, el.closest('section.section')?.id ?? '<section id>', ownGrid)]);
@@ -364,7 +415,11 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
     check();
   }, [chart, rows, wiring, metrics, missing, shown]);
 
-  const filled = useMemo(() => (html && !missing ? fillHtml(html, rows, wiring, (t) => text(t, metrics)) : null), [html, rows, wiring, metrics, missing]);
+  const filled = useMemo(() => {
+    if (!html || missing) return null;
+    const markup = typeof html === 'function' ? html(metrics ?? {}) : html;
+    return fillHtml(markup, rows, wiring, (t) => text(t, metrics));
+  }, [html, rows, wiring, metrics, missing]);
 
   useEffect(() => {
     if (!filled) return;
@@ -381,11 +436,14 @@ export default function Item({ use, chart, html, css, script, rows, slots, names
 
   if (missing) return <div className="section-error">This section's data has no rows (its analytic must return data: {'{'} rows: [...] {'}'}).</div>;
   const style = height ? { '--chart-height': `${height}px` } : undefined;
+  const described = [section?.title, basis && text(basis, metrics)].filter(Boolean).map((t) => String(t).replace(/[.\s]+$/, '')).join('. ') + '.';
   return (
     <div data-item={use} style={style} ref={wrap}>
       {css && <style>{css}</style>}
-      {chart && <div className="chart" data-echart="" ref={box} />}
-      {draw && <div className="chart" data-draw={use} ref={drawBox} />}
+      {/* data-a11y="own": described here (title, basis line, hidden table), so the page's engine leaves it alone */}
+      {chart && <div className="chart" data-echart="" data-a11y="own" ref={box} role="img" aria-label={described} />}
+      {draw && <div className="chart" data-draw={use} data-a11y="own" ref={drawBox} role="img" aria-label={described} />}
+      {(chart || draw) && <ChartTable rows={rows} slots={slots} names={names} format={format} columns={table} caption={section?.title} />}
       {(chart || draw) && keyHtml && <div className="key" dangerouslySetInnerHTML={{ __html: keyHtml }} />}
       {filled && <div className="item-html" dangerouslySetInnerHTML={{ __html: filled.html }} />}
       {basis && <p className="basis">{text(basis, metrics)}</p>}

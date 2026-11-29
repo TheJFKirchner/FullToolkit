@@ -6,6 +6,8 @@
 Routes
     GET  /api/meta                       filters + their options, slow parameters, sections, manifest, pipeline status
     GET  /api/card/<id>?<filter>=<value> one section's {"data", "metrics"} (or {"error"}) for those fast filters
+    GET  /api/filters?<filter>=<value>&_changed=<a,b>   dependent filters (Shared/cascade.py): the filter state made
+                                         consistent, each filter's options for it, and what was reset or set
     POST /api/pipeline/run {"params"}    re-pull with new slow parameters (background; one at a time)
     GET  /api/pipeline/status            idle | running | failed, elapsed seconds, log tail
 
@@ -16,6 +18,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import sys
+import threading
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -24,7 +27,7 @@ sys.path.insert(0, str(HERE))
 from fastapi import Body, FastAPI, Request  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 
-from Shared import engine, pipeline, tables  # noqa: E402
+from Shared import cascade, engine, pipeline, tables  # noqa: E402
 from Shared.registry import CARDS, discover  # noqa: E402
 
 app = FastAPI(title="Dashboard analysis")
@@ -39,9 +42,17 @@ def _sources() -> dict:
 _manifest_mtime = None
 
 
+_reload_lock = threading.RLock()   # requests run on several threads at once; a reload clears and refills CARDS
+
+
 def maybe_reload():
     """Re-import Analysis modules when a file changed (dev edits), and drop cached results. Also drop them when
-    Data/Current changed outside the app (npm run pipeline, a scheduled run)."""
+    Data/Current changed outside the app (npm run pipeline, a scheduled run). One thread at a time."""
+    with _reload_lock:
+        _maybe_reload()
+
+
+def _maybe_reload():
     global _mtimes, _manifest_mtime
     stamp = tables.data_stamp()
     if _manifest_mtime is not None and stamp != _manifest_mtime:
@@ -105,7 +116,9 @@ def project():
 
 @app.get("/api/meta")
 def meta():
-    maybe_reload()
+    with _reload_lock:   # a copy of the sections, so another request's reload cannot change them mid-way
+        maybe_reload()
+        cards = list(CARDS.values())
     m = tables.manifest()
     if not m["tables"]:
         return JSONResponse({"error": "No data yet. Add write_source lines to Pipeline/sources.py, then npm run pipeline", "pipeline": pipeline.public()}, status_code=503)
@@ -114,18 +127,31 @@ def meta():
     return {
         "filters": filters,
         "parameters": parameters(m),
-        "cards": {c.id: {"filters": c.filters, "tables": c.tables, "module": c.module} for c in CARDS.values()},
+        "cascade": cascade.info(m),
+        "cards": {c.id: {"filters": c.filters, "tables": c.tables, "module": c.module} for c in cards},
         "manifest": m,
         "version": engine.state["version"],
         "pipeline": pipeline.public(),
     }
 
 
+@app.get("/api/filters")
+def dependent_filters(request: Request):
+    maybe_reload()
+    q = dict(request.query_params)
+    changed = [c for c in q.pop("_changed", "").split(",") if c]
+    try:
+        return cascade.reconcile(q, changed)
+    except Exception as e:  # noqa: BLE001 - the page keeps the reader's choice and the full lists
+        return JSONResponse({"error": f"{type(e).__name__}: {e}"}, status_code=422)
+
+
 @app.get("/api/card/{card_id}")
 def card(card_id: str, request: Request):
     maybe_reload()
     result = engine.run(card_id, dict(request.query_params))
-    return JSONResponse(result, status_code=200 if "error" not in result else 422)
+    # a choice with no rows (noData) is an answer, shown calmly on the section: no failed request in the browser
+    return JSONResponse(result, status_code=200 if "error" not in result or result.get("noData") else 422)
 
 
 @app.post("/api/pipeline/run")

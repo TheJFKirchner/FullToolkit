@@ -37,6 +37,8 @@ for (let i = 0; i < argv.length; i++) {
 }
 const USAGE = `npm run new-section -- NAME --use <CT|TB|HC id> --page <tab> --tables <table> --slot <slot>=<column> ...
 npm run new-section -- NAME --own chart|html --page <tab> --tables <table> [--slot ...]
+npm run new-section -- NAME --use <LY-10 to LY-14> --page <tab> --tables <table> [--top]     a text section
+npm run new-section -- NAME --use LY-15 [--chart <CT id>] --page <tab> --tables <table> --slot ...   a chart with words beside it
 
 Writes Src/Sections/sN_NAME.jsx: the library item wired to the table's columns, a title and a note, and adds it to
 Src/Sections/index.js. Prints the lines to reword.
@@ -55,7 +57,13 @@ Src/Sections/index.js. Prints the lines to reword.
   --share                 adds a share column (% of all rows); --pareto COL: largest first with the running share
   waterfall (CT-06)       --slot step=GROUP --slot total=AMOUNT builds up to a total; add --compare for a bridge
   --size half, --title "...", --note "first bullet | second", --keep-filter, --report NAME, --library FOLDER
+  --top (no number)       puts the section first on its tab (a summary); --frame bare: no card around it
+  Text items (LY-10 summary with findings, LY-11 change-why-act, LY-12 summary band, LY-13 findings list, LY-14
+  callout): no chart; their figure spots are filled from an analytic stub in Analysis/<tab>.py (metrics figure,
+  figure_2 ...) and their sentences are yours to write from those metrics. LY-15 wraps a chart (--chart, default a
+  blank chart) with words beside it.
 
+Every section gets a headline (its title, shown as the heading): it starts as the title; make it the finding.
 No --slot: the copy plus an analytic stub in Analysis/<tab>.py returning rows with the required slot names as keys.`;
 if (!positional.length || opts.help) {
   console.log(USAGE);
@@ -82,16 +90,43 @@ const OWN = {
     html: '<div class="lib-panel">\n<p class="cap">Caption: the measure and the period</p>\n<table class="lib-table">\n<thead><tr><th class="left" data-slot="label">Label</th><th data-slot="value">Value</th></tr></thead>\n<tbody data-rows>\n<tr><td class="left" data-slot="label">Group A</td><td data-slot="value">60</td></tr>\n</tbody>\n</table>\n<p class="lib-source">Sample values</p>\n</div>',
   },
 };
+// the text items: no chart of their own; their figure spots are filled from the section's metrics
+const TEXT_ITEMS = ['LY-10', 'LY-11', 'LY-12', 'LY-13', 'LY-14'];
 let item;
+let wrap = null;   // LY-15: the chart item goes inside it
 if (val('own')) {
   item = OWN[val('own')];
   if (!item) fail('--own takes chart or html');
 } else {
   const id = val('use').toUpperCase();
-  if (!/^(CT|TB|HC)-\d\d$/.test(id)) fail(`--use takes a chart, table or hero card id (CT-34, TB-09, HC-15), not "${val('use')}"`);
-  item = itemJs(findLibrary(val('library')), [id, '--json'])[0];
+  if (!/^(CT|TB|HC|LY)-\d\d$/.test(id)) fail(`--use takes a chart, table, hero card or text item id (CT-34, TB-09, HC-15, LY-10), not "${val('use')}"`);
+  if (/^LY-/.test(id) && !TEXT_ITEMS.includes(id) && id !== 'LY-15') fail(`${id} is a page layout, not a section; the text items are ${TEXT_ITEMS.join(', ')} and LY-15 (a chart with words beside it)`);
+  const lib = findLibrary(val('library'));
+  item = itemJs(lib, [id, '--json'])[0];
   if (!item) fail(`no item ${id} in the library`);
+  if (id === 'LY-15') {   // words beside a chart: the chart is an item of its own, wrapped in LY-15's markup
+    wrap = item;
+    const c = val('chart')?.toUpperCase();
+    if (c) {
+      if (!/^CT-\d\d$/.test(c)) fail(`--chart takes a chart id (CT-20 ...), not "${val('chart')}"`);
+      item = itemJs(lib, [c, '--json'])[0];
+      if (!item || item.type !== 'chart' || item.draw) fail(`${c} is not an ECharts chart in the library (LY-15 wraps one)`);
+    } else item = OWN.chart;
+  }
+  // a map it draws (the library's support/maps/<name>.js): copied once into Src/Lib/maps/ and imported by the section file,
+  // which sets window.ItemMaps; Item.jsx registers it with the page's ECharts before drawing
+  for (const name of item.maps ?? []) {
+    const from = path.join(lib, 'support', 'maps', `${name}.js`), to = path.join(ROOT, 'Src', 'Lib', 'maps', `${name}.js`);
+    if (!fs.existsSync(from) || fs.existsSync(to)) continue;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(from, to);
+    const lic = from.replace(/\.js$/, '-LICENSE.txt');
+    if (fs.existsSync(lic)) fs.copyFileSync(lic, to.replace(/\.js$/, '-LICENSE.txt'));
+  }
 }
+const isTextItem = TEXT_ITEMS.includes(item.id);
+if (isTextItem && slotArgs.length) console.log(`new-section: --slot ignored: a text item has no slots; its figures come from the metrics of its analytic`);
+if (isTextItem) slotArgs.length = 0;
 const isDraw = Boolean(item.draw);   // a freeform item: any drawing library, one draw function (no ECharts option)
 const isChart = item.type === 'chart' && !isDraw;
 const note = item.data ?? [];
@@ -185,7 +220,7 @@ if (shape === 'waterfall' && AGG === 'mean') {
   AGG = 'sum';
 }
 let ownNote = null;
-if (val('own') && !slotArgs.length) {   // a blank section: a text column with few values, and the first number column
+if ((val('own') || item.id === 'own-chart') && !slotArgs.length) {   // a blank section: a text column with few values, and the first number column
   const few = Object.keys(col).filter((c) => col[c].type === 'text' && col[c].distinct > 1 && col[c].distinct <= 30).sort((p, q) => col[p].distinct - col[q].distinct);
   const text = few[0] ?? Object.keys(col).find((c) => ['month', 'date'].includes(col[c].type));   // never a near-unique id
   if (!text) ownNote = 'no text column with few values to group by: one row per measure for now; set slots.label and meta.x';
@@ -412,14 +447,33 @@ if (isChart) {
   const js = String(item.js ?? '').trim();
   drawJs = reg.test(js) ? js.replace(reg, 'function draw(').replace(/\}\s*;\s*$/, '}')
     : `${js}\nconst draw = (el, data, theme) => window.ItemDraw?.['${item.id}']?.(el, data, theme);`;
-} else {
+} else if (!isTextItem) {
   html = block.replace(/(<div class="lib-panelhead">\s*<div>)\s*<h2>[\s\S]*?<\/h2>/, '$1');   // the section's title is the heading
 }
+const blockOf = (it) => String(it.html).replace(/^\s*<div data-item="[^"]*">\s*/, '').replace(/\s*<\/div>\s*$/, '');
+const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+const SPOT = (name) => new RegExp(`(<(\\w+)[^>]*\\bdata-spot="${name}"[^>]*>)([\\s\\S]*?)(<\\/\\2>)`);
+/** A text item's block as the body of a template literal: each figure spot filled by fill(spot) (a JS expression),
+ *  the headline spot (if any) replaced by ${head(m)}; returns { body, head, figures, texts }. */
+function textTemplate(markup, fill) {
+  let body = esc(markup);
+  const figures = [...body.matchAll(/data-spot="(figure(?:-\d+)?)"/g)].map((m) => m[1]);
+  for (const f of figures) body = body.replace(SPOT(f), (all, open, tag, inner, close) => `${open}\${${fill(f)}}${close}`);
+  let head = null;
+  const h = SPOT('headline').exec(body);
+  if (h) {
+    head = h[3].trim();
+    body = body.replace(SPOT('headline'), (all, open, tag, inner, close) => `${open}\${head(m)}${close}`);
+  }
+  const texts = [...markup.matchAll(/data-spot="((?:kicker|headline|text|bullets|footnote)(?:-\d+)?)"/g)].map((m) => m[1]);
+  return { body, head, figures, texts };
+}
+const MONEY_COL = (c) => MONEY.test(String(c ?? ''));
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const when = (v) => (/^\d{4}-\d{2}$/.test(v) ? `${MON[Number(v.slice(5)) - 1]} ${v.slice(0, 4)}` : v);
 const title = val('title') ?? (between ? `${nameOf(ys[0])}, ${when(between.a)} to ${when(between.b)}${X ? ` by ${X.replace(/_/g, ' ')}` : ''}` : totals ? human(shortName) : `${ys.length ? nameOf(ys[0]) : human(shortName)}${X ? ` by ${period ?? String(X).replace(/_/g, ' ')}` : ''}${BY ? ` and ${BY.replace(/_/g, ' ')}` : ''}`);
-const desc = val('desc') ?? `${title}, ${{ sum: 'summed', mean: 'averaged', count: 'counted' }[AGG]}, as ${item.name}`;
+const desc = val('desc') ?? (isTextItem ? `${title}: ${item.name}, its figures from its analytic` : `${title}, ${{ sum: 'summed', mean: 'averaged', count: 'counted' }[AGG]}, as ${item.name}`);
 const q = (s) => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const list = (xs) => `[${xs.map(q).join(', ')}]`;
 const wire = (o) => (!Object.keys(o).length ? '{}' : `{ ${Object.entries(o).map(([k, v]) => `${/^[a-z_$][\w$]*$/i.test(k) ? k : q(k)}: ${Array.isArray(v) ? (v.length === 1 && !kindOf[k]?.count?.includes('more') ? lit(v[0]) : `[${v.map(lit).join(', ')}]`) : lit(v)}${v === null ? ' /* MANUAL: not filled yet */' : ''}`).join(', ')} }`);
@@ -450,7 +504,69 @@ function jsOf(v, ind = '') {
   return JSON.stringify(v);
 }
 
+let metricsKnown = {};   // the section's metrics with every filter at All, once worked out (for the headline's comment)
+const numberMetric = (k) => typeof metricsKnown[k] === 'number';
+/** How a metric prints in words: money for amounts, a count otherwise. */
+const wordFn = (k, c) => (MONEY_COL(c) || MONEY_COL(k) ? (/mean|avg|average/.test(k) ? 'w.money' : 'w.compact') : /share|pct|rate|change/.test(k) ? 'w.pct' : 'w.number');
+
+/** The headline: it starts as the title, with a comment showing how to make it the finding. */
+function headlineLines(fallbackTitle, example) {
+  const names = Object.keys(metricsKnown);
+  return `// The heading readers see: the section's finding, in words that switch with the numbers. It starts as the title.
+// Make it say what the ${isTextItem ? 'item' : 'chart'} shows, as a template with {metric|format} parts or a function of the metrics (Src/Lib/words.js
+// has rose/fell, above/below, one/many, "National" when nothing is chosen), e.g.
+//   export const headline = '${example}';
+//   export const headline = (m, f) => \`\${w.place(f.region)} \${w.rose(m.change)} \${w.pct(m.change)} on the year before\`;   (f: the filter values)
+${names.length ? `// Its metrics: ${names.slice(0, 14).join(', ')}${names.length > 14 ? ' ...' : ''}\n` : ''}export const headline = ${q(fallbackTitle)};`;
+}
+
+/** LY-15's words beside the chart: its side panel, figures filled from the section's own metrics. */
+function sideHtml() {
+  const side = /<div class="nc-side">[\s\S]*?<\/div>/.exec(blockOf(wrap))?.[0] ?? '<div class="nc-side"></div>';
+  const nums = Object.keys(metricsKnown).filter(numberMetric);
+  const t = textTemplate(side, (f) => {
+    const k = nums[(f === 'figure' ? 0 : Number(f.split('-')[1]) - 1) % Math.max(1, nums.length)];
+    return k ? `w.esc(${wordFn(k, ys[0])}(m.${k}))` : `'n/a'`;
+  });
+  const body = t.head ? t.body.replace('${head(m)}', t.head) : t.body;
+  return { body, figures: t.figures, texts: t.texts };
+}
+
+/** A text item's section file (LY-10 to LY-14). */
+function textSectionFile() {
+  const t = textTemplate(blockOf(item), (f) => `w.esc(${FIG_WORDS[f] ?? 'w.number'}(m.${f.replace('-', '_')}))`);
+  const bare = true;
+  return `// ${title}: ${item.id} ${item.name}, copied from the design library. Change anything in this file.
+// The numbers are worked out in Python by its analytic in Analysis/${analysisName}.py (the metrics figure, figure_2 ...).
+// The words are yours: write each sentence from the metrics with Src/Lib/words.js, so it stays true for every filter
+// choice (rose or fell, above or below, the place chosen). The library's sample wording below is flagged MANUAL by
+// npm run check until it is replaced.
+import Item from '../Components/Item.jsx';
+import * as w from '../Lib/words.js';
+
+export const meta = {
+  id: '${id}', title: ${q(title)}${tab ? `, tab: '${tab}'` : ''}, use: '${item.id}', library: 'none'${bare ? ", frame: 'bare'" : ''},
+  description: ${q(desc)},
+  tables: ${list(tables)},
+};
+${t.head ? `
+// The item's headline sentence (HTML, its figures in spans); the section's heading is the same words as plain text.
+const head = (m) => \`${t.head}\`;
+export const headline = (m) => w.plain(head(m));
+` : `\n${headlineLines(title, '{figure|compact} ...')}\n`}
+// The item's block, its figure spots filled from the metrics at every filter change.
+export const html = (m) => \`${t.body}\`;
+${item.css ? `\nconst css = ${tl(item.css)};\n` : ''}
+export default function Section({ data, metrics }) {
+  return <Item use="${item.id}" html={html}${item.css ? ' css={css}' : ''} rows={data.rows} slots={{}} metrics={metrics} />;
+}
+`;
+}
+// the format each figure spot prints in, matching what the analytic stub puts there (figure: a total, figure_2: a count ...)
+const FIG_WORDS = {};
+
 function sectionFile(noteLines) {
+  if (isTextItem) return textSectionFile();
   const numbers = stub ? `tables: ${list(tables)}` : [
     `tables: ${list([table])}`, X ? `x: ${q(X)}` : null, period ? `period: ${q(period)}` : null,
     ys.length && !(AGG === 'count' && ys[0] === 'rows' && ys.length === 1) ? `y: ${list(ys)}` : null, `agg: ${q(AGG)}`, BY ? `by: ${q(BY)}` : null,
@@ -469,18 +585,40 @@ function sectionFile(noteLines) {
     item.css ? `const css = ${tl(item.css)};` : null,
     item.js && !isDraw ? `const script = ${tl(item.js)};` : null,
   ].filter(Boolean);
+  const example = (() => {
+    const first = [...(noteLines ?? [])].find(Boolean);
+    return first ? first.replace(/\.$/, '').replace(/'/g, "\\'") : `${title} ...`;
+  })();
   const props = [
     `use="${item.id}"`, isChart ? 'chart={chart}' : isDraw ? 'draw={draw} template={template} scripts={scripts}' : 'html={html}', keyHtml ? 'keyHtml={keyHtml}' : null, item.css ? 'css={css}' : null,
     item.js && !isDraw ? 'script={script}' : null, basis !== null ? 'basis={basis}' : null,
   ].filter(Boolean).join(' ');
   const libName = isChart ? 'echarts' : isDraw ? String(item.library ?? 'other').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'other' : 'none';
-  return `// ${title}: ${item.id} ${item.name}, ${val('own') ? 'a blank item' : 'copied from the design library'}. Change anything in this file.
+  const side = wrap ? sideHtml() : null;
+  const wrapCss = wrap ? `${wrap.css ?? ''}
+[data-item="LY-15"] .nc .nc-chart .chart { flex: 1; min-height: 260px; }
+[data-item="LY-15"] .nc > [data-item="LY-15"] { flex: 1 1 220px; min-width: 0; max-width: 30em; }` : null;
+  const itemLine = `<Item ${props} rows={data.rows} slots={slots} names={names} format={format} metrics={metrics} />`;
+  const body = wrap ? `  return (
+    <div data-item="LY-15">
+      <style>{wrapCss}</style>
+      <section className="nc">
+        <div className="nc-chart" data-spot="chart">
+          ${itemLine}
+        </div>
+        <Item use="LY-15" html={html} rows={[]} slots={{}} metrics={metrics} />
+      </section>
+    </div>
+  );` : `  return ${itemLine};`;
+  return `// ${title}: ${wrap ? `${item.id} ${item.name} inside LY-15 note-beside-chart` : `${item.id} ${item.name}`}, ${val('own') || (wrap && !val('chart')) ? 'a blank item' : 'copied from the design library'}. Change anything in this file.
 // The numbers are worked out in Python ${stub ? `by its analytic in Analysis/${analysisName}.py` : 'from the meta (tables, x, y, agg ...)'}. At every draw the
 ${isDraw ? '// rows go to function draw below (it is called again at every filter change); the drawing is yours to edit.' : `// data lists in the ${isChart ? 'chart' : 'html'} below are refilled; names, colours, labels and axis settings stay as written.`}
-${item.recipe ? `// Shaping (the library's recipe): ${item.recipe}\n` : ''}import Item from '../Components/Item.jsx';
+${item.recipe ? `// Shaping (the library's recipe): ${item.recipe}\n` : ''}import Item from '../Components/Item.jsx';${(item.maps ?? []).map((n) => `
+import '../Lib/maps/${n}.js';   // the map it draws, loaded once by the page`).join('')}
+import * as w from '../Lib/words.js';
 
 export const meta = {
-  id: '${id}', title: ${q(title)}${tab ? `, tab: '${tab}'` : ''}, use: '${item.id}', library: '${libName}'${val('size') === 'half' ? ", size: 'half'" : ''},
+  id: '${id}', title: ${q(title)}${tab ? `, tab: '${tab}'` : ''}, use: '${wrap ? wrap.id : item.id}', library: '${libName}'${val('size') === 'half' ? ", size: 'half'" : ''}${val('frame') === 'bare' ? ", frame: 'bare'" : ''},
   description: ${q(desc)},
   ${numbers},
 };
@@ -490,18 +628,27 @@ export const slots = ${wire(slots)};
 export const names = ${wire(names)};
 export const format = ${wire(format)};
 
-// The text above the ${isChart ? 'chart' : 'item'}. Keep the {metric|format} parts: they fill in the real numbers.
+${headlineLines(title, example)}
+
+// The bullets under the heading: what else to read from the ${isChart ? 'chart' : 'item'}. Keep the {metric|format} parts: they fill in the
+// real numbers. A function of the metrics works too: export const note = (m) => \`- ...\`.
 export const note = \`${noteLines.length ? `\n${noteLines.map((l) => `- ${l.replace(/`/g, '\\`').replace(/\$\{/g, '\\${')}`).join('\n')}\n` : ''}\`;
-${basis !== null ? `const basis = ${q(basis)};\n` : ''}
+${basis !== null ? `export const basis = ${q(basis)};\n` : ''}${side ? `
+// The words beside the chart: LY-15's side panel. Its figures come from this section's metrics; its sentences are the
+// library's sample wording (flagged MANUAL by npm run check) until written from the metrics with Src/Lib/words.js.
+export const html = (m) => \`${side.body}\`;
+const wrapCss = ${tl(wrapCss)};
+` : ''}
 ${visual}
 ${extras.length ? `\n${extras.join('\n')}\n` : ''}
 export default function Section({ data, metrics }) {
-  return <Item ${props} rows={data.rows} slots={slots} names={names} format={format} metrics={metrics} />;
+${body}
 }
 `;
 }
 
 // ---- the registry (index.js)
+const atTop = opts.top === 'true' || flag('first');
 let newIndex = null;
 if (defaultBlock) {
   let src = indexSrc;
@@ -520,7 +667,16 @@ if (defaultBlock) {
   const db = /export\s+default\s+\[([\s\S]*?)\]\s*;/.exec(src);
   const inner = db[1].replace(/\s+$/, '');
   const bare = inner.replace(/\/\/.*$/gm, '').trim();
-  src = src.slice(0, db.index) + fillBlock(db[0], `${inner}${bare && !bare.endsWith(',') ? ',' : ''}\n  ${id},\n`) + src.slice(db.index + db[0].length);
+  if (atTop) {   // before the first section of its tab (or first of all on a page without tabs)
+    const listed = [...inner.matchAll(/^\s*(s\d+_[a-z0-9_]+)\s*,?\s*$/gm)].map((m) => m[1]);
+    const tabOfFile = (sid) => /\btab:\s*['"]([^'"]+)['"]/.exec(read(path.join(SECTIONS, `${sid}.jsx`)))?.[1] ?? null;
+    const before = listed.find((sid) => !tab || tabOfFile(sid) === tab);
+    const lines = inner.split('\n');
+    const at = before ? lines.findIndex((l) => new RegExp(`^\\s*${before}\\s*,?\\s*$`).test(l)) : -1;
+    if (at >= 0) lines.splice(at, 0, `  ${id},`);
+    else lines.push(`${bare && !bare.endsWith(',') ? ',' : ''}\n  ${id},`);
+    src = src.slice(0, db.index) + fillBlock(db[0], `${lines.join('\n')}\n`) + src.slice(db.index + db[0].length);
+  } else src = src.slice(0, db.index) + fillBlock(db[0], `${inner}${bare && !bare.endsWith(',') ? ',' : ''}\n  ${id},\n`) + src.slice(db.index + db[0].length);
   newIndex = src;
 }
 
@@ -534,7 +690,19 @@ if (stub) {
   const need = Object.keys(slots).filter((k) => slots[k] !== null);
   const head = analysisSrc ? '' : `"""${analysisName.replace(/_/g, ' ')}: the analytics for this tab's sections (one function per section)."""\nfrom Shared.registry import section\n`;
   if (analysisSrc && !/from\s+Shared\.registry\s+import[^\n]*\bsection\b/.test(analysisSrc)) analysisSrc = `from Shared.registry import section\n${analysisSrc}`;
-  analysisSrc = `${analysisSrc ? analysisSrc.replace(/\s*$/, '\n') : head}\n\n@section("${id}", tables=[${tables.map((x) => `"${x}"`).join(', ')}])\ndef ${fn}(t):\n    """${title}. Not built yet: return one row per ${isChart ? 'point' : 'tile or table row'} with the keys ${need.join(', ')}.${optionalParts.length ? `\n    Optional parts, left out: ${optionalParts.join(', ')}. To use one, return it in every row and add it to slots in\n    Src/Sections/${id}.jsx (${optionalParts[0]}: '${optionalParts[0]}').\n    ` : ''}"""\n    # tables arrive filtered as t.<table> (pandas). ${item.recipe ? `Shaping: ${item.recipe}` : ''}\n    rows = []\n    return {"data": {"rows": rows}, "metrics": {}}\n`;
+  if (isTextItem) {   // the figures the item's spots show: placeholders worked out from the table, to replace with the real ones
+    const figs = [...blockOf(item).matchAll(/data-spot="(figure(?:-\d+)?)"/g)].map((m) => m[1]);
+    const nums = Object.keys(col).filter((c) => col[c].type === 'number');
+    const kinds = [['sum', 0], ['count'], ['mean', 0], ['sum', 1], ['max', 0], ['min', 0]];
+    const lines = figs.map((f, i) => {
+      const [how, which] = kinds[i % kinds.length];
+      const c = nums.length ? nums[(which ?? 0) % nums.length] : null;
+      FIG_WORDS[f] = how === 'count' || !c ? 'w.number' : MONEY_COL(c) ? (how === 'sum' ? 'w.compact' : 'w.money') : 'w.number';
+      const expr = how === 'count' || !c ? `int(len(d))` : `float(d["${c}"].${how}())`;
+      return `            "${f.replace('-', '_')}": ${expr},   # ${how === 'count' || !c ? 'rows' : `${how} of ${c}`}: a placeholder`;
+    });
+    analysisSrc = `${analysisSrc ? analysisSrc.replace(/\s*$/, '\n') : head}\n\n@section("${id}", tables=[${tables.map((x) => `"${x}"`).join(', ')}])\ndef ${fn}(t):\n    """${title}: the figures ${item.id}'s sentences need. Each is a placeholder; work out the real one (a\n    change on the year, a rank, a share) and add any other metric the sentences use."""\n    d = t.${table}\n    return {\n        "data": {"rows": []},\n        "metrics": {\n${lines.join('\n')}\n        },\n    }\n`;
+  } else analysisSrc = `${analysisSrc ? analysisSrc.replace(/\s*$/, '\n') : head}\n\n@section("${id}", tables=[${tables.map((x) => `"${x}"`).join(', ')}])\ndef ${fn}(t):\n    """${title}. Not built yet: return one row per ${isChart ? 'point' : 'tile or table row'} with the keys ${need.join(', ')}.${optionalParts.length ? `\n    Optional parts, left out: ${optionalParts.join(', ')}. To use one, return it in every row and add it to slots in\n    Src/Sections/${id}.jsx (${optionalParts[0]}: '${optionalParts[0]}').\n    ` : ''}"""\n    # tables arrive filtered as t.<table> (pandas). ${item.recipe ? `Shaping: ${item.recipe}` : ''}\n    rows = []\n    return {"data": {"rows": rows}, "metrics": {}}\n`;
 }
 
 // ---- a report (optional)
@@ -573,6 +741,7 @@ if (!stub && rows.length) {
   }
 }
 const metrics = result.metrics ?? {};
+metricsKnown = metrics;
 const warnings = [...warnings0];
 if (result.error) warnings.push(`the numbers failed: ${result.error}`);
 if (isChart && !stub) {   // several series sharing a slot that takes one column: the column fills each of them
@@ -591,14 +760,15 @@ const pool = between
   ? [`{latest|${fmt}} in {latest_label|month}, {change|change} {change_label|name}.`, `Highest: {largest_label|month}, with {largest|${fmt}}.`]
   : [`{largest_label|name} is largest, with {largest|${fmt}}${AGG === 'mean' ? '' : ' ({largest_share|pct:0} of the total)'}.`, `{smallest_label|name} is smallest, with {smallest|${fmt}}.`];
 const given = val('note') ? val('note').split(/\s+\|\s+/).map((l) => l.trim()).filter(Boolean) : null;
-const noteLines = (given ?? pool).filter((l) => [...l.matchAll(/\{([^{}|]+)\|/g)].every((m) => m[1].trim() in metrics));
+const noteLines = isTextItem || wrap ? [] : (given ?? pool).filter((l) => [...l.matchAll(/\{([^{}|]+)\|/g)].every((m) => m[1].trim() in metrics));
 if (given && noteLines.length < given.length) warnings.push(`--note lines using metrics this section lacks were left out (metrics: ${Object.keys(metrics).join(', ') || 'none'})`);
 fs.writeFileSync(path.join(SECTIONS, `${id}.jsx`), sectionFile(noteLines));
 
 // ---- what to reword
 const say = (s) => console.log(s);
 say(`${id}: Src/Sections/${id}.jsx (${item.id} ${item.name}${tab ? `, tab ${tab}` : ''}${addTab ? ', a new tab' : ''})`);
-if (stub) say(`  write its numbers: ${path.basename(analysisFile)} in Analysis/ (rows with the columns ${Object.keys(slots).join(', ')})`);
+if (isTextItem) say(`  its figures: ${id}'s function in Analysis/${path.basename(analysisFile)} (metrics figure, figure_2 ...)`);
+else if (stub) say(`  write its numbers: ${path.basename(analysisFile)} in Analysis/ (rows with the columns ${Object.keys(slots).join(', ')})`);
 if (did) say(`  numbers: ${did}`);
 say('Reword in that file:');
 say(`  title: ${title}`);
@@ -630,4 +800,11 @@ for (const [slot, what] of manual) {
   else edit = ` Type: in slots, change ${slot}: null to ${slot}: '${c}'; in meta, ${ys.length ? `change ${yList(ys)} to ${yList([...ys, c])}` : `add ${yList([c])},`} (add to the list, keep what is there); in format, add '<that column>': '$short' (money) or 'comma' (counts).`;
   say(`MANUAL: ${slot} not filled - edit ${file}: ${cause}.${rule}${edit}`);
 }
+if (isTextItem || wrap) {
+  const spots = isTextItem ? textTemplate(blockOf(item), () => "''").texts : sideHtml().texts;
+  const file = `Src/Sections/${id}.jsx`;
+  say(`MANUAL: ${spots.join(', ')} still hold the library's sample wording - edit ${file}: write each sentence from the metrics with Src/Lib/words.js (w.rose, w.side, w.place ...), so it reads true for every filter choice.`);
+  if (isTextItem) say(`MANUAL: figure spots show placeholders (a total, a count, an average) - edit Analysis/${analysisName}.py: work out the figures the sentences need in ${id}'s function and keep their names (figure, figure_2 ...) or rename them in both files.`);
+}
+if (atTop) say(`  placed first on ${tab ? `tab ${tab}` : 'the page'}`);
 if (!defaultBlock) say(`  check: add ${id} to Src/Sections/index.js by hand`);

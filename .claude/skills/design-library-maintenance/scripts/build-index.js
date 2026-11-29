@@ -24,7 +24,11 @@
  * A freeform chart (div.chart[data-draw]: any library, one draw function) is checked instead for: its block (the drawing, a key,
  * the basis line), its sample data against the data note (names, figures, rows by slot name), its draw function registered under
  * its id with no colour or font of its own and none of the sample's words, the library it draws with loaded from the pinned urls in
- * support/item.js LIBRARIES (the only other outside files allowed), and printing under 12 KB. Not checked for colours: the tokens block, a theme's JSON block,
+ * support/item.js LIBRARIES (the only other outside files allowed), and printing under 12 KB.
+ * Every item, in its own styles (style-checks.js): text under 11px that is not an uppercase label, a body line height under
+ * 1.25, transition: all, a bouncy easing (a cubic-bezier value outside 0 to 1, a named back, elastic, bounce or spring); and the
+ * shared text-wrapping lines (WRAP_CSS in save-item.js) must be in host.css and in every kit-css and chart-css block.
+ * Not checked for colours: the tokens block, a theme's JSON block,
  * an embedded SOURCE block (older saved items had one) and HTML comments. No other exceptions.
  */
 
@@ -32,6 +36,7 @@ const fs = require('fs');
 const path = require('path');
 const S = require('./save-item.js');   // finds the library (--library, or design-library beside .claude)
 const I = S.I;                          // <library>/support/item.js
+const { styleProblems } = require('./style-checks.js');
 
 const problems = [];
 const say = (it, msg) => problems.push(`${it.rel}: ${msg}`);
@@ -52,8 +57,8 @@ S.items().forEach(it => {
   t = t.replace(/<script id="item-engine">[\s\S]*?<\/script>/, () => `<script id="item-engine">\n${S.ENGINE}\n</script>`);
   if (it.h.type === 'slide') t = t.replace(/<style id="deck-css">[\s\S]*?<\/style>/, () => `<style id="deck-css">\n${css}\n</style>`);
   t = t.replace(/<style id="kit-css">[\s\S]*?<\/style>/, () => `<style id="kit-css">\n${S.KIT_CSS}\n</style>`);
-  if (it.h.type === 'chart') {   // the basis line and key styles every chart shares
-    const cc = `<style id="chart-css">\n${S.CHART_CSS('.fit')}\n</style>`;
+  if (it.h.type === 'chart') {   // the basis line, key and text-wrapping styles every chart shares
+    const cc = `<style id="chart-css">\n${S.CHART_BLOCK()}\n</style>`;
     t = /<style id="chart-css">/.test(t) ? t.replace(/<style id="chart-css">[\s\S]*?<\/style>/, () => cc) : t.replace('<style id="item-css">', () => `${cc}\n<style id="item-css">`);
   }
   if (t !== it.text) { fs.writeFileSync(it.file, t); synced++; }
@@ -135,6 +140,11 @@ all.forEach(it => {
     I.scriptEchoes(block, (it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1]).forEach(p => say(it, p));
   }
   if (h.recipe !== undefined && !h.data) say(it, 'a recipe without a data note');
+  // text that reads and motion that does not bounce (style-checks.js): small mixed-case text, tight body lines, transition: all, overshoot easings
+  styleProblems(it.text, block).forEach(p => say(it, p));
+  // the shared text-wrapping lines (headings balanced, paragraphs pretty) in every shared block that carries them
+  const wrapMissing = ['kit-css', 'chart-css'].filter(b => { const m = it.text.match(new RegExp(`<style id="${b}">([\\s\\S]*?)</style>`)); return m && !S.WRAP_CSS.split('\n').every(l => m[1].includes(l)); });
+  if (wrapMissing.length) say(it, `its ${wrapMissing.join(' and ')} block lacks the text-wrapping lines (text-wrap: balance on headings, pretty on paragraphs); rebuild without --skip for it`);
   (I.parseNote(h.data) || []).filter(s => s.name).forEach(s => {
     const w = fieldWord(s.name);
     if (w) say(it, `slot ${s.name} is named after a field ("${w}"); name it for the role the column plays (label, group, second-group, period, category, series ...) and say in the recipe what it needs`);
@@ -156,6 +166,9 @@ all.forEach(it => {
   refs.forEach(m => {
     const v = m[1] || m[2] || m[0];
     if (v === S.ECHARTS || /^#/.test(v)) return;
+    // a map the library ships (support/maps/<name>.js), loaded by an engine chart that draws it ("map": "<name>")
+    const mp = m[1] && v.match(/^\.\.\/\.\.\/support\/maps\/([\w-]+)\.js$/);
+    if (mp && !free && h.type === 'chart') { if (!I.mapsOf(I.blockOf(it.text)).includes(mp[1])) say(it, `loads "${v}" but its chart draws no "map": "${mp[1]}", or support/maps/${mp[1]}.js is missing`); return; }
     if (free && h.type === 'chart') { if (!(m[1] && I.LIBRARY_URLS.includes(v))) say(it, `loads "${v}" from outside the item; a freeform chart loads only the ECharts CDN and the pinned library files listed in support/item.js LIBRARIES (a new library: add its row there)`); }
     else say(it, `loads "${v}" from outside the item; only the ECharts CDN is allowed`);
   });
@@ -234,7 +247,9 @@ fs.writeFileSync(path.join(SUP, 'index.md'), md.join('\n'));
 fs.mkdirSync(path.join(SUP, 'index'), { recursive: true });
 order.forEach(t => fs.writeFileSync(path.join(SUP, 'index', `${S.TYPES[t]}.md`), [`# Design library: ${t}s`, '', `Each is \`items/${S.TYPES[t]}/<id>-<name>.html\` in the library folder; print one with \`node support/item.js <id>\`.`, '', 'id | type | name | purpose | library' + (/^(chart|table|hero card)$/.test(t) ? ' | data it needs (support/using-items.md, "Adding an item to a project")' : t === 'animation' ? ' | what it moves | where it fits | data it needs, if any (support/using-items.md, "Adding an animation")' : ''), ''].concat(section(t).slice(2)).join('\n')));
 /* what a project's page carries once to draw copied items (support/host-runtime.js is the other half) */
-fs.writeFileSync(path.join(SUP, 'host.css'), S.HOST_CSS());
+const hostCss = S.HOST_CSS();
+fs.writeFileSync(path.join(SUP, 'host.css'), hostCss);
+if (!S.WRAP_CSS.split('\n').every(l => hostCss.includes(l))) problems.push('support/host.css: the text-wrapping lines (text-wrap: balance on headings, pretty on paragraphs) are missing; put WRAP_CSS back in KIT_CSS in save-item.js');
 
 /* ---------- gallery.html (build-gallery.js; items linked as items/<type folder>/<file>, from the library folder) ---------- */
 /* --no-gallery: checks, indexes and host.css only, gallery.html left as it is (while someone else is changing the gallery). */

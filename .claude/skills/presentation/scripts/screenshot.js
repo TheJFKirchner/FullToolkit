@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 /**
- * Screenshots every slide of a presentation with a headless Edge or Chrome already on the machine,
- * then joins them into one contact sheet, sheet.png: read that one image, not each slide.
+ * Screenshots every slide of a presentation with a headless Chrome or Edge already on the machine (Chrome first; the
+ * next browser when one writes no picture), then joins them into one contact sheet, sheet.png: read that one image,
+ * not each slide. Prints the deck's console errors and failed requests as check: lines ("page errors: none" when clean).
  * No dependencies. Images are for checking the deck, not for sending it.
  *
  * Usage: node screenshot.js <deck folder or presentation.html> [<output-dir> or -] [slide-id ...] [--browser <path>]
@@ -15,17 +16,55 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { pathToFileURL } = require('url');
 
-const BROWSERS = [
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+const BROWSERS = [   // Chrome first: hidden Edge writes no picture on some machines
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  path.join(os.homedir(), 'AppData', 'Local', 'Google', 'Chrome', 'Application', 'chrome.exe'),
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   '/usr/bin/google-chrome',
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   '/usr/bin/microsoft-edge',
 ];
+/* Put first in a copy of the deck that only this script reads: console errors, uncaught errors and files that did not
+   load (reveal.js, ECharts, styles.css, an image), written on <html> for --dump-dom. */
+const RECORDER = `<script>(function () {
+  var r = document.documentElement;
+  function add(k, s) { s = String(s).replace(/\\s+/g, ' ').slice(0, 240); var v = r.getAttribute(k) || '';
+    if ((' | ' + v).indexOf(' | ' + s + ' | ') === -1) r.setAttribute(k, v + s + ' | '); }
+  var ce = console.error;
+  console.error = function () { try { add('data-shot-console', Array.prototype.map.call(arguments, function (a) {
+    return a && a.message ? a.message : String(a); }).join(' ')); } catch (e) {} return ce.apply(console, arguments); };
+  window.addEventListener('error', function (e) { var t = e.target;
+    if (t && t !== window && (t.src || t.href)) add('data-shot-failed', t.src || t.href);
+    else add('data-shot-console', e.message || 'error'); }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    add('data-shot-console', 'unhandled: ' + (e.reason && e.reason.message || e.reason)); });
+})();</script>`;
+const unesc = t => String(t).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+/* The deck's console errors and failed requests: one --dump-dom of a copy with the recorder first and the deck folder
+   as its base. Returns check: lines. */
+function pageErrors(browser, htmlPath, html, profile) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-errors-'));
+  const file = path.join(tmp, 'probe.html');
+  const base = pathToFileURL(path.dirname(path.resolve(htmlPath)) + path.sep).href;
+  fs.writeFileSync(file, html.replace(/<head[^>]*>/i, m => `${m}\n<base href="${base}">\n${RECORDER}`));
+  const r = spawnSync(browser, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${profile}`,
+    '--window-size=1280,720', '--virtual-time-budget=6000', '--dump-dom', pathToFileURL(file).href + '?export'],
+    { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+  const dom = r.stdout || '';
+  if (!dom) return ['check: page errors: not read (the browser gave back no page)'];
+  const list = k => { const m = dom.match(new RegExp(`${k}="([^"]*)"`)); return m ? unesc(m[1]).split(' | ').map(s => s.trim()).filter(Boolean) : []; };
+  const errors = list('data-shot-console'), failed = list('data-shot-failed');
+  if (!errors.length && !failed.length) return ['check: page errors: none'];
+  return errors.map(e => `check: page error: ${e}`)
+    .concat(failed.map(f => `check: failed request: ${f}${/^https?:/.test(f) ? ' (no internet? reveal.js and the charts load from it)' : ''}`));
+}
 
 function main() {
   const args = process.argv.slice(2);
@@ -43,11 +82,13 @@ function main() {
   if (!fs.existsSync(htmlPath)) { console.error(`STOP: ${htmlPath} not found`); process.exit(1); }
   // default (no folder, or -): the temporary folder; for looking, never kept with the deck
   if (!outDir || outDir === '-') outDir = path.join(os.tmpdir(), 'deck-shots', path.basename(path.dirname(path.resolve(htmlPath))));
-  const browser = [given, ...BROWSERS].filter(Boolean).find(p => fs.existsSync(p));
-  if (!browser) {
-    console.error('STOP: no Edge or Chrome found. Pass --browser <path to the browser>, or look at the deck in a browser instead.');
+  const browsers = [...new Set([given, ...BROWSERS].filter(Boolean).filter(p => fs.existsSync(p)).map(p => path.resolve(p)))];
+  if (!browsers.length) {
+    console.error('STOP: no Chrome or Edge found. Pass --browser <path to the browser>, or look at the deck in a browser instead.');
     process.exit(1);
   }
+  let browser = browsers[0];
+  const tried = [];
 
   const html = fs.readFileSync(htmlPath, 'utf8');
   const start = html.indexOf('<!-- SLIDES:START -->');
@@ -68,17 +109,24 @@ function main() {
   const base = pathToFileURL(path.resolve(htmlPath)).href;
   let failed = 0;
 
-  wanted.forEach(id => {
+  wanted.forEach((id, k) => {
     const n = String(ids.indexOf(id) + 1).padStart(2, '0');
     const file = path.resolve(outDir, `${n}-${id}.png`);
     if (fs.existsSync(file)) fs.rmSync(file);
-    const result = spawnSync(browser, [
+    const shoot = b => spawnSync(b, [
       '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
       `--user-data-dir=${profile}`,
       '--window-size=1280,720', '--virtual-time-budget=6000',
       `--screenshot=${file}`,
       empty ? `${base}?export` : `${base}?export#/${id}`,
     ], { stdio: 'ignore', timeout: 60000 });
+    let result = shoot(browser);
+    // the first slide decides the browser: one that writes no picture gives way to the next
+    while (k === 0 && !fs.existsSync(file) && browsers.indexOf(browser) < browsers.length - 1) {
+      tried.push(`${path.basename(browser)} wrote no picture`);
+      browser = browsers[browsers.indexOf(browser) + 1];
+      result = shoot(browser);
+    }
     if (fs.existsSync(file)) {
       console.log(`${n}-${id}.png`);
     } else {
@@ -103,9 +151,11 @@ function main() {
     try { fs.rmSync(page); } catch (e) { /* ignore */ }
   }
 
+  const checks = empty ? [] : pageErrors(browser, htmlPath, html, profile);
   try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* profile may still be locked */ }
   if (fs.existsSync(sheet)) console.log(`Contact sheet (read this one image): ${sheet}`);
-  console.log(`\n${wanted.length - failed} of ${wanted.length} slides saved to ${path.resolve(outDir)}`);
+  console.log(`\n${wanted.length - failed} of ${wanted.length} slides saved to ${path.resolve(outDir)} (${path.basename(browser)}${tried.length ? '; ' + tried.join('; ') : ''})`);
+  checks.forEach(c => console.log(`  ${c}`));
   if (failed) process.exit(1);
 }
 

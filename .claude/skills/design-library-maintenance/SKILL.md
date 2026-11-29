@@ -14,7 +14,7 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 | `design-library/gallery.html` | Every item in every theme, to look through. Written by the build |
 | `design-library/items/<type folder>/` | One HTML file per item: `slides`, `charts`, `tables`, `hero-cards`, `animations`, `layout`, `mastheads`, `shells`, `controls`, `themes` |
 | `design-library/support/` | What projects use: `item.js` (print, fill, theme, swap, shot), `host-runtime.js`, `host-motion.js`, `host.css`, the text indexes (`index.md`, `index/<type>.md`), `using-items.md` |
-| This skill's `scripts/` | `save-item.js`, `build-index.js` (checks, indexes), `build-gallery.js` (writes the gallery; the build calls it), `sweep-add.js` |
+| This skill's `scripts/` | `save-item.js`, `build-index.js` (checks, indexes), `build-gallery.js` (writes the gallery; the build calls it), `style-checks.js` (text and motion checks; the build runs it), `sweep-add.js` |
 | This skill's folder | `retired-ids.txt`, `original-samples.txt`, `denylist.json` (hashed words from saved sources; made on the first save) |
 | This skill's `references/` | `authoring.md` (writing an item by hand, themes' fonts), `item-shape.md` (the exact shape, making a copied chart fit, every check message) |
 
@@ -56,7 +56,7 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 `node .claude/skills/design-library-maintenance/scripts/build-index.js`
 
 - Writes, never to be edited by hand: `gallery.html`, `support/index.md`, `support/index/`, `support/host.css`, and the shared blocks inside every item.
-- Fails on: a bad id or name, a missing purpose, a slot named after a field (product, region, month ...), an outside file, a hard-coded colour or font; a chart, table or hero card without a data note whose slots are all marked; a chart block holding more than its options, key and basis line, or printing over 6 KB; a slide without its spots; an animation without valid `attaches:` and `fits:` lines; and in saved items a date, over 6 points or a word recorded from the source (`denylist.json`, hashed); a freeform chart whose sample does not match its data note, whose draw function is not registered under its id, that holds a colour, font or sample word of its own, draws with a library it does not load, or prints over 12 KB.
+- Fails on: a bad id or name, a missing purpose, a slot named after a field (product, region, month ...), an outside file, a hard-coded colour or font; a chart, table or hero card without a data note whose slots are all marked; a chart block holding more than its options, key and basis line, or printing over 6 KB; a slide without its spots; an animation without valid `attaches:` and `fits:` lines; and in saved items a date, over 6 points or a word recorded from the source (`denylist.json`, hashed); a freeform chart whose sample does not match its data note, whose draw function is not registered under its id, that holds a colour, font or sample word of its own, draws with a library it does not load, or prints over 12 KB; in any item's own styles: text under 11px that is not an uppercase label, a body line height under 1.25, `transition: all`, or a bouncy easing; the shared text-wrapping lines missing from `host.css` or a shared block.
 - `--no-gallery` rebuilds everything but `gallery.html`.
 - The gallery alone: `node .claude/skills/design-library-maintenance/scripts/build-gallery.js`.
 - Each message and its fix: `references/item-shape.md`, section 4.
@@ -69,4 +69,6 @@ Everyday use of the library needs none of this: read `design-library/support/ind
 
 - Builds a scratch report, deck and dashboard in a temp folder and adds every item through each skill's own add command (all slots, optional slots left out, one required slot left out).
 - Prints PASS, MANUAL or FAIL per case and a summary, writes `results.txt` in that temp folder, and exits 1 on any FAIL.
+- Then, once per built report, deck and dashboard, it hovers every chart in a hidden browser (a case FAILs on an empty tooltip or one reading undefined, NaN, [object, a raw array or `{c}`, or on a chart drawn with no height; the readout is printed on its line) and fails a page that scrolls sideways at 390px.
+- It runs one target at a time with `--target`; the three targets can be run side by side.
 - Run it after changing the library's engine or scripts, or any skill's add command.

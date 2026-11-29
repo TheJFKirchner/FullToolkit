@@ -13,14 +13,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import config from '../dashboard.config.json';
-import { getMeta, getStatus, runPipeline } from './Lib/source.js';
+import { getFilterState, getMeta, getStatus, runPipeline } from './Lib/source.js';
 import { applyTheme, setReportThemeOverrides } from './Lib/theme.js';
 import { dataAsOf, daysBetween, todayIso } from './Lib/dates.js';
 import { ALL, FilterProvider, useFilters } from './Filters/FilterContext.jsx';
 import { readHash, writeHash } from './Lib/hash.js';
 import { formatDate } from './Lib/dates.js';
 import { startValue, validValue } from './Filters/kinds.js';
-import FilterBar, { ActiveChips } from './Controls/FilterBar.jsx';
+import FilterBar, { ActiveChips, FilterNotice } from './Controls/FilterBar.jsx';
 import SectionFrame from './Components/SectionFrame.jsx';
 import Masthead, { hasChipsPlace } from './Components/Masthead.jsx';
 import Shell, { shellKind } from './Components/Shell.jsx';
@@ -192,6 +192,10 @@ function App({ sections, tabs = [], notes, report = null }) {
     n,
     changeable.includes(n) && fromHash[n] !== undefined && validChoice(n, fromHash[n]) ? fromHash[n] : starts[n] ?? ALL,
   ]));
+  // dependent filters (Analysis/Shared/cascade.py): the lists follow the other filters in force, a change resets a
+  // value it leaves with no data, a "within" child sets its parent; checked before a change reaches the sections
+  const dependent = (meta.cascade?.names ?? []).filter((n) => changeable.includes(n));
+  const cascade = dependent.length ? { names: dependent, check: getFilterState } : null;
   // Where a filter lives (dashboard.config.json "filters"): no "tab"/"section" = the whole dashboard (bar above the
   // tabs), "tab" = a bar under the tab names, shown on that tab, "section" = in that section's header.
   const showable = (n) => !hidden.has('filters') && !reportFilters[n]?.locked;
@@ -247,7 +251,7 @@ function App({ sections, tabs = [], notes, report = null }) {
             filters={sectionFilters(mod.meta.id)}
             filterMeta={meta.filters}
             version={meta.version}
-            note={hidden.has('notes') ? undefined : notes[mod.meta.id]}
+            note={hidden.has('notes') ? false : notes[mod.meta.id]}
             showCommentary={!hidden.has('commentary')}
             half={paired[i]}
             inspect={report?.inspect ? { meta, reportFilters } : null}
@@ -283,6 +287,7 @@ function App({ sections, tabs = [], notes, report = null }) {
       <div className="page-body">
         <FilterBar names={dashFilters} meta={meta} params={params} onParam={askParam} busy={status?.state === 'running'}
           chips={hasChipsPlace ? null : <ActiveChips names={chipNames} meta={meta} />} />
+        {cascade && <FilterNotice meta={meta} />}
         {staleDays !== null && (
           <div className="stale-banner" role="status">
             Data was pulled {staleDays} days ago. Refresh with <code>npm run pipeline</code>.
@@ -309,7 +314,7 @@ function App({ sections, tabs = [], notes, report = null }) {
   ].filter(Boolean).map((t) => <span key={t}>{t}</span>);
 
   return (
-    <FilterProvider initial={initial}>
+    <FilterProvider initial={initial} cascade={cascade}>
       <HashSync tab={shellKind === 'tabs' && tabList.length > 1 ? activeTab : null} names={changeable} valid={validChoice} onTab={setTab} starts={starts} />
       <Shell
         masthead={<Masthead fields={fields} dates={dates} chips={hasChipsPlace ? <ActiveChips names={chipNames} meta={meta} onBand /> : null} />}

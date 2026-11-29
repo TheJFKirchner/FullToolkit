@@ -66,8 +66,7 @@ def section_filters(section_id: str, table_names: list[str], time: bool = False)
             if time or section_id in (spec.get("sections") or []):
                 out.append(name)
             continue
-        col = spec.get("column", name)
-        if any(col in m["tables"].get(t, {}).get("columns", {}) for t in table_names):
+        if any(tables.filter_applies(name, spec, m["tables"].get(t, {}).get("columns", {})) for t in table_names):
             out.append(name)
     return out
 

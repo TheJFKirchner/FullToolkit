@@ -3,6 +3,7 @@
 //   Export (standalone HTML):    results precomputed by Tools/export.mjs for the report's filter combinations.
 // Sections never fetch: SectionFrame asks here and passes { data, metrics } as props.
 import precomputed from '@precomputed';
+import { reconcileCombos } from '../Filters/cascade.js';
 
 export const ALL = 'All';
 export const isStatic = Boolean(precomputed);
@@ -40,6 +41,17 @@ export async function getCard(id, filterNames, values) {
   }
   const qs = new URLSearchParams(filterNames.map((n) => [n, values[n] ?? ALL]));
   return json(`/api/card/${encodeURIComponent(id)}?${qs}`);
+}
+
+/** Dependent filters: { values (made consistent), options ({ filter: [All, ...] }), changes } for the filter values,
+ *  `changed` = the filters just changed, latest first ([] when the page opens). Rules: Analysis/Shared/cascade.py;
+ *  an export applies them to its precomputed combinations (Src/Filters/cascade.js). */
+export async function getFilterState(values, changed = []) {
+  if (precomputed) return reconcileCombos(precomputed.meta, precomputed.combos, values, changed);
+  const qs = new URLSearchParams([...Object.entries(values).map(([n, v]) => [n, v ?? ALL]), ['_changed', changed.join(',')]]);
+  const r = await json(`/api/filters?${qs}`);
+  if (r.error) throw new Error(r.error);
+  return r;
 }
 
 export const getStatus = () => json('/api/pipeline/status');

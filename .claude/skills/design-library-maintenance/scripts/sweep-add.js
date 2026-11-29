@@ -14,6 +14,9 @@
  * Decks also: every slide alone, a chart swapped into each slide with a chart spot, a chart given to each slide
  * without one, each animation as its own slide. Reports: every addable animation too.
  * Result: PASS (added, no MANUAL: line), MANUAL (added, with a MANUAL: line to edit by hand), FAIL (refused or broke).
+ * Page checks (pageChecks), once per built report, deck and dashboard: every chart hovered in a hidden browser (the case that
+ * added it FAILs on an empty tooltip or one reading undefined, NaN, [object, a raw array or {c}; the readout goes on its line),
+ * and at 390px wide the page must not scroll sideways.
  * Freeform charts (any drawing library, one draw function) run the same cases, then are checked where they landed: the
  * report's built section and the deck's slide hold rows keyed by slot name, the page loads the library files once, the
  * dashboard section hands its draw function to Item and its rows carry every column its slots name.
@@ -69,7 +72,8 @@ const variants = id => { const n = noteOf(id); return ['all'].concat(n.some(s =>
 
 /* ---------- running a case ---------- */
 const results = [];
-const say = res => console.log(`${res.status.padEnd(6)} ${res.tgt.padEnd(9)} ${res.label}${res.why ? '  ' + res.why : ''}`);
+/* the console line is cut at 240 characters; results.txt always holds each line in full */
+const say = res => console.log(`${res.status.padEnd(6)} ${res.tgt.padEnd(9)} ${res.label}${res.why ? '  ' + (res.why.length > 240 ? res.why.slice(0, 237) + '...' : res.why) : ''}`);
 /* refuse: the case should be refused (AN-09): a refusal passes, an add fails. Returns { ok, lines }. */
 function run(tgt, label, exe, argv, cwd, refuse) {
   const r = spawnSync(exe, argv, { cwd, encoding: 'utf8', timeout: 600000, shell: false });
@@ -80,7 +84,9 @@ function run(tgt, label, exe, argv, cwd, refuse) {
     lines.find(l => /Error|refus|cannot/.test(l)) || lines[lines.length - 1] || `exit ${r.status}`;
   const res = refuse ? { tgt, label, status: bad ? 'PASS' : 'FAIL', why: bad ? `refused as expected: ${err}` : 'added, but it should be refused' }
     : { tgt, label, status: bad ? 'FAIL' : manual ? 'MANUAL' : 'PASS', why: bad ? err : manual || '' };
-  res.why = res.why.slice(0, 200);
+  // a deck case's slide files (a slide with no spot for the item adds two): the page checks find its slides by them
+  const added = lines.map(l => l.match(/^Added (slides\/\S+?\.html)/)).filter(Boolean).map(m => m[1]);
+  if (added.length) Object.defineProperty(res, 'files', { value: added });
   results.push(res);
   say(res);
   return { ok: !bad, lines, res };
@@ -103,7 +109,7 @@ function drawProblems(text) {   // every drawing's data in a piece of HTML: pars
   });
   return out;
 }
-function failCase(res, why) { if (!res || res.status === 'FAIL') return; res.status = 'FAIL'; res.why = `freeform: ${why}`.slice(0, 200); say(res); }
+function failCase(res, why) { if (!res || res.status === 'FAIL') return; res.status = 'FAIL'; res.why = `freeform: ${why}`; say(res); }
 
 /* ---------- report: analysis add-section --use ---------- */
 function report() {
@@ -130,8 +136,37 @@ function report() {
       if (lack.length) failCase(c.res, `the built page does not load ${lack.join(', ')} exactly once`);
     });
   }
+  // text items (layout items whose block marks its text as spots, as LY-10 to LY-15 do; never chosen by name): each added
+  // by run.py add-text, then one build. The first summary goes under the masthead (it must replace the answer box), a note
+  // holding a chart goes in section 1 (round its visual), the rest in or after section 2. Each must land with its figures
+  // filled from the metrics.
+  const blockOf = id => I.copyOf(I.get(id)).html || '';
+  const textIds = items.filter(i => i.h.type === 'layout' && /data-spot="/.test(blockOf(i.h.id))).map(i => i.h.id);
+  if (built.ok && textIds.length) {
+    let top = null;
+    const tcases = textIds.map((id, k) => {
+      const chart = /data-spot="chart(-\d+)?"/.test(blockOf(id)), summary = !top && /^summary-/.test(I.get(id).h.name);
+      if (summary) top = id;
+      const where = chart ? ['--in', '1'] : summary ? ['--under-masthead'] : k % 2 ? ['--in', '2'] : ['--after', '2'];
+      const n = `t_${id.toLowerCase().replace('-', '')}`;
+      return { id, n, res: run('report', `${id} text (${where.join(' ')})`, PY, ['run.py', 'add-text', n, '--use', id, ...where], rep).res };
+    });
+    const tb = run('report', 'build with text items', PY, ['run.py', 'report'], rep);
+    const page = tb.ok ? fs.readFileSync(path.join(rep, 'report.html'), 'utf8') : '';
+    tcases.forEach(c => {
+      if (!tb.ok) return frameCase(c.res, ['the report did not build with it']);
+      const own = fs.existsSync(path.join(rep, 'texts', `${c.n}.html`)) ? fs.readFileSync(path.join(rep, 'texts', `${c.n}.html`), 'utf8') : '', p = [];
+      if (!page.includes(`data-item="${c.id}"`)) p.push('it is not on the built page');
+      if (/data-spot="figure/.test(own) && !/data-spot="figure[^"]*">\{[a-z][\w]*\.[a-z]\w*:[^}]*\}</.test(own)) p.push('its figures are not metric placeholders');
+      if (/data-spot="figure[^"]*">\s*\{/.test(page)) p.push('a figure on the page was left unfilled');
+      if (c.id === top && (!page.includes('class="answer-summary"') || page.includes('<section class="answer"'))) p.push('it did not take the answer box\'s place');
+      frameCase(c.res, p);
+    });
+    if (tb.ok && !tb.lines.some(l => /still sample wording/.test(l))) frameCase(tb.res, ['the WORD: sample lines of the text items were not flagged']);
+  }
   if (shots) run('report', 'shot', PY, ['run.py', 'shot'], rep);
   reportFrame();
+  pageChecks('report', path.join(rep, 'report.html'));   // PAGE CHECKS: hover on every chart, no sideways scroll at 390px (pageChecks)
 }
 
 /* ---------- report: every masthead, shell and control on a small scratch report, checked where it landed ----------
@@ -144,17 +179,19 @@ const BROWSER = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Pr
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(p => fs.existsSync(p));
 let browsed = 0;
-function browse(page, js) {   // the built page with a test script added, run headless; the script's return value, or { error }
+/* size: the window ('1280,900'); budget: virtual milliseconds the page may run. The script may return a promise (awaited). */
+function browse(page, js, size = '1280,900', budget = 10000) {   // the built page with a test script added, run headless; the script's return value, or { error }
   if (!BROWSER) return null;
   const f = page.replace(/\.html$/, `-test${++browsed}.html`), src = fs.readFileSync(page, 'utf8'), at = src.lastIndexOf('</body>');
   const test = `<script>window.addEventListener('load', function () { setTimeout(function () { var out;
     try { out = (function () { ${js} })(); } catch (e) { out = { error: String(e && e.message || e) }; }
+    Promise.resolve(out).catch(function (e) { return { error: String(e && e.message || e) }; }).then(function (out) {
     out = out || {}; out.pageErrors = document.documentElement.getAttribute('data-errors') || ''; out.echarts = !!window.echarts;
-    document.documentElement.setAttribute('data-test', JSON.stringify(out)); }, 400); });</script>`;
+    document.documentElement.setAttribute('data-test', JSON.stringify(out)); }); }, 400); });</script>`;
   fs.writeFileSync(f, src.slice(0, at) + test + src.slice(at));
   const prof = fs.mkdtempSync(path.join(tmp, 'browser-'));
-  const r = spawnSync(BROWSER, ['--headless=new', '--disable-gpu', '--no-first-run', `--user-data-dir=${prof}`, '--virtual-time-budget=10000',
-    '--window-size=1280,900', '--dump-dom', require('url').pathToFileURL(f).href], { encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(BROWSER, ['--headless=new', '--disable-gpu', '--no-first-run', `--user-data-dir=${prof}`, `--virtual-time-budget=${budget}`,
+    `--window-size=${size}`, '--dump-dom', require('url').pathToFileURL(f).href], { encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
   const m = (r.stdout || '').match(/<html[^>]*?\sdata-test="([^"]*)"/);
   if (!m) return { error: 'the test page gave no result' };
   try { return JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')); }
@@ -162,8 +199,323 @@ function browse(page, js) {   // the built page with a test script added, run he
 }
 function frameCase(res, problems, browserNeeded) {   // a case that added fine, judged by what was found where it landed
   if (!res || res.status === 'FAIL') return;
-  if (problems.length) { res.status = 'FAIL'; res.why = problems.join('; ').slice(0, 200); say(res); }
+  if (problems.length) { res.status = 'FAIL'; res.why = problems.join('; '); say(res); }
   else if (browserNeeded && !BROWSER) { res.status = 'MANUAL'; res.why = 'MANUAL: no Chrome or Edge to check it in a browser'; say(res); }
+}
+
+/* ---------- page checks: hover and narrow width, once per built page (one marked call at the end of each target) ----------
+   Hover: the mouse goes to a mark well inside every chart on the page (ECharts: a data point's pixel position from the chart's
+   instance; Chart.js: a point of its first dataset; SVG and other drawings: the first drawn mark with a title, else the marks
+   nearest the middle until a tooltip shows) and the tooltip's text is read. The case that added the chart FAILs when the text is
+   empty, or reads "undefined", "NaN", "[object", a raw array or unfilled template text ({c}, {s|...}); the readout is added to
+   the case's line either way. Narrow: at 390px wide the page must not scroll sideways (document wider than the window); what
+   sticks out fails its case, and each page gets one line. Report and deck: the built page opened twice headless (1280px, 390px);
+   dashboard: two probes (Tools/probe.mjs) of one running dashboard. A deck is walked slide by slide. */
+const PAGE_LIB = String.raw`
+var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+function clean(t) { return String(t || '').replace(/\s*\n\s*/g, ' / ').replace(/\s+/g, ' ').trim(); }
+function where(el) {   /* the section (report), slide file (deck) or section id (dashboard) an element is in, and its item */
+  var w = {}, sec = el.closest('section.sec'), dsec = el.closest('section.section'), slide = el.closest('.slides > section');
+  if (sec) w.sec = Array.prototype.indexOf.call(document.querySelectorAll('section.sec'), sec);
+  if (dsec) w.dash = dsec.id;
+  if (slide) for (var n = slide.previousSibling; n; n = n.previousSibling) { if (n.nodeType === 8) { w.file = n.nodeValue.trim(); break; } if (n.nodeType === 1) break; }
+  var it = el.closest('[data-item]'); w.item = it ? it.getAttribute('data-item') : '';
+  return w;
+}`;
+const HOVER_JS = PAGE_LIB + String.raw`
+var BAD = [[/undefined/, 'reads "undefined"'], [/NaN/, 'reads "NaN"'], [/\[object/, 'reads "[object"'], [/\[\s*-?\d/, 'shows a raw array'],
+  [/\d,(?=\d{1,2}(?!\d)|\d{4,}|[A-Za-z])/, 'shows a raw array'], [/\{[a-z@][^{}]*\}|\{\w+\|/i, 'shows unfilled template text']];
+function fault(t) { if (!t) return 'the tooltip is empty'; for (var i = 0; i < BAD.length; i++) if (BAD[i][0].test(t)) return 'the tooltip ' + BAD[i][1]; return ''; }
+function fire(target, cx, cy) {
+  var o = { bubbles: true, cancelable: true, composed: true, clientX: cx, clientY: cy, view: window, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+  ['pointerover', 'pointermove'].forEach(function (t) { try { target.dispatchEvent(new PointerEvent(t, o)); } catch (e) { /* no pointer events */ } });
+  ['mouseover', 'mousemove'].forEach(function (t) { target.dispatchEvent(new MouseEvent(t, o)); });
+}
+function point(el, x, y, box) {   /* x, y in el's own pixels: the mark under that point gets the mouse */
+  var r = el.getBoundingClientRect(), k = el.offsetWidth ? r.width / el.offsetWidth : 1, cx = r.left + x * k, cy = r.top + y * k, at = document.elementFromPoint(cx, cy);
+  fire(at && box.contains(at) ? at : el, cx, cy);
+}
+function tipOf(c) {
+  var dom = c.getDom && c.getDom();
+  if (!dom) return '';
+  var ds = dom.querySelectorAll('div'), t = '';
+  for (var i = 0; i < ds.length; i++) { var s = ds[i].style; if (s.zIndex === '9999999' && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0') t = ds[i].innerText; }
+  return clean(t);
+}
+function spots(c) {   /* up to four points well inside the plot: the middle data point of each shown series first */
+  var out = [];
+  c.getModel().getSeries().forEach(function (s) {
+    var o = s.option || {};
+    if (/^_/.test(s.name || '') || o.silent || (o.itemStyle && o.itemStyle.opacity === 0) || (o.tooltip && o.tooltip.show === false)) return;
+    var d = s.getData(), n = d.count();
+    [Math.floor(n / 2), Math.floor(n / 3), 0].forEach(function (i) {
+      if (i >= n) return;
+      var p = null, l = d.getItemLayout(i), el = d.getItemGraphicEl(i);
+      if (l && l.cx != null && l.r != null) { var a = (l.startAngle + l.endAngle) / 2, rr = ((l.r0 || 0) + l.r) / 2; p = [l.cx + rr * Math.cos(a), l.cy + rr * Math.sin(a)]; }
+      else if (el && el.getBoundingRect) { var b = el.getBoundingRect().clone(), m = el.getComputedTransform && el.getComputedTransform(); if (m) b.applyTransform(m); if (b.width > 0 || b.height > 0) p = [b.x + b.width / 2, b.y + b.height / 2]; }
+      if (!p && Array.isArray(l)) p = l;
+      else if (!p && l && l.x != null) p = [l.x + (l.width || 0) / 2, l.y + (l.height || 0) / 2];
+      if (p && isFinite(p[0]) && isFinite(p[1])) out.push(p);
+    });
+  });
+  return out.slice(0, 4);
+}
+/* An animation plays as it scrolls into view (a report) or as its slide shows (a deck): it redraws the page's charts and keeps
+   the mouse off its own while they draw in. Wait for an animation's own start, then until no chart is drawing in. */
+var gone = function (c) { return !c || (c.isDisposed && c.isDisposed()); };
+async function settle(box) {
+  var an = box && box.closest('[data-item^="AN-"]');
+  for (var k = 0; an && k < 30 && !an.classList.contains('play'); k++) await wait(100);
+  for (var j = 0; j < 40; j++) {
+    await wait(100);
+    if (!Array.prototype.some.call(document.querySelectorAll('.chart[data-echart]'), function (b) { return b._holder && b._holder.style.pointerEvents === 'none'; })) return;
+  }
+}
+async function hoverEchart(box) {
+  if (box.closest('[data-item^="AN-"]')) await settle(box);
+  for (var round = 0; round < 3; round++) {
+    var c = box._chart;
+    if (gone(c)) { await settle(box); c = box._chart; }
+    if (gone(c)) return { skip: 'not drawn' };
+    var tt = (c.getOption().tooltip || [])[0];
+    if (!tt || tt.show === false) return { skip: 'hover turned off' };
+    var ps = spots(c), redrawn = false;
+    if (!ps.length) return { skip: 'no data point to hover' };
+    for (var i = 0; i < ps.length; i++) {
+      point(c.getDom(), ps[i][0], ps[i][1], box);
+      await wait(150);
+      if (gone(c)) { redrawn = true; break; }   // the page redrew its charts meanwhile (an animation started): hover the new drawing
+      var t = tipOf(c);
+      if (t) { c.dispatchAction({ type: 'hideTip' }); return { kind: 'ECharts', text: t }; }
+    }
+    if (!redrawn) return { kind: 'ECharts', text: '' };
+    await settle(box);
+  }
+  return { kind: 'ECharts', text: '', error: 'the page kept redrawing this chart while it was hovered' };
+}
+function titleOf(m, h) {   /* a mark's own tooltip text: an SVG <title> on it or a group round it, or a title attribute */
+  for (var e = m; e && e !== h && !(e.tagName && e.tagName.toLowerCase() === 'svg'); e = e.parentNode) {
+    var t = Array.prototype.filter.call(e.children || [], function (x) { return x.tagName && x.tagName.toLowerCase() === 'title'; })[0];
+    if (t && t.textContent.trim()) return clean(t.textContent);
+    if (e.getAttribute && e.getAttribute('title')) return clean(e.getAttribute('title'));
+  }
+  return '';
+}
+function popups(h) {   /* visible HTML boxes with text: inside the drawing, or placed absolutely on the page */
+  var inside = Array.prototype.slice.call(h.querySelectorAll('div, span, p'));
+  var top = Array.prototype.filter.call(document.body.children, function (e) { var p = getComputedStyle(e).position; return p === 'absolute' || p === 'fixed'; });
+  return inside.concat(top).filter(function (e) {
+    if (e.closest('.item-sr')) return false;
+    var s = getComputedStyle(e);
+    return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0 && e.getClientRects().length > 0 && clean(e.innerText);
+  });
+}
+async function hoverFree(box) {
+  var h = box._holder || box, canvas = h.querySelector('canvas'), ch = canvas && window.Chart && window.Chart.getChart ? window.Chart.getChart(canvas) : null;
+  if (ch) {
+    var meta = ch.getDatasetMeta(0), pts = (meta && meta.data) || [];
+    if (!pts.length) return { skip: 'nothing drawn' };
+    var p = pts[Math.floor(pts.length / 2)], before = popups(h);
+    var shown = function () {   /* an HTML readout that appeared, else the canvas's title */
+      var f = popups(h).filter(function (e) { return before.indexOf(e) === -1; });
+      f = f.filter(function (e) { return !f.some(function (g) { return g !== e && g.contains(e); }); });
+      return f.length ? clean(f[0].innerText) : clean(canvas.getAttribute('title'));
+    };
+    point(canvas, p.x, p.y, box);
+    await wait(150);
+    var t = shown();
+    /* Chart.js reads a mouse move on the next animation frame, and this hidden browser draws frames only now and then (a
+       reader's browser draws one every few milliseconds): hand the chart the same move directly */
+    if (!t && typeof ch._eventHandler === 'function') {
+      var rc = canvas.getBoundingClientRect(), k = canvas.offsetWidth ? rc.width / canvas.offsetWidth : 1;
+      ch._eventHandler({ type: 'mousemove', chart: ch, native: new MouseEvent('mousemove', { clientX: rc.left + p.x * k, clientY: rc.top + p.y * k }), x: p.x, y: p.y });
+      await wait(50);
+      t = shown();
+    }
+    var tt = ch.tooltip, drawn = tt && tt.opacity ? clean([].concat(tt.title || [], (tt.body || []).map(function (b) { return [].concat(b.before || [], b.lines || [], b.after || []).join(' '); })).join(' / ')) : '';
+    canvas.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+    if (t) return { kind: 'Chart.js', text: t };
+    return { kind: 'Chart.js', text: drawn, fault: drawn ? 'the readout is drawn only on the canvas, where nothing can read it: give it an HTML tooltip (Chart.js external) or a title' : '' };
+  }
+  var r = h.getBoundingClientRect();
+  var marks = Array.prototype.filter.call(h.querySelectorAll('rect, circle, ellipse, path, polygon'), function (m) {
+    var b = m.getBoundingClientRect(), s = getComputedStyle(m);
+    return b.width * b.height > 9 && s.pointerEvents !== 'none' && s.visibility !== 'hidden';
+  });
+  if (!marks.length) return { skip: 'no marks drawn' };
+  var inner = function (m) { var b = m.getBoundingClientRect(), x = b.left + b.width / 2 - r.left, y = b.top + b.height / 2 - r.top; return x > r.width * 0.1 && x < r.width * 0.9 && y > r.height * 0.1 && y < r.height * 0.9; };
+  var titled = marks.filter(function (m) { return titleOf(m, h); });
+  var tries = titled.length ? [titled.filter(inner)[0] || titled[0]] : marks.filter(inner).slice(0, 6);
+  for (var i = 0; i < tries.length; i++) {
+    var m = tries[i], b = m.getBoundingClientRect(), before = popups(h), cx = b.left + b.width / 2, cy = b.top + b.height / 2, at = document.elementFromPoint(cx, cy);
+    fire(at && h.contains(at) ? at : m, cx, cy);
+    await wait(150);
+    var fresh = popups(h).filter(function (e) { return before.indexOf(e) === -1; });
+    fresh = fresh.filter(function (e) { return !fresh.some(function (f) { return f !== e && f.contains(e); }); });
+    var t = fresh.length ? clean(fresh[0].innerText) : titleOf(m, h);
+    ['mouseout', 'mouseleave'].forEach(function (x) { m.dispatchEvent(new MouseEvent(x, { bubbles: true })); });
+    if (t) return { kind: 'drawing', text: t };
+  }
+  return { kind: 'drawing', text: '' };
+}
+async function hoverAll(scope, out) {
+  var boxes = Array.prototype.slice.call(scope.querySelectorAll('.chart[data-echart], .chart[data-draw]'));
+  for (var i = 0; i < boxes.length; i++) {
+    var box = boxes[i], w = where(box), res;
+    if (box._hovered) continue;
+    if (document.body.getAttribute('data-hover') === 'off' || box.getAttribute('data-hover') === 'off') res = { skip: 'hover turned off' };
+    else if (box.getBoundingClientRect().width < 20) res = { skip: 'not shown' };
+    else if (box.getBoundingClientRect().height < 20) res = { kind: '', text: '', fault: 'the chart has no height where it sits, so nothing shows and there is nothing to hover' };
+    else {
+      box._hovered = true;
+      box.scrollIntoView({ block: 'center' });
+      await wait(30);
+      try { res = box.hasAttribute('data-draw') ? await hoverFree(box) : await hoverEchart(box); } catch (e) { res = { kind: '?', text: '', error: String(e && e.message || e) }; }
+      res.fault = res.error ? 'the hover check failed: ' + res.error : res.fault || fault(res.text);
+    }
+    out.push(Object.assign(w, res));
+  }
+}
+return (async function () {
+  var out = [];
+  if (window.Reveal && Reveal.getSlides) {   /* a deck: each slide shown in turn, no transition */
+    Reveal.configure({ transition: 'none', backgroundTransition: 'none' });
+    var slides = Reveal.getSlides();
+    for (var i = 0; i < slides.length; i++) { var x = Reveal.getIndices(slides[i]); Reveal.slide(x.h, x.v); await wait(250); await hoverAll(slides[i], out); }
+  } else await hoverAll(document, out);
+  return { charts: out };
+})();`;
+const NARROW_JS = PAGE_LIB + String.raw`
+var de = document.documentElement, b = document.body, vw = window.innerWidth, ox = function (e) { return getComputedStyle(e).overflowX; };
+var vo = ox(de) !== 'visible' ? ox(de) : ox(b), wide = Math.max(de.scrollWidth, b.scrollWidth);
+var out = { width: vw, wide: wide, scrolls: wide > vw + 1 && !/hidden|clip/.test(vo), culprits: [] };
+if (out.scrolls) {
+  /* What sticks out past the window. Content inside an element that clips or scrolls by itself (a wide table in its own
+     scroll box) cannot widen the page and is not counted; the page's width is its own scroll width. Each offender is the
+     deepest element reaching its right edge (not the boxes round it), grouped by item and selector, widest first. */
+  var inBox = function (e) { for (var a = e.parentElement; a && a !== b && a !== de; a = a.parentElement) if (/hidden|auto|scroll|clip/.test(ox(a))) return true; return false; };
+  /* how far an element reaches: its box, or its own content (text, ::before and ::after) running out of it */
+  var reach = function (e) { var r = e.getBoundingClientRect(); return Math.max(r.right, ox(e) === 'visible' && e.scrollWidth > e.clientWidth + 1 ? r.left + e.clientLeft + e.scrollWidth : 0); };
+  var out1 = function (e) { var r = e.getBoundingClientRect(), x = reach(e); return x > vw + 1 && (r.width > 0 || r.height > 0) && !inBox(e) ? x : 0; };
+  var sel = function (e) { return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : ''); };
+  var groups = {}, order = [];
+  Array.prototype.forEach.call(b.querySelectorAll('*'), function (e) {
+    var right = out1(e);
+    if (!right || Array.prototype.some.call(e.children, function (c) { return out1(c) >= right - 1; })) return;
+    var w = where(e), s = sel(e) + (e.getBoundingClientRect().right <= vw + 1 ? ' (its text or ::before/::after)' : ''), key = w.item + ' ' + s, g = groups[key];
+    if (!g) { g = groups[key] = { item: w.item, sel: s, right: 0, n: 0, at: [] }; order.push(g); }
+    g.n++; g.right = Math.max(g.right, right); g.at.push(w);
+  });
+  order.sort(function (x, y) { return y.right - x.right; });
+  out.culprits = order.map(function (g) { return { item: g.item, n: g.n, right: Math.round(g.right), what: g.sel + ' to ' + Math.round(g.right) + 'px', at: g.at }; });
+}
+return out;`;
+/* the case a chart or element belongs to: report by section order (report.py), deck by slide file, dashboard by section id */
+const bareSlide = f => String(f || '').replace(/^slides\/\d+[a-z]?-/, '');   // a slide file without its number (the deck renumbers, 01 becoming 001 past 99 slides)
+function caseOf(tgt, w, order) {
+  if (tgt === 'deck') return w.file ? results.find(r => r.tgt === 'deck' && (r.files || []).some(f => bareSlide(f) === bareSlide(w.file))) || null : null;
+  const name = tgt === 'report' ? (w.sec >= 0 && order ? String(order[w.sec] || '').replace(/^s\d+_/, '') : '') : (String(w.dash || '').match(/^s\d+_(\w+)$/) || [])[1];
+  if (!name) return null;
+  return results.find(r => {
+    if (r.tgt !== tgt) return false;
+    const [id, v] = r.label.split(' ');
+    return /^[A-Z]{2}-\d{2,}$/.test(id) && !!v && caseName(id, v === 'animation' ? 'anim' : v) === name;
+  }) || null;
+}
+function pageLine(tgt, label, status, why) { const r = { tgt, label, status, why: String(why || '') }; results.push(r); say(r); }
+function applyHover(tgt, b, order, page) {
+  const label = `page check: hover on every chart (${page})`;
+  if (!b) return pageLine(tgt, label, 'MANUAL', 'MANUAL: no Chrome or Edge to check it in a browser');
+  if (b.error || !Array.isArray(b.charts)) return pageLine(tgt, label, 'FAIL', b.error || 'the hover check gave no result');
+  const lost = [], skipped = b.charts.filter(c => c.skip).length;
+  b.charts.filter(c => !c.skip).forEach(c => {
+    const read = `hover ${c.item || 'chart'}: "${String(c.text || '')}"`, res = caseOf(tgt, c, order);
+    if (!res) { if (c.fault) lost.push(`${c.item || 'a chart'}${c.file ? ' in ' + c.file : ''}: ${c.fault} ("${String(c.text || '')}")`); return; }
+    if (res.status === 'FAIL') return;
+    if (c.fault) { res.status = 'FAIL'; res.why = `${c.fault}: "${String(c.text || '')}"`; }
+    else res.why = (res.why ? `${res.why}; ` : '') + read;
+    say(res);
+  });
+  pageLine(tgt, label, lost.length ? 'FAIL' : 'PASS', `${b.charts.length - skipped} charts hovered, ${skipped} skipped (hidden or hover off)${lost.length ? '; not tied to a case: ' + lost.join('; ') : ''}`);
+}
+function applyNarrow(tgt, b, order, page) {
+  const label = `page check: no sideways scroll at 390px (${page})`;
+  if (!b) return pageLine(tgt, label, 'MANUAL', 'MANUAL: no Chrome or Edge to check it in a browser');
+  if (b.error) return pageLine(tgt, label, 'FAIL', b.error);
+  if (!b.scrolls) return pageLine(tgt, label, 'PASS', `window ${b.width}px, page ${b.wide}px${b.wide > b.width + 1 ? ' (wider, but it cannot scroll sideways)' : ''}`);
+  // every case with something sticking out fails, with what it was; the page line lists each offender once, widest first
+  (b.culprits || []).forEach(c => (c.at || [c]).forEach(w => { const res = caseOf(tgt, w, order); if (res && res.status !== 'FAIL') { res.status = 'FAIL'; res.why = `at 390px wide the page scrolls sideways: ${c.what} (window ${b.width}px)`; say(res); } }));
+  pageLine(tgt, label, 'FAIL', `window ${b.width}px, page ${b.wide}px; sticking out, widest first: ${(b.culprits || []).map(c => `${c.what} in ${c.item || 'the page itself (no item)'}${c.n > 1 ? ` x${c.n}` : ''}`).join(', ')}`);
+}
+function pageChecks(tgt, at) {
+  if (tgt === 'dashboard') return dashboardPageChecks(at);
+  if (!fs.existsSync(at)) return;
+  const order = tgt === 'report' && fs.existsSync(path.join(path.dirname(at), 'report.py')) ? [...fs.readFileSync(path.join(path.dirname(at), 'report.py'), 'utf8').matchAll(/"(s\d+_[a-z0-9_]+)"/g)].map(m => m[1]) : null;
+  const charts = (fs.readFileSync(at, 'utf8').match(/class="chart" data-(echart|draw)/g) || []).length;
+  applyHover(tgt, browse(at, HOVER_JS, '1280,900', 20000 + charts * 900), order, path.basename(at));
+  applyNarrow(tgt, atWidth(at, NARROW_JS, 390, 844), order, path.basename(at));
+}
+/* A page at a set width (a hidden Chrome window cannot be made narrower than about 500px, so the width is emulated through
+   the DevTools protocol, as Tools/probe.mjs does for dashboards): the script's value, or { error }. */
+const CDP_RUN = String.raw`
+const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
+const [exe, url, width, height, jsFile, prof] = process.argv.slice(2);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const chrome = spawn(exe, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--user-data-dir=' + prof, '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore' });
+  let out;
+  try {
+    let port = null;
+    for (let i = 0; i < 100 && !port; i++) { await sleep(150); try { port = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); } catch (e) { /* not yet */ } }
+    if (!port) throw new Error('Chrome did not open its DevTools port');
+    const page = (await (await fetch('http://127.0.0.1:' + port + '/json/list')).json()).find(t => t.type === 'page');
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('no DevTools connection')); });
+    let id = 0; const wait = {}, events = [];
+    ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && wait[d.id]) { wait[d.id](d); delete wait[d.id]; } else if (d.method) events.push(d.method); };
+    const send = (method, params = {}) => new Promise(ok => { const n = ++id; wait[n] = ok; ws.send(JSON.stringify({ id: n, method, params })); });
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: +width, height: +height, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url });
+    for (let i = 0; i < 200 && !events.includes('Page.loadEventFired'); i++) await sleep(100);
+    await sleep(1200);
+    const r = await send('Runtime.evaluate', { expression: '(function () {' + fs.readFileSync(jsFile, 'utf8') + '})()', returnByValue: true, awaitPromise: true });
+    out = r.result && r.result.exceptionDetails ? { error: r.result.exceptionDetails.text + ' ' + ((r.result.exceptionDetails.exception || {}).description || '') } : (r.result && r.result.result && r.result.result.value) || { error: 'the page gave no result' };
+    ws.close();
+  } catch (e) { out = { error: String(e && e.message || e) }; }
+  chrome.kill();
+  console.log(JSON.stringify(out));
+  process.exit(0);
+})();`;
+function atWidth(page, js, width, height) {
+  if (!BROWSER) return null;
+  const run = path.join(tmp, 'cdp-run.js'), jsFile = path.join(tmp, `cdp-${++browsed}.js`), prof = fs.mkdtempSync(path.join(tmp, 'browser-'));
+  if (!fs.existsSync(run)) fs.writeFileSync(run, CDP_RUN);
+  fs.writeFileSync(jsFile, js);
+  const r = spawnSync(process.execPath, [run, BROWSER, require('url').pathToFileURL(page).href, String(width), String(height), jsFile, prof], { encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
+  try { return JSON.parse((r.stdout || '').trim().split('\n').pop()); } catch (e) { return { error: `the ${width}px check gave no result ${(r.stderr || '').trim().split('\n').pop() || ''}`.trim() }; }
+}
+function dashboardPageChecks(dash) {   // the overview page of a running dashboard, probed twice (probe.mjs reads with real clicks' browser)
+  const probeJs = path.join(dash, 'Tools', 'probe.mjs');
+  if (!fs.existsSync(probeJs)) return;
+  fs.rmSync(path.join(dash, 'Data', '.dev.json'), { force: true });
+  const dev = require('child_process').spawn(process.execPath, [path.join(dash, 'Tools', 'dev.mjs')], { cwd: dash, stdio: 'ignore' });
+  for (let i = 0; i < 120 && !fs.existsSync(path.join(dash, 'Data', '.dev.json')); i++) spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},500)']);
+  const go = (width, js) => {
+    const f = path.join(tmp, `page-probe-${width}.json`);
+    fs.writeFileSync(f, JSON.stringify({ width, height: 900, hash: 'tab=overview', steps: [{ settle: true }, { read: `(function () { ${js} })()`, as: 'out' }] }));
+    const r = spawnSync(process.execPath, [probeJs, f], { cwd: dash, encoding: 'utf8', timeout: 600000, maxBuffer: 64 * 1024 * 1024 });
+    const line = (r.stdout || '').split(/\r?\n/).reverse().find(l => { try { return 'ok' in JSON.parse(l); } catch (e) { return false; } });   // the probe's JSON line (page errors may follow it)
+    try { const o = JSON.parse(line); return o.ok ? ((o.steps || []).find(s => s.as === 'out') || {}).value || { error: 'the probe read nothing' } : { error: o.error || 'the probe failed' }; }
+    catch (e) { return { error: (r.stderr || r.stdout || 'no output').trim().split('\n').pop() }; }
+  };
+  try {
+    applyHover('dashboard', go(1280, HOVER_JS), null, 'overview');
+    applyNarrow('dashboard', go(390, NARROW_JS), null, 'overview');
+  } finally {
+    spawnSync(process.execPath, [path.join(dash, 'Tools', 'stop.mjs')], { cwd: dash, stdio: 'ignore' });
+    try { dev.kill(); } catch (e) { /* stopped */ }
+  }
 }
 const FIELDS = { title: ['TITLE', 'Sweep'], description: ['DESCRIPTION', 'Every item can be added, in one sentence.'], 'prepared-by': ['PREPARED_BY', 'Sweep team'],
   date: ['DATE', 'Sweep date'], period: ['PERIOD', 'Data through June'], logo: ['LOGO', 'logo.svg'] };
@@ -317,7 +669,9 @@ function deck() {
     if (isFree(id)) free.push([id, r.res, (r.lines.map(l => l.match(/^Added (slides\/\S+\.html)/)).find(Boolean) || [])[1]]);
   }));
   const charts = ['CT-34', 'CT-35', 'CT-36', 'CT-02', 'CT-06'].filter(c => S.items().some(i => i.h.id === c));
-  withChart.forEach((id, k) => { const c = charts[k % charts.length]; add(`${id} + ${c}`, ['add', d, id, c, '--data', csv, ...slotArgs(noteOf(c), 'all')]); });
+  // each slide's chart by its place among all the library's chart-spot slides, so a run with --only pairs them as a full run does
+  const allWithChart = S.items().filter(i => i.h.type === 'slide' && I.spotsOf(I.blockOf(i.text)).includes('chart')).map(i => i.h.id);
+  withChart.forEach(id => { const c = charts[allWithChart.indexOf(id) % charts.length]; add(`${id} + ${c}`, ['add', d, id, c, '--data', csv, ...slotArgs(noteOf(c), 'all')]); });
   slides.filter(id => !withChart.includes(id)).forEach(id => add(`${id} + CT-34 (no chart spot)`, ['add', d, id, 'CT-34', '--data', csv, ...slotArgs(noteOf('CT-34'), 'all')]));
   ofType('animation').forEach(id => add(`${id} ${addable(id) ? 'animation' : 'refused (expected)'}`, ['animate', d, id, '--data', csv, ...slotArgs(noteOf(id), 'all')], !addable(id)));
   const built = add('build', ['build', d]);
@@ -333,6 +687,25 @@ function deck() {
     });
   }
   if (shots) add('check', ['check', d]);
+  if (built.ok) pageChecks('deck', path.join(d, 'presentation.html'));   // PAGE CHECKS: hover on every chart, no sideways scroll at 390px (pageChecks)
+  // the commentary warning of deck.js check: it fires on a chart slide whose bullets and text are still sample wording,
+  // and never on a title slide (whose own text is sample wording too)
+  const titleId = slides.find(id => id === 'FR-01'), chartId = withChart.find(id => id === 'LV-05') || withChart[0];
+  if (titleId && chartId && S.items().some(i => i.h.id === 'CT-34')) {
+    const d2 = path.join(tmp, 'deck-commentary');
+    if (run('deck', 'commentary: new deck', process.execPath, [js, 'new', d2, '--title', 'Commentary'], tmp).ok) {
+      const fileOf = r => (r.lines.map(l => l.match(/^Added (slides\/\S+\.html)/)).find(Boolean) || [])[1];
+      const tFile = fileOf(add(`commentary: ${titleId} title slide`, ['add', d2, titleId]));
+      const cFile = fileOf(add(`commentary: ${chartId} + CT-34, commentary left as sample`, ['add', d2, chartId, 'CT-34', '--data', csv, ...slotArgs(noteOf('CT-34'), 'all')]));
+      const r = spawnSync(process.execPath, [js, 'check', d2], { cwd: tmp, encoding: 'utf8', timeout: 300000 });
+      const lines = `${r.stdout || ''}\n${r.stderr || ''}`.split(/\r?\n/).filter(l => / commentary: /.test(l)), p = [];
+      if (!cFile || !lines.some(l => l.includes(cFile))) p.push(`no commentary warning on the chart slide (${cFile || 'its file not found'})`);
+      if (tFile && lines.some(l => l.includes(tFile))) p.push('the commentary warning fired on the title slide');
+      const res = { tgt: 'deck', label: 'commentary warning: chart slide yes, title slide no', status: p.length ? 'FAIL' : 'PASS', why: p.join('; ') };
+      results.push(res);
+      say(res);
+    }
+  }
 }
 
 /* ---------- dashboard: one scratch dashboard, every item, one check ---------- */
@@ -345,9 +718,12 @@ function dashboard() {
   const ns = path.join(dash, 'Tools', 'new-section.mjs');
   const cases = {};
   ofType('chart', 'table', 'hero card').forEach(id => variants(id).forEach(v => { cases[caseName(id, v)] = run('dashboard', `${id} ${v}`, process.execPath, [ns, caseName(id, v), '--use', id, '--page', 'overview', '--tables', 'data', ...slotArgs(noteOf(id), v)], dash).res; }));
+  // the text items (LY-10 to LY-14: a section with no chart, figures from its analytic; LY-15: words beside a chart),
+  // the first one placed at the top of its page (--top), as a summary is
+  items.map(i => i.h.id).filter(id => /^LY-1[0-5]$/.test(id)).forEach((id, k) => { cases[caseName(id, 'text')] = run('dashboard', `${id} text section${k ? '' : ' (--top)'}`, process.execPath, [ns, caseName(id, 'text'), '--use', id, '--page', 'overview', '--tables', 'data', ...(k ? [] : ['--top'])], dash).res; });
   // the check's errors name their section: each one fails the case that added it
   const chk = run('dashboard', 'check', process.execPath, [path.join(dash, 'Tools', 'check.mjs')], dash);
-  chk.lines.filter(l => /^ERROR section s\d+_/.test(l)).forEach(l => { const c = cases[l.match(/^ERROR section s\d+_(\w+)/)[1]]; if (c && c.status !== 'FAIL') { c.status = 'FAIL'; c.why = `check: ${l.replace(/^ERROR section \S+\s*/, '')}`.slice(0, 200); say(c); } });
+  chk.lines.filter(l => /^ERROR section s\d+_/.test(l)).forEach(l => { const c = cases[l.match(/^ERROR section s\d+_(\w+)/)[1]]; if (c && c.status !== 'FAIL') { c.status = 'FAIL'; c.why = `check: ${l.replace(/^ERROR section \S+\s*/, '')}`; say(c); } });
   // each freeform section: its own draw function wired to Item, its library listed, and its rows carrying every column its slots name
   const secDir = path.join(dash, 'Src', 'Sections'), secFiles = fs.existsSync(secDir) ? fs.readdirSync(secDir) : [];
   ofType('chart').filter(isFree).forEach(id => variants(id).forEach(v => {
@@ -367,6 +743,7 @@ function dashboard() {
     if (miss.length) failCase(res, `its rows have no column ${miss.join(', ')} for its slots`);
   }));
   dashboardFrame(dash);
+  pageChecks('dashboard', dash);   // PAGE CHECKS: hover on every chart, no sideways scroll at 390px (pageChecks)
   if (shots) run('dashboard', 'build', process.execPath, [path.join(dash, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], dash);
 }
 
@@ -392,7 +769,8 @@ function dashboardFrame(dash) {
   Object.assign(cfg, fields);
   cfg.filters = { region: { label: 'Region', column: 'region' }, product: { label: 'Product', column: 'product', type: 'multi' },
     when: { label: 'Date', column: 'date', type: 'dates' }, find: { label: 'Find a region', column: 'region', type: 'search' },
-    newOnly: { label: 'New only', column: 'segment', type: 'toggle', value: 'New' }, grain: { label: 'Grain', type: 'period' } };
+    newOnly: { label: 'New only', column: 'segment', type: 'toggle', value: 'New' }, grain: { label: 'Grain', type: 'period' },
+    amount: { label: 'Paid', column: 'paid', type: 'range' } };
   const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2) + '\n');
   saveCfg();
   // one running dashboard for every probe (each probe opens a fresh page on it)
@@ -404,10 +782,12 @@ function dashboardFrame(dash) {
     const f = path.join(tmp, `probe-${++n}.json`);
     fs.writeFileSync(f, JSON.stringify({ width: 1280, height: 900, hash, steps }));
     const r = spawnSync(process.execPath, [probeJs, f], { cwd: dash, encoding: 'utf8', timeout: 300000, maxBuffer: 64 * 1024 * 1024 });
-    let out; try { out = JSON.parse((r.stdout || '').trim().split('\n').pop()); } catch (e) { out = { ok: false, error: (r.stderr || r.stdout || 'no output').trim().split('\n').pop() }; }
+    // the last line that parses as JSON (the probe's machine line; human lines may come before or after it)
+    const line = (r.stdout || '').split(/\r?\n/).reverse().find(l => { try { return typeof JSON.parse(l) === 'object'; } catch (e) { return false; } });
+    let out; try { out = JSON.parse(line); } catch (e) { out = { ok: false, error: (r.stderr || r.stdout || 'no output').trim().split('\n').pop() }; }
     return { values: Object.fromEntries((out.steps || []).filter((s) => s.as).map((s) => [s.as, s.value])), error: out.ok ? null : out.error || 'the probe failed' };
   };
-  const record = (label, why) => { const res = { tgt: 'dashboard', label, status: why ? 'FAIL' : 'PASS', why: (why || '').slice(0, 200) }; results.push(res); say(res); };
+  const record = (label, why) => { const res = { tgt: 'dashboard', label, status: why ? 'FAIL' : 'PASS', why: why || '' }; results.push(res); say(res); };
   const texts = (id) => `[...document.querySelectorAll('#${id} svg text')].map(t => t.textContent).join(' ')`;
   const at = (name) => `.dash-top [data-name='${name}']`;
   const page = 'tab=controls';
@@ -420,6 +800,8 @@ function dashboardFrame(dash) {
       ['CL-09', 'find a region (search)', bars, [{ click: `${at('find')} input` }, { type: 'Nor' }, { key: 'Enter' }]],
       ['CL-08', 'new only (on/off)', bars, [{ click: `${at('newOnly')}[role=switch]` }]],
       ['CL-02', 'grain (period switch)', line, [{ click: `${at('grain')} [data-k='q']` }]],
+      // a click on the middle of the low slider moves it there: the rows below it drop out
+      ['CL-03', 'paid (a number range)', bars, [{ click: `${at('amount')} input[type=range]` }]],
     ];
     for (const [id, what, sec, act] of controls) {
       const p = probe(page, [{ read: texts(sec), as: 'before' }, ...act, { settle: true }, { read: texts(sec), as: 'after' }]);

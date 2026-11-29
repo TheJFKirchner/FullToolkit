@@ -5,6 +5,7 @@
 //   commentary.json (optional): its items, so sections can be checked against their commentary ids
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import * as format from '../Src/Lib/format.js';
 import { SAMPLE_WORDS, goodFormat, pretty } from '../Src/Lib/fill.js';
@@ -66,8 +67,13 @@ export function readCommentary() {
  *   FILTERS = dashboard.config.json fast filters ({name: {label, column, options}}, options from the data).
  */
 export async function loadProject({ analysis: runAnalysis = true, describe = false } = {}) {
+  const analysis = runAnalysis ? analysisCheck(null, { describe }) : { cards: {}, modules: {}, filters: {}, parameters: {}, manifest: null };
+  // each section's words (headline, note, text item) are worked out from its metrics with every filter at All
+  const metricsFile = path.join(os.tmpdir(), `dashboard-metrics-${process.pid}.json`);
+  fs.writeFileSync(metricsFile, JSON.stringify(Object.fromEntries(Object.entries(analysis.cards ?? {}).filter(([, c]) => !c.error && c.metrics).map(([id, c]) => [id, c.metrics]))));
   // the registry is loaded in its own process (Tools/registry.mjs), so this one never starts Vite in dev mode
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'Tools', 'registry.mjs')], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'Tools', 'registry.mjs'), '--metrics', metricsFile], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  fs.rmSync(metricsFile, { force: true });
   let registryModule;
   try {
     registryModule = JSON.parse((r.stdout ?? '').trim().split('\n').at(-1));
@@ -78,14 +84,13 @@ export async function loadProject({ analysis: runAnalysis = true, describe = fal
   registryModule.default = registryModule.sections;
   const config = readJson('dashboard.config.json');
   const themes = fs.readdirSync(path.join(ROOT, 'Themes')).filter((t) => fs.existsSync(path.join(ROOT, 'Themes', t, 'tokens.json')));
-  const analysis = runAnalysis ? analysisCheck(null, { describe }) : { cards: {}, modules: {}, filters: {}, parameters: {}, manifest: null };
   const manifestFile = path.join(ROOT, 'Data', 'Current', 'manifest.json');
   const manifest = analysis.manifest ?? (fs.existsSync(manifestFile) ? readJsonFile(manifestFile) : null);
   const FILTERS = Object.fromEntries(
     Object.entries(config.filters ?? {})
       .filter(([k]) => !k.startsWith('_'))
       .map(([k, s]) => [k, { label: s.label ?? k, column: s.column ?? k, tab: s.tab ?? null, section: s.section ?? null, options: analysis.filters?.[k] ?? [ALL],
-        type: typeOf(s), control: controlOf(s), spec: s }]),
+        type: typeOf(s), control: controlOf(s), spec: s, range: analysis.ranges?.[k] ?? null }]),
   );
   return {
     registry: registryModule.default,
@@ -115,7 +120,7 @@ const isNull = (v) => v === null || v === undefined || (typeof v === 'number' &&
  *  { id: { texts: [...], limits: [[min, max]] } }. Empty when the library (config "library") is not there. */
 function librarySamples(ids, config) {
   const lib = config.library ? path.resolve(ROOT, config.library) : null;
-  const want = [...new Set(ids)].filter((i) => /^(CT|TB|HC)-\d\d$/.test(i ?? ''));
+  const want = [...new Set(ids)].filter((i) => /^(CT|TB|HC|LY)-\d\d$/.test(i ?? ''));
   if (!lib || !want.length || !fs.existsSync(path.join(lib, 'support', 'item.js'))) return {};
   const r = spawnSync(process.execPath, [path.join('support', 'item.js'), ...want, '--json'], { cwd: lib, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   let items = [];
@@ -150,7 +155,8 @@ function librarySamples(ids, config) {
     for (const m of html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '').matchAll(/<(\/?)([a-z0-9]+)([^>]*)>|([^<]+)/gi)) {
       if (m[4] !== undefined) {
         const t = m[4].replace(/\s+/g, ' ').trim();
-        if (!skip && t.length > 3 && /[a-z]{3}/i.test(t) && !stack.at(-1)?.slot) texts.push(t);
+        // a text item's (LY) words are all sample wording; its short labels (a kicker, "In short") may stay
+        if (!skip && t.length > (/^LY-/.test(it.id) ? 24 : 3) && /[a-z]{3}/i.test(t) && !stack.at(-1)?.slot) texts.push(t);
         continue;
       }
       if (/^(br|img|input|hr|meta)$/i.test(m[2]) || m[3].endsWith('/')) continue;
@@ -192,8 +198,62 @@ function frameChecks(p, errors, warnings) {
       warnings.push(`${where}: control "${s.control}" does not suit a ${f.type} filter (${TYPE_CONTROLS[f.type].join(' or ')}), so ${f.control} is used`);
     }
     if (!fs.existsSync(path.join(lib, `${f.control}.jsx`))) errors.push(`${where}: its control ${f.control} has no copy in Src/Controls/Library; npm run controls copies it from the design library`);
+    if (f.type === 'range' && p.manifest?.tables && !p.analysis?.error) {   // a number range: its column (or measure) must give numbers
+      const kinds = Object.values(p.manifest.tables).map((t) => t.columns?.[f.column]).filter(Boolean);
+      if (!s.measure && !kinds.length) errors.push(`${where}: a range on column "${f.column}", which no table has; set "column" to a number column, or "measure" to a sum over a row's columns ("paid / members")`);
+      else if (!s.measure && !kinds.includes('number')) errors.push(`${where}: a range on column "${f.column}", which holds ${kinds[0]}, not numbers; a range needs a number column (or a "measure")`);
+      else if (!f.range || f.range[0] === null || f.range[0] === undefined) warnings.push(`${where}: its ${s.measure ? `measure "${s.measure}"` : `column "${f.column}"`} gives no numbers in the data, so the sliders have no ends`);
+    }
   }
   if (!fs.existsSync(path.join(lib, 'CL-01.jsx'))) warnings.push('Src/Controls/Library/CL-01.jsx not found, so the page shows no chips for the filters in force; npm run controls copies it');
+}
+
+/**
+ * Dependent filters, as Analysis/Shared/cascade.py works them out from the config and the data (check.py "cascade"):
+ * -> { names: [filters that take part], narrowing: {filter: [filters whose values narrow its list]},
+ *      within: {child: parent}, problems: {child: why its "within" is ignored} }
+ */
+export function dependentFilters(p) {
+  const c = p.analysis?.cascade ?? {};
+  return { names: c.names ?? [], narrowing: c.narrowing ?? {}, within: c.within ?? {}, problems: c.problems ?? {} };
+}
+
+// ---- the reading checks (warnings): a title that is a finding with bullets beside it, a summary first, few bars and lines
+export const SUMMARIES = ['LY-10', 'LY-11', 'LY-12'];
+export const MAX_BARS = 20;
+export const MAX_LINES = 8;
+/** A section that shows a chart, a table or cards (not a text item; LY-15 carries its own words beside its chart). */
+const isVisual = (meta) => Boolean(meta?.use) && !/^LY-/.test(meta.use);
+const visualWord = (meta) => (/^TB-|own-html/.test(meta.use) ? 'table' : /^HC-/.test(meta.use) ? 'set of cards' : 'chart');
+/** The bullets in a note's markdown ("- ", "* " or "1. " lines). */
+export const bulletCount = (md) => String(md ?? '').split('\n').filter((l) => /^\s*([-*]|\d+\.)\s+\S/.test(l)).length;
+/** How many bars and lines a section's chart draws with nothing chosen: its rows times the columns its bar and line
+ *  series take (a slot given several columns, or '*', draws one series per column). Read from the section file. */
+export function drawnCount(src, slots, card) {
+  const out = { bars: 0, lines: 0, why: '' };
+  const rows = card?.rows;
+  if (!rows || !src || !slots) return out;
+  const cols = card.columns ?? [];
+  const numeric = new Set(Object.keys(card.ranges ?? {}));
+  const named = new Set(Object.values(slots).flatMap((v) => [].concat(v)).filter((c) => typeof c === 'string' && c !== '*'));
+  const width = (slot) => {
+    const v = [].concat(slots[slot] ?? []);
+    return v.flatMap((c) => (c === '*' ? cols.filter((x) => !named.has(x) && numeric.has(x)) : [c])).filter((c) => numeric.has(c)).length;
+  };
+  // series written as { slot: 'value', type: 'bar' ... } (either order), in the chart the section draws
+  const series = [...src.matchAll(/\{[^{}]*?\bslot:\s*['"]([\w-]+)['"][^{}]*?\btype:\s*['"](bar|line|pictorialBar)['"]|\{[^{}]*?\btype:\s*['"](bar|line|pictorialBar)['"][^{}]*?\bslot:\s*['"]([\w-]+)['"]/g)]
+    .map((m) => ({ slot: m[1] ?? m[4], type: (m[2] ?? m[3]) === 'line' ? 'line' : 'bar' }));
+  const seen = new Set();
+  for (const s of series) {
+    if (seen.has(`${s.slot}|${s.type}`)) continue;   // two series on one slot (a lollipop's stem and dot) draw one set
+    seen.add(`${s.slot}|${s.type}`);
+    const n = Math.max(1, width(s.slot));
+    if (s.type === 'bar') out.bars += rows * n;
+    else out.lines += n;
+  }
+  const k = series.length ? Math.max(1, ...series.map((s) => width(s.slot))) : 0;
+  out.why = `${rows} row${rows === 1 ? '' : 's'}${k > 1 ? ` x ${k} columns` : ''}`;
+  return out;
 }
 
 /** Validate registry, section files, analytics, notes, commentary ids, config. -> { errors, warnings, cardErrors: {id: [msg]} } */
@@ -281,7 +341,9 @@ export function validateProject(p) {
     const sample = samples[meta.use];
     const found = [...new Set([...SAMPLE_WORDS.filter((w) => src.includes(w)), ...(sample?.texts ?? []).filter((t) => src.includes(t) || src.includes(JSON.stringify(t).slice(1, -1)))])];
     const left = found.filter((t) => !found.some((o) => o !== t && o.includes(t)));
-    if (left.length) warnings.push(`${where}: still has the library sample's words ("${left.slice(0, 3).map((t) => t.slice(0, 50)).join('", "')}"${left.length > 3 ? ` and ${left.length - 3} more` : ''}); write the real ones`);
+    const sampleList = `"${left.slice(0, 3).map((t) => t.slice(0, 50)).join('", "')}"${left.length > 3 ? ` and ${left.length - 3} more` : ''}`;
+    if (left.length && /^LY-/.test(meta.use ?? '')) warnings.push(`${where}: MANUAL: its text still has the library's sample wording (${sampleList}); write each sentence from its metrics with Src/Lib/words.js in Src/Sections/${meta.id}.jsx`);
+    else if (left.length) warnings.push(`${where}: still has the library sample's words (${sampleList}); write the real ones`);
     for (const [lo, hi] of sample?.limits ?? []) if (new RegExp(`\\bmin:\\s*${lo}\\b`).test(src) && new RegExp(`\\bmax:\\s*${hi}\\b`).test(src)) warnings.push(`${where}: an axis still has the sample's range (min ${lo}, max ${hi}); delete them so it fits the data`);
     for (const [c, n] of Object.entries(mod.names ?? {})) if (!['base', 'rise', 'fall', 'total', 'key', 'share', 'label', 'value'].includes(c) && typeof n === 'string' && (n === pretty(c) || n === c)) warnings.push(`${where}: names.${c} is "${n}", the column's own words; write what readers call it`);
     for (const [c, spec] of Object.entries(mod.format ?? {})) if (!goodFormat(spec)) warnings.push(`${where}: format ${c}: "${spec}" is not a known format ($short, short, comma, $comma, $cents, pct, .1%, month, or a pattern like '{value} days')`);
@@ -307,7 +369,7 @@ export function validateProject(p) {
       if (/^\$/.test(spec) && top <= 1.5 && top > 0) warnings.push(`${where}: format ${c} is "${spec}" (dollars) but its values stay under 1.5, like fractions; use .1% or comma`);
     }
     if (mod.slots && card.columns) {
-      const isColumn = (c) => typeof c === 'string' && c !== '*' && !/^-?\d+(\.\d+)?$/.test(c);
+      const isColumn = (c) => typeof c === 'string' && c !== '*' && !/^-?\d+(\.\d+)?([\s;,|]+-?\d+(\.\d+)?)*$/.test(c);   // a figure (85, or breaks '3 6 9') is no column
       const fromFunction = card.module && card.module !== '(meta)';   // rows written by hand in Analysis/<tab>.py
       const expected = [...new Set(Object.values(mod.slots).flatMap((v) => [].concat(v)).filter(isColumn))];
       const missing = expected.filter((c) => !card.columns.includes(c));
@@ -339,6 +401,22 @@ export function validateProject(p) {
     for (const [k, v] of Object.entries(metrics)) {
       if (isNull(v)) warnings.push(`${where}: metric "${k}" is null on unfiltered data${refs.has(k) ? ' (shows "n/a" in the note)' : ''}`);
     }
+    for (const prob of mod.words?.problems ?? []) warnings.push(`${where}: ${prob} with every filter at All, so the page shows ${/headline/.test(prob) ? 'meta.title' : 'nothing there'}; fix it in Src/Sections/${meta.id}.jsx`);
+    // a section with a chart, table or cards: the title is its finding, and a bullet or two say what else to read from it
+    if (isVisual(meta) && (!mod.noteFunction || mod.words) && !bulletCount(mod.words?.note ?? mod.note)) {
+      warnings.push(`${where}: has a ${visualWord(meta)} and no bullet beyond its title. Add one or two in export const note, each saying what else to read from it, with a figure from its metrics`);
+    }
+    const drawn = drawnCount(src, mod.slots, card);
+    if (drawn.bars > MAX_BARS) warnings.push(`${where}: draws ${drawn.bars} bars with nothing chosen (${drawn.why}); more than ${MAX_BARS} is hard to read. Show the top and bottom few (meta top: 10, or cut in its analytic) and put every row in a table section beside it (a TB item)`);
+    if (drawn.lines > MAX_LINES) warnings.push(`${where}: draws ${drawn.lines} lines with nothing chosen (${drawn.why}); more than ${MAX_LINES} cannot be told apart. Show the top and bottom few and the rest in a table section beside it (a TB item), or one line per chosen value of a filter`);
+  }
+
+  // each tab (or the page) opens with a summary: the answer first, then the sections that back it
+  const groups = (p.tabs ?? []).length ? p.tabs.map((t) => [`tab ${t.id}`, t.id, (p.registry ?? []).filter((m) => m?.meta?.tab === t.id)]) : [['the page', null, p.registry ?? []]];
+  for (const [label, tab, list] of groups) {
+    const first = list[0]?.meta;
+    if (!first || SUMMARIES.includes(first.use)) continue;
+    warnings.push(`${label} does not open with a summary: its first section is ${first.id} (${first.use ?? 'no library item'}). Add one at the top: npm run new-section -- summary --use LY-12 ${tab ? `--page ${tab} ` : ''}--top --tables <table> (LY-10, LY-11 or LY-12)`);
   }
 
   // where each filter lives: the whole dashboard (no tab/section), one tab, or one section
@@ -353,6 +431,9 @@ export function validateProject(p) {
       const ignoring = Object.entries(p.cards).filter(([, c]) => c.ignore?.includes(name)).map(([cid]) => cid);
       warnings.push(`${where} (${levelText(f)}) narrows no section: ${ignoring.length ? `${ignoring.join(', ')} ${ignoring.length > 1 ? 'list' : 'lists'} it under ignore in meta (they compare its values)` : `no section it reaches reads a table with column "${f.column}"`}. Fine if meant; to let a section follow it, delete "${name}" from that section's meta ignore, or delete the filter`);
     }
+  }
+  for (const [name, why] of Object.entries(dependentFilters(p).problems)) {
+    warnings.push(`dashboard.config.json filter "${name}": "within": "${p.FILTERS[name].spec.within}" is ignored: ${why}`);
   }
   for (const [id, c] of Object.entries(p.cards)) {
     if (!c.declared) continue;

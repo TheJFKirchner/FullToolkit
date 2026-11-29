@@ -184,7 +184,7 @@ export function fillChart(o, rows, wiring, { first = false } = {}) {
       for (const m of ms) {
         const prop = m[0].slot.split(':')[1];
         if (cols.length) m[0][prop] = f.figure(cols[0]);
-        else remove(m);
+        else if (!first) remove(m);   // on adding, an unset figure keeps its mark (a map's breaks, its chosen state) for later
       }
       continue;
     }
@@ -194,6 +194,19 @@ export function fillChart(o, rows, wiring, { first = false } = {}) {
       done.add(m[0]);
       const parts = slotNames(m[0].slot);
       if (parts.some((p) => f.todo.has(p))) continue;   // a part not filled yet: the sample points stay
+      if (m[0].type === 'map') {   // a map series: one { name, value, ... } object per row, keyed by slot name; parts given no column left out
+        const given = parts.filter((p) => (f.smap[p] ?? []).length && f.need(f.smap[p][0]));
+        if (!given.includes(parts[0])) { drop(m, name); continue; }
+        m[0].data = f.rows.map((r) => Object.fromEntries(given.map((p) => [p, r[f.smap[p][0]]]).filter(([, v]) => v !== undefined && v !== null && v !== '')))
+          .filter((d) => d[parts[0]] !== undefined);
+        // no label column: the value as shown is the value in its column's format (the hover and the callouts print it),
+        // when that format only adds a sign or a unit to the number ($, %, commas): the shades' legend reads its unit from it
+        const vcol = (f.smap[parts[1]] ?? [])[0];
+        const plainFormat = (s) => ['comma', ',', '$comma', '$,', '$', 'pct'].includes(s) || (/\{(value|c)\}/.test(s) && !/:short/.test(s));
+        if (parts.includes('label') && !given.includes('label') && vcol && plainFormat(f.fmt(vcol))) for (const d of m[0].data) if (typeof d[parts[1]] === 'number') d.label = fmt(d[parts[1]], f.fmt(vcol));
+        if (first && vcol) m[0].name = f.label(vcol);   // the sample's series name gives way to the value column's words
+        continue;
+      }
       if (parts.some((p) => !(f.smap[p] ?? []).length)) {
         drop(m, name);
         continue;

@@ -8,6 +8,8 @@ import Commentary from './Commentary.jsx';
 import Note from './Note.jsx';
 import DataOrigin from './DataOrigin.jsx';
 import { dataOrigin } from '../Lib/origin.js';
+import { renderTemplate } from '../Lib/format.js';
+import { SectionContext } from './SectionContext.js';
 
 class ErrorBoundary extends Component {
   state = { error: null };
@@ -25,7 +27,14 @@ class ErrorBoundary extends Component {
  *  info = meta.cards[id] from the server: { filters, tables }. filters = this section's own filters (config
  *  "section": "<id>"), drawn in its header: [{ name, label, options }]. filterMeta = every fast filter (name ->
  *  { column, label }). A filter that is set but doesn't reach this section shows as a tag ("Region: all").
- *  inspect: { meta, reportFilters } adds an "About this data" button. */
+ *  inspect: { meta, reportFilters } adds an "About this data" button.
+ *  The heading is the section's finding: `export const headline` in the section file, either a function of the live
+ *  metrics (and the filter values, second) returning a sentence (words that switch with the numbers come from Src/Lib/words.js) or a template with
+ *  {metric|format} parts; meta.title while loading, when it fails, or when there is none. The heading is shared with
+ *  the items inside (SectionContext): a chart describes itself to a screen reader with it.
+ *  `export const note` may be a function of the metrics too, returning the note's markdown (note={false}: hidden).
+ *  meta.frame 'bare': an item that brings its own panel and heading (an executive summary, a callout): no card
+ *  around it, and the section's heading is kept for screen readers only. */
 export default function SectionFrame({ module, info, filters = [], filterMeta = {}, version, note, showCommentary = true, half, inspect }) {
   const { meta } = module;
   const { values, setFilter } = useFilters();
@@ -37,34 +46,61 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
   const match = showCommentary ? commentaryFor(meta.commentary, values, filterMeta, filterNames) : null;
   const ignored = Object.keys(filterMeta).filter((n) => narrows(filterMeta[n], values[n]) && !filterNames.includes(n));
 
+  let title = meta.title;
+  if (result && !failed && module.headline !== undefined) {
+    try {
+      const h = typeof module.headline === 'function' ? module.headline(result.metrics ?? {}, values)
+        : renderTemplate(String(module.headline), result.metrics ?? {}).segments.map((x) => x.text).join('');
+      title = (h && String(h).trim()) || meta.title;
+    } catch (e) {
+      console.warn(`${meta.id}: its headline failed: ${e.message}`);
+    }
+  }
+  let noteText = note === false ? null : note;   // a note may be a function of the metrics: bullets whose words switch with the numbers
+  if (typeof module.note === 'function' && note !== false) {
+    try {
+      noteText = result && !failed ? module.note(result.metrics ?? {}, values) : null;
+    } catch (e) {
+      noteText = null;
+      console.warn(`${meta.id}: its note failed: ${e.message}`);
+    }
+  }
+  const bare = meta.frame === 'bare';
+  const head = ignored.length > 0 || filters.length > 0 || inspect || !bare;
+
   return (
-    <section className={`section${half ? ' half' : ''}${loading && result ? ' refreshing' : ''}`} id={meta.id} data-label={meta.title}>
-      <header className="section-head">
-        <h2>{meta.title}</h2>
-        {ignored.map((n) => (
-          <span key={n} className="scope-tag" title={`${filterMeta[n].label} does not narrow this section`}>{filterMeta[n].label}: all</span>
-        ))}
-        {filters.length > 0 && (
-          <div className="section-filters">
-            {filters.map((f) => (
-              <FilterControl key={f.name} name={f.name} spec={f} value={values[f.name]} onChange={(v) => setFilter(f.name, v)} />
-            ))}
-          </div>
-        )}
-        {inspect && (
-          <button type="button" className={`about-btn${aboutOpen ? ' on' : ''}`} aria-expanded={aboutOpen} onClick={() => setAboutOpen((o) => !o)} title="Where this data comes from">
-            About this data
-          </button>
-        )}
-      </header>
+    <section className={`section${half ? ' half' : ''}${bare ? ' bare' : ''}${loading && result ? ' refreshing' : ''}`} id={meta.id} data-label={meta.title}>
+      {bare && <h2 className="sr-only">{title}</h2>}
+      {head && (
+        <header className="section-head">
+          {!bare && <h2>{title}</h2>}
+          {ignored.map((n) => (
+            <span key={n} className="scope-tag" title={`${filterMeta[n].label} does not narrow this section`}>{filterMeta[n].label}: all</span>
+          ))}
+          {filters.length > 0 && (
+            <div className="section-filters">
+              {filters.map((f) => (
+                <FilterControl key={f.name} name={f.name} spec={f} value={values[f.name]} onChange={(v) => setFilter(f.name, v)} />
+              ))}
+            </div>
+          )}
+          {inspect && (
+            <button type="button" className={`about-btn${aboutOpen ? ' on' : ''}`} aria-expanded={aboutOpen} onClick={() => setAboutOpen((o) => !o)} title="Where this data comes from">
+              About this data
+            </button>
+          )}
+        </header>
+      )}
       {inspect && aboutOpen && <DataOrigin origin={dataOrigin(meta.id, inspect.meta, values, inspect.reportFilters)} />}
       {!result && loading && <div className="section-loading" aria-busy="true">Loading…</div>}
       {failed && <div className={calm ? 'section-note' : 'section-error'}>{calm ? result.error : `Analysis failed: ${result.error}`}</div>}
-      <ErrorBoundary>
-        {note && result && !failed && <Note markdown={note} metrics={result.metrics} />}
-        {result && !failed && <module.default data={result.data} metrics={result.metrics} filters={values} />}
-        {match && <Commentary match={match} />}
-      </ErrorBoundary>
+      <SectionContext.Provider value={{ title, id: meta.id }}>
+        <ErrorBoundary>
+          {noteText && result && !failed && <Note markdown={noteText} metrics={result.metrics} />}
+          {result && !failed && <module.default data={result.data} metrics={result.metrics} filters={values} />}
+          {match && <Commentary match={match} />}
+        </ErrorBoundary>
+      </SectionContext.Provider>
     </section>
   );
 }

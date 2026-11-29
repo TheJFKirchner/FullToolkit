@@ -73,3 +73,8 @@ A chart in another library
   A freeform chart (its index line says `library: D3`, `Chart.js`, `SVG` ...) is added with the same command. The section file
   then holds its draw function as ordinary code to edit (`SCRIPT`); `SCRIPTS` lists its library files, which the page
   loads once, from the internet.
+
+Warnings the build prints
+  `check: thin section:` the TITLE is a label, or there are no BULLETS; the line gives a finding to start from.
+  `check: wording:` names words to change; `check this is supported:` names a word that needs evidence.
+  They are warnings: fix them, or leave one that does not apply.

@@ -276,11 +276,19 @@ ${p} > .key i { display: inline-block; width: 28px; border-top: 3px solid var(--
 ${p} > .key i.dash { border-top-style: dashed; } ${p} > .key i.dot { border-top-style: dotted; } ${p} > .key i.thin { border-top-width: 2px; }
 ${p} > .key i.mid { border-top-color: var(--muted); } ${p} > .key i.lite { border-top-color: var(--chart-muted); } ${p} > .key i.good { border-top-color: var(--good); }
 ${p} > .key i.box { width: 16px; height: 10px; border: 0; border-radius: 3px; background: var(--blue); } ${p} > .key i.box.lite { background: var(--chart-muted); } ${p} > .key i.box.empty { background: transparent; box-shadow: inset 0 0 0 1.5px var(--chart-muted); }`;
+/* Text wrapping every page shares: headings and titles balanced, paragraphs and bullets with no last word left alone on
+   its line. In KIT_CSS (so in host.css and every table, hero card, animation, layout, masthead, shell and control item) and in
+   every chart item's chart-css block (CHART_BLOCK). build-index.js checks the lines are there. */
+const WRAP_CSS = `h1, h2, h3, h4, h5, h6, caption, figcaption, .lib-lab, [data-spot="headline"], [data-spot="title"] { text-wrap: balance; }
+p, li, dd, blockquote { text-wrap: pretty; }`;
+/* A chart item's chart-css block: the basis line and key, and the wrapping lines. */
+const CHART_BLOCK = () => `${CHART_CSS('.fit')}\n${WRAP_CSS}`;
 
 /* ---------- the kit: one stylesheet for cards, deltas, meters, tables, controls and page pieces ----------
    Carried by every table, hero card, animation and layout item (build-index.js keeps it in step).
    Tokens only; ported from the james-themes components (jt- classes became lib- classes). */
 const KIT_CSS = `.fit { font-family: var(--body-font); color: var(--ink); }
+${WRAP_CSS}
 .lib-lab { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .lib-card { background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-top: 8px solid var(--blue); border-radius: var(--radius); padding: 18px 22px 20px; min-width: 0; transition: box-shadow .15s; }
 .lib-card:hover { box-shadow: 3px 3px 0 var(--shadow); }
@@ -293,12 +301,12 @@ const KIT_CSS = `.fit { font-family: var(--body-font); color: var(--ink); }
 .lib-delta { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lib-delta.good, .lib-good { color: var(--good); } .lib-delta.bad, .lib-bad { color: var(--bad); } .lib-delta.neutral { color: var(--neutral); }
 .lib-meter { display: inline-block; vertical-align: middle; width: 130px; height: 12px; background: var(--track); margin-right: 10px; }
-.lib-meter b { display: block; height: 12px; background: var(--blue); } .lib-meter b.bad { background: var(--bad); } .lib-meter b.good { background: var(--good); }
-.lib-tick { position: relative; height: 18px; background: var(--track); }
-.lib-tick .a { position: absolute; left: 0; top: 4px; height: 10px; background: var(--good); } .lib-tick .a.bad { background: var(--bad); }
+.lib-meter b { display: block; max-width: 100%; height: 12px; background: var(--blue); } .lib-meter b.bad { background: var(--bad); } .lib-meter b.good { background: var(--good); }
+.lib-tick { position: relative; height: 18px; background: var(--track); overflow-x: clip; }   /* a value past the end of the scale stops at the track's edge, never widens the page */
+.lib-tick .a { position: absolute; left: 0; top: 4px; max-width: 100%; height: 10px; background: var(--good); } .lib-tick .a.bad { background: var(--bad); }
 .lib-tick .p { position: absolute; top: -4px; width: 3px; height: 26px; background: var(--navy); }
 .lib-tick .l { position: absolute; top: 4px; width: 2px; height: 10px; background: var(--chart-muted); }
-.lib-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+.lib-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 18px; }
 .lib-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .lib-table th { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 10px 12px; border-bottom: 2px solid var(--navy); text-align: right; }
 .lib-table td { font-size: 15px; padding: 12px; border-bottom: 1px solid var(--rule); text-align: right; }
@@ -329,7 +337,7 @@ const KIT_CSS = `.fit { font-family: var(--body-font); color: var(--ink); }
 .lib-panel:hover { box-shadow: 3px 3px 0 var(--shadow); }
 .lib-panel h2 { margin: 0; font: var(--heading-weight) 18px var(--heading-font); color: var(--navy); } .lib-panel .cap { margin: 3px 0 10px; font-size: 14px; color: var(--muted); }
 .lib-panelhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.lib-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.lib-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
 .lib-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.45; color: var(--muted); }
 .lib-source { margin: 8px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .lib-band { background: var(--band); color: var(--on-band); padding: 26px 28px; }
@@ -367,7 +375,7 @@ function slideItem(h, theme, sectionHtml) {
 
 /* A chart block holds only its options, an optional key and a basis line (build-index.js checks it). */
 function chartItem(h, theme, optionJson, title, basis) {
-  return page(h, theme, `${FRAME_BLOCK}\n<style id="chart-css">\n${CHART_CSS('.fit')}\n</style>\n<style id="item-css">\n</style>`,
+  return page(h, theme, `${FRAME_BLOCK}\n<style id="chart-css">\n${CHART_BLOCK()}\n</style>\n<style id="item-css">\n</style>`,
     `<div class="fit">\n<h2>${title || 'Heading: what is measured, the period'}</h2>\n<!-- ITEM:START -->\n<div class="chart" data-echart>\n<script type="application/json">\n${optionJson.trim()}\n</script>\n</div>\n` +
     `<p class="basis">${basis || 'What is measured, the period and the basis. Sample values.'}</p>\n<!-- ITEM:END -->\n</div>`);
 }
@@ -380,7 +388,7 @@ function drawJson(sample) {
   return `{\n  "names": ${one(sample.names || {})},\n  "figures": ${one(sample.figures || {})},\n  "rows": [\n${(sample.rows || []).map(r => `    ${one(r)}`).join(',\n')}\n  ]\n}`;
 }
 function freeformItem(h, theme, { sample, js, scripts = [], key = '', css = '', title, basis }) {
-  return page(h, theme, `${FRAME_BLOCK}\n<style id="chart-css">\n${CHART_CSS('.fit')}\n</style>\n<style id="item-css">\n${css.trim()}\n</style>${scripts.map(u => `\n<script src="${u}"></script>`).join('')}`,
+  return page(h, theme, `${FRAME_BLOCK}\n<style id="chart-css">\n${CHART_BLOCK()}\n</style>\n<style id="item-css">\n${css.trim()}\n</style>${scripts.map(u => `\n<script src="${u}"></script>`).join('')}`,
     `<div class="fit">\n<h2>${title || 'Heading: what is measured, the period'}</h2>\n<!-- ITEM:START -->\n<div class="chart" data-draw="${h.id}">\n<script type="application/draw+json">\n${drawJson(sample)}\n</script>\n</div>\n` +
     `${key ? key.trim() + '\n' : ''}<p class="basis">${basis || 'What is measured, the period and the basis. Sample values.'}</p>\n<!-- ITEM:END -->\n</div>\n<script id="item-js">\n${js.trim()}\n</script>`);
 }
@@ -708,7 +716,7 @@ Array.prototype.forEach.call(document.querySelectorAll('button[data-csv]'), func
   if (b._csv) return;
   b._csv = true;
   b.addEventListener('click', function () {
-    var t = b.closest('.lib-panel').querySelector('table'), cell = function (s) { s = s.trim(); return /[",\\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    var p = b.closest('.lib-panel'), t = p.querySelector('table.lib-table') || p.querySelector('table'), cell = function (s) { s = s.trim(); return /[",\\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     var text = Array.prototype.map.call(t.rows, function (r) { return Array.prototype.map.call(r.cells, function (c) { return cell(c.innerText); }).join(','); }).join('\\n');
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\\ufeff' + text], { type: 'text/csv;charset=utf-8' }));
@@ -1203,6 +1211,6 @@ function cli() {
   stop('first argument: slide | chart | report-section | dashboard-section | theme | new | purpose | recipe | rename (see the top of this file)');
 }
 
-module.exports = { LIB, SKILL, I, TYPES, PREFIX, GROUPS, DEFAULT_THEME, ECHARTS, ENGINE, KIT_CSS, CHART_CSS, HOST_CSS, PERIOD, readHeader, header, items, nextId, themeOf, fontsOf, tokensBlock, deckCss,
+module.exports = { LIB, SKILL, I, TYPES, PREFIX, GROUPS, DEFAULT_THEME, ECHARTS, ENGINE, KIT_CSS, CHART_CSS, CHART_BLOCK, WRAP_CSS, HOST_CSS, PERIOD, readHeader, header, items, nextId, themeOf, fontsOf, tokensBlock, deckCss,
   slideItem, chartItem, kitItem, sectionItem, themeItem, freeformItem, drawJson, neutralChart, neutralHtml, sampleOption, hash, isCode, echartsWords, prettyJson, autoSlots, tag, plainBar, PLAIN_TABLE, PLAIN_TILES, PLAIN_NOTES, CSV_JS };
 if (require.main === module) cli();

@@ -27,11 +27,18 @@ You are given one item of a brief: what to build, its "done when", the folder or
 - A project file you need and were not given: read the project's `index.md` and open the one it names. Never search or list the folders. Not in the index: `missing:`.
 - Leave no scratch files, intermediate tables, or query results that no kept script writes.
 
+## Words on a page
+
+- A title states what the data shows; a bullet adds something the title does not. Both are built from the figures, never typed.
+- Never write a claim the figures do not support. A caveat or a reason you were given is checked against the data before it goes on a page; not borne out: say so in your reply and leave it off.
+- A recommendation needs evidence the data holds. Without it, write what to look at next.
+
 ## Tests
 
 - Make the planned changes as a batch, then test. Never retest after each edit.
 - A test that takes over a minute: twice at most, unless the brief gives another number. After the last run, stop and reply, even if the target is missed: say what remains.
 - A browser you start runs hidden.
+- Hand back check lines exactly as printed. Then, separately, at most three things you saw in each picture.
 - End your reply with how many test runs you made.
 
 ## Pictures

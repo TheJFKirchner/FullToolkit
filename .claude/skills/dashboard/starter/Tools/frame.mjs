@@ -17,7 +17,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SHELL_DIR = path.join(ROOT, 'Src', 'Shell');
 const CONTROL_DIR = path.join(ROOT, 'Src', 'Controls', 'Library');
 const TEMPLATES = path.join(HERE, 'controls');
-export const CONTROLS = ['CL-01', 'CL-02', 'CL-05', 'CL-06', 'CL-07', 'CL-08', 'CL-09'];
+export const CONTROLS = ['CL-01', 'CL-02', 'CL-03', 'CL-05', 'CL-06', 'CL-07', 'CL-08', 'CL-09'];
 export const SHELL_KINDS = ['readout', 'side-menu', 'tabs'];
 
 // ---------- a small HTML reader: enough for library blocks (elements, text, comments; script and style kept raw)

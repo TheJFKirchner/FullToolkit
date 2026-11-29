@@ -2,9 +2,13 @@
 // "library" in dashboard.config.json (relative to this dashboard); then, walking up from this dashboard, a project
 // CLAUDE.md line "Design library: <folder>", a design-library folder beside a .claude folder, or
 // Toolkit Update/design-library. A folder found any other way than the config is saved there for next time.
+//   npm run library -- refresh [--library <folder>]   copies the library's current page files into this dashboard:
+//   support/host.css -> Src/host.css, support/host-runtime.js -> Src/Lib/host-runtime.js, and every map it already
+//   draws (support/maps/<name>.js -> Src/Lib/maps/). npm run theme does the same when it changes the theme.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ROOT, readJsonFile } from './py.mjs';
 
 const CONFIG = path.join(ROOT, 'dashboard.config.json');
@@ -97,4 +101,44 @@ export function writeTheme(lib, id, root = ROOT) {
     if (th.licence && fs.existsSync(path.join(lib, th.licence))) fs.copyFileSync(path.join(lib, th.licence), path.join(dir, path.basename(th.licence)));
   }
   return th;
+}
+
+/** The library's current page files, copied over this dashboard's (the page draws every item with them). Returns the
+ *  files copied, as paths in the dashboard. */
+export const HOST_FILES = { 'host.css': 'Src/host.css', 'host-runtime.js': 'Src/Lib/host-runtime.js' };
+export function refreshHost(lib, root = ROOT) {
+  const done = [];
+  for (const [from, to] of Object.entries(HOST_FILES)) {
+    const src = path.join(lib, 'support', from);
+    if (!fs.existsSync(src)) continue;
+    const dest = path.join(root, to);
+    const before = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null;
+    const now = fs.readFileSync(src, 'utf8');
+    if (before !== now) {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, now);
+      done.push(to);
+    }
+  }
+  const maps = path.join(root, 'Src', 'Lib', 'maps');
+  for (const f of fs.existsSync(maps) ? fs.readdirSync(maps).filter((x) => x.endsWith('.js')) : []) {
+    const src = path.join(lib, 'support', 'maps', f);
+    if (fs.existsSync(src) && fs.readFileSync(src, 'utf8') !== fs.readFileSync(path.join(maps, f), 'utf8')) {
+      fs.copyFileSync(src, path.join(maps, f));
+      done.push(`Src/Lib/maps/${f}`);
+    }
+  }
+  return done;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const argv = process.argv.slice(2);
+  const at = argv.indexOf('--library');
+  if (argv[0] !== 'refresh') {
+    console.log('npm run library -- refresh [--library <folder>]   copies the current host.css, host-runtime.js and maps from the library');
+    process.exit(1);
+  }
+  const lib = findLibrary(at >= 0 ? argv[at + 1] : null);
+  const done = refreshHost(lib);
+  console.log(done.length ? `library: refreshed ${done.join(', ')} from ${lib}` : `library: the page files already match ${lib}`);
 }

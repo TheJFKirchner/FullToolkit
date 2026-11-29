@@ -6,7 +6,7 @@
 // last status are listed (after a refresh: tell the user). Changes nothing.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, loadProject, readJson, reportSectionIds, validateProject } from './project.mjs';
+import { ROOT, dependentFilters, loadProject, readJson, reportSectionIds, validateProject } from './project.mjs';
 
 const asJson = process.argv.includes('--json');
 const problems = [];
@@ -63,7 +63,8 @@ const changed = before ? Object.entries(said).filter(([id, s]) => before[id] !==
 if (Object.keys(said).length && fs.existsSync(path.join(ROOT, 'Data'))) fs.writeFileSync(saidFile, `${JSON.stringify(said, null, 1)}\n`);
 
 if (asJson) {
-  console.log(JSON.stringify({ title: config.title, tabs: p?.tabs ?? [], sections, tables: described, filters: p?.FILTERS ?? {}, reports, changed, check: result, problems }, null, 2));
+  console.log(JSON.stringify({ title: config.title, tabs: p?.tabs ?? [], sections, tables: described, filters: p?.FILTERS ?? {},
+    dependentFilters: p ? dependentFilters(p) : null, reports, changed, check: result, problems }, null, 2));
   process.exit(0);
 }
 
@@ -95,7 +96,14 @@ for (const [name, t] of Object.entries(described)) {
 }
 line();
 const F = p?.FILTERS ?? {};
-line(`Filters: ${Object.keys(F).length ? Object.entries(F).map(([k, f]) => `${k} (${f.section ? `section ${f.section}` : f.tab ? `tab ${f.tab}` : 'dashboard'}, ${f.type === 'choice' || f.type === 'multi' ? `${f.type === 'multi' ? 'multi-select, ' : ''}${f.options.length - 1} values` : { dates: 'date range', search: 'search', toggle: 'on/off', period: `grain: ${f.options.join(', ')}` }[f.type]}; ${f.control})`).join(', ') : 'none'}`);
+line(`Filters: ${Object.keys(F).length ? Object.entries(F).map(([k, f]) => `${k} (${f.section ? `section ${f.section}` : f.tab ? `tab ${f.tab}` : 'dashboard'}, ${f.type === 'choice' || f.type === 'multi' ? `${f.type === 'multi' ? 'multi-select, ' : ''}${f.options.length - 1} values` : { dates: 'date range', search: 'search', toggle: 'on/off', period: `grain: ${f.options.join(', ')}`, range: `number range${f.spec?.measure ? ` of ${f.spec.measure}` : ''}, ${f.range?.[0] ?? '?'} to ${f.range?.[1] ?? '?'}` }[f.type]}; ${f.control})`).join(', ') : 'none'}`);
+const dep = p ? dependentFilters(p) : { names: [], narrowing: {}, within: {}, problems: {} };
+if (dep.names.length || Object.keys(dep.problems).length) {
+  line(`Dependent filters: ${dep.names.join(', ') || 'none'} (a change resets a value it leaves with no data)`);
+  for (const [n, by] of Object.entries(dep.narrowing)) line(`  ${n} lists only values found with the chosen ${by.join(', ')}`);
+  for (const [c, par] of Object.entries(dep.within)) line(`  ${c} within ${par}: choosing a ${F[c]?.label ?? c} sets its ${F[par]?.label ?? par}`);
+  for (const [c, why] of Object.entries(dep.problems)) line(`  ${c} "within" ignored: ${why}`);
+}
 const items = p?.commentaryItems;
 line(`Commentary: ${Array.isArray(items) ? (items.length ? `${new Set(items.map((i) => i?.id)).size} id(s) in commentary.json` : 'none') : `commentary.json ${items?.error ?? 'unreadable'}`}`);
 line(`Reports: ${reports.length ? '' : 'none'}`);

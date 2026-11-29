@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { useFilters } from '../Filters/FilterContext.jsx';
 import FilterControl, { ControlStyle, LIBRARY } from './FilterControl.jsx';
 import { ALL, narrows, valueText } from '../Filters/kinds.js';
+import { messages } from '../Filters/cascade.js';
 
 /** Fast filters (instant: the Analysis server reruns the analytics on loaded data) and slow filters, the config's
  *  "parameters" (re-query the source: changing one asks first, then re-runs the pipeline). Locked report filters
@@ -27,6 +29,7 @@ export default function FilterBar({ names, meta, params = [], onParam, busy, cla
                 spec={{ label: p.label, type: 'choice', options: p.options }}
                 label={<>{p.label} <span className="slow-mark" title="Changing this re-pulls the data (pipeline run)">⟳</span></>}
                 value={p.value}
+                narrow={false}
                 disabled={busy}
                 title="Changing this re-pulls the data (pipeline run)"
                 onChange={(v) => onParam(n, v)}
@@ -36,6 +39,26 @@ export default function FilterBar({ names, meta, params = [], onParam, busy, cla
         </div>
       )}
       {chips}
+    </div>
+  );
+}
+
+/** Dependent filters: a short line under the filters saying what a change set back to All or set to follow
+ *  ("State set back to All: Maine has no data with Region West."). It fades after a few seconds (shown still, then
+ *  removed, when the reader asks for reduced motion). The live region stays on the page so screen readers hear it. */
+export function FilterNotice({ meta }) {
+  const { notice } = useFilters();
+  const [shown, setShown] = useState(null);
+  useEffect(() => {
+    if (!notice) return undefined;
+    setShown(notice);
+    const timer = setTimeout(() => setShown((s) => (s === notice ? null : s)), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const lines = shown ? messages(shown.changes, meta.filters, shown.values) : [];
+  return (
+    <div className="filter-notices" role="status" aria-live="polite">
+      {lines.length > 0 && <p key={shown.id} className="filter-notice">{lines.join(' ')}</p>}
     </div>
   );
 }

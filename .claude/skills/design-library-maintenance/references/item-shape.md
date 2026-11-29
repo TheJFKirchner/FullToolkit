@@ -102,6 +102,11 @@ recipe: target: the overall figure the bars are read against
 | `draws with X but does not load it` | Use the pinned url from `LIBRARIES` in `design-library/support/item.js`, or add the library's row there. |
 | `... a freeform chart stays under 12 KB` | Shorten the draw function or the sample. |
 | `slot X is named after a field ...` | Rename the slot everywhere in the item (data note, recipe, every `"slot"` and `data-slot` marker, attributes and script keyed on it) to its role. A domain idea the visual is about goes on `DOMAIN_SLOTS` in `build-index.js`, only with the owner's agreement. |
+| `text under 11px that is not uppercase` | Make it 11px or more; only an uppercase label may be smaller. |
+| `line height under 1.25 on body text` | Give it 1.25 or more. |
+| `transition: all in "..."` | Name the properties: `transition: background .12s, color .12s`. |
+| `bouncy easing ...` | Keep cubic-bezier values within 0 to 1; `cubicOut` in chart options, `ease-out` in CSS. |
+| `... lacks the text-wrapping lines` | Rebuild without `--skip`. |
 | `no purpose sentence` | `node .claude/skills/design-library-maintenance/scripts/save-item.js purpose <id> "<sentence>."` |
 | `a recipe without a data note` | Add the data note, or delete the recipe line. |
 

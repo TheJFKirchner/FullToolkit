@@ -66,6 +66,12 @@ export const FORMATS = {
     if (!isNum(v)) return NA;
     return v > band / 100 ? 'rose' : v < -band / 100 ? 'fell' : 'was flat';
   },
+  // fractional change with its sign: "+6.3%", "-1.0%"; arg = decimals (default 1)
+  signed: (v, arg = '1') => {
+    const d = Number(arg);
+    if (!Number.isInteger(d) || d < 0 || d > 3) throw new Error(`signed decimals must be 0-3, got "${arg}"`);
+    return isNum(v) ? `${v < 0 ? '-' : '+'}${(Math.abs(v) * 100).toFixed(d)}%` : NA;
+  },
   name: (v) => (v === null || v === undefined || v === '' ? NA : String(v)),
 };
 
@@ -112,7 +118,7 @@ export function renderTemplate(template, values = {}) {
  *  is most likely already in percent (6.6 -> "660.0%"): one line per such reference. */
 export function ratioProblems(template, values = {}) {
   return parseRefs(template)
-    .filter((r) => ['pct', 'pts', 'change', 'direction'].includes(r.format) && isNum(values[r.metric]) && Math.abs(values[r.metric]) > 2)
+    .filter((r) => ['pct', 'pts', 'change', 'direction', 'signed'].includes(r.format) && isNum(values[r.metric]) && Math.abs(values[r.metric]) > 2)
     .map((r) => `${r.raw} prints "${r.format === 'direction' ? FORMATS.change(values[r.metric]) : FORMATS[r.format](values[r.metric], r.arg)}": ${r.format} takes a ratio (0.066 prints 6.6%) and "${r.metric}" is ${values[r.metric]}; return the ratio from Python (divide by 100), or write {${r.metric}|num:1}% for a value already in percent`);
 }
 

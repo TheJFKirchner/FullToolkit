@@ -2,22 +2,23 @@
 // export) and Analysis/Shared/tables.py (the same rules in Python) agree on them.
 //
 // dashboard.config.json "filters": { "<name>": { "label", "column", "type", "control", ... } }
-//   type     choice (default) | multi | dates | search | toggle | period
+//   type     choice (default) | multi | dates | search | toggle | period | range
 //   control  a library control id; left out = the type's default. Given without a type, the type follows it.
 // Every value is one string, so the filter state, the URL hash, the server's query and the export's precomputed
 // keys work the same for every type ("All" = not narrowed):
 //   choice "East"   multi "East|West"   dates "2026-01-01..2026-06-30"   search "smith"   toggle "on"   period "q"
+//   range "100..250" (a number column, or a per-row measure: "measure" in the config; either side may be empty)
 export const ALL = 'All';
 export const SEP = '|';
-export const TYPES = ['choice', 'multi', 'dates', 'search', 'toggle', 'period'];
+export const TYPES = ['choice', 'multi', 'dates', 'search', 'toggle', 'period', 'range'];
 /** the control a type is drawn with by default */
-export const TYPE_CONTROL = { choice: 'CL-05', multi: 'CL-06', dates: 'CL-07', toggle: 'CL-08', search: 'CL-09', period: 'CL-02' };
+export const TYPE_CONTROL = { choice: 'CL-05', multi: 'CL-06', dates: 'CL-07', toggle: 'CL-08', search: 'CL-09', period: 'CL-02', range: 'CL-03' };
 /** the controls a type may be drawn with (config "control"); the first is the default */
-export const TYPE_CONTROLS = { choice: ['CL-05', 'CL-02'], multi: ['CL-06'], dates: ['CL-07'], toggle: ['CL-08'], search: ['CL-09'], period: ['CL-02', 'CL-05'] };
+export const TYPE_CONTROLS = { choice: ['CL-05', 'CL-02'], multi: ['CL-06'], dates: ['CL-07'], toggle: ['CL-08'], search: ['CL-09'], period: ['CL-02', 'CL-05'], range: ['CL-03'] };
 /** the type a control stands for, when the config names a control and no type (CL-02 with a column: choice) */
-export const CONTROL_TYPE = { 'CL-05': 'choice', 'CL-06': 'multi', 'CL-07': 'dates', 'CL-08': 'toggle', 'CL-09': 'search', 'CL-02': 'period' };
-/** every control a dashboard copies: the six filter controls and the active-filter chips */
-export const CONTROLS = ['CL-01', 'CL-02', 'CL-05', 'CL-06', 'CL-07', 'CL-08', 'CL-09'];
+export const CONTROL_TYPE = { 'CL-05': 'choice', 'CL-06': 'multi', 'CL-07': 'dates', 'CL-08': 'toggle', 'CL-09': 'search', 'CL-02': 'period', 'CL-03': 'range' };
+/** every control a dashboard copies: the seven filter controls and the active-filter chips */
+export const CONTROLS = ['CL-01', 'CL-02', 'CL-03', 'CL-05', 'CL-06', 'CL-07', 'CL-08', 'CL-09'];
 export const PERIOD_LABELS = { m: 'Month', q: 'Quarter', y: 'Year' };
 
 export function typeOf(spec = {}) {
@@ -40,6 +41,13 @@ export const datesOf = (v) => {
   const [from = '', to = ''] = v && v !== ALL ? String(v).split('..') : [];
   return [from, to];
 };
+/** A range's bounds as numbers, null for an open side: "100..250" -> [100, 250]; "..250" -> [null, 250]. */
+export const rangeOf = (v) => {
+  const [lo = '', hi = ''] = v && v !== ALL ? String(v).split('..') : [];
+  const num = (s) => (s === '' || !Number.isFinite(Number(s)) ? null : Number(s));
+  return [num(lo), num(hi)];
+};
+export const rangeValue = (lo, hi) => (lo === null && hi === null ? ALL : `${lo ?? ''}..${hi ?? ''}`);
 export const multiValue = (list) => (list.length ? list.join(SEP) : ALL);
 export const datesValue = (from, to) => (from || to ? `${from ?? ''}..${to ?? ''}` : ALL);
 
@@ -51,6 +59,7 @@ export function validValue(spec, v) {
   if (t === 'multi') return multiOf(v).every((x) => options.includes(x));
   if (t === 'dates') return /^(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?$/.test(String(v));
   if (t === 'search') return true;
+  if (t === 'range') return /^(-?\d+(\.\d+)?)?\.\.(-?\d+(\.\d+)?)?$/.test(String(v)) && String(v) !== '..';
   return options.includes(v);
 }
 
@@ -80,6 +89,14 @@ export function startValue(spec) {
 /** Does the filter narrow the data at this value? (a period switch never does: it changes the grain) */
 export const narrows = (spec, v) => typeOf(spec) !== 'period' && v !== undefined && v !== null && v !== '' && v !== ALL;
 
+/** A range bound in words, in the filter's "format" ($ for money, % for a percent already in percent). */
+export function numberText(x, format = '') {
+  if (x === null || x === undefined) return '';
+  const f = String(format ?? '');
+  const n = Math.abs(x).toLocaleString('en-US', { maximumFractionDigits: Math.abs(x) < 10 ? 2 : Math.abs(x) < 1000 ? 1 : 0 });
+  return `${x < 0 ? '-' : ''}${f.startsWith('$') ? '$' : ''}${n}${f.includes('%') || f === 'pct' ? '%' : ''}`;
+}
+
 const shortDate = (s) => {
   const d = day(s);
   return d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
@@ -97,6 +114,11 @@ export function valueText(spec, v) {
     return from && to ? `${shortDate(from)} to ${shortDate(to)}` : from ? `from ${shortDate(from)}` : `to ${shortDate(to)}`;
   }
   if (t === 'search') return `"${v}"`;
+  if (t === 'range') {
+    const [lo, hi] = rangeOf(v);
+    const n = (x) => numberText(x, spec.format);
+    return lo !== null && hi !== null ? `${n(lo)} to ${n(hi)}` : lo !== null ? `${n(lo)} or more` : `up to ${n(hi)}`;
+  }
   if (t === 'toggle') return 'on';
   return String(v);
 }

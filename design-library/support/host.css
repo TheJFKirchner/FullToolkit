@@ -14,6 +14,8 @@ html.is-export .item-replay { display: none; } @media print { .item-replay { dis
 [data-item] > .key i.dash { border-top-style: dashed; } [data-item] > .key i.dot { border-top-style: dotted; } [data-item] > .key i.thin { border-top-width: 2px; }
 [data-item] > .key i.mid { border-top-color: var(--muted); } [data-item] > .key i.lite { border-top-color: var(--chart-muted); } [data-item] > .key i.good { border-top-color: var(--good); }
 [data-item] > .key i.box { width: 16px; height: 10px; border: 0; border-radius: 3px; background: var(--blue); } [data-item] > .key i.box.lite { background: var(--chart-muted); } [data-item] > .key i.box.empty { background: transparent; box-shadow: inset 0 0 0 1.5px var(--chart-muted); }
+h1, h2, h3, h4, h5, h6, caption, figcaption, .lib-lab, [data-spot="headline"], [data-spot="title"] { text-wrap: balance; }
+p, li, dd, blockquote { text-wrap: pretty; }
 .lib-lab { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .lib-card { background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-top: 8px solid var(--blue); border-radius: var(--radius); padding: 18px 22px 20px; min-width: 0; transition: box-shadow .15s; }
 .lib-card:hover { box-shadow: 3px 3px 0 var(--shadow); }
@@ -26,12 +28,12 @@ html.is-export .item-replay { display: none; } @media print { .item-replay { dis
 .lib-delta { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lib-delta.good, .lib-good { color: var(--good); } .lib-delta.bad, .lib-bad { color: var(--bad); } .lib-delta.neutral { color: var(--neutral); }
 .lib-meter { display: inline-block; vertical-align: middle; width: 130px; height: 12px; background: var(--track); margin-right: 10px; }
-.lib-meter b { display: block; height: 12px; background: var(--blue); } .lib-meter b.bad { background: var(--bad); } .lib-meter b.good { background: var(--good); }
-.lib-tick { position: relative; height: 18px; background: var(--track); }
-.lib-tick .a { position: absolute; left: 0; top: 4px; height: 10px; background: var(--good); } .lib-tick .a.bad { background: var(--bad); }
+.lib-meter b { display: block; max-width: 100%; height: 12px; background: var(--blue); } .lib-meter b.bad { background: var(--bad); } .lib-meter b.good { background: var(--good); }
+.lib-tick { position: relative; height: 18px; background: var(--track); overflow-x: clip; }   /* a value past the end of the scale stops at the track's edge, never widens the page */
+.lib-tick .a { position: absolute; left: 0; top: 4px; max-width: 100%; height: 10px; background: var(--good); } .lib-tick .a.bad { background: var(--bad); }
 .lib-tick .p { position: absolute; top: -4px; width: 3px; height: 26px; background: var(--navy); }
 .lib-tick .l { position: absolute; top: 4px; width: 2px; height: 10px; background: var(--chart-muted); }
-.lib-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+.lib-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 18px; }
 .lib-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .lib-table th { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 10px 12px; border-bottom: 2px solid var(--navy); text-align: right; }
 .lib-table td { font-size: 15px; padding: 12px; border-bottom: 1px solid var(--rule); text-align: right; }
@@ -62,7 +64,7 @@ html.is-export .item-replay { display: none; } @media print { .item-replay { dis
 .lib-panel:hover { box-shadow: 3px 3px 0 var(--shadow); }
 .lib-panel h2 { margin: 0; font: var(--heading-weight) 18px var(--heading-font); color: var(--navy); } .lib-panel .cap { margin: 3px 0 10px; font-size: 14px; color: var(--muted); }
 .lib-panelhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.lib-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.lib-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
 .lib-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.45; color: var(--muted); }
 .lib-source { margin: 8px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .lib-band { background: var(--band); color: var(--on-band); padding: 26px 28px; }

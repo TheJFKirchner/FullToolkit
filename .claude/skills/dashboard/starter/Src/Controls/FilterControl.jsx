@@ -5,6 +5,7 @@
 // offers the report's listed values as a dropdown (CL-05).
 import Select from './Select.jsx';
 import { isStatic } from '../Lib/source.js';
+import { useFilters } from '../Filters/FilterContext.jsx';
 import { ALL, PERIOD_LABELS, controlOf, typeOf, valueText } from '../Filters/kinds.js';
 
 const copies = import.meta.glob('./Library/CL-*.jsx', { eager: true });
@@ -21,11 +22,15 @@ const optionList = (spec, type) => (spec.options ?? []).map((o) => (o && typeof 
   label: type === 'period' ? spec.labels?.[o] ?? PERIOD_LABELS[o] ?? o : type === 'choice' ? String(o) : o === ALL ? 'All' : valueText(spec, o),
 }));
 
-/** spec: the filter as the server describes it ({ label, options, type, control, range, labels, text }). */
-export default function FilterControl({ name, spec, value, onChange, label, disabled, title, onBand }) {
+/** spec: the filter as the server describes it ({ label, options, type, control, range, labels, text }).
+ *  Dependent filters: the list is the one the other filters in force leave (FilterContext `options`); narrow={false}
+ *  (a slow parameter) keeps spec.options. */
+export default function FilterControl({ name, spec: given, value, onChange, label, disabled, title, onBand, narrow = true }) {
+  const { options: narrowed } = useFilters();
+  const spec = narrow && narrowed?.[name] ? { ...given, options: narrowed[name] } : given;
   const type = typeOf(spec);
   let id = controlOf(spec);
-  if (isStatic && ['multi', 'dates', 'search'].includes(type)) id = 'CL-05';   // only the report's precomputed values
+  if (isStatic && ['multi', 'dates', 'search', 'range'].includes(type)) id = 'CL-05';   // only the report's precomputed values
   const copy = LIBRARY[id];
   const words = label ?? spec.label;
   if (!copy?.default) {

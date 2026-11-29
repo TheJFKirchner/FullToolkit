@@ -4,12 +4,14 @@
     python Analysis/check.py --cards s1_summary,s2_revenue_trend
     python Analysis/check.py --show s3_paid_by_region [--filter region=East]   one section's full result, readable
     python Analysis/check.py --tables --sections s1,s2 --by region [--out f.json]   scenario tables (npm run tables)
+    python Analysis/check.py --scenarios     every section's metrics under many filter choices (npm run wording)
 
 Prints JSON on stdout:
     {
       "cards":      {id: {"filters", "tables", "module", "metrics", "error"}},
       "modules":    {module: null | "import error"},     # a tab module that fails to import registers no analytics
       "filters":    {name: [All, ...values in the data]},
+      "cascade":    dependent filters {names, within, narrowing, problems} (Shared/cascade.py info)
       "parameters": {name: {label, type, options, value, default}},   # same as /api/meta
       "manifest":   Data/Current/manifest.json
     }
@@ -31,7 +33,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from Shared import engine, tables  # noqa: E402
+from Shared import cascade, engine, tables  # noqa: E402
 from Shared.registry import CARDS  # noqa: E402
 
 SKIP = {"server", "check", "precompute"}
@@ -138,6 +140,26 @@ def text_values(data) -> list | None:
     return list(out)
 
 
+def rows_of(data) -> int | None:
+    """How many rows a section's data has (a chart draws one bar or point per row and series)."""
+    rows = data.get("rows") if isinstance(data, dict) else None
+    return len(rows) if isinstance(rows, list) else None
+
+
+def scenario_metrics() -> dict:
+    """Every section's metrics under the filter choices Shared/scenarios.py works out from the config and the data;
+    each section gets only the filters that reach it, as on the page."""
+    from Shared import scenarios
+    out = []
+    for choice in scenarios.scenarios():
+        cards = {}
+        for cid, card in CARDS.items():
+            r = engine.run(cid, {k: v for k, v in choice.items() if k in card.filters})
+            cards[cid] = {"error": r["error"], "noData": bool(r.get("noData"))} if "error" in r else r["metrics"]
+        out.append({"label": scenarios.label(choice), "filters": choice, "cards": cards})
+    return {"scenarios": out}
+
+
 def tidy(v):
     """Round for reading: amounts to cents, small rates to 4 decimals."""
     if isinstance(v, float):
@@ -196,6 +218,7 @@ def main() -> int:
     ap.add_argument("--out", help="with --tables: write the JSON here (default: print it)")
     ap.add_argument("--describe", action="store_true", help="add every table's columns (type, sample, date range)")
     ap.add_argument("--describe-only", action="store_true", help="print only the tables' columns (used by new-section)")
+    ap.add_argument("--scenarios", action="store_true", help="every section's metrics under many filter choices (npm run wording)")
     a = ap.parse_args()
 
     modules = import_modules()
@@ -205,6 +228,9 @@ def main() -> int:
         return 2
     if a.describe_only:
         print(json.dumps({"describe": tables.describe(m)}, default=str))
+        return 0
+    if a.scenarios:
+        print(json.dumps(scenario_metrics(), default=str))
         return 0
     if a.tables:
         if not a.sections:
@@ -252,6 +278,7 @@ def main() -> int:
             "metrics": result.get("metrics", {}),
             "columns": columns_of(result.get("data")),
             "ranges": ranges_of(result.get("data")),
+            "rows": rows_of(result.get("data")),
             "textNumbers": text_numbers(result.get("data")),
             "texts": text_values(result.get("data")),
             "error": result.get("error"),
@@ -263,6 +290,8 @@ def main() -> int:
         "cards": cards,
         "modules": modules,
         "filters": options,
+        "ranges": tables.filter_ranges(m),
+        "cascade": cascade.info(m),
         "parameters": parameters(m),
         "manifest": m,
         **({"describe": tables.describe(m)} if a.describe else {}),

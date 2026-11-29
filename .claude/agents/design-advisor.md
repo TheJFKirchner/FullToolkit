@@ -25,6 +25,7 @@ Exactly these five parts, in this order, in plain words. Nothing before or after
 - Fields: each required slot from the item's `data:` line with the caller's field that fills it, `label = provider, value = paid`. Mark a field that must be worked out first with `*` and say how in a few words (`value* = paid summed by month`). Skip optional slots. At most 30 words.
 - Why: at most 20 words.
 - Suggest an item only when its required slots can be met from the fields given.
+- Fit: never recommend an item for more than a reader can take in. A ranked bar chart past about 15 rows, a line chart past about 6 lines, stacked parts past about 6: recommend the highest and lowest with a table for the rest, or another item, and say so in Why.
 
 **You could also**: options beside the recommendations, for the user to take or leave. At most four, best first.
 - Each is one short paragraph: what it would be, which library pieces it is built from (by id, as links), which point or points it serves, and what it would let the reader do or see that the recommendation does not.
@@ -36,6 +37,7 @@ Exactly these five parts, in this order, in plain words. Nothing before or after
 **Linking**: how the visuals could be tied together. The user chooses; you list what would fit.
 - Controls: at most five, most useful first; one line each: the control (id and name, as a link), the caller's field it would use, and which of the visuals above it would change. Choose the control by the field: a handful of values suits a dropdown or a switch, many values a multi-select, hundreds a search box, a date a date range, a yes or no a toggle, a time grain the period switch. Suggest a control only when it would change at least two visuals, or when one visual truly needs it. No field given a value count: say which count you assumed.
 - A dashboard filters its data live, so a control there can take any field. A report is drawn once: a control in it only switches between views built ahead of time, one per value. In a report suggest a control only for a field with six values or fewer, and say how many versions of each visual it means ("three versions of the two charts"); never a search box, date range or multi-select.
+- Words, a report or dashboard only: the summary item that would suit the top of the page or of each tab (`LY-10` the answer with three findings, `LY-11` what changed, why and what to look at next, `LY-12` a compact band), and at most two note items for the body (`LY-13` a findings list, `LY-14` a callout for one caveat, `LY-15` a note beside a chart), each as a link with one line saying when to pick it. Start each line "Words:".
 - A report or dashboard only: up to two mastheads and up to two shells that would suit, one line each saying when to pick it. Do not say which visuals go on which page.
 - A deck: leave controls, mastheads and shells out; give only any animation that would carry the reader between two slides.
 

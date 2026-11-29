@@ -160,7 +160,9 @@ function copyOf(it) {
     out.attaches = h.attaches || ''; out.fits = h.fits || '';
     if (js) out.js = `ItemMotion.attach('${id}', function (document, window, ItemEngine, addEventListener) {\n${js}\n});`;
   }
-  if (isFreeform(block)) { out.draw = true; out.scripts = scriptsOf(it); }   // a freeform item: its own draw function, and the library files a page loads once
+  if (isFreeform(block)) { out.draw = true; out.scripts = scriptsOf(it); }
+  const maps = mapsOf(block);
+  if (maps.length) out.maps = maps;   // the support/maps/<name>.js files a page loads once, before host-runtime.js draws   // a freeform item: its own draw function, and the library files a page loads once
   if (h.type === 'slide') { out.html = block; out.spots = spotsOf(block); }
   else if (h.type === 'theme') { out.html = ''; }
   else out.html = `<div data-item="${id}">\n${block}\n</div>`;
@@ -194,6 +196,14 @@ function scriptsOf(it) {
   const srcs = [...it.text.matchAll(/<script\b[^>]*\bsrc\s*=\s*"([^"]*)"/g)].map(m => m[1]);
   return LIBRARY_URLS.filter(u => srcs.includes(u));
 }
+/* The maps an item draws ("map": "<name>" in its chart JSON, for a map series or geo) that the library ships as
+   support/maps/<name>.js: a page carries each once, before host-runtime.js, which registers it. Another map is one more file there. */
+const MAPS_DIR = path.join(LIB, 'support', 'maps');
+function mapsOf(block) {
+  const names = [...String(block || '').matchAll(/"map"\s*:\s*"([\w-]+)"/g)].map(m => m[1]);
+  return [...new Set(names)].filter(n => fs.existsSync(path.join(MAPS_DIR, n + '.js')));
+}
+const mapFile = name => path.join(MAPS_DIR, name + '.js');
 const PLAIN_LIBRARY = 'HTML/CSS';
 function libraryOf(it) {
   const own = [blockOf(it.text), (it.text.match(/<style id="item-css">([\s\S]*?)<\/style>/) || [])[1] || '', (it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1] || ''].join('\n');
@@ -247,6 +257,12 @@ function fillChart(o, rows, map, warn = [], label = c => c) {
       tuple.forEach(m => {
         const parts = slotNames(m.obj.slot);
         if (m.done) return;
+        if (m.obj.type === 'map') {                  // a map series: one { name, value, ... } object per row, keyed by slot name; parts given no column left out
+          const given = parts.filter(p => (map[p] || []).length);
+          if (!given.includes(parts[0])) { if (removable(m)) drop(m, name); m.done = true; return; }
+          m.obj.data = rows.map(r => { const d = {}; given.forEach(p => { const v = r[map[p][0]]; if (!isEmpty(v)) d[p] = num(v); }); return d; }).filter(d => d[parts[0]] !== undefined);
+          m.done = true; return;
+        }
         if (parts.some(p => !(map[p] || []).length)) { if (removable(m)) drop(m, name); m.done = true; return; }
         const old = m.obj.data || [];
         m.obj.data = rows.map(r => parts.map(p => (isEmpty(r[map[p][0]]) ? null : num(r[map[p][0]])))).filter(t => t.every(v => v !== null)).map((t, i) => restyle(old[i], t));
@@ -635,6 +651,7 @@ function text(c) {
   if (c.fits) out.push(`fits: ${c.fits}`);
   if (c.spots) out.push(`spots: ${c.spots.join(' ')}`);
   if (c.scripts && c.scripts.length) out.push(`scripts: ${c.scripts.join(' ')}`);
+  if (c.maps && c.maps.length) out.push(`maps: ${c.maps.map(n => 'support/maps/' + n + '.js').join(' ')} (load once, before host-runtime.js)`);
   if (c.css) out.push('css:', c.css);
   if (c.js) out.push('js:', c.js);
   out.push('html:', c.html);
@@ -712,5 +729,5 @@ const printed = it => text(copyOf(it));
 
 module.exports = { LIB, TYPES, DEFAULT_THEME, LIBRARIES, PLAIN_LIBRARY, libraryOf, readHeader, items, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, fill, fillChart, fillHtml, check, swap, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, readRows, SLOT, SPOT,
   markSpots, slideProblems, chartBlockProblems, slotProblems, markedSlots, printed, scriptEchoes,
-  LIBRARY_URLS, scriptsOf, isFreeform, fillDraw, drawSample, drawBlockProblems, drawSlotProblems, drawScriptProblems, FREE_LIMIT, browsers };
+  LIBRARY_URLS, scriptsOf, mapsOf, mapFile, MAPS_DIR, isFreeform, fillDraw, drawSample, drawBlockProblems, drawSlotProblems, drawScriptProblems, FREE_LIMIT, browsers };
 if (require.main === module) cli();

@@ -19,7 +19,11 @@ traceback (not a STOP: line) whose last lines are in this file.
   python run.py add-control NAME --use CL-05 [--in SECTION | --under-masthead]
                                  copy a design-library control into controls/NAME.html; blocks marked
                                  data-when="NAME=value" show only while it has that value
-  python run.py shot [OUT.png]   screenshot the built report with Edge or Chrome
+  python run.py add-text NAME --use LY-10 [--under-masthead | --in SECTION | --after SECTION]
+                                 copy a design-library summary or note into texts/NAME.html; its figures are
+                                 placeholders filled from the sections' metrics at every build
+  python run.py shot [OUT.png]   screenshot the built report with Chrome (Edge if Chrome writes none); prints
+                                 the page's script errors and failed requests
   python run.py data NAME [TABLE] [--json] [--out FILE]
                                  one table of an analytic (or TABLE=metrics) as CSV or JSON;
                                  --out FILE.xlsx: a workbook, one sheet per table when TABLE is left out
@@ -350,7 +354,8 @@ class Filler(string.Formatter):
         self.runner = runner
         self.own: dict = {}
         self.own_name = ""
-        nums = [v for v in runner.all_params().values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        self.answer: dict = {}
+        nums =[v for v in runner.all_params().values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
         self.param_nums = [float(v) for v in nums]
 
     def get_field(self, field_name, args, kwargs):
@@ -369,6 +374,10 @@ class Filler(string.Formatter):
         if len(parts) != 2:
             raise Stop(f"'{{{field_name}}}': use {{analytic.metric}} or {{params.name}}")
         head, key = parts
+        if head == "answer":   # a summary text item takes the answer's headline and basis
+            if key not in ("headline", "basis"):
+                raise Stop(f"'{{{field_name}}}': the answer gives {{answer.headline}} and {{answer.basis}}")
+            return self.answer.get(key, ""), field_name
         if head == "params":
             return _NS("PARAMS or DEFAULTS", self.runner.all_params()).get(key), field_name
         res = self.runner.run(head)
@@ -679,6 +688,16 @@ def fill_chart(o: dict, f: Fill, first: bool = False, column_names: bool = False
                 continue
             done.add(id(m[0]))
             parts = slot_names(m[0]["slot"])
+            if m[0].get("type") == "map":                   # a map series: one {name, value, ...} object per row, keyed by
+                given = [p for p in parts if f.smap.get(p)]   # slot name; parts given no column are left out
+                if parts[0] not in given:
+                    remove(m)
+                    continue
+                for p in given:
+                    f.need(f.smap[p][0])
+                m[0]["data"] = [d for d in ({p: r.get(f.smap[p][0]) for p in given if r.get(f.smap[p][0]) is not None}
+                                            for r in f.rows) if parts[0] in d]
+                continue
             if any(not f.smap.get(p) for p in parts):
                 remove(m)
                 continue
@@ -1204,7 +1223,7 @@ def section_fill(sec: dict, res: dict, where: str) -> Fill | None:
     return Fill(rows, smap, set(cols), sec.get("names"), sec.get("format"), where, res.get("metrics"))
 
 
-def visual_html(sec: dict, res: dict, filler, where: str, warns: list) -> str:
+def visual_html(sec: dict, res: dict, filler, where: str, warns: list, said: list | None = None) -> str:
     """The section's copied item, filled from its table: <div data-item>...</div>, or ''."""
     chart, markup = sec.get("chart"), sec.get("html")
     if chart is None and markup is None:
@@ -1261,7 +1280,9 @@ def visual_html(sec: dict, res: dict, filler, where: str, warns: list) -> str:
         count_ups(t, add=bool(motion))
         body = h_serialize(t)
     basis = filler.fill(sec["basis"], f"{where} BASIS", warns) if sec.get("basis") else ""
-    seen = " ".join([basis, re.sub(r"<[^>]+>", " ", body if chart is None else str(markup or ""))])
+    if basis and said is not None:
+        said.append((f"{where} BASIS", basis))
+    seen =" ".join([basis, re.sub(r"<[^>]+>", " ", body if chart is None else str(markup or ""))])
     left = [w for w in SAMPLE_WORDS if w in seen]
     if left:
         said = "; ".join(left)
@@ -1292,21 +1313,39 @@ def build(rep, runner: Runner):
                 warns.append(f"report.py ANSWER: '{k}' is empty; write {say}")
     headline = filler.fill(ans["headline"], "ANSWER headline", warns)
     basis = filler.fill(ans["basis"], "ANSWER basis", warns)
+    filler.answer = {"headline": headline, "basis": basis}
+    said = [("report.py TITLE", rep.TITLE), ("report.py ANSWER headline", headline), ("report.py ANSWER basis", basis)]
     shown, scratch = [], []
     a_bul = bullets_html(ans.get("bullets"), filler, "ANSWER", warns, scratch)
     a_kpi = kpis_html(ans.get("kpis"), filler, "ANSWER", warns, scratch, shown)
+    said += [(f"report.py ANSWER {'bullet' if s.startswith('  - ') else 'kpi'}", s.strip(" -")) for s in scratch]
     answer = ('<section class="answer" data-label="The answer"><div class="label">The answer</div>'
               f'<p class="headline">{rich(headline)}</p><p class="basis">{rich(basis)}</p>'
               f'{a_bul}{a_kpi}</section>')
 
     # controls (controls/NAME.html, placed by report.py CONTROLS): under the masthead or inside a section
     controls = load_controls(rep, warns)
+    texts = load_texts(rep, warns)   # summaries and notes (texts/NAME.html, placed by report.py TEXTS)
     item_css, item_js, item_libs = [], [], []
-    for c in controls:
+    for c in controls + texts:
         for part, store in ((c["css"], item_css), (c["js"], item_js)):
             for p in part:
                 if p.strip() and p.strip() not in store:
                     store.append(p.strip())
+    for c in controls:
+        said.append((f"controls/{c['name']}.html", plain_text(c["html"])))
+    if texts:
+        item_css.append(TEXT_CSS)
+    top_texts = [t for t in texts if t["where"] == "masthead"]
+    summary = next((t for t in top_texts if t["summary"]), None)
+    if summary:   # the summary takes the answer box's place, its headline and basis from ANSWER: one answer per page
+        if ans.get("bullets") or ans.get("kpis"):
+            warns.append(f"report.py ANSWER bullets and kpis are not shown: texts/{summary['name']}.html takes the answer "
+                         "box's place. Put those points in the summary's spots, or delete them from ANSWER")
+        answer = (f'<section class="answer-summary" data-label="The answer">'
+                  f'{render_text(summary, filler, warns, said)}</section>')
+    answer += "".join(f'<div class="text-item">{render_text(t, filler, warns, said)}</div>'
+                      for t in top_texts if t is not summary)
 
     # sections
     secs_html, contents, method, exported = [], [], [], []
@@ -1323,13 +1362,35 @@ def build(rep, runner: Runner):
         title = filler.fill(sec.get("title") or "", f"{where} TITLE", warns)
         if not title:
             raise Stop(f"{where}: needs a TITLE (the finding, as a sentence)")
+        said.append((f"{where} TITLE", title))
         kpi = kpis_html(sec.get("kpis"), filler, where, warns, scratch, shown)
         layout = {"wide": "above"}.get(sec.get("layout"), sec.get("layout") or "side")
         if layout not in LAYOUTS:
             raise Stop(f"{where}: LAYOUT is side (text, then the visual beside it), flip (visual left), "
                        "above (visual above the text) or below")
-        vis = visual_html(sec, res, filler, where, warns)
-        bul = bullets_html(sec.get("bullets"), filler, where, warns, scratch, " cols" if layout == "above" else "")
+        sid = rep.SECTION_IDS[i - 1]
+        in_t = [t for t in texts if t["where"] == "in" and t["section"] == sid]
+        after_t = [t for t in texts if t["where"] == "after" and t["section"] == sid]
+        holder = next((t for t in in_t if t["chart"]), None)   # a note beside a chart (LY-15): the section's visual goes in it
+        if holder:
+            layout = "above"
+        vis = visual_html(sec, res, filler, where, warns, said)
+        said_bul = []
+        bul = bullets_html(sec.get("bullets"), filler, where, warns, said_bul, " cols" if layout == "above" else "")
+        said += [(f"{where} bullet {k}", s.strip(" -")) for k, s in enumerate(said_bul, 1)]
+        if not filler.refs(sec.get("title") or "") and not data_word(title, res):
+            warns.append(thin_title(where, title, sec, res))
+        if vis and not bul and not in_t and not after_t:
+            warns.append(f"thin section: {where} has a visual and no BULLETS. Add one to three lines saying what the "
+                         f"reader should take from it, figures as placeholders: BULLETS = [\"{example_line(sec, res)}\"]")
+        if holder:
+            if not vis:
+                raise Stop(f"texts/{holder['name']}.html holds a chart, and {where} has no visual (CHART or HTML) to put in "
+                           f"it. Give the section a visual, or move the note: report.py TEXTS \"{holder['name']}\": \"after {sid}\"")
+            vis = render_text(holder, filler, warns, said, visual=vis)
+        notes = "".join(f'<div class="text-item">{render_text(t, filler, warns, said)}</div>' for t in in_t if t is not holder)
+        after = "".join(f'<div class="text-item after">{render_text(t, filler, warns, said)}</div>' for t in after_t)
+        bul += notes
         for part, store in ((sec.get("css"), item_css), (sec.get("script"), item_js)):
             if part and str(part).strip() not in store:
                 store.append(str(part).strip())
@@ -1358,7 +1419,7 @@ def build(rep, runner: Runner):
         ctl = f'<div class="sec-controls">{"".join(own)}</div>' if own else ""
         secs_html.append(
             f'<section class="sec" id="s{i}"{attrs}><div class="sec-head"><span class="num">{i:02d}</span>'
-            f'<h2>{rich(title)}</h2></div>{ctl}{kpi}<div class="body lay-{lay}">{parts}</div>{exp}</section>')
+            f'<h2>{rich(title)}</h2></div>{ctl}{kpi}<div class="body lay-{lay}">{parts}</div>{after}{exp}</section>')
         contents.append(f'<a href="#s{i}"><span class="num">{i:02d}</span>{html.escape(title)}</a>')
         m = f"<li><b>{i:02d}</b> " + html.escape(res["question"]) + (
             f" <i>{html.escape(res['notes'])}</i>" if res["notes"] else "")
@@ -1395,10 +1456,17 @@ def build(rep, runner: Runner):
     echarts = ("<script>" + lib.read_text(encoding="utf-8").replace("</script", "<\\/script") + "</script>"
                if lib.exists() else f'<script src="{ECHARTS_CDN}"></script>')
     echarts += "".join(f'\n<script src="{html.escape(u, quote=True)}"></script>' for u in item_libs)
+    # maps the sections draw (maps/<name>.js, copied by add-section): inlined once, before host-runtime registers them
+    echarts += "".join("\n<script>\n" + p.read_text(encoding="utf-8").replace("</script", "<\\/script") + "\n</script>"
+                       for p in sorted((ROOT / "maps").glob("*.js")))
     toc = (f'<nav class="contents"><div class="label">In this report</div>{"".join(contents)}</nav>'
            if len(contents) >= 3 and 'data-spot="nav"' not in page else "")   # a side menu or tabs list them already
     page = fill_masthead(page, rep, filler, warns)
-    top = [c["html"] for c in controls if c["where"] == "masthead"]
+    if MASTHEAD_RE.search(page):
+        mf = masthead_fields(rep, filler, [])
+        said += [(f"report.py {k}", plain_text(mf[s])) for s, k in (("description", "DESCRIPTION"), ("period", "PERIOD")) if mf[s]]
+    warns += wording_check(rep, said)
+    top =[c["html"] for c in controls if c["where"] == "masthead"]
     if top and "__CONTROLS__" not in page:
         raise Stop("report.py CONTROLS puts a control under the masthead, but page.html has no place for it (it predates "
                    "mastheads). Put it in a section instead: CONTROLS = {\"<name>\": \"<section id>\"}")
@@ -1866,15 +1934,20 @@ def _section_of(rep, given: str) -> str:
 
 def _set_controls(spec: dict):
     """report.py CONTROLS rewritten (added when report.py predates controls)."""
+    _set_dict("CONTROLS", spec, '# Reader inputs: control name -> "masthead" (under it) or a section id. '
+                                "python run.py add-control adds one.")
+
+
+def _set_dict(var: str, spec: dict, comment: str):
+    """report.py VAR = {...} rewritten, or added with its comment when report.py has none."""
     import ast
     f = ROOT / "report.py"
     src = f.read_text(encoding="utf-8")
-    lit = "CONTROLS = {\n" + "".join(f"    {json.dumps(k)}: {json.dumps(v)},\n" for k, v in spec.items()) + "}"
+    lit = f"{var} = {{\n" + "".join(f"    {json.dumps(k)}: {json.dumps(v)},\n" for k, v in spec.items()) + "}"
     node = next((n for n in ast.parse(src).body if isinstance(n, ast.Assign)
-                 and any(getattr(t, "id", "") == "CONTROLS" for t in n.targets)), None)
+                 and any(getattr(t, "id", "") == var for t in n.targets)), None)
     if node is None:
-        src = src.rstrip("\n") + ('\n\n# Reader inputs: control name -> "masthead" (under it) or a section id. '
-                                  "python run.py add-control adds one.\n" + lit + "\n")
+        src = src.rstrip("\n") + "\n\n" + comment + "\n" + lit + "\n"
     else:   # ast offsets are utf-8 bytes
         b = src.encode("utf-8")
         starts = [0]
@@ -1967,6 +2040,364 @@ def add_control(rep, rest, a) -> int:
         print(f"MANUAL: controls/{name}.html: its script looks up #{', #'.join(lost)}, which the copy does not have; "
               "edit the script or the control will not work")
     print("Next: python run.py report")
+    return 0
+
+
+# Text items: a copy of a library summary or note (LY-10 to LY-15) in texts/NAME.html; report.py TEXTS says where it
+# shows: "masthead" (under it; a summary there takes the answer box's place), "in <section>" (in its text column, or for a
+# note beside a chart, round the section's own visual) or "after <section>" (full width, closing the section).
+TEXTS_DIR = ROOT / "texts"
+TEXT_CSS = """/* text items (texts/NAME.html), placed by report.py TEXTS */
+.text-item { margin-top: 22px; }
+.body .text > .text-item:first-child { margin-top: 0; }
+.text-item.after { margin-top: 28px; }
+[data-spot="sections"] > .answer-summary + .text-item, [data-spot="sections"] > .answer + .text-item { margin-top: 18px; }
+@media print { .text-item, .answer-summary { break-inside: avoid; } }"""
+TEXT_SAMPLE_FOOT = "WORD: what data, what period, what was left out"
+
+
+def plain_text(markup: str) -> str:
+    s = re.sub(r"<(script|style)\b[\s\S]*?</\1>", " ", str(markup), flags=re.I)
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
+
+
+def load_texts(rep, warns: list) -> list:
+    spec = getattr(rep, "TEXTS", None) or {}
+    if not isinstance(spec, dict):
+        raise Stop('report.py: TEXTS is a dict: text name -> "masthead", "in <section id>" or "after <section id>"')
+    out = []
+    for name, where in spec.items():
+        f = TEXTS_DIR / f"{name}.html"
+        if not f.is_file():
+            raise Stop(f"report.py TEXTS names '{name}', but texts/{name}.html is missing. Take it out of TEXTS, or add it "
+                       f"again: python run.py add-text {name} --use LY-..")
+        kind, _, sid = str(where).strip().partition(" ")
+        sid = sid.strip()
+        if not ((kind == "masthead" and not sid) or (kind in ("in", "after") and sid in rep.SECTION_IDS)):
+            raise Stop(f'report.py TEXTS: "{name}": "{where}" is not a place. Use "masthead", "in <section id>" or '
+                       f'"after <section id>"; sections: {", ".join(rep.SECTION_IDS) or "none yet"}')
+        tree = h_parse(f.read_text(encoding="utf-8"))
+        kids = tree["children"]
+        css = [k["raw"] for k in kids if is_el(k) and k["tag"] == "style"]
+        js = [k["raw"] for k in kids if is_el(k) and k["tag"] == "script"]
+        tree["children"] = [k for k in kids if not (is_el(k) and k["tag"] in ("style", "script")) and not (isinstance(k, dict) and "comment" in k)]
+        body = h_serialize(tree).strip()
+        root = next((k for k in h_elements(tree) if h_attr(k, "data-item")), None)
+        chart = bool(re.search(r'data-spot="chart(-\d+)?"', body))
+        if chart and kind != "in":
+            raise Stop(f"texts/{name}.html holds a chart, and a report's charts belong to its sections: in report.py TEXTS "
+                       f'write "{name}": "in <section id>"; that section\'s own visual is drawn in its chart spot')
+        summary = kind == "masthead" and root is not None and h_attr(root, "data-kind") == "summary"
+        if summary and any(t["summary"] for t in out):
+            raise Stop(f"texts/{name}.html is a second summary under the masthead; a page has one answer. Take one out of TEXTS")
+        if chart and any(t["chart"] and t["section"] == sid for t in out):
+            raise Stop(f"{sid} already has a note beside its chart; texts/{name}.html would be a second. Take one out of TEXTS")
+        out.append({"name": name, "where": "masthead" if kind == "masthead" else kind, "section": sid, "html": body,
+                    "css": css, "js": js, "summary": summary, "chart": chart})
+    if TEXTS_DIR.is_dir():
+        for f in sorted(TEXTS_DIR.glob("*.html")):
+            if f.stem not in spec:
+                warns.append(f"texts/{f.name} is not on the page: add \"{f.stem}\": \"masthead\" (or \"in <section>\", "
+                             "\"after <section>\") to report.py TEXTS, or delete it")
+    return out
+
+
+def render_text(t: dict, filler, warns: list, said: list, visual: str = "") -> str:
+    """A text item filled: every placeholder from the metrics (or {answer.headline}), a typed number flagged, a sentence
+    still starting WORD: flagged as sample wording; a chart spot holds the section's visual."""
+    where = f"texts/{t['name']}.html"
+    tree, spots, samples = h_parse(t["html"]), [], []
+
+    def go(n, label, sample):
+        if not is_el(n) or n["tag"] in ("script", "style"):
+            return
+        spot = h_attr(n, "data-spot") or ""
+        if re.fullmatch(r"chart(-\d+)?", spot):
+            n["children"] = ["\n" + visual + "\n"] if visual else []
+            return
+        if n["tag"] == "li" or (spot and not spot.startswith("figure") and spot != "bullets"):
+            label = spot or label
+            plain = plain_text(h_serialize(n))
+            sample = plain.startswith("WORD:")
+            if sample:
+                samples.append(label)
+            spots.append((label, n))
+        new, k = [], 0
+        for c in n["children"]:
+            if isinstance(c, str):
+                if c.strip():
+                    c = rich(filler.fill(html.unescape(c), f"{where} {label}", warns, check=not sample))
+                new.append(c)
+                continue
+            new.append(c)
+            if is_el(c) and c["tag"] == "li":
+                k += 1
+                go(c, f"bullet {k}", sample)
+            else:
+                go(c, label, sample)
+        n["children"] = new
+    go(tree, "text", False)
+    if samples:
+        warns.append(f"{where}: still sample wording in {', '.join(samples)}. Write each line that starts WORD: "
+                     "and delete WORD:; keep its figures as placeholders")
+    said += [(f"{where} {label}", plain_text(h_serialize(n))) for label, n in spots]
+    return h_serialize(tree)
+
+
+def _metric_format(key: str, v, fmts: list) -> str:
+    if re.search(r"share|rate|pct|percent|ratio", key):
+        return ".0%" if abs(v) <= 1.5 else ",.1f"
+    if re.search(r"groups|rows|count|top_n|number", key):
+        return ","
+    if any(str(f).startswith("$") for f in fmts):
+        return "$short"
+    if abs(v) >= 1000:
+        return "short"
+    return "," if float(v).is_integer() else ",.1f"
+
+
+def figure_metrics(rep, runner, first: str | None = None) -> list:
+    """(placeholder, value shown) for every numeric metric of the sections, a named section's first."""
+    order = ([first] if first else []) + [s for s in rep.SECTION_IDS if s != first]
+    out, later = [], []
+    for sid in order:
+        sec = rep.SECTIONS[rep.SECTION_IDS.index(sid)]
+        try:
+            res = runner.run(sec["analytic"])
+        except Stop:
+            continue
+        fmts = list((sec.get("format") or {}).values())
+        for k, v in res["metrics"].items():
+            v = scalar(v)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and math.isnan(v)):
+                continue
+            spec = _metric_format(k, v, fmts)
+            ph = f"{{{sec['analytic']}.{k}:{spec}}}"
+            (later if re.search(r"groups|rows|top_n", k) else out).append((ph, fmt_value(v, spec)))
+    return out + later
+
+
+def _example_core(sec: dict, res: dict) -> str:
+    m = res.get("metrics") or {}
+    fmts = list((sec.get("format") or {}).values())
+    num = lambda k: isinstance(scalar(m.get(k)), (int, float)) and not isinstance(scalar(m.get(k)), bool)  # noqa: E731
+    f = lambda k: _metric_format(k, scalar(m[k]), fmts)  # noqa: E731
+    if "largest_label" in m and num("largest"):
+        return f"{{largest_label}} is the largest, at {{largest:{f('largest')}}}"
+    if "latest_label" in m and num("latest"):
+        return f"{{latest_label}} ended at {{latest:{f('latest')}}}"
+    k = next((k for k in m if num(k)), None)
+    return f"<what the visual shows> at {{{k}:{f(k)}}}" if k else "<what the visual shows>, with a metric from the calculation's m"
+
+
+def example_line(sec: dict, res: dict) -> str:
+    return f"**<Lead-in>:** {_example_core(sec, res)}."
+
+
+def thin_title(where: str, title: str, sec: dict, res: dict) -> str:
+    return (f'thin section: {where} TITLE "{title}" reads as a label, not a finding: it carries no figure and nothing from '
+            f'the data. Say what the visual shows, with its figure, e.g. TITLE = "{_example_core(sec, res)}"')
+
+
+def data_word(title: str, res: dict) -> bool:
+    """The title carries a value from the section's data (a group's name, a month) or a metric's words."""
+    norm = lambda s: " " + re.sub(r"[^\w%$.]+", " ", str(s).lower()).strip() + " "  # noqa: E731
+    t = norm(title)
+    vals = {scalar(v) for v in (res.get("metrics") or {}).values()}
+    vals = {v for v in vals if isinstance(v, str)}
+    for df in (res.get("tables") or {}).values():
+        for c in getattr(df, "columns", []):
+            if str(df[c].dtype) in ("object", "string", "category", "str"):
+                vals.update(str(x) for x in list(df[c].dropna().unique())[:500])
+    return any(len(norm(v).strip()) >= 2 and norm(v) in t for v in vals)
+
+
+# The wording every report, deck and dashboard check warns on: the design library's support/wording.json, or this copy
+# of it when no library is found. Phrases and patterns are case-insensitive regular expressions (a dot is any character).
+WORDING = {
+    "long_dashes": ["—", "–"],
+    "phrases": ["notably", "key insight", "underscores", "highlights that", "it is worth noting", "it's worth noting",
+                "robust", "leverage", "crucial", "delve", "in conclusion", "game.changer", "deep dive", "seamless"],
+    "patterns": [{"name": "not X but Y",
+                  "pattern": r"\b(is|are|was|were|it'?s)\s+not\s+(just|only|merely|simply)\b[^.]{0,80}\b(but|it'?s)\b"}],
+    "needs_evidence": ["significant", "significantly"],
+    "unfilled": [r"\{[a-z0-9_.|:$-]+\}", r"\bundefined\b", r"\bNaN\b", r"\bWORD:"],
+}
+
+
+def load_wording(rep) -> dict:
+    d = None
+    try:
+        f = find_library(rep) / "support" / "wording.json"
+        if f.is_file():
+            d = json.loads(f.read_text(encoding="utf-8"))
+    except (Stop, OSError, ValueError):
+        d = None
+    d = d if isinstance(d, dict) else WORDING
+    fix = lambda s: str(s).replace("\b", r"\b")   # a JSON "\b" is a backspace; the list means a word edge  # noqa: E731
+    return {"long_dashes": [str(x) for x in d.get("long_dashes") or []],
+            "phrases": [fix(x) for x in d.get("phrases") or []],
+            "patterns": [(str(x.get("name") or x.get("pattern")), fix(x.get("pattern") or "")) for x in d.get("patterns") or []
+                         if isinstance(x, dict) and x.get("pattern")],
+            "needs_evidence": [fix(x) for x in d.get("needs_evidence") or []],
+            "unfilled": [fix(x) for x in d.get("unfilled") or []]}
+
+
+def _snip(t: str, i: int) -> str:
+    a = max(0, i - 35)
+    return ("..." if a else "") + t[a:a + 90] + ("..." if a + 90 < len(t) else "")
+
+
+def wording_check(rep, said: list) -> list:
+    """Warnings for the words a reader sees, after figures are filled: long dashes, listed phrases and patterns, unfilled
+    placeholders. Words that need evidence come back as ("supported", line) pairs. WORD: lines have their own check."""
+    w = load_wording(rep)
+
+    def rx(p, edge=False):
+        try:
+            return re.compile(rf"(?<!\w){p}(?!\w)" if edge else p, re.I)
+        except re.error:
+            return None
+    phrases = [(p, rx(p, True)) for p in w["phrases"]]
+    pats = [(n, rx(p)) for n, p in w["patterns"]]
+    unfilled = [rx(p) for p in w["unfilled"] if "WORD" not in p]
+    evidence = [rx(p, True) for p in w["needs_evidence"]]
+    out, seen, read = [], set(), set()
+    for where, text in said:
+        t = re.sub(r"\s+", " ", html.unescape(str(text or "")).replace("**", "")).strip()
+        if not t or t in read:   # the same words shown twice (ANSWER's headline in a summary): named once, where written
+            continue
+        read.add(t)
+        hits = [(f'a long dash ("{d}")', t.find(d)) for d in w["long_dashes"] if d and d in t]
+        hits += [(f'the phrase "{p}"', m.start()) for p, r in phrases if r and (m := r.search(t))]
+        hits += [(f'"{n}"', m.start()) for n, r in pats if r and (m := r.search(t))]
+        hits += [(f'unfilled "{m.group(0)}"', m.start()) for r in unfilled if r and (m := r.search(t))]
+        for what, i in hits:
+            line = f'wording: {where}: {what} in "{_snip(t, i)}"'
+            if line not in seen:
+                seen.add(line)
+                out.append(line)
+        for r in evidence:
+            m = r.search(t) if r else None
+            if m:
+                out.append(("supported", f'{where}: "{m.group(0)}" in "{_snip(t, m.start())}". Say what shows it (a test, '
+                                         "a range, a comparison) or use a plainer word"))
+    return out
+
+
+def add_text(rep, runner, rest, a) -> int:
+    """add-text NAME --use LY-nn [--under-masthead | --in SECTION | --after SECTION]: a summary or note copied into
+    texts/NAME.html, its figures written as placeholders and its sentences marked WORD: to write."""
+    use = "use: python run.py add-text NAME --use LY-10 [--under-masthead | --in SECTION | --after SECTION]"
+    if len(rest) != 1 or not re.fullmatch(r"[a-z][a-z0-9_-]*", rest[0]):
+        raise Stop(f"{use} (NAME: lower case letters, digits, - or _)")
+    name = rest[0]
+    if not re.fullmatch(r"LY-\d{2,}", a.use or ""):
+        raise Stop(f"{use} (summaries and notes: LY-10 to LY-15 in the library's support/index/layout.md)")
+    if sum(bool(x) for x in (a.under_masthead, a.in_section, a.after)) > 1:
+        raise Stop("give one of --under-masthead, --in SECTION or --after SECTION")
+    spec = getattr(rep, "TEXTS", None)
+    if spec is not None and not isinstance(spec, dict):
+        raise Stop('report.py: TEXTS is a dict: text name -> "masthead", "in <section id>" or "after <section id>"')
+    spec = dict(spec or {})
+    if name in spec or (TEXTS_DIR / f"{name}.html").exists():
+        raise Stop(f"a text named '{name}' is already there (report.py TEXTS, texts/{name}.html). Pick another NAME")
+    c = json.loads(node_item(find_library(rep, a.library), a.use, "--json"))[0]
+    if c.get("type") != "layout" or not re.match(r"(summary|note)-", str(c.get("name"))) or 'data-spot="' not in c["html"]:
+        raise Stop(f"{a.use} ({c.get('name')}) is not a summary or note. Text items: LY-10, LY-11, LY-12 (summaries), "
+                   "LY-13, LY-14, LY-15 (notes) in the library's support/index/layout.md")
+    sid = _section_of(rep, a.in_section or a.after) if (a.in_section or a.after) else ""
+    where = f"in {sid}" if a.in_section else f"after {sid}" if a.after else "masthead"
+    holds_chart = bool(re.search(r'data-spot="chart(-\d+)?"', c["html"]))
+    if holds_chart:
+        if not a.in_section:
+            raise Stop(f"{a.use} holds a chart, and a report's charts belong to its sections: add it with --in <section>. "
+                       "That section's own visual is drawn in its chart spot, with these notes beside it")
+        sec = rep.SECTIONS[rep.SECTION_IDS.index(sid)]
+        if sec.get("chart") is None and sec.get("html") is None:
+            raise Stop(f"{sid} has no visual (CHART or HTML) for {a.use} to hold. Pick a section with one, or use LY-13 or LY-14")
+        for n2, w2 in spec.items():
+            f2 = TEXTS_DIR / f"{n2}.html"
+            if w2 == where and f2.is_file() and re.search(r'data-spot="chart(-\d+)?"', f2.read_text(encoding="utf-8")):
+                raise Stop(f"{sid} already has a note beside its chart (texts/{n2}.html)")
+    summary = c["name"].startswith("summary-") and where == "masthead"
+    if summary:
+        for n2, w2 in spec.items():
+            f2 = TEXTS_DIR / f"{n2}.html"
+            if w2 == "masthead" and f2.is_file() and 'data-kind="summary"' in f2.read_text(encoding="utf-8"):
+                raise Stop(f"texts/{n2}.html is the page's summary already; a page has one answer. Pick another place "
+                           "(--in or --after a section) or delete that one first")
+    figs = figure_metrics(rep, runner, sid or None)
+    if not figs:
+        raise Stop("no section has a numeric metric yet, and a text item's figures come from them. Add a section first")
+    tree = h_parse(_inner(c["html"]))
+    used = []
+
+    def figures(n, _):
+        spot = h_attr(n, "data-spot") or ""
+        if spot.startswith("figure"):
+            ph, shown = figs[len(used) % len(figs)]
+            used.append((spot, ph, shown))
+            n["children"] = [ph]
+            return False
+        if re.fullmatch(r"chart(-\d+)?", spot):
+            n["children"] = ["\n"]
+            return False
+
+    def word(n):   # WORD: before the first text that is not a figure
+        for k, ch in enumerate(n["children"]):
+            if isinstance(ch, str) and ch.strip():
+                n["children"][k] = ch[:len(ch) - len(ch.lstrip())] + "WORD: " + ch.lstrip()
+                return True
+            if is_el(ch) and not (h_attr(ch, "data-spot") or "").startswith("figure") and ch["tag"] not in ("script", "style") and word(ch):
+                return True
+        return False
+
+    def sentences(n, _):
+        spot = h_attr(n, "data-spot") or ""
+        if spot.startswith(("figure", "kicker")) or re.fullmatch(r"chart(-\d+)?", spot):
+            return False
+        if spot == "headline" and summary:
+            n["children"] = ["{answer.headline}"]
+        elif spot == "footnote":
+            n["children"] = ["{answer.basis}" if summary else TEXT_SAMPLE_FOOT]
+        elif spot.startswith(("headline", "text")) or (n["tag"] == "li"):
+            word(n)
+        else:
+            return None
+        return False
+    h_walk(tree, sentences)   # first: a summary's headline is ANSWER's, so its sample figure goes
+    h_walk(tree, figures)
+    root = h_parse(f'<div data-item="{a.use}"' + (' data-kind="summary"' if summary else "") + "></div>")["children"][0]
+    root["children"] = ["\n", h_serialize(tree).strip("\n"), "\n"]
+    said_where = ("under the masthead, in place of the answer box" if summary else "under the masthead" if where == "masthead"
+                  else f"in section {sid}" + (", round its own visual" if holds_chart else ", in its text column")
+                  if a.in_section else f"after section {sid}, full width")
+    head = [f'<!-- Text "{name}": a copy of {a.use} {c["name"]} from the design library; edit it freely. It shows {said_where}',
+            "     (report.py TEXTS)."]
+    if summary:
+        head.append("     Its headline and source line are report.py ANSWER's headline and basis: write them there.")
+    if holds_chart:
+        head.append(f"     Its chart spot is filled at every build with section {sid}'s own visual (CHART or HTML in its file).")
+    head += ["     Write each sentence that starts WORD: and delete WORD:. Figures are placeholders {section.metric:format},",
+             "     filled from the sections at every build (python run.py list shows each section's metrics); a typed number",
+             "     is flagged. The reports skill, references/add-a-summary-or-note.md. -->"]
+    text = ("\n".join(head) + "\n" + h_serialize(root) + "\n"
+            + (f"<style>\n{c['css'].strip()}\n</style>\n" if (c.get("css") or "").strip() else "")
+            + (f"<script>\n{c['js'].strip()}\n</script>\n" if (c.get("js") or "").strip() else ""))
+    TEXTS_DIR.mkdir(exist_ok=True)
+    (TEXTS_DIR / f"{name}.html").write_text(text, encoding="utf-8")
+    spec[name] = where
+    _set_dict("TEXTS", spec, '# Summaries and notes: text name -> "masthead", "in <section id>" or "after <section id>". '
+                             "python run.py add-text adds one.")
+    print(f"Added texts/{name}.html ({a.use} {c['name']}), {said_where}.")
+    if summary:
+        print("  The answer box is not shown while it is there: its headline and source line come from report.py ANSWER.")
+    for spot, ph, shown in used:
+        print(f"  {spot:<9} {ph}   (now {shown})")
+    if used:
+        print("  Change any figure to the metric the sentence needs. Every metric: python run.py list")
+    print("  Then write each WORD: sentence in the file. Next: python run.py report")
     return 0
 
 
@@ -2381,7 +2812,9 @@ def add_section(rep, runner, rest, a) -> int:
         raise Stop(f"--source is needed. Sources: {', '.join(rep.SOURCES) or 'none (add one to SOURCES in report.py)'}")
     if not 0 <= a.bullets <= 3:
         raise Stop("--bullets is 0 to 3")
-    pos = len(rep.SECTIONS) if a.after is None else a.after
+    if a.after is not None and not str(a.after).isdigit():
+        raise Stop(f"--after with add-section is a section number, 0 to {len(rep.SECTIONS)}")
+    pos = len(rep.SECTIONS) if a.after is None else int(a.after)
     if not 0 <= pos <= len(rep.SECTIONS):
         raise Stop(f"--after is 0 to {len(rep.SECTIONS)}")
     df = runner.src(a.source)
@@ -2579,6 +3012,15 @@ def _library_section(rep, runner, name, sid, df, a):
     fits = str(c.get("fits") or "")
     if c["type"] == "animation" and (fits.startswith("none") or "report" not in [x.strip() for x in fits.split(",")]):
         raise Stop(f"{item_id} does not fit a report ({c.get('fits')}). Use a chart instead")
+    for mp in c.get("maps") or []:       # a map it draws (support/maps/<name>.js): copied once into maps/, inlined at build
+        src, dst = lib / "support" / "maps" / f"{mp}.js", ROOT / "maps" / f"{mp}.js"
+        if src.is_file() and not dst.exists():
+            dst.parent.mkdir(exist_ok=True)
+            shutil.copyfile(src, dst)
+            lic = src.with_name(f"{mp}-LICENSE.txt")
+            if lic.is_file():
+                shutil.copyfile(lic, dst.with_name(lic.name))
+            print(f"copied its map into maps/{mp}.js (the page carries it once)")
     note = c.get("data") or []
     slot_names_ = {s["name"] for s in note}
     req, manual = {}, []                 # manual: (slot, column, kind, what to do) left on placeholder data
@@ -3133,8 +3575,10 @@ def inventory(rep, runner) -> int:
     pg = (ROOT / "page.html").read_text(encoding="utf-8") if (ROOT / "page.html").exists() else ""
     fr, mh = FRAME_RE.search(pg), MASTHEAD_RE.search(pg)
     ctl = getattr(rep, "CONTROLS", None) or {}
+    txt = getattr(rep, "TEXTS", None) or {}
     out += [f"page: shell {fr.group(1) if fr else '(none: page.html predates shells)'}, masthead {mh.group(1) if mh else '(none)'}"
-            + (f"; controls: {', '.join(f'{k} ({v})' for k, v in ctl.items())}" if isinstance(ctl, dict) and ctl else ""), ""]
+            + (f"; controls: {', '.join(f'{k} ({v})' for k, v in ctl.items())}" if isinstance(ctl, dict) and ctl else "")
+            + (f"; texts: {', '.join(f'{k} ({v})' for k, v in txt.items())}" if isinstance(txt, dict) and txt else ""), ""]
     live = _live(rep)
     out.append(f"Sections ({len(rep.SECTIONS)}), in order"
                + ("" if live else "; tables and metrics come from running each analytic once") + ":")
@@ -3168,33 +3612,51 @@ def inventory(rep, runner) -> int:
     return 0
 
 
-BROWSERS = [
-    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+BROWSERS = [   # Chrome first: hidden Edge writes no picture on some machines
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
     "~/AppData/Local/Google/Chrome/Application/chrome.exe",
-    "~/AppData/Local/Microsoft/Edge/Application/msedge.exe",
-    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+    "~/AppData/Local/Microsoft/Edge/Application/msedge.exe",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
 ]
-BROWSER_NAMES = ["msedge", "microsoft-edge", "microsoft-edge-stable", "google-chrome", "google-chrome-stable",
-                 "chrome", "chromium", "chromium-browser"]
+BROWSER_NAMES = ["google-chrome", "google-chrome-stable", "chrome", "chromium", "chromium-browser",
+                 "msedge", "microsoft-edge", "microsoft-edge-stable"]
+# Put first in a copy of the page that only the screenshot reads: console errors, uncaught errors and files that did not
+# load (a script, a style sheet, an image, the chart library from the internet), written on <html> for --dump-dom.
+PAGE_RECORDER = """<script>(function () {
+  var r = document.documentElement;
+  function add(k, s) { s = String(s).replace(/\\s+/g, ' ').slice(0, 240); var v = r.getAttribute(k) || '';
+    if ((' | ' + v).indexOf(' | ' + s + ' | ') === -1) r.setAttribute(k, v + s + ' | '); }
+  var ce = console.error;
+  console.error = function () { try { add('data-shot-console', Array.prototype.map.call(arguments, function (a) {
+    return a && a.message ? a.message : String(a); }).join(' ')); } catch (e) {} return ce.apply(console, arguments); };
+  window.addEventListener('error', function (e) { var t = e.target;
+    if (t && t !== window && (t.src || t.href)) add('data-shot-failed', t.src || t.href);
+    else add('data-shot-console', e.message || 'error'); }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    add('data-shot-console', 'unhandled: ' + (e.reason && e.reason.message || e.reason)); });
+})();</script>"""
 
 
 def screenshot(rep, args: list) -> int:
-    """shot [OUT.png]: the built report as a PNG, via headless Edge or Chrome."""
+    """shot [OUT.png]: the built report as a PNG, via headless Chrome (then Edge, when a browser writes no picture);
+    the page's console errors and failed requests are printed as check: lines."""
     import shutil
     import subprocess
     import tempfile
     page = ROOT / f"{ROOT.name}.html"
     if not page.exists():
         raise Stop(f"{page.name} is not built yet. Run `python run.py report` first")
-    found = [p for p in (Path(b).expanduser() for b in BROWSERS) if p.is_file()]
-    found += [Path(w) for w in (shutil.which(n) for n in BROWSER_NAMES) if w]
+    found = []
+    for p in [Path(b).expanduser() for b in BROWSERS] + [Path(w) for w in (shutil.which(n) for n in BROWSER_NAMES) if w]:
+        if p.is_file() and p.resolve() not in [f.resolve() for f in found]:
+            found.append(p)
     if not found:
-        raise Stop("no Edge or Chrome found (looked in the standard Windows, macOS and Linux install "
+        raise Stop("no Chrome or Edge found (looked in the standard Windows, macOS and Linux install "
                    f"folders and on the path for {', '.join(BROWSER_NAMES)}). Open {page.name} by hand")
     given = args[0] if args else ""
     if sys.platform == "win32":
@@ -3202,28 +3664,48 @@ def screenshot(rep, args: list) -> int:
     out = Path(given) if given else Path(tempfile.gettempdir()) / "report-shots" / f"{ROOT.name}_shot.png"   # never kept with the report
     out.parent.mkdir(parents=True, exist_ok=True)
     out = out.resolve()
-    out.unlink(missing_ok=True)
-    profile = tempfile.mkdtemp(prefix="report-shot-")
-    base = [str(found[0]), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
-            f"--user-data-dir={profile}", "--virtual-time-budget=8000"]
-    try:   # first the page's own height (page.html writes it on <html>), then the picture at that height
-        url = page.as_uri() + "#shot"                     # every animation in its end state
-        dom = subprocess.run(base + ["--window-size=1280,900", "--dump-dom", url],
-                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout
-        m = re.search(r'data-height="(\d+)"', dom or "")
-        height = int(m.group(1)) + 4 if m else 750 + 600 * len(rep.SECTIONS)
-        errors = re.search(r'data-errors="([^"]*)"', dom or "")
-        subprocess.run(base + [f"--window-size=1280,{min(height, 16000)}", f"--screenshot={out}", url],
-                       capture_output=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise Stop(f"{found[0].name} did not finish the screenshot: {e}")
+    work = Path(tempfile.mkdtemp(prefix="report-shot-"))
+    # the copy that is read for height and errors: the report's own folder as its base, the recorder first in <head>
+    probe = work / "probe.html"
+    text = page.read_text(encoding="utf-8")
+    probe.write_text(re.sub(r"<head[^>]*>", lambda m: f'{m.group(0)}\n<base href="{ROOT.as_uri()}/">\n{PAGE_RECORDER}', text, count=1),
+                     encoding="utf-8")
+    tried, dom, used = [], "", None
+    try:
+        for b in found:
+            out.unlink(missing_ok=True)
+            base = [str(b), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+                    f"--user-data-dir={work / ('profile-' + str(len(tried)))}", "--virtual-time-budget=8000"]
+            try:   # first the page's own height (page.html writes it on <html>), then the picture at that height
+                dom = subprocess.run(base + ["--window-size=1280,900", "--dump-dom", probe.as_uri() + "#shot"],
+                                     capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout or ""
+                m = re.search(r'data-height="(\d+)"', dom)
+                height = int(m.group(1)) + 4 if m else 750 + 600 * len(rep.SECTIONS)
+                subprocess.run(base + [f"--window-size=1280,{min(height, 16000)}", f"--screenshot={out}",
+                                       page.as_uri() + "#shot"], capture_output=True, timeout=120)   # every animation in its end state
+            except (OSError, subprocess.TimeoutExpired) as e:
+                tried.append(f"{b.name}: {e}")
+                continue
+            if out.exists():
+                used = b
+                break
+            tried.append(f"{b.name}: ran but wrote no picture")
     finally:
-        shutil.rmtree(profile, ignore_errors=True)
-    if not out.exists():
-        raise Stop(f"{found[0].name} ran but wrote no screenshot to {out}")
-    print(f"Screenshot: {out}")
-    if errors:
-        print(f"  check: the page had script errors: {html.unescape(errors.group(1)).strip(' |')}")
+        shutil.rmtree(work, ignore_errors=True)
+    if not used:
+        raise Stop(f"no browser wrote a screenshot to {out} ({'; '.join(tried)}). Open {page.name} by hand")
+    print(f"Screenshot: {out}" + (f"  ({used.name}; {'; '.join(tried)})" if tried else ""))
+    attr = lambda k: [x.strip() for x in html.unescape((re.search(rf'{k}="([^"]*)"', dom) or [None, ""])[1]).split(" | ") if x.strip()]  # noqa: E731
+    errors = list(dict.fromkeys(attr("data-errors") + attr("data-shot-console")))
+    failed = attr("data-shot-failed")
+    if not dom:
+        print("  check: page errors: not read (the browser gave back no page)")
+    elif not errors and not failed:
+        print("  check: page errors: none")
+    for e in errors:
+        print(f"  check: page error: {e}")
+    for f in failed:
+        print(f"  check: failed request: {f}" + (" (no internet? the chart library loads from it)" if f.startswith("http") else ""))
     return 0
 
 
@@ -3242,9 +3724,10 @@ def main(argv=None) -> int:
     ap.add_argument("--period", help="with add-section: month (default), quarter or year for a date column")
     ap.add_argument("--top", type=int, help="with add-section: keep the N largest groups")
     ap.add_argument("--compare", help="with add-section: COL=A,B, two periods or groups side by side")
-    ap.add_argument("--after", type=int, help="with add-section: put it after section N (default last)")
-    ap.add_argument("--in", dest="in_section", help="with add-control: the section it goes in (file id, name or number)")
-    ap.add_argument("--under-masthead", action="store_true", help="with add-control: under the masthead (the default)")
+    ap.add_argument("--after", help="with add-section: put it after section N (default last); "
+                                    "with add-text: the section it closes (file id, name or number)")
+    ap.add_argument("--in", dest="in_section", help="with add-control, add-text: the section it goes in (file id, name or number)")
+    ap.add_argument("--under-masthead", action="store_true", help="with add-control, add-text: under the masthead (the default)")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -3269,6 +3752,8 @@ def main(argv=None) -> int:
             return check_section(rep, runner, what[1])
         if what[:1] == ["add-section"]:
             return add_section(rep, runner, what[1:], args)
+        if what[:1] == ["add-text"]:
+            return add_text(rep, runner, what[1:], args)
         if what[:1] == ["show"]:
             return show_item(rep, runner, what[1:], args)
         if what[:1] == ["shot"]:
@@ -3278,8 +3763,12 @@ def main(argv=None) -> int:
         if what == ["report"]:
             out, warns = build(rep, runner)
             print(f"Report: {out}")
+            for w in warns:   # a ("supported", ...) pair: a word that needs evidence, listed after the rest
+                if not isinstance(w, tuple):
+                    print(f"  check: {w}")
             for w in warns:
-                print(f"  check: {w}")
+                if isinstance(w, tuple):
+                    print(f"  check this is supported: {w[1]}")
             return 0
         names = what or list(runner.analytics)
         for n in names:

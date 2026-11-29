@@ -187,7 +187,8 @@ async function main() {
     if (!est.ok) fail('precompute refused the report (see above)');
     if (est.summary.combinations > est.summary.max_combinations) fail(`${est.summary.combinations} combinations is over the limit of ${est.summary.max_combinations}`);
     if (est.summary.estimated_bytes > STOP_MB * 1e6) fail(`estimated ${mb(est.summary.estimated_bytes)} is over the ${STOP_MB} MB limit`);
-    if (est.summary.combinations !== plan.combos.length) console.log(`WARN  precompute counted ${est.summary.combinations} combinations, the report check ${plan.combos.length}; using precompute's`);
+    // precompute leaves out combinations with no rows together (dependent filters); the report check cannot see data
+    if (est.summary.combinations + (est.summary.left_out ?? 0) !== plan.combos.length) console.log(`WARN  precompute counted ${est.summary.combinations} combinations, the report check ${plan.combos.length}; using precompute's`);
 
     const precomputedFile = path.join(EXPORT_DIR, 'precomputed.json');
     const full = pre(['--out', precomputedFile]);

@@ -120,3 +120,12 @@ Check and look
   npm run check   -> no ERROR; warnings about sample words or column words gone
   When every change is made: npm run shot -- overview   (the tab's id; once for each tab you changed, twice at most)
   Open the picture: the edit is there. Fix any `check` line printed under it. No pictures of filter states.
+
+Title, bullets and hover
+  `export const headline`: a template (`'{latest|compact} paid in the latest month'`) or a function of the metrics
+  and filter values, `(m, f) => ...`; it is shown as the title and shared with the charts inside. `note` may be a
+  function too. Helpers for words that switch with the numbers: `Src/Lib/words.js`. `signed` is a number format.
+  A section's own hover text (a tooltip formatter on its chart) is kept: write one where the default does not name
+  the thing, its value with units and what it is compared with.
+  Every chart is described for screen readers from its title and basis line, with a hidden table of its values;
+  nothing to do unless the title or basis is missing.

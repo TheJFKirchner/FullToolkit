@@ -52,7 +52,12 @@ The page top (masthead), its layout (shell) and each filter's look (control) are
 
 - Agree who it is for, the questions it answers and the sections (one message, one yes) before building.
 - Every section is a library item, or a blank one made by the tool; never a chart written from nothing.
-- Titles say what is shown. Notes use live figures, never typed numbers.
+- A section's title states what the data shows, as a sentence built from live figures (its `headline`), true under every filter choice: "Southeast trends 2.5 points above national", never "Rolling trend". Words that switch with the numbers (above or below, rose or fell, "National" when nothing is chosen) come from `Src/Lib/words.js`.
+- A section with a chart has a bullet that adds something the title does not, and each tab opens with a summary (a text section). `check` warns otherwise: a warning to judge, not a stop.
+- Notes and summaries use live figures, never typed numbers, and never a claim the figures do not show. "What to do" only when the data supports a recommendation; otherwise "What to look at next".
+- No chart is empty or all zeros in any filter state: it shows something true (a share, the national view) or the section says why it is hidden.
+- A chart carries no more than a reader can take in: a ranking shows the highest and lowest and a table holds every row. `check` warns past 20 bars or 8 lines.
+- Every chart gives a hover readout in words: the thing, its value with units, what it is compared with. `npm run probe -- --hover-all` prints them.
 - No column names, codes or company names where readers see them.
 - Never change the user's own files.
 - A part the tool could not fill is marked MANUAL: fix it before showing the user.
@@ -65,6 +70,7 @@ The page top (masthead), its layout (shell) and each filter's look (control) are
 | Make a new dashboard | `references/make-a-dashboard.md` |
 | Load data, refresh it, add filters | `references/add-data-and-filters.md` |
 | Add a chart, table or hero card | `references/add-a-section.md` |
+| Add an executive summary, a findings list, a callout or a note beside a chart | `references/add-a-summary-or-note.md` |
 | Change a section | `references/change-a-section.md` |
 | Make a section with no library item to start from | `references/make-your-own-section.md` |
 | Change the theme, the page top (masthead), the layout (tabs, one scroll, side menu), spacing, widths or order | `references/change-theme-or-layout.md` |

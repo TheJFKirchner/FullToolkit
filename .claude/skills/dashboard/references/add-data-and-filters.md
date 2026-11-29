@@ -56,16 +56,30 @@ Step 3: add a filter
   | search | CL-09 search box | text, matched in any case |
   | toggle | CL-08 toggle | `on` |
   | period (time grain) | CL-02 switch (or CL-05) | `m`, `q` or `y` |
+  | range | CL-03 two sliders | `low..high` |
 
   - `"control": "CL-02"` picks the other control where one is allowed.
   - toggle: `"value"` is the column value that "on" keeps (default true, 1 or yes); `"text"` is its label.
   - period: `"options": ["m","q"]`, `"labels"`, `"default"`; it changes sections grouped by a date, and any listed in `"sections"`.
   - dates: `"preset": "12"` opens on the last 12 months.
   - search: `"placeholder"`.
+  - range: a number column, or `"measure": "paid / members"` worked out per row; optional `"step"` and `"format"`. It takes no part in dependent filters. In an offline report it is offered as a dropdown of the report's listed values.
   - Filters in force show as removable chips.
   - Each control is the dashboard's own copy, `Src/Controls/Library/<id>.jsx`: edit it to change its look. `npm run controls` copies a missing one.
   - new-section writes `ignore` only for a one-value filter on the column a section compares; a multi-select, date range or search narrows the comparison.
   - In an offline report a multi-select, date range or search is offered as a dropdown of the report's `options`.
+
+  Dependent filters (no config needed): choice, multi-select and search filters whose columns are in one table
+  follow each other. Each list holds only the values found with the other filters' choices (Region Northeast: only
+  its states); a multi-select keeps values already ticked until they are unticked. A filter whose every value sits in
+  one value of another (a state in its region) does not narrow that other's list, so a reader can still move to
+  another region; that move sets the state back to All, and a short line under the filters says so. A link with an
+  impossible pair is put right the same way when it opens. Date ranges and toggles take no part.
+  - `"within": "<filter>"` names a filter's parent: `"state": { ..., "within": "region" }` means choosing Ohio sets
+    Region to Midwest; clearing Region clears nothing. check warns when the parent is not a filter or its column is
+    not in the same table; status lists who follows whom.
+  - In an offline report, combinations with no rows are left out (the export says how many), and its lists follow
+    the combinations it holds.
 
 Step 4 (rare): a slow filter, whose data must be pulled again for each value
   "parameters": { "as_of": { "label": "Data as of", "type": "month_end", "default": "latest", "options": { "month_ends": 12 } } }

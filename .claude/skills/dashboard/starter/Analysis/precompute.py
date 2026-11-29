@@ -30,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from check import import_modules, parameters  # noqa: E402
-from Shared import engine, tables  # noqa: E402
+from Shared import cascade, engine, tables  # noqa: E402
 from Shared.registry import CARDS  # noqa: E402
 
 ALL = tables.ALL
@@ -141,13 +141,32 @@ def plan(report: dict, card_ids: list[str], data_options: dict) -> tuple[dict, l
     if not combos:
         raise Problem("no filter combinations left after combinations.only / except")
     start = {n: f["value"] for n, f in filters.items()}
+    # dependent filters (Shared/cascade.py): a combination with no rows (Region Northeast with State Alaska) is
+    # never offered, so it is left out, as the live page would set one of its values back to All
+    impossible = [c for c in combos if not possible_combo(c)]
+    if impossible:
+        if start in impossible:
+            raise Problem(f"the starting values {start} have no rows together; the report would open on an empty page")
+        combos = [c for c in combos if c not in impossible]
+        shown = "; ".join(", ".join(f"{k}={v}" for k, v in c.items() if v != ALL) for c in impossible[:3])
+        warn(f"{len(impossible)} filter combination(s) have no rows together and are left out ({shown}"
+             f"{' ...' if len(impossible) > 3 else ''})")
     if start not in combos:
         raise Problem(f"the starting values {start} are excluded by \"combinations\"; the report would open on an empty page")
 
     mx = report.get("maxCombinations", DEFAULT_MAX_COMBOS)
     if not isinstance(mx, int) or isinstance(mx, bool) or mx < 1 or mx > HARD_MAX_COMBOS:
         raise Problem(f'"maxCombinations" must be a whole number from 1 to {HARD_MAX_COMBOS}')
-    return filters, combos, {"max_combinations": mx}
+    return filters, combos, {"max_combinations": mx, "left_out": len(impossible)}
+
+
+def possible_combo(combo: dict) -> bool:
+    """Do the combination's dependent filters (choice, multi, search) all have rows together?"""
+    names = [n for n in cascade.specs() if n in combo]
+    if len([n for n in names if cascade.in_force(combo[n])]) < 2:
+        return True
+    got = cascade.reconcile(combo, [])["values"]
+    return all(got.get(n, ALL) == str(combo[n]) for n in names)
 
 
 def check_parameters(report: dict, m: dict) -> dict:
@@ -176,11 +195,16 @@ def build_meta(m: dict, filters: dict, card_ids: list[str], params: dict) -> dic
     specs = tables.specs("filters")
     manifest = {**m, "tables": {n: {k: v for k, v in e.items() if k != "script"} for n, e in m["tables"].items()}}
     used_tables = {t for c in card_ids for t in CARDS[c].tables}
+    dep = cascade.info(m)
     manifest["tables"] = {n: e for n, e in manifest["tables"].items() if n in used_tables}
     return {
         "filters": {n: tables.filter_meta(n, s, {}, ranges, filters[n]["options"] if n in filters else [ALL])
                     for ranges in [tables.filter_ranges(m)] for n, s in specs.items()},
         "parameters": params,
+        # dependent filters: the page narrows each list to the precomputed combinations that fit the others
+        "cascade": {"names": [n for n in dep["names"] if n in filters and not filters[n]["locked"]],
+                    "within": {c: p for c, p in dep["within"].items() if c in filters and p in filters},
+                    "narrowing": {f: [g for g in gs if g in filters] for f, gs in dep["narrowing"].items() if f in filters}},
         "cards": {c: {"filters": CARDS[c].filters, "tables": CARDS[c].tables, "module": CARDS[c].module} for c in card_ids},
         "manifest": manifest,
         "version": 0,
@@ -252,6 +276,7 @@ def main() -> int:
             "estimated_bytes": estimate,
             "estimated_seconds": round(sample_s / len(card_ids) * runs, 1),
             "max_combinations": limits["max_combinations"],
+            "left_out": limits["left_out"],   # combinations with no rows together (dependent filters)
             "filters": {n: f["options"] for n, f in filters.items() if not f["locked"]},
             "fixed": {n: f["value"] for n, f in filters.items() if f["locked"]},
             "parameters": {k: p["value"] for k, p in params.items()},

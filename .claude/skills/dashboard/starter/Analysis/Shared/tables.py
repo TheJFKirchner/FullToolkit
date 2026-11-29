@@ -155,12 +155,21 @@ def _path(name: str, m: dict) -> str:
 #   search  text the column contains        "smith" (any case)
 #   toggle  "on" keeps the rows whose column is the filter's "value" (default: true / 1 / yes)
 #   period  m, q or y: the time grain of sections grouped by a date (no rows are dropped)
-TYPES = ("choice", "multi", "dates", "search", "toggle", "period")
-CONTROL_TYPE = {"CL-05": "choice", "CL-06": "multi", "CL-07": "dates", "CL-08": "toggle", "CL-09": "search", "CL-02": "period"}
-TYPE_CONTROL = {"choice": "CL-05", "multi": "CL-06", "dates": "CL-07", "toggle": "CL-08", "search": "CL-09", "period": "CL-02"}
+#   range   a low..high pair of numbers     "100..250" (either side may be empty) on a number column, or on a
+#           per-row measure: "measure": "<SQL over the row's columns>", e.g. "paid / members"; rows kept when the
+#           value lies between the two (both included). Optional "step" (the slider's step) and "format" ($, %).
+TYPES = ("choice", "multi", "dates", "search", "toggle", "period", "range")
+CONTROL_TYPE = {"CL-05": "choice", "CL-06": "multi", "CL-07": "dates", "CL-08": "toggle", "CL-09": "search", "CL-02": "period",
+                "CL-03": "range"}
+TYPE_CONTROL = {"choice": "CL-05", "multi": "CL-06", "dates": "CL-07", "toggle": "CL-08", "search": "CL-09", "period": "CL-02",
+                "range": "CL-03"}
 # the controls each type may be shown with (the first is its default)
 TYPE_CONTROLS = {"choice": ("CL-05", "CL-02"), "multi": ("CL-06",), "dates": ("CL-07",), "toggle": ("CL-08",),
-                 "search": ("CL-09",), "period": ("CL-02", "CL-05")}
+                 "search": ("CL-09",), "period": ("CL-02", "CL-05"), "range": ("CL-03",)}
+_RANGE = re.compile(r"(-?\d+(?:\.\d+)?)?\.\.(-?\d+(?:\.\d+)?)?")
+_SQL_WORDS = {"case", "when", "then", "else", "end", "and", "or", "not", "null", "is", "in", "as", "cast", "double",
+              "integer", "bigint", "float", "decimal", "varchar", "nullif", "coalesce", "abs", "round", "least",
+              "greatest", "ln", "log", "sqrt", "power", "floor", "ceil", "true", "false", "try_cast", "if"}
 PERIODS = {"m": "month", "q": "quarter", "y": "year"}
 SEP = "|"
 
@@ -183,7 +192,35 @@ def filter_control(spec: dict) -> str:
     return c if c in TYPE_CONTROLS[t] else TYPE_CONTROL[t]
 
 
-def _where(spec: dict, col: str, value: str) -> tuple[str, list] | None:
+def filter_columns(name: str, spec: dict) -> list[str]:
+    """The columns a filter needs in a table to narrow it: its column, or every column its range "measure" names."""
+    if filter_type(spec) == "range" and spec.get("measure"):
+        names = re.findall(r'"([^"]+)"|\b([A-Za-z_][A-Za-z0-9_]*)\b', str(spec["measure"]))
+        return list(dict.fromkeys(q or w for q, w in names if (q or w.lower() not in _SQL_WORDS)))
+    return [spec.get("column", name)]
+
+
+def filter_applies(name: str, spec: dict, columns) -> bool:
+    """Does the filter narrow a table with these columns? (a period switch never does: it has no column)"""
+    return filter_type(spec) != "period" and all(c in columns for c in filter_columns(name, spec))
+
+
+def range_expr(name: str, spec: dict) -> str:
+    """The SQL a range filter compares: its measure, else its column, as a number."""
+    if spec.get("measure"):
+        return f"TRY_CAST(({spec['measure']}) AS DOUBLE)"
+    return f'TRY_CAST("{spec.get("column", name)}" AS DOUBLE)'
+
+
+def range_bounds(value) -> tuple | None:
+    """A range value's (low, high), None for an open side; None when the value is no range."""
+    m = _RANGE.fullmatch(str(value or "").strip())
+    if not m or not (m.group(1) or m.group(2)):
+        return None
+    return (float(m.group(1)) if m.group(1) else None, float(m.group(2)) if m.group(2) else None)
+
+
+def _where(spec: dict, col: str, value: str, name: str = "") -> tuple[str, list] | None:
     """The SQL condition (and its arguments) one filter value puts on a table, or None when it narrows nothing."""
     t = filter_type(spec)
     q = f'"{col}"'
@@ -214,6 +251,19 @@ def _where(spec: dict, col: str, value: str) -> tuple[str, list] | None:
         return (f"lower({text}) IN ('true', '1', 'yes', 'y')", [])
     if t == "period":
         return None
+    if t == "range":
+        b = range_bounds(value)
+        if not b:
+            return None
+        e = range_expr(name or col, {**spec, "column": col})
+        parts, args = [], []
+        if b[0] is not None:
+            parts.append(f"{e} >= ?")
+            args.append(b[0])
+        if b[1] is not None:
+            parts.append(f"{e} <= ?")
+            args.append(b[1])
+        return " AND ".join(parts), args
     return (f"{q} = ?", [value])
 
 
@@ -226,9 +276,9 @@ def load(name: str, filters: dict | None = None, m: dict | None = None):
     for fname, value in (filters or {}).items():
         spec = fast.get(fname, {})
         col = spec.get("column", fname)
-        if value in (None, "", ALL) or col not in cols:
+        if value in (None, "", ALL) or not filter_applies(fname, spec, cols):
             continue
-        cond = _where(spec, col, value)
+        cond = _where(spec, col, value, fname)
         if cond:
             where.append(cond[0])
             args.extend(cond[1])
@@ -252,7 +302,7 @@ def filter_options(m: dict | None = None) -> dict:
             for fname, spec in specs("filters").items():
                 col = spec.get("column", fname)
                 t = filter_type(spec)
-                if t in ("dates", "search"):
+                if t in ("dates", "search", "range"):
                     out[fname] = [ALL]
                     continue
                 if t == "toggle":
@@ -275,13 +325,24 @@ def filter_options(m: dict | None = None) -> dict:
 
 def filter_ranges(m: dict | None = None) -> dict:
     """{date-range filter: [first, last]}: the earliest and latest date of its column across the tables that have it
-    (the date-range control counts its quick ranges back from the last)."""
+    (the date-range control counts its quick ranges back from the last). {range filter: [lowest, highest]}: the same
+    for a number range, its column's or measure's values (the sliders' ends)."""
     m = m or manifest()
     out = {}
     with LOCK.read():
         con = _con.cursor()
         try:
             for fname, spec in specs("filters").items():
+                if filter_type(spec) == "range":
+                    lo = hi = None
+                    for name, entry in m["tables"].items():
+                        if filter_applies(fname, spec, entry.get("columns", {})):
+                            e = range_expr(fname, spec)
+                            a, b = con.execute(f"SELECT MIN({e}), MAX({e}) FROM {_source_sql(_path(name, m))}").fetchone()
+                            lo = a if a is not None and (lo is None or a < lo) else lo
+                            hi = b if b is not None and (hi is None or b > hi) else hi
+                    out[fname] = [lo, hi]
+                    continue
                 if filter_type(spec) != "dates":
                     continue
                 col = spec.get("column", fname)
@@ -305,6 +366,8 @@ def filter_meta(name: str, spec: dict, options: dict, ranges: dict, only: list |
     out = {"label": spec.get("label", name), "column": spec.get("column", name),
            "options": only if only is not None else options.get(name, [ALL]),
            "tab": spec.get("tab"), "section": spec.get("section"), "type": t, "control": filter_control(spec)}
+    if spec.get("within"):   # its parent filter: choosing a value here sets the parent (Shared/cascade.py)
+        out["within"] = str(spec["within"])
     if t == "dates":
         out["range"] = ranges.get(name) or [None, None]
         out["preset"] = str(spec.get("preset") or "")   # a quick range shown first: 3, 6, 12 or ytd; empty = all dates
@@ -315,6 +378,12 @@ def filter_meta(name: str, spec: dict, options: dict, ranges: dict, only: list |
         out["text"] = spec.get("text") or spec.get("label", name)
     if t == "search":
         out["placeholder"] = spec.get("placeholder") or ""
+    if t == "range":
+        out["range"] = ranges.get(name) or [None, None]
+        out["step"] = spec.get("step")
+        out["format"] = str(spec.get("format") or "")
+        if spec.get("measure"):
+            out["measure"] = str(spec["measure"])
     return out
 
 
@@ -329,6 +398,8 @@ def valid_value(spec: dict, value: str, options: list) -> bool:
         return bool(re.fullmatch(r"(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?", str(value)))
     if t == "search":
         return True
+    if t == "range":
+        return range_bounds(value) is not None
     return value in options
 
 

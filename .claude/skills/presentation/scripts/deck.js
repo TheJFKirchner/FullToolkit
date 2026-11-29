@@ -33,18 +33,35 @@ const SKILL = path.join(__dirname, '..');
 const BASE_CSS = path.join(SKILL, 'references', 'base-styles.css');
 const SLIDE_ID = /^(FR|EX|LV|CH|CP|BD|UN|DE|BK)-\d{2,}$/;
 const ITEM_ID = /^(CT|TB|HC)-\d{2,}$/;
+/* The slide spots an added item may go into: a chart only into a chart spot (a figure or table spot sizes to its text, so a
+   chart there draws at no height); a table into a chart or table spot; a hero card into a chart, table or figure spot. */
+const SPOT_FOR = { CT: /^chart/, TB: /^(chart|table)/, HC: /^(chart|table|figure)/ };
+const spotFor = (itemId, spots) => ['chart', 'table', 'figure'].map(k => spots.find(s => s.replace(/-\d+$/, '') === k)).find(s => s && (SPOT_FOR[itemId.slice(0, 2)] || /^$/).test(s));
 const PERIOD = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(\s*'?\d{2,4})?$|^\d{4}[-/]\d{1,2}(-\d{1,2})?$|^q[1-4]\s*'?\d{2,4}$|^\d{4}\s*q[1-4]$|^\d{4}$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 const SAMPLE = /Sample values|Heading: what|Caption: the|What is measured, the period and the basis|"(Group|Measure|Part|Item) [A-Z]"/;
 const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'at', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'agg', 'spot', 'library', 'browser', 'by', 'top']);
-const BROWSERS = [
+const BROWSERS = [   // Chrome first: hidden Edge writes no picture on some machines
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  path.join(os.homedir(), 'AppData', 'Local', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge',
+  '/usr/bin/microsoft-edge',
 ];
+/* The wording the report, deck and dashboard checks warn on: the design library's support/wording.json, or this copy of
+   it when no library is found. Phrases and patterns are case-insensitive regular expressions (a dot is any character). */
+const WORDING = {
+  long_dashes: ['\u2014', '\u2013'],
+  phrases: ['notably', 'key insight', 'underscores', 'highlights that', 'it is worth noting', "it's worth noting", 'robust', 'leverage',
+    'crucial', 'delve', 'in conclusion', 'game.changer', 'deep dive', 'seamless'],
+  patterns: [{ name: 'not X but Y', pattern: "\\b(is|are|was|were|it'?s)\\s+not\\s+(just|only|merely|simply)\\b[^.]{0,80}\\b(but|it'?s)\\b" }],
+  needs_evidence: ['significant', 'significantly'],
+  unfilled: ['\\{[a-z0-9_.|:$-]+\\}', '\\bundefined\\b', '\\bNaN\\b', '\\bWORD:'],
+};
 const ME = `node "${__filename}"`;
 
 function stop(msg) { console.error('STOP: ' + msg); process.exit(1); }
@@ -293,6 +310,7 @@ const SETTINGS = `/* Deck look. Change the settings below for spacing and sizes,
 const DECK_EXTRA = `/* ---- library items on a slide (deck.js) ---- */
 .reveal .slides [data-item] { min-height: 0; min-width: 0; }
 .reveal .slides [data-item] .chart[data-echart] { height: auto; flex: 1 1 0; min-height: 0; }
+.reveal .slides [data-item][data-spot^="chart"]:has(> .chart) { flex: 1 1 0; }   /* a chart put in a slide's chart spot grows as the chart it replaced did */
 .reveal .slides [data-item] .chart[data-draw] { height: auto; flex: 1 1 0; min-height: 0; }
 .reveal .slides [data-item] .lib-cards { gap: 16px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .reveal .lib-table { margin: 0; width: 100%; }
@@ -398,7 +416,7 @@ ${o.slides}
   <script id="deck-engine">
     ${ENGINE}
   </script>
-${o.motion ? `  <script id="host-motion">\n${o.motion}\n  </script>\n` : ''}${o.js.map(j => `  <script class="item-js">\n${j}\n  </script>\n`).join('')}  <script id="host-runtime">
+${o.motion ? `  <script id="host-motion">\n${o.motion}\n  </script>\n` : ''}${o.js.map(j => `  <script class="item-js">\n${j}\n  </script>\n`).join('')}${(o.maps || []).map(m => `  <script class="item-map">\n${m}\n  </script>\n`).join('')}  <script id="host-runtime">
 ${o.runtime}
   </script>
 </body>
@@ -454,6 +472,8 @@ function build(dir, quiet) {
     srcs: uniq(parts.flatMap(p => p.srcs || [])).filter(u => pinned.includes(u)),
     motion: moving ? fs.readFileSync(mo, 'utf8').trim() : '',
     runtime: fs.readFileSync(rt, 'utf8').trim(),
+    // maps the slides draw (maps/<name>.js, copied by add): once each, before host-runtime.js registers them
+    maps: fs.existsSync(path.join(dir, 'maps')) ? fs.readdirSync(path.join(dir, 'maps')).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(dir, 'maps', f), 'utf8').trim()) : [],
     slides: parts.map(p => `<!-- slides/${p.file} -->\n${p.section}`).join('\n\n'),
   });
   fs.writeFileSync(path.join(dir, 'presentation.html'), html);
@@ -537,6 +557,80 @@ function sampleWording(libFolder, text) {
   });
   return out;
 }
+/* The wording check: every slide's visible text, by spot, against the shared list. WORD: lines have their own check. */
+let WORDS = null;
+function loadWording(libFolder) {
+  if (WORDS) return WORDS;
+  let d = null;
+  try { if (libFolder && fs.existsSync(inLib(libFolder, 'wording.json'))) d = JSON.parse(fs.readFileSync(inLib(libFolder, 'wording.json'), 'utf8')); } catch (e) { d = null; }
+  if (!d || typeof d !== 'object') d = WORDING;
+  const fix = s => String(s).replace(/\x08/g, '\\b');   // a JSON "\b" is a backspace; the list means a word edge
+  const rx = (p, edge) => { try { return new RegExp(edge ? `(?<![\\w])${fix(p)}(?![\\w])` : fix(p), 'i'); } catch (e) { return null; } };
+  WORDS = {
+    dashes: (d.long_dashes || []).map(String).filter(Boolean),
+    phrases: (d.phrases || []).map(p => [p, rx(p, true)]).filter(x => x[1]),
+    patterns: (d.patterns || []).filter(x => x && x.pattern).map(x => [x.name || x.pattern, rx(x.pattern)]).filter(x => x[1]),
+    unfilled: (d.unfilled || []).filter(p => !/WORD/.test(p)).map(p => rx(p)).filter(Boolean),
+    evidence: (d.needs_evidence || []).map(p => rx(p, true)).filter(Boolean),
+  };
+  return WORDS;
+}
+const snip = (t, i) => { const a = Math.max(0, i - 35); return (a ? '...' : '') + t.slice(a, a + 90) + (a + 90 < t.length ? '...' : ''); };
+/* Visible text of a slide, by its nearest spot (scripts, styles and table data rows left out). */
+function spotTexts(section) {
+  const buckets = new Map();
+  const go = (n, label) => {
+    if (typeof n === 'string') { if (n.trim()) buckets.set(label, (buckets.get(label) || '') + ' ' + n); return; }
+    if (n.comment || n.raw !== undefined || attr(n, 'data-rows') !== null) return;
+    const s = attr(n, 'data-spot');
+    (n.children || []).forEach(c => go(c, s || label));
+  };
+  go(parse(section), 'slide');
+  return [...buckets].map(([k, v]) => [k, unesc(v.replace(/&middot;/g, '·').replace(/&nbsp;/g, ' ').replace(/&#(\d+);/g, (m, c) => String.fromCharCode(+c))).replace(/\s+/g, ' ').trim()]).filter(x => x[1]);
+}
+function wordingProblems(f, text, section, libFolder) {
+  const W = loadWording(libFolder), out = [], seen = new Set();
+  spotTexts(section).forEach(([spot, t]) => {
+    const i0 = text.indexOf(`data-spot="${spot}"`), at = i0 >= 0 ? `:${lineAt(text, i0)}` : '';
+    const hits = W.dashes.filter(d => t.includes(d)).map(d => [`a long dash ("${d}")`, t.indexOf(d)]);
+    W.phrases.forEach(([p, r]) => { const m = r.exec(t); if (m) hits.push([`the phrase "${p}"`, m.index]); });
+    W.patterns.forEach(([n, r]) => { const m = r.exec(t); if (m) hits.push([`"${n}"`, m.index]); });
+    W.unfilled.forEach(r => { const m = r.exec(t); if (m) hits.push([`unfilled "${m[0]}"`, m.index]); });
+    hits.forEach(([what, i]) => { const l = `${f}${at} wording: ${spot}: ${what} in "${snip(t, i)}"`; if (!seen.has(l)) { seen.add(l); out.push(l); } });
+    W.evidence.forEach(r => { const m = r.exec(t); if (m) out.push(`${f}${at} check this is supported: ${spot}: "${m[0]}" in "${snip(t, m.index)}". Say what shows it (a test, a range, a comparison) or use a plainer word`); });
+  });
+  return out;
+}
+/* deck.js check: a slide holding a chart, table or hero card whose commentary (bullets and text spots) is empty or still
+   sample wording. Only slides with such a visual are looked at; title, agenda, divider and statement slides never are. */
+function commentaryProblems(dir, files, libFolder) {
+  const out = [];
+  files.forEach(f => {
+    const text = fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), p = splitSlide(text, f);
+    if (!p.section) return;
+    let visual = null;
+    const notes = [];
+    walk(parse(p.section), n => {
+      if (n.raw !== undefined) return false;
+      const spot = attr(n, 'data-spot') || '', item = attr(n, 'data-item') || '';
+      if (/^(chart|table)(-\d+)?$/.test(spot) || /^(CT|TB|HC)-\d/.test(item)) { visual = visual || spot || item; return false; }   // the visual's own words are not commentary
+      if (/^(bullets|text)(-\d+)?$/.test(spot)) { notes.push(n); return false; }
+    });
+    if (!visual) return;
+    const ids = [...new Set([...p.section.matchAll(/data-(?:from|item)="([^"]+)"/g)].flatMap(m => m[1].split(/\s+/)).filter(x => /^[A-Z]{2}-\d{2,}$/.test(x)))];
+    const samples = new Set(libFolder ? ids.flatMap(i => [...sampleTexts(libFolder, i)]) : []);
+    const real = notes.some(n => {
+      const lis = []; walk(n, x => { if (x.tag === 'li') { lis.push(x); return false; } });
+      return (lis.length ? lis : [n]).some(x => { const raw = textOf(x).replace(/\s+/g, ' ').trim(); return raw && !/^WORD:/.test(raw) && !samples.has(normText(raw)); });
+    });
+    if (real) return;
+    const at = (text.match(/data-spot="(bullets|text)/) || {}).index;
+    out.push(notes.length
+      ? `slides/${f}${at !== undefined ? ':' + lineAt(text, at) : ''} commentary: the slide holds a ${/^(CT|TB|HC)/.test(visual) ? 'chart, table or hero card' : visual.replace(/-\d+$/, '')} and its bullets and text spots are empty or still sample wording. Say what the reader should take from it there`
+      : `slides/${f} commentary: the slide holds a ${/^(CT|TB|HC)/.test(visual) ? 'chart, table or hero card' : visual.replace(/-\d+$/, '')} and no bullets or text spot to say what it shows. Use a library slide with one, or add <p data-spot="text"> beside it`);
+  });
+  return out;
+}
 // A note, not a problem: headlines that hold no digit. Slides with no chart, table or figure of their own (a title, a section divider, a quote) are left out.
 function checkStatic(dir, parts) {
   const out = [], ids = {}, libFolder = findLibrary(dir, null, true), pinned = pinnedScripts(dir);
@@ -564,6 +658,7 @@ function checkStatic(dir, parts) {
       const i = text.split('\n').findIndex(l => normText(l.replace(/<[^>]+>/g, ' ')).includes(t.slice(0, 40)));
       out.push(`${f}${i >= 0 ? ':' + (i + 1) : ''} still the library sample's wording: "${t.slice(0, 80)}${t.length > 80 ? '...' : ''}"`);
     });
+    wordingProblems(f, text, p.section, libFolder).forEach(x => out.push(x));
     for (const m of text.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
       const at = lineAt(text, m.index);
       let o;
@@ -1193,7 +1288,7 @@ function cmdAdd(a) {
   (CT-34 is plain bars; CT-35 line, CT-36 stacked bars, TB-09 table and HC-15 cards also take data; deck.js show <id> lists their slots), then delete {file}.`);
   if (slideId && itemId) {   // a slide with no spot for the item: both go in, the item on a plain chart slide right after
     const spots = I.copyOf(getItem(I, slideId)).spots || [];
-    if (!(a.opt.spot ? spots.includes(a.opt.spot) : spots.some(s => /^(chart|table|figure)/.test(s)))) {
+    if (!(a.opt.spot ? spots.includes(a.opt.spot) : spotFor(itemId, spots))) {
       const first = finishAdd(I, a, dir, files, after, section, slideId, null, null, null,
         notes.concat([`MANUAL: ${slideId} has no ${a.opt.spot ? `spot "${a.opt.spot}"` : 'chart spot'} (its spots: ${spots.join(', ')}), so ${itemId} went on a plain chart slide right after it. Keep both, or move the item by hand.`]));
       files = slideFiles(dir);
@@ -1327,8 +1422,8 @@ function finishAdd(I, a, dir, files, after, section, slideId, itemId, item, src,
     let block = sl.html;
     const spots = sl.spots || [];
     if (item) {
-      const spot = a.opt.spot || spots.find(s => /^chart/.test(s)) || spots.find(s => /^table/.test(s)) || spots.find(s => /^figure/.test(s));
-      if (!spot) stop(`${slideId} has no chart, table or figure spot to take ${itemId} (its spots: ${spots.join(' ')}). Add ${itemId} alone for a plain chart slide.`);
+      const spot = a.opt.spot || spotFor(itemId, spots);
+      if (!spot) stop(`${slideId} has no spot that can take ${itemId} (its spots: ${spots.join(' ')}). Add ${itemId} alone for a plain chart slide.`);
       if (!spots.includes(spot)) stop(`${slideId} has no spot "${spot}"; its spots: ${spots.join(' ')}`);
       const ind = ((block.split('\n').find(l => l.includes(`data-spot="${spot}"`)) || '').match(/^\s*/) || [''])[0];
       block = I.swap(block, Object.assign({}, item, { html: item.html.split('\n').map((l, i) => (i ? ind + '  ' : '') + l).join('\n').replace(/\n\s*<\/div>$/, `\n${ind}</div>`) }), spot).html;
@@ -1364,6 +1459,14 @@ function finishAdd(I, a, dir, files, after, section, slideId, itemId, item, src,
   }
   if (item && item.css) text += `<style>\n${item.css}\n</style>\n`;
   (item && item.scripts || []).forEach(u => { text += `<script src="${u}"></script>\n`; });   // a freeform item's drawing library (the deck loads it once)
+  (item && item.maps || []).forEach(n => {   // a map it draws (support/maps/<name>.js): copied once into maps/; build puts it in the deck before host-runtime.js
+    const from = inLib(I.folder, path.join('maps', n + '.js')), to = path.join(dir, 'maps', n + '.js');
+    if (!fs.existsSync(from) || fs.existsSync(to)) return;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(from, to);
+    const lic = from.replace(/\.js$/, '-LICENSE.txt');
+    if (fs.existsSync(lic)) fs.copyFileSync(lic, to.replace(/\.js$/, '-LICENSE.txt'));
+  });
   if (item && item.js) text += `<script>\n${item.js}\n</script>\n`;
   const tidyId = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'slide';
   let want = a.opt.id ? tidyId(a.opt.id) : slug(a.opt.headline || (src && item ? `${item.name} ${src.label.replace(/\.\w+$/, '')}` : (slideId ? getItem(I, slideId).h.name : item.name)));
@@ -1417,8 +1520,9 @@ function cmdShow(a) {
     (c.spots || []).forEach(s => { const k = s.replace(/-\d+$/, ''); counts[k] = (counts[k] || 0) + 1; });
     out.push(`Spots (the parts you word or fill): ${Object.entries(counts).map(([k, n]) => (n > 1 ? `${k} x${n}` : k)).join(', ')}`);
     const holder = (c.spots || []).find(s => /^(chart|table|figure)/.test(s));
-    if (/^(chart|table)/.test(holder || '')) out.push(`Its own ${holder.replace(/-\d+$/, '')} shows sample values and takes no data. To show your data, add a chart, table or hero card id after this slide's id; it goes into the ${holder} spot.`);
-    else if (holder) out.push(`No chart spot. A chart, table or hero card id given with it goes into its ${holder} spot.`);
+    if (/^chart/.test(holder || '')) out.push(`Its own chart shows sample values and takes no data. To show your data, add a chart, table or hero card id after this slide's id; it goes into the ${holder} spot.`);
+    else if (/^table/.test(holder || '')) out.push(`Its own table shows sample values and takes no data. A table or hero card id given with it goes into the ${holder} spot; a chart id goes on a plain chart slide after it.`);
+    else if (holder) out.push(`No chart spot. A hero card id given with it goes into its ${holder} spot; a chart or table id goes on a plain chart slide after it.`);
     else out.push('No chart spot: it takes no chart and no data. A chart id given with it goes on a plain chart slide after it.');
   } else if (c.type === 'theme') out.push(`A theme: deck.js theme ${deck} ${id}`);
   else {
@@ -1820,7 +1924,7 @@ function cmdCheck(a) {
   const deck = path.join(dir, 'presentation.html');
   let staticCount = 0;
   if (fs.existsSync(path.join(dir, 'slides'))) {
-    const probs = build(dir, true);
+    const probs = build(dir, true).concat(commentaryProblems(dir, slideFiles(dir), findLibrary(dir, null, true)));
     staticCount = probs.length;
     if (probs.length) console.log(`Static checks (deck.js build): ${probs.length} to fix:\n${probs.map(p => '  ' + p).join('\n')}\n`);
   } else if (!fs.existsSync(deck)) stop(`no presentation.html in ${dir}`);

@@ -120,3 +120,15 @@ A chart in another library
   A freeform chart (its index line says `library: D3`, `Chart.js`, `SVG` ...) is added with the same command. The section
   file then holds `function draw(el, data, theme)` as ordinary code to edit; it redraws with the filtered rows at every
   filter change. Its library loads from the internet when the page opens.
+
+The section's title
+  new-section writes a starting `headline` and a comment showing how to make it a finding. Make it one: a sentence
+  from the section's metrics that says what the chart shows, true under every filter choice
+  (`change-a-section.md`). Add a bullet in `note` that says what else to read from it.
+
+What check warns about (warnings: fix them, or leave one that does not apply)
+  "has a chart and no bullet beyond its title"; "tab X does not open with a summary" (`add-a-summary-or-note.md`);
+  "draws N bars with nothing chosen ... more than 20 is hard to read" (show the top and bottom few, and put every
+  row in a table section beside it); wording lines; page errors from `npm run shot` and `npm run probe`.
+  npm run probe -- --hover-all   hovers a mark inside every chart on every tab and prints each readout; EMPTY,
+                                 UNFILLED, RAW LIST or TEMPLATE TEXT is a fault to fix.

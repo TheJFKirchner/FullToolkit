@@ -15,6 +15,7 @@ reports/claims-review/
   sections/s1_<name>.py  one section: its calculation, wiring, words and copied visual  edit
   sections/_shared.py    thresholds and helpers shared by the sections                  edit
   controls/<name>.html   a reader input copied from the library (add-control)           edit
+  texts/<name>.html      a summary or note copied from the library (add-text)           edit
   page.html              the page: theme, masthead and shell (copied from the library),
                          spacing settings, library runtime                              edit the settings only
   run.py                 the tool that builds the report                                never edit
@@ -39,10 +40,12 @@ reports/claims-review/
 
 - Every figure in the text is a placeholder filled from the data; a typed number is flagged.
 - Every figure comes from data, never from memory. A section's source note (its basis line) is one simple line: what data, what period, what was left out ("Comes from claims data, January to December 2026; denied claims left out"). One note covers a whole table or set of figures, never one per figure or cell. No finding numbers, log ids, script names or file paths go on a page. A figure with no source is not used.
+- A section's TITLE states its finding with a figure or a value from the data, and a section with a visual has BULLETS or a note; the build warns otherwise (a warning, to judge, not a stop).
+- The build also warns on wording from the library's list (long dashes, filler phrases, unfilled text); "check this is supported" lines name words such as "significant" that need evidence.
 - One visual per section, with one purpose: a result, part of the plan, a step of the work, or a view of a file someone handed over.
 - No column names, codes or company names where the reader sees them.
 - Never edit `run.py`.
-- Pictures: `python run.py shot` (written to the temporary folder, never the report folder), once, after all the sections are in. Twice at most.
+- Pictures: `python run.py shot` (written to the temporary folder, never the report folder), once, after all the sections are in. Twice at most. It uses Chrome, then Edge; `check: page error` and `check: failed request` lines are things to fix.
 
 ## To do this | Read this
 
@@ -54,6 +57,7 @@ reports/claims-review/
 | Change a section (words, series, axes, formats) | `references/change-a-section.md` |
 | Draw a visual the library does not have | `references/make-your-own-section.md` |
 | Change the theme, the page top (masthead), the frame (one column, side menu, tabs), spacing or where a visual sits | `references/change-theme-or-layout.md` |
+| Add an executive summary, a findings list, a callout or a note beside a chart | `references/add-a-summary-or-note.md` |
 | Add a reader input (dropdown, switch, search) that shows or hides parts of the page | `references/add-a-control.md` |
 | Rebuild with new data | `references/rerun-with-new-data.md` |
 | Finalize a report: write its production guide | `references/finalize-a-report.md` |

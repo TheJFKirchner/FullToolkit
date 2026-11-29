@@ -72,3 +72,8 @@ Step 3: build and look
   node <skill>/scripts/deck.js build may-claims    -> what is left: WORD lines, MANUAL slots, chart problems
   node <skill>/scripts/deck.js check may-claims    -> draws every slide: overflow, cut-off labels; exits 1 until clean
   node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: open the sheet.png it prints, in the temporary folder, only (never a single slide's image); twice at most
+
+Warnings `build` and `check` print
+  `wording:` a long dash, a listed phrase or unfilled text, by slide and spot.
+  `check this is supported:` a word that needs evidence.
+  `commentary:` a chart slide's bullets and text are still empty or sample wording.

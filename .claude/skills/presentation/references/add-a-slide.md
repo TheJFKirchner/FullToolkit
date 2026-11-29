@@ -93,3 +93,7 @@ Step 4: word it, build and look
 A chart in another library
   A freeform chart (its index line says `library: D3`, `Chart.js`, `SVG` ...) is added with the same command. The slide
   then holds its draw function as ordinary code to edit, and the deck loads its library once, from the internet.
+
+Where an item lands
+  A chart goes only into a slide's chart spot; a slide with none gets the chart on a plain slide after it.
+  A table goes into a table spot; a hero card into a table or figure spot.

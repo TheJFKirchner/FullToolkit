@@ -21,7 +21,9 @@
     "tables": "node Tools/tables.mjs",
     "build": "node Tools/check.mjs && vite build",
     "serve": "node Tools/py.mjs Analysis/server.py --serve",
-    "export": "node Tools/export.mjs"
+    "export": "node Tools/export.mjs",
+    "wording": "node Tools/wording.mjs",
+    "library": "node Tools/library.mjs"
   },
   "dependencies": {
     "echarts": "^6.1.0",

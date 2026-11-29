@@ -1,18 +1,19 @@
 // npm run shot -- [tab or section id] [out.png] [filter=value ...]
 // A screenshot of the dashboard, e.g. npm run shot -- costs costs-west.png region=West, or of one section alone:
 // npm run shot -- s8_paid_by_month s8.png
-// Uses the running npm run dev, or starts its own and stops it afterwards (no npm run stop needed). Finds Edge or
-// Chrome in the standard install places or on the path, waits until no section says Loading, crops to the page's
-// height, and prints the file's path, then one "check" line per layout fault the page found (text cut off, overlapping
-// or hidden): the section's file, the element, and the one setting to change with a value to try.
+// Uses the running npm run dev, or starts its own and stops it afterwards (no npm run stop needed). Drives a headless
+// Chrome (or Edge) over the DevTools protocol (Tools/cdp.mjs), waits until no section says Loading, crops to the
+// page's height, and prints the file's path, then one "check" line per layout fault the page found (text cut off,
+// overlapping or hidden): the section's file, the element, and the one setting to change with a value to try.
+// Then the page errors: every console error, uncaught exception and failed request while the page loaded. A picture
+// with any page error is not clean (the last line says so, and the exit code is 2).
 // Default file: <temporary folder>/dashboard-shots/<dashboard>/<tab>-<date-time>.png; a bare out.png also lands there. For looking, not kept.
-import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ROOT } from './py.mjs';
+import { browsers, connect, devPage, pageErrors, sleep, stopDev } from './cdp.mjs';
 
-const RUNNING = path.join(ROOT, 'Data', '.dev.json');
 const SHOTS = path.join(os.tmpdir(), 'dashboard-shots', path.basename(ROOT));   // never kept with the dashboard
 const args = process.argv.slice(2);
 const filters = Object.fromEntries(args.filter((a) => a.includes('=')).map((a) => a.split(/=(.*)/s).slice(0, 2)));
@@ -20,36 +21,6 @@ const out = args.find((a) => /\.png$/i.test(a));
 const target = args.find((a) => !a.includes('=') && a !== out) ?? null;
 const only = target && /^s\d+_/.test(target) ? target : null; // a section id: that section alone
 let tab = only ? null : target;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/** Every Edge or Chrome found, in order: a browser that writes no picture is followed by the next. */
-function browsers() {
-  const home = os.homedir();
-  const places = {
-    win32: ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-      'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-      path.join(home, 'AppData/Local/Google/Chrome/Application/chrome.exe'), path.join(home, 'AppData/Local/Microsoft/Edge/Application/msedge.exe')],
-    darwin: ['/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'],
-  }[process.platform] ?? [];
-  const found = places.filter((p) => fs.existsSync(p));
-  const names = process.platform === 'win32' ? ['msedge', 'chrome'] : ['microsoft-edge', 'msedge', 'google-chrome', 'chromium', 'chromium-browser'];
-  for (const n of names) {
-    const r = spawnSync(process.platform === 'win32' ? 'where' : 'which', [n], { encoding: 'utf8' });
-    const hit = r.status === 0 && r.stdout.trim().split(/\r?\n/)[0];
-    if (hit && !found.includes(hit)) found.push(hit);
-  }
-  if (found.length) return found;
-  console.log(`shot: no browser found. Looked for Edge or Chrome in ${places.join(', ') || 'the standard places'} and for ${names.join(', ')} on the path.`);
-  process.exit(1);
-}
-
-const pageUp = async (url) => {
-  try {
-    return (await fetch(url, { signal: AbortSignal.timeout(2000) })).ok;
-  } catch {
-    return false;
-  }
-};
 
 // the tab or section must exist: a wrong one would only give a useless picture
 const indexSrc = fs.readFileSync(path.join(ROOT, 'Src', 'Sections', 'index.js'), 'utf8');
@@ -69,62 +40,58 @@ if (tab && !tabIds.includes(tab)) {
 }
 
 const exes = browsers();
-let exe = exes[0];
-let started = null;
-let page = fs.existsSync(RUNNING) ? JSON.parse(fs.readFileSync(RUNNING, 'utf8')).page : null;
-if (!page || !(await pageUp(page))) {
-  console.log('shot: starting npm run dev for this shot');
-  fs.rmSync(RUNNING, { force: true });
-  started = spawn(process.execPath, [path.join(ROOT, 'Tools', 'dev.mjs')], { cwd: ROOT, stdio: 'ignore' });
-  for (let i = 0; i < 120 && !fs.existsSync(RUNNING); i++) await sleep(500);
-  page = fs.existsSync(RUNNING) ? JSON.parse(fs.readFileSync(RUNNING, 'utf8')).page : null;
-  if (!page) {
-    started.kill();
-    console.log('shot: npm run dev did not start; run it yourself to see why');
-    process.exit(1);
-  }
+if (!exes.length) {
+  console.log('shot: no Chrome or Edge found in the standard places or on the path');
+  process.exit(1);
 }
+const { page, started } = await devPage();
+if (!page) {
+  stopDev(started);
+  console.log('shot: npm run dev did not start; run it yourself to see why');
+  process.exit(1);
+}
+if (started) console.log('shot: started npm run dev for this shot');
 
 const hash = new URLSearchParams({ ...(only ? { only } : {}), ...(tab ? { tab } : {}), ...filters }).toString();
 const url = `${page.replace(/\/$/, '/')}${hash ? `#${hash}` : ''}`;
 // a bare file name goes in the temporary folder too; a path with a folder is used as given
-const file = path.resolve(out ? (/[\\/]/.test(out) ? out : path.join(SHOTS, out)) : path.join(SHOTS,`${target ?? 'page'}-${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}.png`));
+const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+const file = path.resolve(out ? (/[\\/]/.test(out) ? out : path.join(SHOTS, out)) : path.join(SHOTS, `${target ?? 'page'}-${stamp}.png`));
 fs.mkdirSync(path.dirname(file), { recursive: true });
-// each browser its own profile: one that is still closing must not lock out the next
-const flags = (e) => ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--user-data-dir=${path.join(SHOTS, `.profile-${path.basename(e, '.exe')}`)}`];
-let base = flags(exe);
-let budget = 15000;
-let height = 1800;
-let dom = null;
-for (let i = 0; i < 3; i++) {   // wait until no section says Loading; read the page's height
-  dom = spawnSync(exe, [...base, '--window-size=1280,1800', `--virtual-time-budget=${budget}`, '--dump-dom', url], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  const h = Number(/data-height="(\d+)"/.exec(dom.stdout ?? '')?.[1]);
-  if (h) height = Math.min(Math.max(h, 400), 12000);
-  if (!/Loading…/.test(dom.stdout ?? '')) break;
-  budget *= 2;
-}
 fs.rmSync(file, { force: true });
-for (const e of exes) {   // headless Edge writes no picture on some machines: the next browser found tries
-  exe = e;
-  base = flags(e);
-  spawnSync(exe, [...base, `--window-size=1280,${height}`, `--virtual-time-budget=${budget}`, `--screenshot=${file}`, url], { stdio: 'ignore' });
-  if (fs.existsSync(file)) break;
-}
 
-if (started) {
-  const { pids = [] } = fs.existsSync(RUNNING) ? JSON.parse(fs.readFileSync(RUNNING, 'utf8')) : {};
-  for (const pid of pids) {
-    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
-    else try { process.kill(pid); } catch { /* gone */ }
+const width = 1280;
+let faults = [];
+let errors = [];
+let wrote = false;
+for (const exe of exes) {
+  let b = null;
+  try {
+    b = await connect(exe, width, 1800);
+    await b.send('Page.navigate', { url });
+    await b.settle();
+    await sleep(900);   // charts draw and fit after the data arrives
+    await b.settle();
+    const h = Math.min(12000, Math.max(400, Number(await b.evaluate('Number(document.body.dataset.height) || Math.ceil(document.documentElement.scrollHeight)'))));
+    await b.send('Emulation.setDeviceMetricsOverride', { width, height: h, deviceScaleFactor: 1, mobile: false });
+    await sleep(500);
+    await b.settle();
+    const { data } = await b.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+    fs.writeFileSync(file, Buffer.from(data, 'base64'));
+    // faults the page found in library items (Src/Components/Item.jsx writes them on each section)
+    faults = await b.evaluate(`[...document.querySelectorAll('section.section[data-faults]')].filter((s) => s.offsetParent !== null).map((s) => [s.id, s.dataset.faults])`);
+    errors = b.errors;
+    wrote = fs.existsSync(file);
+  } catch (e) {
+    console.log(`shot: ${path.basename(exe)} failed: ${e.message}`);
+  } finally {
+    await b?.close();
   }
-  fs.rmSync(RUNNING, { force: true });
+  if (wrote) break;
 }
-console.log(fs.existsSync(file) ? `shot: ${file} (${url})` : `shot: the browser wrote no file for ${url}`);
-// faults the page found in library items (text cut off at a chart's edge, labels on top of each other, slots naming
-// a missing column): one line per fault, each saying what to change (Src/Components/Item.jsx writes them)
-const unescape = (t) => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-for (const m of (dom?.stdout ?? '').matchAll(/<section\b[^>]*>/g)) {
-  const sid = /\bid="([^"]+)"/.exec(m[0])?.[1];
-  const faults = /\bdata-faults="([^"]*)"/.exec(m[0])?.[1];
-  if (sid && faults) for (const line of unescape(faults).split(' | ')) console.log(`check ${sid} (Src/Sections/${sid}.jsx): ${line}`);
-}
+stopDev(started);
+console.log(wrote ? `shot: ${file} (${url})` : `shot: the browser wrote no file for ${url}`);
+for (const [sid, list] of faults) for (const line of list.split(' | ')) console.log(`check ${sid} (Src/Sections/${sid}.jsx): ${line}`);
+const pe = pageErrors(errors);
+for (const line of pe.lines) console.log(line);
+process.exit(!wrote ? 1 : pe.clean ? 0 : 2);

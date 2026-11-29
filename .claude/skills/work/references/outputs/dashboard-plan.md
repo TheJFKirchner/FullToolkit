@@ -17,9 +17,10 @@ For a new dashboard, or a change to a dashboard's tabs, sections or filters. Sav
 | claims | `inputs/claims.csv` | a claim header version | claim_id, member_id, claim_type, paid_date, paid_amount |
 
 ## Tabs and sections
-| Tab | Section | Answers | Shows (library item, or "new visual") | Reads |
-| --- | --- | --- | --- | --- |
-| Overview | Paid by month | Is paid cost rising? | CT-35 | claims |
+| Tab | Section | Answers | Says (the finding it is expected to state, figure left open) | Shows (library item, or "new visual") | Reads |
+| --- | --- | --- | --- | --- | --- |
+| Overview | Summary | Where does paid cost stand? | Paid cost and its trend, where the rise is concentrated, what drives it | LY-10 | claims |
+| Overview | Paid by month | Is paid cost rising? | Paid cost rose or fell over the year, by how much | CT-35 | claims |
 
 ## Filters
 | Filter | Column | Kind (control) | Applies to | Level (dashboard, tab, section) |
@@ -36,6 +37,7 @@ For a new dashboard, or a change to a dashboard's tabs, sections or filters. Sav
 - **Who writes the file:**
   - A new dashboard: the folder does not exist until it is made. Give the plan, word for word, to the row that makes the dashboard; that builder writes `PLAN.md` (`make-a-dashboard.md`).
   - An existing dashboard: you update `PLAN.md` yourself, on the user's yes, before the brief goes out.
+- **Says** is never blank for a section with a visual: it is what the builder turns into the section's title and bullets, with live figures. Each tab opens with a summary row (a text item: LY-10, LY-11 or LY-12) unless the user said to leave it out.
 - **One row per section,** in the order agreed. A section the user chose as a new visual says "new visual".
 - **Data:** columns come from the project's `index.md`. A table a script writes: name the script.
 - **Filters:** Kind is one of choice, multi, dates, search, toggle, period, with the control the user picked from the advisor's "Linking" lines (the dashboard skill's `add-data-and-filters.md` lists them).

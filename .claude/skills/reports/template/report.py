@@ -43,6 +43,10 @@ SECTIONS = []
 # Reader inputs: control name -> "masthead" (under it) or a section id. `python run.py add-control` adds one.
 CONTROLS = {}
 
+# Summaries and notes: text name -> "masthead", "in <section id>" or "after <section id>". `python run.py add-text`
+# adds one. A summary under the masthead takes the answer box's place and its headline and basis from ANSWER.
+TEXTS = {}
+
 
 # Only when a source is a .sql file. Must return a pandas DataFrame.
 # def run_query(sql):

@@ -166,6 +166,7 @@ function main() {
 
   const checks = empty ? [] : pageErrors(browser, htmlPath, html, profile, deckDir);
   try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* profile may still be locked */ }
+  if (dev) try { fs.rmSync(path.dirname(htmlPath), { recursive: true, force: true }); } catch (e) { /* ignore */ }   // the dev page's temporary copy
   if (fs.existsSync(sheet)) console.log(`Contact sheet (read this one image): ${sheet}`);
   console.log(`\n${wanted.length - failed} of ${wanted.length} slides saved to ${path.resolve(outDir)} (${path.basename(browser)}${tried.length ? '; ' + tried.join('; ') : ''})`);
   checks.forEach(c => console.log(`  ${c}`));

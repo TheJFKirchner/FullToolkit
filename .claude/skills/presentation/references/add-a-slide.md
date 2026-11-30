@@ -93,6 +93,7 @@ Acting on a MANUAL line
 Step 4: word it, build and look
   Open the printed file (inside the deck folder: `decks/may-claims/slides/...`) and replace each text that starts `WORD:`, the `WORD:` too.
   Headline: what the slide is about, in a few words or a sentence; a figure only when it helps. Bullets: what to look at, its figure, and what it means. Footnote: one line: what data, the period, what was left out.
+  Every headline, bullet, label under a figure and note starts with a capital; sentence case; acronyms as the project writes them (PMPM); one casing per term across the deck.
   Every figure is a placeholder pasted from "Figures for the words" (`show <deck> <slide>` prints it again), footnote included: {latest:$short}, {row[West]:,}, {diff[West,East]:,}.
   So is a period, month or window length the data defines: "{first_label:month_long} to {latest_label:month_long}"; "12 months", "the 12
   before" and "12-month" are "{count} months" or a months column in the table ({months.row[Current]}). A period that is not a row label is
@@ -102,7 +103,7 @@ Step 4: word it, build and look
   paste its placeholder. Type a figure only when no data can hold it (a target the plan sets; a year no data defines).
   node <skill>/scripts/deck.js build may-claims    -> lists what is left: WORD lines, sample wording, MANUAL slots, chart problems; then warnings: typed figures the slide's data holds (each with its placeholder), chart text the data does not hold, file names on a slide
   Build again after every hand edit: presentation.html changes only on build.
-  node <skill>/scripts/deck.js check may-claims    -> draws every slide: overflow, cut-off labels; exits 1 until clean
+  node <skill>/scripts/deck.js check may-claims    -> draws every slide: overflow, cut-off labels; exits 1 until clean; then a white space warning per slide that needs one
   node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: open the sheet.png it prints, in the temporary folder, only (never a single slide's image); twice at most
   When the deck is done: add its row to the project's map (`## Map` in the project's `CLAUDE.md`), its folder and what it is:
     | `decks/may-claims/` | Slide deck: May claims readout for the account team |

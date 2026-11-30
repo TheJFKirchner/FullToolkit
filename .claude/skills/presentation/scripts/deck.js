@@ -76,7 +76,14 @@ function stop(msg) { console.error('STOP: ' + msg); process.exit(1); }
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escA = t => esc(t).replace(/"/g, '&quot;');
 const unesc = t => String(t).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-const pretty = c => String(c).replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^./, x => x.toUpperCase());
+/* A name built from a column name: spaces for underscores, a capital first letter, known acronyms in their own casing (pmpm as PMPM).
+   The built-in list, plus a deck's own: a line --acronyms: "LOB ER"; in the settings at the top of its styles.css. */
+const ACRONYMS = ['PMPM', 'PMPY', 'HCC', 'YTD', 'YoY', 'MoM', 'QoQ', 'ID', 'IBNR', 'ER', 'ICU'];
+let DECK_ACRONYMS = [];
+const pretty = c => {
+  const known = new Map([...ACRONYMS, ...DECK_ACRONYMS].map(a => [a.toLowerCase(), a]));
+  return String(c).replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').map(w => known.get(w.toLowerCase()) || w).join(' ').replace(/^./, x => x.toUpperCase());
+};
 const slug = t => String(t).toLowerCase().replace(/<[^>]+>/g, '').replace(/\{[^{}]*\}/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ')
   .filter(w => !/^(the|a|an|of|in|by|and|to|for|on|is|was|at|word)$/.test(w)).slice(0, 4).join('-') || 'slide';
 const rel = (from, to) => path.relative(from, to).split(path.sep).join('/') || '.';
@@ -206,6 +213,7 @@ function deckOf(p) {
   if (!p) stop('give the deck: its folder, or its name when it is in the decks folder');
   const d = resolveDeck(p);
   if (!d) stop(`no deck "${p}" (looked for ${path.resolve(p)}${plainName(p) ? ` and ${path.join(decksHome(process.cwd()).folder, p)}` : ''})`);
+  try { const m = fs.readFileSync(path.join(d, 'styles.css'), 'utf8').match(/--acronyms:\s*["']([^"']*)["']/); DECK_ACRONYMS = m ? m[1].split(/[\s,]+/).filter(Boolean) : []; } catch (e) { DECK_ACRONYMS = []; }   // the deck's own acronyms
   return d;
 }
 function fileKey(f) { const m = f.match(/^(\d+)([a-z]?)-/i); return [Number(m[1]), m[2].toLowerCase(), f]; }
@@ -331,6 +339,9 @@ const SETTINGS = `/* Deck look. Change the settings below for spacing and sizes,
   /* Title and divider slides */
   --section-divider-bg: var(--paper);
   --divider-text: var(--navy);
+
+  /* Names add and refill build from column names keep these acronyms (PMPM, HCC, YTD, YoY, ID ... are built in) */
+  --acronyms: "";
 }`;
 const DECK_EXTRA = `/* ---- library items on a slide (deck.js) ---- */
 .reveal .slides [data-item] { min-height: 0; min-width: 0; }
@@ -936,6 +947,22 @@ function keepStyle(old, v) {
    yAxis or xAxis, or the property named by "set". A series with "highlight" (a category name or a list)
    gets var(--blue) on those categories, whatever their position. */
 const FIGURES = { first: v => v[0], sum: v => v.reduce((a, b) => a + b, 0), mean: v => v.reduce((a, b) => a + b, 0) / (v.length || 1), max: v => Math.max(...v), min: v => Math.min(...v) };
+/* A category axis's labels as the data writes them: "codes" when the axis shows months in words (monthAxis), else its data. */
+const catCodes = a => (Array.isArray(a.codes) && a.codes.length === a.data.length ? a.codes : a.data);
+/* On add and refill: a category axis whose labels are all months (2024-10) shows them as "Oct 2024"; the codes stay in "codes", which
+   placeholders, rows and highlights read. On the axis, "months": "long" shows "October 2024"; "months": false keeps the codes. A plain
+   build never changes a stored slide. Data for the words is left as it is. */
+function monthAxis(o) {
+  const isCodes = arr => arr.length > 0 && arr.every(v => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(v)));
+  [].concat(o.xAxis || [], o.yAxis || []).forEach(a => {
+    if (!a || typeof a !== 'object' || a.type !== 'category' || !Array.isArray(a.data)) return;
+    const codes = isCodes(a.data) ? a.data.slice() : Array.isArray(a.codes) && a.codes.length === a.data.length ? a.codes.slice() : null;
+    if (!codes) { delete a.codes; return; }
+    if (a.months === false) { a.data = codes; delete a.codes; return; }
+    a.codes = codes;
+    a.data = codes.map(v => { const [y, m] = String(v).split('-'); return `${(a.months === 'long' ? MONTHS_LONG : MONTHS)[m - 1]} ${y}`; });
+  });
+}
 function highlightSeries(o) {
   const cat = [].concat(o.xAxis || [], o.yAxis || []).find(a => a && a.type === 'category' && Array.isArray(a.data));
   if (!cat) return;
@@ -944,7 +971,7 @@ function highlightSeries(o) {
     const want = [].concat(s.highlight).map(String);
     s.data = s.data.map((d, k) => {
       const v = d && typeof d === 'object' && !Array.isArray(d) ? d.value : d;
-      return want.includes(String(cat.data[k])) ? { value: v, itemStyle: { color: s.highlightColor || 'var(--blue)' } } : v;
+      return want.includes(String(cat.data[k])) || want.includes(String(catCodes(cat)[k])) ? { value: v, itemStyle: { color: s.highlightColor || 'var(--blue)' } } : v;
     });
   });
 }
@@ -1121,7 +1148,7 @@ function slideSeries(section) {
           let v = d && typeof d === 'object' && !Array.isArray(d) ? d.value : d;
           if (exact && typeof exact[i] === 'number') v = exact[i];
           if (text ? typeof v !== 'string' || v === '' : typeof v !== 'number' || !isFinite(v)) return;
-          const l = cat ? cat.data[i] : d && d.name !== undefined ? d.name : null;
+          const l = cat ? catCodes(cat)[i] : d && d.name !== undefined ? d.name : null;   // months shown in words keep their codes for the words
           pairs.push([l && typeof l === 'object' ? l.value : l, v]);
         });
         const col = typeof s.col === 'string' && !s.col.includes(',') ? s.col : s.name;
@@ -1465,14 +1492,34 @@ function fileNameWarnings(dir, files) {
   });
   return out;
 }
+/* Headlines, bullets, labels under figures and notes (text spots) and footnotes that start with a lowercase letter. A text that starts
+   with a placeholder, a digit or a sign is left alone; so are the kicker (the section name) and figure spots. */
+function caseWarnings(dir, files) {
+  const out = [];
+  files.forEach(f => {
+    const text = fs.readFileSync(path.join(dir, 'slides', f), 'utf8');
+    outerSpots(spotsOf(text).filter(s => s.innerStart !== undefined && /^(headline|title|text(-\d+)?|bullets(-\d+)?|footnote)$/.test(s.name))).forEach(s => {
+      const inner = text.slice(s.innerStart, s.innerEnd);
+      if (/\bdata-(item|slot|rows)\b/.test(inner)) return;
+      const parts = s.kind === 'list' && s.items ? s.items.map(i => [i.innerStart, text.slice(i.innerStart, i.innerEnd)]) : [[s.innerStart, inner]];
+      parts.forEach(([at, t]) => {
+        const words = unesc(t.split(MARKUP).filter(p => !p.startsWith('<')).join(' ').replace(/&nbsp;/g, ' ')).trim();
+        if (!words || words.startsWith('{') || !/^[a-z]/.test(words)) return;   // a placeholder, a digit, a sign or a capital first
+        out.push(`slides/${f}:${lineAt(text, at)} capital: ${s.name.replace(/-\d+$/, '')}: "${words.slice(0, 50)}${words.length > 50 ? '...' : ''}" starts with a lowercase letter: start it with a capital (sentence case)`);
+      });
+    });
+  });
+  return out;
+}
 /* The warning block build and check print: never counted as something to fix, never an exit code, never a stop. Each check runs one
    slide at a time; a failure inside it becomes one warning line naming that slide. */
 function typedWarning(dir, files) {
   const run = (what, fn) => [].concat(...files.map(f => { try { return fn(dir, [f]); } catch (e) { return [`slides/${f} ${what}: the ${what} check could not read this slide (${String(e && e.message || e).slice(0, 120)}); the build went on`]; } }));
-  const w = run('typed figure', typedFromData), c = run('chart text', chartTextWarnings), n = run('file name', fileNameWarnings);
+  const w = run('typed figure', typedFromData), c = run('chart text', chartTextWarnings), n = run('file name', fileNameWarnings), lc = run('capital', caseWarnings);
   let out = '';
   if (w.length) out += `\n${w.length} typed figure${w.length === 1 ? '' : 's'} the slide's own data can supply (a warning, not counted above: write the placeholder, or another one show lists that says what the sentence means, so the figure follows the data):\n${w.map(x => '  ' + x).join('\n')}`;
   if (c.length || n.length) out += `\n${c.length + n.length} more warning${c.length + n.length === 1 ? '' : 's'}, not counted above (numbers in a chart's own text the data does not hold; file names on a slide):\n${c.concat(n).map(x => '  ' + x).join('\n')}`;
+  if (lc.length) out += `\n${lc.length} text${lc.length === 1 ? '' : 's'} starting with a lowercase letter (a warning, not counted above: every headline, bullet, label under a figure and note starts with a capital):\n${lc.map(x => '  ' + x).join('\n')}`;
   return out;
 }
 
@@ -1985,7 +2032,7 @@ function prepareItem(I, a, dir, itemId, types, what) {
       const exact = wordsTidy(rows.map(r => Object.assign({}, r)), numCols.filter(c => !pct.has(c)), fmt);   // the data's own values, for the words
       rows = tidy(rows, numCols.filter(c => !pct.has(c)), fmt);
       let html = fillBlock(I, item.html, rows, map, fmt, pct);
-      html = html.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, x, j, y) => { const o = JSON.parse(j); addExact(o, exact); return x + JSON.stringify(o) + y; });
+      html = html.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, x, j, y) => { const o = JSON.parse(j); addExact(o, exact); monthAxis(o); return x + JSON.stringify(o) + y; });
       html = html.replace(/\s*<p class="lib-source"[^>]*>Sample values[^<]*<\/p>/, '');
       const attrs = ` data-source="${escA(record)}"${shape ? ` data-shape="${escA(shapeText(shape))}"` : ''} data-format="${fmt}"` +
         (calc ? ` data-calc="${escA(calc)}"` : '') + (missing.length ? ` data-manual="${missing.map(s => s.name).join(' ')}"` : '') +
@@ -2371,6 +2418,7 @@ function cmdRefill(a) {
         rows = (/\bdata-words\b/.test(open) ? wordsTidy : tidy)(rows, numsHere, fmt);   // the words' data keeps its decimals
         missing.push(...refillChart(o, rows, fmt));
         addExact(o, exact);
+        if (!/\bdata-words\b/.test(open)) monthAxis(o);   // months on a chart's axis in words; the words' own data keeps its codes
         return x + JSON.stringify(o) + y;
       });
       if (colsAttr && /application\/draw\+json/.test(inner)) {   // a freeform item: its data, keyed by slot name
@@ -2864,6 +2912,62 @@ const CHECKER = `<script id="deck-check-run">
         }
       });
     });
+    try { space(s, rel, k, R); } catch (e) { /* the white space measure never stops the check */ }
+  }
+  /* White space: how much of the content area (the slide below its kicker and headline, above its footnote) its drawn boxes fill
+     (text lines as drawn, charts, tables, pictures, boxes with a background or border), on a 10px grid; and how much of each card,
+     each column of the main grid and the lower half. Title and section-divider slides are left out. Sent back as numbers. */
+  function space(s, rel, k, R) {
+    var from = ' ' + (s.getAttribute('data-from') || '') + ' ';
+    if (from.indexOf(' FR-01 ') !== -1 || from.indexOf(' FR-02 ') !== -1 || s.classList.contains('section-divider')) return;
+    var content = s.querySelector(':scope > .content'), foot = s.querySelector(':scope > .footnote'), cr = content ? rel(content) : null;
+    var top = 0;
+    ['kicker', 'headline'].forEach(function (n) { var e = s.querySelector('[data-spot="' + n + '"]'); if (e && !(content && content.contains(e))) { var r = rel(e); if (r.h) top = Math.max(top, r.b); } });
+    if (!top) top = cr ? cr.t : 40;
+    var area = { l: cr ? cr.l : 64, r: cr ? cr.r : 1216, t: top, b: foot ? rel(foot).t : 650 };
+    if (area.r - area.l < 100 || area.b - area.t < 60) return;
+    function relQ(q) { return { l: (q.left - R.left) / k, t: (q.top - R.top) / k, r: (q.right - R.left) / k, b: (q.bottom - R.top) / k }; }
+    var marks = [], boxes = [];
+    var tw = document.createTreeWalker(s, NodeFilter.SHOW_TEXT, null), node;
+    while ((node = tw.nextNode())) {
+      if (!node.nodeValue.trim()) continue;
+      var p = node.parentElement;
+      if (!p || p.closest('.chart, svg, script, style, .footnote, .dev-pill, [data-spot="kicker"]') || (p.closest('[data-spot="headline"]') && !(content && content.contains(p)))) continue;
+      var rg = document.createRange(); rg.selectNodeContents(node);
+      Array.prototype.forEach.call(rg.getClientRects(), function (q) { if (q.width > 1 && q.height > 1) marks.push(relQ(q)); });
+    }
+    Array.prototype.forEach.call(s.querySelectorAll('.chart, table, img, canvas, svg'), function (e) { if (!e.closest('.footnote')) { var r = rel(e); if (r.w > 1 && r.h > 1) marks.push(r); } });
+    Array.prototype.forEach.call((content || s).querySelectorAll('*'), function (e) {   // drawn boxes: a background or a border of their own
+      if (e.closest('.chart, svg, table')) return;
+      var c = getComputedStyle(e), r = rel(e);
+      if (r.w < 40 || r.h < 30) return;
+      var bg = c.backgroundColor && c.backgroundColor !== 'transparent' && !/rgba\\([^)]*,\\s*0\\)$/.test(c.backgroundColor);
+      var bd = ['Top', 'Right', 'Bottom', 'Left'].filter(function (x) { return parseFloat(c['border' + x + 'Width']) > 0 && c['border' + x + 'Style'] !== 'none'; }).length;
+      if (bg || bd >= 3) boxes.push({ el: e, r: r });
+    });
+    var G = 10;
+    function cover(list, box) {   // the share of box's cells (default: the whole area) whose centre a rect in list covers
+      var b = box || area, n = 0, hit = 0;
+      for (var y = area.t + G / 2; y < area.b; y += G) for (var x = area.l + G / 2; x < area.r; x += G) {
+        if (x < b.l || x > b.r || y < b.t || y > b.b) continue; n++;
+        for (var i = 0; i < list.length; i++) { var q = list[i]; if (x >= q.l && x <= q.r && y >= q.t && y <= q.b) { hit++; break; } }
+      }
+      return n ? hit / n : 1;
+    }
+    var all = marks.concat(boxes.map(function (x) { return x.r; }));
+    var mid = (area.t + area.b) / 2;
+    var where = function (r) { var cx = (r.l + r.r) / 2, w = area.r - area.l, h = cx < area.l + w / 3 ? 'left' : cx > area.r - w / 3 ? 'right' : 'middle'; return h; };
+    var cards = boxes.filter(function (x) { return x.r.w >= 150 && x.r.h >= 80 && !boxes.some(function (o) { return o !== x && o.el.contains(x.el) && o.r.w >= 150 && o.r.h >= 80; }); })
+      .map(function (x) { var inner = all.filter(function (q) { return q !== x.r && q.l >= x.r.l - 1 && q.r <= x.r.r + 1 && q.t >= x.r.t - 1 && q.b <= x.r.b + 1; }); return { pos: where(x.r), fill: Math.round(cover(inner, x.r) * 100), w: Math.round(x.r.w), h: Math.round(x.r.h) }; });
+    /* the main grid: the first one with blocks side by side that is at least 60% as tall as the content area; each block a column */
+    var sideKids = function (e) { var kids = Array.prototype.filter.call(e.children, function (c) { var r = rel(c); return r.w > 120 && r.h > 60; }); return kids.length >= 2 && kids.every(function (c, i) { return !i || rel(c).l >= rel(kids[i - 1]).r - 4; }) ? kids : null; };
+    var grid = content ? Array.prototype.filter.call(content.querySelectorAll('*'), function (e) { return /grid|flex/.test(getComputedStyle(e).display) && rel(e).h >= 0.6 * (area.b - area.t) && sideKids(e); })[0] : null;
+    var columns = [];
+    if (grid) {
+      var g = rel(grid);
+      sideKids(grid).forEach(function (c) { var r = rel(c), inner = all.filter(function (q) { return q !== r && q.l >= r.l - 1 && q.r <= r.r + 1 && q.t >= g.t - 1 && q.b <= g.b + 1; }); columns.push({ pos: where(r), w: Math.round(r.w), fill: Math.round(cover(inner, { l: r.l, r: r.r, t: g.t, b: g.b }) * 100) }); });
+    }
+    out.push({ slide: s.id, space: { aw: Math.round(area.r - area.l), fill: Math.round(cover(all) * 100), upper: Math.round(cover(all, { l: area.l, r: area.r, t: area.t, b: mid }) * 100), lower: Math.round(cover(all, { l: area.l, r: area.r, t: mid, b: area.b }) * 100), cards: cards, columns: columns } });
   }
   function run() {
     var slides = Reveal.getSlides(), i = 0;
@@ -2885,6 +2989,25 @@ const CHECKER = `<script id="deck-check-run">
   }, 200);
 })();
 </script>`;
+/* White space, from the numbers the checker measured: one line per slide that needs a look, naming the measure and the cure. Tuned
+   on two test decks (a filled chart slide measures 58% to 83%; a one-sentence statement 11%; agenda rows 21% to 28%).
+   fill: the least share of the content area its drawn boxes should fill. card: a card at least 150px tall filled below this is mostly
+   empty. column: a column of the main grid (as wide as a quarter of the area or more) filled below this is mostly empty (commentary beside
+   a chart measures 20% to 42%). lower: the lower half filled below this while the upper half holds more than upper is mostly empty. */
+const SPACE = { fill: 40, card: 30, column: 15, lower: 12, upper: 30 };
+const SPACE_CURE = 'pick a layout made for less content (fewer cards or columns, a smaller grid, a statement or figure slide), or give the slide more of what it shows (a chart, a table, another figure); never words added to fill';
+function spaceWarnings(measured, fileOf) {
+  const out = [];
+  measured.forEach(x => {
+    const s = x.space, said = [];
+    if (s.fill < SPACE.fill) said.push(`content fills ${s.fill}% of the slide`);
+    (s.cards || []).filter(c => c.h >= 150 && c.fill < SPACE.card).forEach(c => said.push(`the ${c.pos} card is mostly empty (${c.fill}% filled)`));
+    (s.columns || []).filter(c => (!s.aw || c.w >= s.aw / 4) && c.fill < SPACE.column).forEach(c => said.push(`the ${c.pos} column is mostly empty (${c.fill}% filled)`));
+    if (s.fill >= SPACE.fill && s.lower < SPACE.lower && s.upper > SPACE.upper) said.push(`the lower half is mostly empty (${s.lower}% filled)`);
+    if (said.length) out.push(`${fileOf(x.slide)}: ${[...new Set(said)].join('; ')}: ${SPACE_CURE}`);
+  });
+  return out;
+}
 function findBrowser(given) {
   const b = [given, ...BROWSERS].filter(Boolean).find(p => fs.existsSync(p));
   if (!b) stop('no Edge or Chrome found. Add --browser <path to the browser>.');
@@ -2923,11 +3046,15 @@ function cmdCheck(a) {
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* the profile may still be locked */ }
   const m = (r.stdout || '').match(/<pre id="deck-check">([\s\S]*?)<\/pre>/);
   if (!m) stop('the browser check did not finish (no network for reveal.js and ECharts, or the deck has a script error). Open presentation.html to see.');
-  const found = JSON.parse(unesc(m[1]));
+  const all = JSON.parse(unesc(m[1])), found = all.filter(x => !x.space), measured = all.filter(x => x.space);
   const files = fs.existsSync(path.join(dir, 'slides')) ? slideFiles(dir) : [];
   const fileOf = id => { const f = files.find(x => readSlide(dir, x).id === id); return f ? `slides/${f}` : `slide ${id}`; };
   if (!found.length) console.log(`Drawn and measured ${n} slides: nothing overflows, every chart drew, no chart text cut off or overlapping.`);
   else console.log(`Drawn and measured ${n} slides; ${found.length} to fix:\n${found.map(x => `  ${fileOf(x.slide)}: ${x.msg}`).join('\n')}`);
+  try {   // white space: a warning in its own list, never counted, never an exit code
+    const ws = spaceWarnings(measured, fileOf);
+    console.log(ws.length ? `\nWhite space (a warning, not counted above): ${ws.length} slide${ws.length === 1 ? '' : 's'} of ${measured.length} measured:\n${ws.map(x => '  ' + x).join('\n')}` : `\nWhite space: all ${measured.length} measured slides are filled (title and section-divider slides are not measured).`);
+  } catch (e) { console.log(`\nWhite space: not measured (${e.message}).`); }
   console.log(`\nLook at it: node "${path.join(__dirname, 'screenshot.js')}" "${dir}"`);
   if (found.length || staticCount) process.exitCode = 1;   // findings: not a clean pass
 }
@@ -2944,5 +3071,5 @@ function main() {
   if (!run) { console.log(fs.readFileSync(__filename, 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim()); process.exit(cmd ? 1 : 0); }
   run(a);
 }
-module.exports = { resolveDeck, devPage, writeText };
+module.exports = { resolveDeck, devPage, writeText, CHECKER, spaceWarnings, SPACE };
 if (require.main === module) main();

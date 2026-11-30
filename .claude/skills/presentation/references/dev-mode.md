@@ -52,6 +52,7 @@ Checked marks
 
 Step 3: reword by clicking
   Click a headline, a bullet list or a text spot (not the footnote, not the chart). Save: the Save button or Ctrl+Enter. Cancel: Esc.
+  In dev mode Esc only cancels an open edit; it never opens or closes the slide overview (use O for that). The normal deck keeps Esc for the overview.
   - Bold is kept (`<strong>`); nothing else is formatted. Paste comes in as plain text.
   - Bullets: Enter adds one; an emptied bullet is removed.
   - A spot holding other markup the editor cannot keep is read-only; hover says to ask for the change by label.

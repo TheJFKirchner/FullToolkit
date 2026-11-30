@@ -68,7 +68,8 @@ Step 2: worked edits
   | Part | Where it comes from |
   | --- | --- |
   | `paid-by-month` | the slide's id (or its number) from `list` |
-  | `"col":"billed_amount"` | a column of the slide's data: `data-source` names the file or report; `show CT-35 <deck> --data <file>` lists columns |
+  | `"col":"billed_amount"` | a column of the slide's data: `data-source` names the file or report; `show CT-35 <deck> --data <file>` lists columns. Names add and refill build from a column name keep acronyms (`pmpm` as PMPM; PMPM, PMPY, HCC, YTD, YoY, MoM, QoQ, ID, IBNR, ER, ICU are built in); a deck's own go in its `styles.css` settings: `--acronyms: "LOB SNF";` |
+  | `"codes"` | on add and refill, a category axis of months (2024-10) shows them as Oct 2024 and keeps the codes here (placeholders and `row[2024-10]` read them). On that axis `"months": "long"` shows October 2024, `"months": false` keeps the codes; then refill |
   | `"var(--chart-muted)"` | a colour token: `var(--blue)` highlight, `var(--chart-muted)` context, `var(--navy)`, `var(--orange)`; never hex |
   | `"${value:short}"` | a number format: `${c:short}` $7.5M, `{c:comma}` 7,500,000, `{c}%` (axes use `value` for `c`) |
   | `{largest:$short}` | `{metric}`, `{metric:format}` or `{series.metric:format}` (the first series needs no name; another is named by its column in lower case, `_` for spaces and signs: "Without high-cost members" is `{without_high_cost_members.largest}`; `show` prints each name). Metrics: largest, smallest, latest, first (each with `_label`), total, average, count, change, change_pct (first to latest), change_last, change_last_pct (one before latest to latest), and the row metrics below. A waterfall's hidden base (the running total under each step) is offered last, as `{base.row[...]}`. `show` lists them with values now |
@@ -108,5 +109,11 @@ Warnings `build` and `check` print
   `chart text:` a number in a chart's own text (axis name, title, reference-line label) that is still the library sample's, or that no data on
     the slide holds (an axis bound it states, "axis starts at 380" with "min": 380, is held): reword it from the data, or delete it.
   `file name:` a file name or path in a slide's words or footnote: say what the data is in words.
-  These three are warnings in their own lists: never counted as something to fix, never a failing exit. Years, whole numbers under 100 with
+  `White space` (`check` only, after drawing every slide): a slide whose content area (below kicker and headline, above the footnote) its drawn
+    text, charts, tables and boxes fill under 40% ("content fills 31% of the slide"); a card 150px tall or more filled under 30%, or a column of
+    the main grid filled under 15% ("the left card is mostly empty"); or a lower half under 12% filled below a fuller upper half. Each line ends
+    with the cure: a layout made for less content, or more of what the slide shows; never words added to fill. Title and section-divider slides are not measured.
+  `capital:` a headline, bullet, label under a figure, note or footnote that starts with a lowercase letter (one starting with a placeholder, a
+    digit or a sign is fine).
+  These five are warnings in their own lists: never counted as something to fix, never a failing exit. Years, whole numbers under 100 with
   no $, % or unit, and numbers joined to a word (12-month) are left alone.

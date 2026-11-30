@@ -2,7 +2,7 @@
 
 What this does
 1. For every chart, table, hero card, animation and slide's data for its words that records where its data came from (`data-source` on it), reads that source again: the data file, or `python run.py data` in the report folder.
-2. Puts the new figures into that item in its slide file (a chart rounded by its format also keeps the data's own values in `"exact"`, which the words read). Series names, colours, axis names and ranges, formats, highlights and headings stay as you left them.
+2. Puts the new figures into that item in its slide file (a chart rounded by its format also keeps the data's own values in `"exact"`, which the words read; an axis of months, 2024-10, shows them as Oct 2024: `change-a-slide.md`, `"codes"`). Series names, colours, axis names and ranges, formats, highlights and headings stay as you left them.
 3. Prints the facts for every series, lists figures typed in headlines, bullets and footnotes that matched the old data and no longer do, and rebuilds `presentation.html`.
 
 `<skill>` = this skill's folder, `.claude/skills/presentation`. `<deck>` = the deck's name (from `decks/`) or its folder.

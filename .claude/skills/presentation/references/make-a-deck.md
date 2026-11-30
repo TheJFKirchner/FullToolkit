@@ -11,6 +11,7 @@ What this does
 Step 1: agree the deck and find the library
   Agree the storyline first: who it is for, the one message, the sections (each: its purpose, how many slides, each slide's purpose).
   Then the visuals: a library id per slide; where the library has none, a stand-in or a new slide (`make-your-own-slide.md`).
+  Pick each layout for the amount of content it will hold: two short lines do not fill a two-card slide; `check` warns on white space.
   And each slide's data: the table in the project's `data/` folder its figures come from, a text slide's too, periods and months included.
   A figure in no table yet (only in a hand-out, an Excel export): the project's script writes one first, unrounded (`add-a-slide.md`, "When the
   data needs shaping first"), never by hand.

@@ -317,6 +317,14 @@
 
   /* ---- editing ---- */
   var editing = null, bar = el('div'); bar.id = 'dev-bar'; document.body.appendChild(bar);
+  /* Escape in dev mode cancels an open edit (the edited text's own handler) and does nothing else: it never reaches the slide viewer,
+     so it never opens or closes the overview. The overview stays on the O key. The normal deck is not touched. */
+  window.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' && ev.keyCode !== 27) return;
+    if (editing && editing.sp.contains(ev.target)) return;   // the edited text's own handler cancels the edit and stops it there
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (editing) cancelEdit();   // focus outside the edited text (the Save bar): still cancels the edit
+  }, true);
   function ser(n) {
     var s = '';
     Array.prototype.forEach.call(n.childNodes, function (c) {

@@ -15,7 +15,10 @@ Start it
   The corner (bottom right) has "Dev marks: on / off" (hides and shows everything without leaving dev mode) and
   three counts for the open tab: written sentences, typed figures, generated commentary bullets, each with its
   checked part: `7 written sentences (2 checked)`. Clicking a count jumps to the next one not checked.
-  The counts cover the open tab only (they change when the tab does). With the switch off no dev tooltip shows.
+  The counts cover the open tab only (they change when the tab does). With the switch off no dev tooltip shows,
+  and editing is off too: a click on a commentary bullet opens nothing, and an open editor closes without saving (its
+  words come back when the switch is on again). The choice is remembered across reloads, per browser (localStorage `dv-off`,
+  as in the report tool). A unit being edited still counts its bullets as last saved.
   A built or served page never shows dev mode, even with `?dev=1`: only `npm run dev` does.
   `npm run stop` stops the dev page only (not a served dashboard).
 
@@ -33,6 +36,8 @@ label, and while its card is pinned; only its opacity changes, so nothing shifts
     a filter's `dashboard.config.json`, a commentary unit's `commentary.json` (its label is its C id).
   - The pinned card lists the piece's parts as small buttons (title, note, chart ...); one copies the same line for
     that part: `S5.chart · paid-by-lob, dashboard <name>, file <path>`.
+  - A commentary unit sits inside its section: hovering it shows the section's label and the `C` label together.
+    A commentary card has no part buttons (parts belong to sections).
   - Hovering a label shows the source card beside the mouse; it follows the mouse. Clicking pins it (the text can be
     selected; a click elsewhere closes it) and still copies the label.
 
@@ -81,18 +86,25 @@ Checking text (dev server only)
     Click: red turns orange; click again: red. A formula sentence with no typed figure cannot be checked.
   - Kept in `dev-checked.json` in the dashboard folder (the only file dev mode writes there besides `commentary.json`),
     through `/__dev/checked` and `/__dev/save-checked` (Tools/devedit.mjs; `apply: 'serve'`; another machine, origin or
-    host is refused; only that file is written). Per piece label (`S1`, `C1`) a fingerprint of each checked sentence's
+    host is refused; only that file is written). Keyed by the piece's file: a section `Src/Sections/s1_paid_by_type.jsx`,
+    a commentary unit `commentary.json#C1` (so a renumbered label keeps its checks; a file renamed starts unchecked and
+    gets its checks back under its old name). A file written with label keys (`S1`, `C1`) is still read; on the first
+    write each old entry moves to its new key when the label still resolves to a file, else it is left as it is.
+    Per piece a fingerprint of each checked sentence's
     words, calculated figures counted as their metric, so a filter or data change keeps the check. A bullet's fingerprint
     also holds its scenario's filters. A sentence whose words change is red again. Each click sends one check or uncheck,
     applied to the file as it is then (two open pages do not undo each other). An entry is dropped only when it is
-    unchecked, its section file is gone, or its commentary bullet is no longer in `commentary.json`; a section's old
+    unchecked or its commentary bullet is no longer in `commentary.json` (a missing section file keeps its entries); a section's old
     fingerprints (words since changed) stay in the file, harmless. A file damaged by hand or by a merge is never
     overwritten: a click says so (fix or delete it) and changes nothing.
   - The built and offline pages never read the file.
 
 Editing generated commentary (dev page only; nothing else on a dashboard is editable)
-  - Click a bullet of a unit to edit it in place (plain text). Enter adds a bullet (splits at the caret), an emptied
-    bullet is removed (Backspace on an empty one), Save or Ctrl+Enter saves, Esc cancels.
+  - Click a bullet of a unit to edit it in place (plain text). Enter adds a bullet (splits at the caret); it never saves.
+    An emptied bullet is removed (Backspace on an empty one). Only the Save button or Ctrl+Enter saves; Esc cancels.
+  - A hand change to `commentary.json` while an editor is open does not reload the page: the editor shows "commentary.json
+    changed on disk since this page read it, so nothing can be saved. The words you typed are still in the box: copy them,
+    then reload the page", and Save is refused from then on. With no editor open the page reloads at once.
   - Save (`/__dev/commentary`) rewrites only the `commentary` list of the item now shown (its id and `filters`); every
     other item, field, the indentation, key order and trailing newline stay byte for byte. It is refused when
     `commentary.json` changed on disk since the page read it: the message says to reload and that the typed words are

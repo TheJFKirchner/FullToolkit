@@ -30,26 +30,39 @@ const body = (req) => new Promise((resolve, reject) => {
   req.on('end', () => { try { resolve(JSON.parse(s)); } catch { reject(new Error('not JSON')); } });
 });
 
-// ---- checked marks: { "S1": ["8-hex fingerprint", ...], "C1": [...] }. An entry goes only when the user unchecks it,
-// its section file is gone, or (a C unit) its bullet is no longer in commentary.json: `live` from the page.
-const sectionNumbers = () => {
-  try { return fs.readdirSync(path.join(ROOT, 'Src', 'Sections')).map((f) => /^s(\d+)_.*\.jsx$/.exec(f)?.[1]).filter(Boolean).map(Number); } catch { return []; }
-};
+// ---- checked marks: { "Src/Sections/s1_paid_by_type.jsx": ["8-hex fingerprint", ...], "commentary.json#C1": [...] }, keyed by
+// the piece's file, so a renumbered or renamed label keeps its checks. A file written with label keys (S1, C1) is read as
+// the new keys; on the next write each old entry moves to its new key when its label still resolves to a file, else it is left.
+// An entry goes only when the user unchecks it or (a commentary unit) its bullet is no longer in commentary.json: `live` from
+// the page. A piece that is not in the current build keeps its entries.
+const SECTION_KEY = /^Src\/Sections\/[^/]+\.jsx$/;
+const COMMENTARY_KEY = /^commentary\.json#.+$/;
+const OLD_KEY = /^[A-Za-z]{1,3}\d{0,4}$/;
+const sectionFiles = () => { try { return fs.readdirSync(path.join(ROOT, 'Src', 'Sections')).filter((f) => f.endsWith('.jsx')).sort(); } catch { return []; } };
+/** an old label key (S1, C1) -> the key of its file now, or null when it resolves to none */
+function newKey(k) {
+  const n = /^S(\d+)$/.exec(k)?.[1];
+  if (n) { const f = sectionFiles().find((x) => Number(/^s(\d+)_/.exec(x)?.[1]) === Number(n)); return f ? `Src/Sections/${f}` : null; }
+  if (/^C/.test(k) && fs.existsSync(COMMENTARY)) return `commentary.json#${k}`;
+  return null;
+}
 function cleanChecked(o) {
+  const merged = {};
+  for (const k of Object.keys(o && typeof o === 'object' ? o : {})) {
+    if (!Array.isArray(o[k])) continue;
+    const key = SECTION_KEY.test(k) || COMMENTARY_KEY.test(k) ? k : OLD_KEY.test(k) ? (newKey(k) ?? k) : null;
+    if (key) merged[key] = [...(merged[key] ?? []), ...o[k]];
+  }
   const out = {};
-  const nums = sectionNumbers();
-  for (const k of Object.keys(o && typeof o === 'object' ? o : {}).sort()) {
-    if (!/^[A-Za-z]{1,3}\d{0,4}$/.test(k) || !Array.isArray(o[k])) continue;
-    const n = /^S(\d+)$/.exec(k)?.[1];
-    if (n && !nums.includes(Number(n))) continue;   // a section that no longer exists
-    const fps = [...new Set(o[k].filter((f) => typeof f === 'string' && /^[0-9a-f]{8}$/.test(f)))].sort();
+  for (const k of Object.keys(merged).sort()) {
+    const fps = [...new Set(merged[k].filter((f) => typeof f === 'string' && /^[0-9a-f]{8}$/.test(f)))].sort();
     if (fps.length) out[k] = fps;
   }
   return out;
 }
 const readChecked = () => { try { return cleanChecked(JSON.parse(fs.readFileSync(CHECKED, 'utf8'))); } catch { return {}; } };
 /** One check or uncheck applied to the file as it is now (so two open pages never undo each other's checks). */
-function toggleChecked({ label, fp, on, live }) {
+function toggleChecked({ key, fp, on, live }) {
   let o = {};
   try {   // a file damaged by hand or by a merge is never overwritten: the page says to fix or delete it
     const t = fs.existsSync(CHECKED) ? fs.readFileSync(CHECKED, 'utf8').trim() : '';
@@ -57,12 +70,16 @@ function toggleChecked({ label, fp, on, live }) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('not an object');
     o = cleanChecked(raw);
   } catch { return [409, { error: 'dev-checked.json is not as dev mode writes it (damaged by hand or by a merge?): fix it or delete it' }]; }
-  if (typeof label === 'string' && typeof fp === 'string') {
-    const list = (o[label] ?? []).filter((f) => f !== fp);
-    o[label] = on ? [...list, fp] : list;
+  if (typeof key === 'string' && (SECTION_KEY.test(key) || COMMENTARY_KEY.test(key)) && typeof fp === 'string') {
+    const list = (o[key] ?? []).filter((f) => f !== fp);
+    o[key] = on ? [...list, fp] : list;
   }
   if (live && typeof live === 'object') {
-    for (const k of Object.keys(o)) if (/^C/.test(k)) o[k] = o[k].filter((f) => Array.isArray(live[k]) && live[k].includes(f));
+    for (const k of Object.keys(o)) {
+      if (!COMMENTARY_KEY.test(k)) continue;
+      const bullets = live[k.slice('commentary.json#'.length)];
+      o[k] = o[k].filter((f) => Array.isArray(bullets) && bullets.includes(f));
+    }
   }
   const next = cleanChecked(o);
   if (Object.keys(next).length || fs.existsSync(CHECKED)) fs.writeFileSync(CHECKED, `${JSON.stringify(next, null, 2)}\n`);
@@ -142,6 +159,13 @@ export function devEdit() {
   return {
     name: 'dev-edit',
     apply: 'serve',
+    // commentary.json is imported by the page, so Vite would reload it on any change and drop an open edit's words:
+    // the change goes to the page as a message instead, and the page reloads itself unless an edit is open
+    handleHotUpdate({ file, server }) {
+      if (path.resolve(file) !== path.resolve(COMMENTARY)) return undefined;
+      server.ws.send({ type: 'custom', event: 'dev:commentary-changed' });
+      return [];
+    },
     configureServer(server) {
       route(server, '/__dev/ref', (req, res) => send(res, 200, refInfo()), false);
       route(server, '/__dev/checked', (req, res) => send(res, 200, readChecked()), false);

@@ -34,6 +34,11 @@ const copy = (text) => {
   }
 };
 
+// ---- the "Dev marks" switch: kept per browser (localStorage, as the report tool does); off also turns editing off
+const sw = { on: (() => { try { return !localStorage.getItem('dv-off'); } catch { return true; } })(), subs: new Set() };
+const setOn = (v) => { sw.on = v; try { localStorage.setItem('dv-off', v ? '' : '1'); } catch { /* not kept */ } sw.subs.forEach((f) => f()); };
+const useOn = () => useSyncExternalStore((f) => { sw.subs.add(f); return () => sw.subs.delete(f); }, () => sw.on);
+
 const shown = (v) => (typeof v === 'number' ? String(+v.toPrecision(6)) : String(v));
 
 // What a click on a label copies: `S5 · paid-by-lob, dashboard <name>, file <path>`; a part button: `S5.chart · paid-by-lob, ...`
@@ -247,7 +252,7 @@ async function sectionLines({ meta, metrics, values, noteText, headline, note, f
   return lines;
 }
 
-// ---- checked marks: dev-checked.json, kept through the dev server; { "S1": [fingerprint, ...], "C1": [...] }
+// ---- checked marks: dev-checked.json, kept through the dev server; { "Src/Sections/s1_x.jsx": [fingerprint, ...], "commentary.json#C1": [...] }
 let checked = {};
 const isChecked = (label, fp) => !!checked[label]?.includes(fp);
 const loadChecked = fetch('/__dev/checked').then((r) => r.json()).then((o) => { if (o && typeof o === 'object') checked = o; }).catch(() => { /* the dev server only */ });
@@ -264,7 +269,7 @@ const liveBullets = () => {
 let saving = Promise.resolve();
 /** one check or uncheck, applied by the server to the file as it is now; the reply is the whole file */
 const saveChecked = (label, fp, on) => {
-  saving = saving.then(() => fetch('/__dev/save-checked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label, fp, on, live: liveBullets() }) })
+  saving = saving.then(() => fetch('/__dev/save-checked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: label, fp, on, live: liveBullets() }) })
     .then((r) => r.json()).then((o) => {
       if (o && typeof o === 'object' && !o.error) { checked = o; return; }
       window.alert(`Not saved: ${o?.error ?? 'no reply'}`);   // the click is undone: the page shows the file as it is
@@ -272,8 +277,8 @@ const saveChecked = (label, fp, on) => {
     }).catch(() => {}));
   return saving;
 };
-/** the label a marked text belongs to: a commentary bullet's unit id, else its section's label (S5) */
-const labelOf = (el) => el.closest('[data-dv-key]')?.getAttribute('data-dv-key') ?? (el.closest('section.section[id]') ? shortLabel(sectionLabel(el.closest('section.section[id]').id)) : null);
+/** what a marked text's check is kept under: its piece's file (a commentary unit: commentary.json#C1), so a renumbered label keeps it */
+const labelOf = (el) => el.closest('[data-dv-key]')?.getAttribute('data-dv-key') ?? (el.closest('section.section[id]') ? `Src/Sections/${el.closest('section.section[id]').id}.jsx` : null);
 function applyChecks() {
   for (const el of document.querySelectorAll('[data-dv-s]')) {
     const label = labelOf(el);
@@ -285,7 +290,8 @@ function applyChecks() {
 
 // ---- the corner: switch, counts, jump
 const KINDS = [['w', 'Written sentences', '[data-dv-w]'], ['t', 'Typed figures', '[data-dv-t]'], ['c', 'Generated commentary', '[data-dv-c]']];
-const visible = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
+// a bullet of a unit open for editing is not drawn: its hidden stand-in (data-dv-ghost) still counts, as last saved
+const visible = (sel) => [...document.querySelectorAll(sel)].filter((e) => (e.hasAttribute('data-dv-ghost') ? e.closest('.dv-unit')?.offsetParent !== null : e.offsetParent !== null));
 
 function tagParts() {
   for (const s of document.querySelectorAll('section.section[id]')) {
@@ -330,8 +336,8 @@ function tickAt(el) {
 }
 
 function Layer() {
-  const [on, setOn] = useState(true);
-  const onNow = useRef(true);
+  const on = useOn();
+  const onNow = useRef(on);
   const [counts, setCounts] = useState({ w: 0, t: 0, c: 0, wk: 0, tk: 0, ck: 0 });
   const at = useState(() => ({ w: -1, t: -1, c: -1 }))[0];
   const [tick, setTick] = useState(null);   // { x, y, label, fp }
@@ -389,7 +395,7 @@ function Layer() {
     saveChecked(label, fp, on).then(() => { runNow.current(); redraw((n) => n + 1); });
   };
   const jump = (k, sel) => {
-    const list = visible(sel).filter((e) => !e.hasAttribute('data-dv-ck'));
+    const list = visible(sel).filter((e) => !e.hasAttribute('data-dv-ck') && !e.hasAttribute('data-dv-ghost'));
     if (!list.length) return;
     at[k] = (at[k] + 1) % list.length;
     const el = list[at[k]];
@@ -401,7 +407,7 @@ function Layer() {
   return (
     <>
       <div className="dv-corner" data-dv-corner="">
-        <button type="button" className="dv-switch" aria-pressed={on} onClick={() => setOn((v) => !v)}>Dev marks: {on ? 'on' : 'off'}</button>
+        <button type="button" className="dv-switch" aria-pressed={on} onClick={() => setOn(!sw.on)}>Dev marks: {on ? 'on' : 'off'}</button>
         {on && KINDS.map(([k, name, sel]) => (
           <button type="button" key={k} className="dv-count" title={`${name} on this tab: click to jump to the next one not checked`} onClick={() => jump(k, sel)}>
             {counts[k]} {name.toLowerCase()} ({counts[`${k}k`]} checked)
@@ -427,6 +433,17 @@ const RAW = Object.values(rawFound)[0] ?? '';
 // shows the edit again (this session only)
 const scenario = (item) => `${item.id}\n${canon(item.filters)}`;
 const drafts = new Map();
+// commentary.json changed on disk: the dev server sends a message instead of reloading the page. An open edit (also one
+// hidden by the switch or by another filter choice) keeps its words and is told; with none open the page reloads at once.
+const disk = { stale: false, saving: null, during: false, subs: new Set() };
+const useStale = () => useSyncExternalStore((f) => { disk.subs.add(f); return () => disk.subs.delete(f); }, () => disk.stale);
+const markStale = () => { disk.stale = true; disk.subs.forEach((f) => f()); };
+import.meta.hot?.on('dev:commentary-changed', () => {
+  if (disk.saving) { disk.during = true; return; }   // our own save: its reply decides
+  if (drafts.size) markStale(); else window.location.reload();
+});
+
+const STALE = 'commentary.json changed on disk since this page read it, so nothing can be saved. The words you typed are still in the box: copy them, then reload the page.';
 
 /** A commentary unit's bullets: click one to edit in place; Enter adds a bullet, an emptied one goes; Save / Ctrl+Enter; Esc cancels.
  *  Drawn with key={scenario(item)}, so an edit is never saved into another scenario's item. */
@@ -436,6 +453,8 @@ function Bullets({ item }) {
   const setDraft = (f) => setDraftNow((d) => { const n = typeof f === 'function' ? f(d) : f; if (n) drafts.set(scenario(item), n); else drafts.delete(scenario(item)); return n; });
   const box = useRef(null);
   const [msg, setMsg] = useState('');
+  const on = useOn();
+  const stale = useStale();
   const [busy, setBusy] = useState(false);
   const refs = useRef([]);
   const focus = useRef(null);   // { i, caret } to apply after the next draw
@@ -448,11 +467,13 @@ function Bullets({ item }) {
   const sent = useRef(false);   // one save per page load: the next one waits for the reload (the page's copy of the file is old)
   const save = async () => {
     if (busy || sent.current) return;
+    if (disk.stale) { setMsg(STALE); return; }
     const out = draft.map((l) => l.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
     setBusy(true);
+    disk.saving = scenario(item); disk.during = false;
     try {
       const r = await fetch('/__dev/commentary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: item.id, filters: item.filters ?? null, commentary: out, base: RAW }) });
-      if (r.status === 409) setMsg('commentary.json changed on disk since this page read it, so nothing was saved. Reload the page; the words you typed are still in the box (copy them first).');
+      if (r.status === 409) { markStale(); setMsg(STALE); }
       else if (!r.ok) setMsg(`Not saved: ${(await r.json().catch(() => ({}))).error ?? r.status}`);
       else {
         sent.current = true;
@@ -460,11 +481,13 @@ function Bullets({ item }) {
         setMsg('Saved. The page reloads with the new text.');
         // the file's change reloads the page at once; this is the fallback, never while another unit is open for editing
         setTimeout(() => {
-          if ([...document.querySelectorAll('textarea.dv-edit')].some((t) => !box.current?.contains(t))) setMsg('Saved. Reload the page to see it (another commentary is open for editing).');
+          if (drafts.size) setMsg('Saved. Reload the page to see it (another commentary is open for editing).');
           else window.location.reload();
         }, 1500);
       }
     } catch (e) { setMsg(`Not saved: ${e.message}`); }
+    if (disk.during && !sent.current) markStale();   // the file changed while a save that did not go through was out
+    disk.saving = null;
     setBusy(false);
   };
   const keys = (i) => (e) => {
@@ -483,7 +506,7 @@ function Bullets({ item }) {
   };
   return (
     <div className="commentary" ref={box}>
-      {draft ? (
+      {draft && on ? (
         <>
           <ul>{draft.map((l, i) => (
             <li key={i}><textarea className="dv-edit" rows={1} value={l} ref={(el) => { refs.current[i] = el; }} onChange={(e) => put(i, e.target.value)} onKeyDown={keys(i)} /></li>
@@ -496,10 +519,11 @@ function Bullets({ item }) {
         </>
       ) : (
         <ul>{lines.map((l, i) => (
-          <li key={i} className="dv-w dv-bullet" data-dv-c="" data-dv-cb="" data-dv-key={item.id} data-dv-s={bulletFp(item, l)} title="Click to edit this commentary" onClick={() => start(i)}>{l}</li>
+          <li key={i} className="dv-w dv-bullet" data-dv-c="" data-dv-cb="" data-dv-key={`commentary.json#${item.id}`} data-dv-s={bulletFp(item, l)} title="Click to edit this commentary" onClick={() => { if (sw.on) start(i); }}>{l}</li>
         ))}</ul>
       )}
-      {msg && <div className="dv-edit-msg">{msg}</div>}
+      {draft && on && <ul hidden>{lines.map((l, i) => <li key={i} data-dv-ghost="" data-dv-c="" data-dv-cb="" data-dv-key={`commentary.json#${item.id}`} data-dv-s={bulletFp(item, l)} />)}</ul>}
+      {on && (msg || (draft && stale)) && <div className="dv-edit-msg">{draft && stale ? STALE : msg}</div>}
       {item.source && (
         <details className="commentary-source">
           <summary>Source</summary>

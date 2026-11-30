@@ -66,6 +66,10 @@
     var sample = /^\s*WORD:/.test(txt), segs = [], start = 0, m, re = /[.!?]["')\]\u201d\u2019]*\s+(?=[A-Z0-9"'\u201c\u2018$\u00a3\u20ac(])/g;   // a sentence ends before a capital, a figure or a quote, so "e.g. the" stays one
     while ((m = re.exec(cut))) { segs.push([start, m.index + m[0].replace(/\s+$/, '').length]); start = m.index + m[0].length; }
     segs.push([start, txt.replace(/\s+$/, '').length]);
+    for (var j = segs.length - 2; j >= 0; j--) {   // a bold lead-in ("<strong>The smallest month.</strong> It was $320K.") is part of the sentence after it
+      var allBold = true; for (var c = segs[j][0]; c < segs[j][1]; c++) if (!out[c][1] && /\S/.test(txt[c])) { allBold = false; break; }
+      if (allBold && segs[j][1] > segs[j][0]) segs.splice(j, 2, [segs[j][0], segs[j + 1][1]]);
+    }
     var fig = []; while ((m = FIG.exec(txt))) { if (/^(19|20)\d\d$/.test(m[0])) continue; for (var k = m.index; k < m.index + m[0].length; k++) fig[k] = true; }
     var html = '', gap = 0;
     segs.forEach(function (sg, si) {

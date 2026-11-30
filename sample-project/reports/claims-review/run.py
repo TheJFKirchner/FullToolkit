@@ -4822,23 +4822,22 @@ DEV_CSS = r"""
 [data-dv-host]:hover > .dv-pill, [data-dv-host]:focus-within > .dv-pill, .dv-pill:hover, .dv-pill.dv-on { opacity: 1; }
 .dv-pill.dv-copied { background: #166534; }
 .dv-pill.dv-nocopy, #dv-card .dv-part.dv-nocopy { background: #991b1b; }
-.dv-fig { border-bottom: 1px dotted currentColor; background: rgba(22, 163, 74, 0.12); }
+.dv-fig { background: rgba(22, 163, 74, 0.30); }
 .dv-s.dv-f { background: rgba(22, 163, 74, 0.12); }
 .dv-s.dv-w { background: rgba(220, 38, 38, 0.13); }
-.dv-typed { background: rgba(220, 38, 38, 0.30); border-bottom: 2px solid #dc2626; }
+.dv-typed { background: rgba(220, 38, 38, 0.30); }
 .dv-s.dv-w.dv-c { background: rgba(245, 158, 11, 0.20); }
-.dv-typed.dv-c { background: rgba(245, 158, 11, 0.40); border-bottom: 2px solid #f59e0b; }
+.dv-typed.dv-c { background: rgba(245, 158, 11, 0.40); }
 #dv-tick { position: fixed; z-index: 9100; display: none; width: 18px; height: 18px; padding: 0; border-radius: 3px; border: 1px solid #1f2937;
   background: #fff; color: #1f2937; font: 700 12px/16px system-ui, sans-serif; text-align: center; cursor: pointer; }
 #dv-tick.dv-on { background: #f59e0b; border-color: #b45309; color: #fff; }
 html.dv-off .dv-pill { display: none; }
-html.dv-off .dv-s.dv-w, html.dv-off .dv-typed, html.dv-off .dv-s.dv-f { background: none; border-bottom: 0; }
-html.dv-off .dv-fig { border-bottom: 0; background: none; }
+html.dv-off .dv-s.dv-w, html.dv-off .dv-typed, html.dv-off .dv-s.dv-f, html.dv-off .dv-fig { background: none; }
 html.dv-off #dv-tick { display: none !important; }
 [data-dv-id]:not(.dv-editing):hover { outline: 1px dashed rgba(37, 99, 235, .5); outline-offset: 2px; cursor: text; }
 .dv-editing { outline: 2px solid #2563eb !important; outline-offset: 3px; cursor: text; }
 .dv-editing [contenteditable="true"] { outline: none; }
-.dv-editing .dv-fig { background: #e5e7eb; border-bottom: 0; border-radius: 3px; padding: 0 3px; cursor: not-allowed; }
+.dv-editing .dv-fig { background: #e5e7eb; border-radius: 3px; padding: 0 3px; cursor: not-allowed; }
 .dv-flash { outline: 3px solid #f59e0b !important; outline-offset: 3px; }
 .dv-bar { display: flex; gap: 8px; align-items: center; margin: 8px 0 4px; font: 12px/1.3 system-ui, sans-serif; color: #374151; }
 .dv-bar button { font: 600 12px system-ui, sans-serif; padding: 4px 12px; border-radius: 4px; border: 1px solid #1f2937; cursor: pointer; }

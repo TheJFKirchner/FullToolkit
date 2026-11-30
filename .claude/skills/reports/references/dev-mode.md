@@ -28,11 +28,11 @@ Step 2: read the labels (the same label is in `python run.py list`, beside the f
 Step 3: read the marks (decided per sentence)
   | Look | Meaning |
   | --- | --- |
-  | dotted underline | a figure filled from the data; hover names the metric and format |
+  | stronger green | a figure filled from the data; hover names the metric and format |
   | light green | a formula sentence: it holds at least one such figure; cannot be checked |
   | light red | a written sentence: no figure from the data |
-  | stronger red, red underline | a number typed into the words (years and numbers equal to a PARAMS value are not marked, as in the build's warning) |
-  | light orange | a written sentence marked checked; a typed figure in a checked sentence turns a stronger orange with an orange underline |
+  | stronger red | a number typed into the words (years and numbers equal to a PARAMS value are not marked, as in the build's warning) |
+  | light orange | a written sentence marked checked; a typed figure in a checked sentence turns a stronger orange |
   Not marked: basis lines, axis names, legends, table headings, the page top, kickers and footnotes of texts.
   A sentence ends at . ! or ? followed by a capital, a digit or a figure; not after an abbreviation (e.g., vs., Sep.) or an initial.
 

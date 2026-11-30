@@ -27,7 +27,7 @@ Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.co
 | red | written |
 | stronger red | typed figure |
 | orange | checked |
-| dotted underline | calculated figure |
+| stronger green | calculated figure |
 | green corner count | every one of that kind checked |
 
 - A check goes back to red when a results row tied to its piece is added or checked, or a new period's log starts (the piece's findings stamp in `dev-checked.json`); generated commentary, each time it is regenerated

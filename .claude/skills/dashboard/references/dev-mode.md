@@ -73,15 +73,16 @@ The source card (dashboard section; a line with nothing to show is left out)
   - A filter's card shows its name, column, label and type; a commentary unit's its file, filters and source.
   - A card may show file paths and finding numbers: the dev page is never handed out.
 
-Marks on text (title, note, summary and text sections; not the basis, axes, legends or table headings)
+Marks on text (title, note, summary and text sections; not the basis, axes, legends or table headings). Every mark is a
+highlight (background colour); none is an underline.
   | Mark | Means |
   | --- | --- |
-  | dotted underline | a calculated figure: a `{metric\|format}` placeholder filled from the data; hover names the metric and format |
+  | stronger green | a calculated figure: a `{metric\|format}` placeholder filled from the data; hover names the metric and format |
   | light green | a formula sentence: it holds at least one calculated figure; text made wholly by code is formula text too |
   | light red | a written sentence: no calculated figure in it |
-  | stronger red, red underline | a typed figure: a number typed into the words, with its sign or unit ($8.5M, -6.0%, 30 days, 12 percent); not a bare year (1900 to 2099), nor digits inside a name (Q3, COVID-19) |
+  | stronger red | a typed figure: a number typed into the words, with its sign or unit ($8.5M, -6.0%, 30 days, 12 percent); not a bare year (1900 to 2099), nor digits inside a name (Q3, COVID-19) |
   | light red per bullet, with the unit's `C` id | generated commentary from `commentary.json`, whatever it holds |
-  | light orange (typed figure: stronger orange, orange underline) | the same text once marked checked |
+  | light orange (typed figure: stronger orange) | the same text once marked checked |
   - Per sentence: "Paid rose 12%. This follows the new contract." leaves the first plain and marks the second.
   - A headline or note that is a function in code counts as calculated: green, no red; hover says "made by code". A summary
     or text section's words are marked per sentence: figures it fills through `Src/Lib/words.js` (`w.number`, `w.pct`,

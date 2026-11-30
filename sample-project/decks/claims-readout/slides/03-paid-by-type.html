@@ -1,0 +1,31 @@
+<section id="paid-by-type" data-section="Results" data-from="CH-01 CT-02">
+        <p class="kicker" data-spot="kicker">Results</p>
+        <h2 data-spot="headline">{largest_label} claims paid {largest:$short}, against {smallest:$short} for {smallest_label}</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 2fr 1fr; gap: var(--split-gap); min-height: 0; min-width: 0;">
+            <div data-item="CT-02" data-source="../../reports/claims-review::paid_by_type::by_claim_type" data-shape="order=paid_amount" data-format="$short" data-spot="chart">
+              <div class="chart" data-echart>
+              <script type="application/json">
+              {
+                "grid": {"left":8,"right":70,"top":30,"bottom":34,"containLabel":true},
+                "xAxis": {"type":"value","axisLabel":{"formatter":"${value:short}"},"name":"Paid amount","nameLocation":"middle","nameGap":34,"nameTextStyle":{"color":"var(--muted)","fontSize":13}},
+                "yAxis": {"slot":"label","type":"category","inverse":true,"data":["professional","facility"],"col":"claim_type"},
+                "series": [
+                  {"slot":"value","type":"bar","barWidth":"56%","itemStyle":{"color":"var(--chart-muted)"},"label":{"show":true,"position":"right","fontSize":15,"formatter":"${c:short}"},"data":[{"value":8228157,"itemStyle":{"color":"var(--blue)"}},{"value":2768140}],"name":"Paid amount","col":"paid_amount"}
+                ]
+              }
+              </script>
+              </div>
+            </div>
+            <div class="commentary">
+              <h3 data-spot="text">Paid by claim type</h3>
+              <ul data-spot="bullets">
+                <li>Together the two types paid {total:$short}.</li>
+                <li>Professional claims are about 80% of claim lines.</li>
+              </ul>
+              <p class="so-what" data-spot="text-2">Every line in the file is counted, whichever version it is.</p>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Comes from sample claims data, October 2024 to September 2026; paid claims only</div>
+</section>

@@ -1,0 +1,29 @@
+{
+  "project": "dashboard",
+  "title": "Claims sample dashboard",
+  "description": "Paid claims by month and claim type, on made-up data",
+  "preparedBy": "Toolkit sample project",
+  "date": "{updated}",
+  "period": "Data through {asOf}",
+  "logo": "",
+  "masthead": "MH-04",
+  "shell": "SH-03",
+  "dataSource": "Sample claims data; paid claims by paid month",
+  "theme": "TH-01",
+  "staleDays": 7,
+  "python": "python3",
+  "server": {
+    "port": 8766
+  },
+  "filters": {
+    "_note": "Fast filters: every value is already in the loaded tables, e.g. \"region\": {\"label\": \"Region\", \"column\": \"region\"}. Each lives at one level: no tab/section = the whole dashboard (above the tabs); \"tab\": \"<tab id>\" = that tab; \"section\": \"<section id>\" = that section. A filter whose data must be re-queried goes under parameters (slow, always dashboard-wide). See the dashboard skill, references/add-data-and-filters.md.",
+    "claim_type": {
+      "label": "Claim type",
+      "column": "claim_type"
+    }
+  },
+  "parameters": {
+    "_note": "Slow filters: any choice whose data has to be pulled on its own (a snapshot month, a scenario). Changing one in the app re-runs Pipeline/run_all.py after a confirmation; one value for everyone. Fixed list: {label, default, options: [...]}; month ends: {label, type: month_end, default: latest, options: {month_ends: 12}}. See the dashboard skill, references/add-data-and-filters.md."
+  },
+  "library": "../../design-library"
+}

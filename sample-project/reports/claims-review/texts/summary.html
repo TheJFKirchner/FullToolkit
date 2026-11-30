@@ -1,0 +1,27 @@
+<!-- Text "summary": a copy of LY-13 note-findings-list from the design library; edit it freely. It shows after section s2_paid_by_type, full width
+     (report.py TEXTS).
+     Write each sentence that starts WORD: and delete WORD:. Figures are placeholders {section.metric:format},
+     filled from the sections at every build (python run.py list shows each section's metrics); a typed number
+     is flagged. The reports skill, references/add-a-summary-or-note.md. -->
+<div data-item="LY-13">
+<section class="na">
+<h3 class="na-head" data-spot="headline">What the claims show</h3>
+<ul data-spot="bullets">
+<li><b>Month to month.</b> Paid ran from <span data-spot="figure">{paid_by_month.smallest:$short}</span> in {paid_by_month.smallest_label} to <span data-spot="figure-2">{paid_by_month.largest:$short}</span> in {paid_by_month.largest_label}.</li>
+<li><b>By claim type.</b> {paid_by_type.largest_label} claims were <span data-spot="figure-3">{paid_by_type.share:.0%}</span> of what was paid.</li>
+<li><b>Read with care.</b> This is made-up data, so none of it says anything about real claims.</li>
+</ul>
+<p class="lib-source" data-spot="footnote">Comes from sample claims data, October 2024 to September 2026; paid claims only</p>
+</section>
+</div>
+<style>
+[data-item="LY-13"] .na { max-width: 62em; }
+[data-item="LY-13"] .na .na-head { margin: 0 0 8px; font: var(--heading-weight) 18px/1.3 var(--heading-font); color: var(--navy); }
+[data-item="LY-13"] .na ul { list-style: none; margin: 0; padding: 0; }
+[data-item="LY-13"] .na li { position: relative; padding: 7px 0 7px 22px; font-size: 15px; line-height: 1.5; color: var(--ink); }
+[data-item="LY-13"] .na li + li { border-top: 1px solid var(--rule); }
+[data-item="LY-13"] .na li::before { content: ""; position: absolute; left: 2px; top: 15px; width: 8px; height: 8px; background: var(--blue); border-radius: 1px; }
+[data-item="LY-13"] .na li b { color: var(--navy); }
+[data-item="LY-13"] .na [data-spot^="figure"] { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }
+[data-item="LY-13"] .na .lib-source { margin-top: 10px; }
+</style>

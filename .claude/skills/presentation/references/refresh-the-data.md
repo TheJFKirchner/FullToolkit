@@ -1,8 +1,8 @@
 # Refresh the data
 
 What this does
-1. For every chart, table, hero card and animation that records where its data came from (`data-source` on it), reads that source again: the data file, or `python run.py data` in the report folder.
-2. Puts the new figures into that item in its slide file. Series names, colours, axis names and ranges, formats, highlights and headings stay as you left them.
+1. For every chart, table, hero card, animation and slide's data for its words that records where its data came from (`data-source` on it), reads that source again: the data file, or `python run.py data` in the report folder.
+2. Puts the new figures into that item in its slide file (a chart rounded by its format also keeps the data's own values in `"exact"`, which the words read). Series names, colours, axis names and ranges, formats, highlights and headings stay as you left them.
 3. Prints the facts for every series, lists figures typed in headlines, bullets and footnotes that matched the old data and no longer do, and rebuilds `presentation.html`.
 
 `<skill>` = this skill's folder, `.claude/skills/presentation`. `<deck>` = the deck's name (from `decks/`) or its folder.
@@ -34,10 +34,10 @@ If a part is missing
   - A column the new source lacks: that item is not refilled and the line says which column; the rest go ahead.
   - A `MANUAL <slot>` placeholder: change it to a real column name in the slide file, then refill that slide.
   - A new group in the data (a new region): listed; copy a series line, set its "name" and "col", refill again.
-  - Figures you worked out by hand (ratios, differences) are not checked: read them against the facts.
+  - Figures you worked out by hand (ratios, differences) are not checked: write them as placeholders ({diff[West,East]:,}, {change_pct:%}) so they follow the data; `change-a-slide.md`, worked edit d.
 
 Step 4: reword, build and look
-  Fix every figure it listed, using the facts it printed. Placeholders in the words ({largest:$short}) refill with the data: the list `Figures filled from the data that changed` shows each, old to new; read that the sentence around it still holds. Placeholders are not counted as typed figures.
+  Fix every figure it listed with the placeholder that prints it (`show <deck> <slide>`), not a newly typed number. Placeholders in the words ({largest:$short}) refill with the data: the list `Figures filled from the data that changed` shows each, old to new; read that the sentence around it still holds. Placeholders are not counted as typed figures.
   In a rerun project (`Rerun: yes`) the new period, as the plan names it, is a new version: its takeaways go to a new `versions/<period>/results.md` (not a copy of the slides' figures), the words that hold across versions stay as in the project log, and the finished deck is copied into `versions/<period>/` as `<name>-<period>.html`. A rerun of the same version, or a wording change to the latest deck, overwrites those copies and records nothing; an earlier version's files are never touched. With `Rerun: in place` nothing is copied.
   node <skill>/scripts/deck.js build may-claims    -> what is left to word or fix
   node <skill>/scripts/deck.js check may-claims    -> draws every slide; exits 1 until clean

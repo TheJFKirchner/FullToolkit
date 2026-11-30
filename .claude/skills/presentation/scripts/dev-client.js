@@ -73,7 +73,13 @@
       var allBold = true; for (var c = segs[j][0]; c < segs[j][1]; c++) if (!out[c][1] && /\S/.test(txt[c])) { allBold = false; break; }
       if (allBold && segs[j][1] > segs[j][0]) segs.splice(j, 2, [segs[j][0], segs[j + 1][1]]);
     }
-    var fig = []; while ((m = FIG.exec(txt))) { if (/^(19|20)\d\d$/.test(m[0])) continue; for (var k = m.index; k < m.index + m[0].length; k++) fig[k] = true; }
+    var fig = []; while ((m = FIG.exec(txt))) {
+      if (/^(19|20)\d\d$/.test(m[0])) continue;
+      // a match that runs into a calculated figure is typed only when it adds a digit of its own; a "%" or "$" beside the figure is its unit
+      var calcIn = false, ownDigit = false; for (var q0 = m.index; q0 < m.index + m[0].length; q0++) { if (out[q0][2]) calcIn = true; else if (/\d/.test(txt[q0])) ownDigit = true; }
+      if (calcIn && !ownDigit) continue;
+      for (var k = m.index; k < m.index + m[0].length; k++) fig[k] = true;
+    }
     var html = '', gap = 0;
     segs.forEach(function (sg, si) {
       if (sg[1] <= sg[0]) return;
@@ -137,6 +143,7 @@
         node.dataset.devKind = sp.kind;
         if (sp.reason) node.dataset.devReason = sp.reason;
         if (sp.kind === 'text') markBlock(node, !sp.editable);
+        else if (/^figure/.test(sp.name) && node.querySelector('[data-calc]')) Array.prototype.forEach.call(node.querySelectorAll('[data-calc]'), function (c) { c.classList.add('dev-kh'); });   // a figure written as a placeholder: a calculated figure, not editable here
         else if (/^figure/.test(sp.name) && sp.kind === 'other' && /\d/.test(node.textContent) && !node.matches('[data-slot]') && !node.querySelector('[data-slot]')) {   // a hero number typed into a figure spot: not tied to data, not editable here
           node._clean = node.innerHTML; node.classList.add('dev-n'); node.dataset.devU = 'h'; node.dataset.devReason = 'not editable here: ask for the change by label';
         } else if (sp.kind === 'list') Array.prototype.forEach.call(node.children, function (li, i) { li.dataset.i = i; markBlock(li, !sp.editable); });

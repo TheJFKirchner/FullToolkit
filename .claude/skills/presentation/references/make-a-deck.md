@@ -11,6 +11,9 @@ What this does
 Step 1: agree the deck and find the library
   Agree the storyline first: who it is for, the one message, the sections (each: its purpose, how many slides, each slide's purpose).
   Then the visuals: a library id per slide; where the library has none, a stand-in or a new slide (`make-your-own-slide.md`).
+  And each slide's data: the table in the project's `data/` folder its figures come from, a text slide's too, periods and months included.
+  A figure in no table yet (only in a hand-out, an Excel export): the project's script writes one first, unrounded (`add-a-slide.md`, "When the
+  data needs shaping first"), never by hand.
   The library is the first that exists: the folder on the project map's `Design library:` line;
   `design-library` beside `.claude`; `Toolkit Update/design-library`.
   Its lists: `support/index/slides.md` (slides), `support/index/charts.md`, `support/index/tables.md`, `support/index/hero-cards.md`, `support/index/animations.md`,
@@ -37,6 +40,6 @@ If a part is missing
   - A `--theme` that is not a theme id: TH-01 is used, with a note.
   - A deck already in that folder: it stops; choose another name.
   - The folder used is printed. The project map can change the default: a map row whose "Holds" cell starts
-    with "Decks", or a line `Decks: <folder>` in the project's `CLAUDE.md`.
+    with "Decks", or a line `Decks: <folder>` in the project's `CLAUDE.md` (a row for one deck's own folder names its parent).
 
 Next: add the slides (`add-a-slide.md`). No picture yet: the deck is empty.

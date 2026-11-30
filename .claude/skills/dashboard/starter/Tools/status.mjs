@@ -107,7 +107,8 @@ if (dep.names.length || Object.keys(dep.problems).length) {
   for (const [c, why] of Object.entries(dep.problems)) line(`  ${c} "within" ignored: ${why}`);
 }
 const items = p?.commentaryItems;
-line(`Commentary: ${Array.isArray(items) ? (items.length ? `${new Set(items.map((i) => i?.id)).size} id(s) in commentary.json` : 'none') : `commentary.json ${items?.error ?? 'unreadable'}`}`);
+const lastGen = Array.isArray(items) ? items.map((i) => i?.generated).filter((g) => typeof g === 'string' && g).sort().at(-1) : null;
+line(`Commentary: ${Array.isArray(items) ? (items.length ? `${new Set(items.map((i) => i?.id)).size} id(s) in commentary.json${lastGen ? `, last generated ${lastGen.replace('T', ' ')}` : ''}` : 'none') : `commentary.json ${items?.error ?? 'unreadable'}`}`);
 line(`Reports: ${reports.length ? '' : 'none'}`);
 for (const r of reports) {
   line(`  ${r.name}: ${r.sections.join(', ')}${r.script ? `; python Reports/${r.script}` : ''}${r.locked.length ? `; locks ${r.locked.join(', ')}` : ''}`);

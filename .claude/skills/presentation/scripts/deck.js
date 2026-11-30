@@ -78,6 +78,18 @@ const pretty = c => String(c).replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().
 const slug = t => String(t).toLowerCase().replace(/<[^>]+>/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ')
   .filter(w => !/^(the|a|an|of|in|by|and|to|for|on|is|was|at|word)$/.test(w)).slice(0, 4).join('-') || 'slide';
 const rel = (from, to) => path.relative(from, to).split(path.sep).join('/') || '.';
+/* A built file (presentation.html, styles.css, the host copies, dev-checked.json) written with one kind of line ending: the one the
+   file on disk mostly has (git on Windows checks files out with CRLF), LF for a new file. Not written at all when only line endings
+   would change, so a build with nothing new leaves git status clean (git counts a file of another size as changed without a look). */
+function writeText(file, text) {
+  const lf = String(text).replace(/\r\n/g, '\n');
+  let old = null;
+  try { old = fs.readFileSync(file, 'utf8'); } catch (e) { /* a new file */ }
+  const crlf = old === null ? 0 : (old.match(/\r\n/g) || []).length, lone = old === null ? 0 : (old.match(/\n/g) || []).length - crlf;
+  if (old !== null && old.replace(/\r\n/g, '\n') === lf && !(crlf && lone)) return false;   // same words, one kind of ending: leave it
+  fs.writeFileSync(file, crlf > lone ? lf.replace(/\n/g, '\r\n') : lf);
+  return true;
+}
 
 /* ---------------------------------------------------------------- arguments */
 /* Git Bash paths (/c/Users/...) as Windows paths. */
@@ -282,7 +294,7 @@ function applyTheme(dir, libFolder, id) {
     const m = css.match(/^:root \{[\s\S]*?^\}/m);
     css = m ? css.slice(0, m.index + m[0].length) + '\n\n' + block + css.slice(m.index + m[0].length) : block + '\n\n' + css;
   }
-  fs.writeFileSync(f, css);
+  writeText(f, css);
   const keep = t.licence ? path.basename(t.licence) : null;
   fs.readdirSync(dir).filter(x => /-OFL\.txt$/i.test(x) && x !== keep).forEach(x => { fs.rmSync(path.join(dir, x)); t.removed = (t.removed || []).concat(x); });   // the font left with the theme that brought it
   if (t.licence && fs.existsSync(path.join(libFolder, t.licence))) fs.copyFileSync(path.join(libFolder, t.licence), path.join(dir, keep));
@@ -448,14 +460,14 @@ function splitSlide(text, file) {
 function refreshHost(dir) {
   const l = findLibrary(dir, null, true);
   if (!l) return;
-  ['host-runtime.js', 'host-motion.js'].forEach(f => { const s = inLib(l, f); if (fs.existsSync(s)) { const t = fs.readFileSync(s, 'utf8'), d = path.join(dir, f); if (!fs.existsSync(d) || fs.readFileSync(d, 'utf8') !== t) fs.writeFileSync(d, t); } });
+  // compared and written by writeText: the library's copy and the deck's can carry different line endings (CRLF on Windows)
+  ['host-runtime.js', 'host-motion.js'].forEach(f => { const s = inLib(l, f); if (fs.existsSync(s)) writeText(path.join(dir, f), fs.readFileSync(s, 'utf8')); });
   const css = path.join(dir, 'styles.css'), host = inLib(l, 'host.css');
   if (!fs.existsSync(css) || !fs.existsSync(host)) return;
-  const text = fs.readFileSync(css, 'utf8'), mark = '/* ---- host.css, copied from the design library ---- */', end = '/* ---- library items on a slide (deck.js) ---- */';
+  const text = fs.readFileSync(css, 'utf8').replace(/\r\n/g, '\n'), mark = '/* ---- host.css, copied from the design library ---- */', end = '/* ---- library items on a slide (deck.js) ---- */';
   const a = text.indexOf(mark), b = text.indexOf(end);
   if (a === -1 || b === -1) return;
-  const next = text.slice(0, a + mark.length) + '\n' + fs.readFileSync(host, 'utf8').trim() + '\n\n' + text.slice(b);
-  if (next !== text) fs.writeFileSync(css, next);
+  writeText(css, text.slice(0, a + mark.length) + '\n' + fs.readFileSync(host, 'utf8').replace(/\r\n/g, '\n').trim() + '\n\n' + text.slice(b));
 }
 /* A change to one slide rebuilds presentation.html unless --no-build is given: workers changing slides side by side
    each pass it, and one build runs when every change is in. */
@@ -487,7 +499,7 @@ function render(dir, opt) {
 function build(dir, quiet) {
   refreshHost(dir);
   const { html, parts, files } = render(dir);
-  fs.writeFileSync(path.join(dir, 'presentation.html'), html);
+  writeText(path.join(dir, 'presentation.html'), html);   // slide files and host copies checked out with CRLF come in beside LF text: one ending, unwritten when unchanged
   const problems = checkStatic(dir, parts);
   if (quiet) return problems;
   console.log(`Built ${path.join(dir, 'presentation.html')}: ${files.length} slide${files.length === 1 ? '' : 's'}.`);
@@ -2026,55 +2038,93 @@ function applyEdit(text, body) {
 function resultsRows(dir) {
   let proj = null;
   for (let d = path.resolve(dir), i = 0; i < 10; i++, d = path.dirname(d)) { if (fs.existsSync(path.join(d, 'CLAUDE.md'))) { proj = d; break; } if (d === path.dirname(d)) break; }
-  if (!proj) return { proj, rows: [] };
+  if (!proj) return { proj, rows: [], period: '' };
   const vdir = path.join(proj, 'versions');
   const latest = fs.existsSync(vdir) ? fs.readdirSync(vdir).filter(x => fs.existsSync(path.join(vdir, x, 'results.md'))).sort().pop() : null;
   const file = latest ? path.join(vdir, latest, 'results.md') : path.join(proj, 'results.md');
-  if (!fs.existsSync(file)) return { proj, rows: [] };
+  if (!fs.existsSync(file)) return { proj, rows: [], period: '' };
   const cells = l => l.replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));   // "\|" is a pipe inside a cell
   const rows = fs.readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('|')).map(cells)
     .filter(c => /^\d+$/.test(c[0]) && c.length >= 4).map(c => ({ n: c[0], finding: c[1], source: c[3] }));
-  return { proj, rows };
+  return { proj, rows, period: latest || '' };   // period: the versions/<period> folder name, '' for a log beside the plan
 }
 const hasWord = (cell, w) => new RegExp(`(^|[^\\w/.-])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(cell);
-/* Rows that name this deck's folder (decks/<name>): tied to the slides whose ids they also name; naming none, to the whole deck. */
-function deckRows(dir, proj, rows, ids) {
-  const deck = path.relative(proj || dir, dir).split(path.sep).join('/');
-  return rows.filter(r => deck && hasWord(r.source, deck)).map(r => ({ ...r, ids: ids.filter(id => id && hasWord(r.source, id)) }));
-}
-function slideCard(dir, proj, rows, f, text, built, mine) {
-  const lines = [], rel2 = p => path.relative(proj || dir, p).split(path.sep).join('/');
-  lines.push(['File', `slides/${f}`]);
-  const from = (text.match(/data-from="([^"]*)"/) || [])[1];
-  if (from) lines.push(['Library item', from]);
-  const srcs = [...new Set([...text.matchAll(/data-source="([^"]+)"/g)].map(m => unesc(m[1])))];
-  if (!srcs.length) lines.push(['Data', 'no data']);
-  else lines.push(['Data', srcs.map(s => { const w = s.split('::')[0], p = path.resolve(dir, w); return fs.existsSync(p) ? `${s} (changed ${fs.statSync(p).mtime.toISOString().slice(0, 10)})` : `${s} (not found)`; }).join('; ')]);
-  const fs1 = spotsOf(text).find(s => s.name === 'footnote' && s.innerStart !== undefined), foot = fs1 && text.slice(fs1.innerStart, fs1.innerEnd);
-  if (foot && foot.replace(/<[^>]+>/g, '').trim()) lines.push(['Source line', normText(foot.replace(/<[^>]+>/g, ' '))]);
-  const has = hasWord, id = readSlide(dir, f).id;
+const sourcesOf = text => [...new Set([...text.matchAll(/data-source="([^"]+)"/g)].map(m => unesc(m[1])))];
+/* The results rows tied to each slide, and each slide's findings stamp. A row is tied to a slide when its Source cell names the
+   slide's data-source file (or the report and section it was filled from), or names the deck's folder (decks/<name>) and the slide's
+   id. A row naming the deck's folder and no slide id is the whole deck's. A row whose Finding begins "Checks finding N" is also tied
+   to everything row N is. The stamp: a short hash over the log's period and, in row order, the number and Finding words of each row
+   tied to the slide (a slide with no data-source also takes the whole deck's rows); '' when no row is. Never matched on wording. */
+function slideTies(dir, proj, rows, period, files) {
+  const deck = path.relative(proj || dir, dir).split(path.sep).join('/'), rel2 = p => path.relative(proj || dir, p).split(path.sep).join('/');
+  const info = files.map(f => ({ f, id: readSlide(dir, f).id, srcs: sourcesOf(fs.readFileSync(path.join(dir, 'slides', f), 'utf8')) }));
+  const named = r => !!deck && hasWord(r.source, deck);
+  const hits = (r, s) => s.srcs.some(src => { const parts = src.split('::'), file = rel2(path.resolve(dir, parts[0])); return parts.length > 1 ? hasWord(r.source, file.replace(/\/$/, '')) && parts.slice(1).some(x => x && hasWord(r.source, x)) : hasWord(r.source, file) || hasWord(r.source, path.basename(file)); })
+    || (named(r) && !!s.id && hasWord(r.source, s.id));
+  const tie = {};
   rows.forEach(r => {
-    const hit = srcs.some(s => { const parts = s.split('::'), file = rel2(path.resolve(dir, parts[0])); return parts.length > 1 ? has(r.source, file.replace(/\/$/, '')) && parts.slice(1).some(x => x && has(r.source, x)) : has(r.source, file) || has(r.source, path.basename(file)); })
-      || (mine || []).some(m => m.n === r.n && m.ids.includes(id));
-    if (hit) lines.push([`finding ${r.n}`, r.finding]);
+    const t = { files: new Set(info.filter(s => hits(r, s)).map(s => s.f)), wide: named(r) && !info.some(s => s.id && hasWord(r.source, s.id)) };
+    const m = r.finding.match(/^\W*Checks finding (\d+)\b/i), of = m && tie[m[1]];
+    if (of) { of.files.forEach(f => t.files.add(f)); if (of.wide) t.wide = true; }
+    tie[r.n] = t;
   });
-  (mine || []).filter(m => !m.ids.length && !lines.some(l => l[0] === `finding ${m.n}`)).forEach(m => lines.push([`This deck's findings: finding ${m.n}`, m.finding]));
+  const out = {};
+  info.forEach(s => {
+    const mine = rows.filter(r => tie[r.n].files.has(s.f) || (tie[r.n].wide && !s.srcs.length));
+    out[s.f] = { tied: rows.filter(r => tie[r.n].files.has(s.f)), wide: rows.filter(r => tie[r.n].wide && !tie[r.n].files.has(s.f)),
+      stamp: mine.length ? require('crypto').createHash('sha1').update([period, ...mine.map(r => `${r.n}\t${r.finding}`)].join('\n')).digest('hex').slice(0, 12) : '' };
+  });
+  return out;
+}
+/* A date and time in this machine's local time: YYYY-MM-DD HH:MM. */
+const localStamp = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+/* The source card: the hover lines (Data, Findings) and the Details a pinned card opens to. */
+function slideCard(dir, proj, f, text, built, tie) {
+  const details = [];
+  details.push(['File', `slides/${f}`]);
+  const from = (text.match(/data-from="([^"]*)"/) || [])[1];
+  if (from) details.push(['Library item', from]);
+  const srcs = sourcesOf(text);
+  const data = !srcs.length ? 'no data' : srcs.map(s => {   // a file: its name and local last-changed date; a report section: the report, section and table (no date: the tool has no real one for it)
+    const parts = s.split('::').map(x => x.trim()), p = path.resolve(dir, parts[0]), name = path.basename(parts[0].replace(/[\\/]+$/, ''));
+    if (parts.length > 1) return `report ${name}${parts[1] ? `, section ${parts[1].replace(/^s\d+_/, '')}` : ''}${parts[2] ? `, table ${parts[2]}` : ''}${fs.existsSync(p) ? '' : ' (not found)'}`;
+    return `${name} (${fs.existsSync(p) ? localStamp(fs.statSync(p).mtime).slice(0, 10) : 'not found'})`;
+  }).join('; ');
+  const fs1 = spotsOf(text).find(s => s.name === 'footnote' && s.innerStart !== undefined), foot = fs1 && text.slice(fs1.innerStart, fs1.innerEnd);
+  if (foot && foot.replace(/<[^>]+>/g, '').trim()) details.push(['Source line', normText(foot.replace(/<[^>]+>/g, ' '))]);
   const figs = fillText(text).figs;   // calculated figures in the words, and the hero numbers the tool filled from data
   const hero = slideSeries(splitSlide(text, f).section).filter(x => /^HC-/.test(x.item) && x.shown);
   const shown = [...figs.map(g => `${g.spot} ${g.ph}: metric ${g.metric}, format ${g.fmt || 'none (text)'}, now ${g.value}`), ...hero.map(x => `hero ${x.key}: format ${x.fmt}, now ${x.shown.join(', ')}`)];
-  if (shown.length) lines.push(['Figures', shown.join('; ')]);
-  lines.push(['Built', built]);
-  return lines;
+  if (shown.length) details.push(['Figures', shown.join('; ')]);
+  details.push(['Built', built]);
+  const findings = [...(tie ? tie.tied : []).map(r => ({ n: r.n, text: r.finding, wide: false })), ...(tie ? tie.wide : []).map(r => ({ n: r.n, text: r.finding, wide: true }))];
+  return { data, findings, details };
 }
 const DEV_CLIENT = path.join(__dirname, 'dev-client.js');
-/* dev-checked.json in the deck folder: per slide file, the fingerprints of the sentences marked as checked. Only dev mode reads and writes it; build never does. */
+/* dev-checked.json in the deck folder: per slide file, {"checked": [fingerprints of the sentences marked as checked], "findings": the
+   slide's findings stamp when they were checked}. The earlier shape, a bare list, is read as "stamp unknown". Only dev mode reads
+   and writes it; build never does. */
 const CHECKED_FILE = dir => path.join(dir, 'dev-checked.json');
+const FP_RE = /^[0-9a-f]{16}$/, STAMP_RE = /^([0-9a-f]{12})?$/;
+function checkedEntry(v) {   // one slide's entry as { checked, findings } (findings null: the earlier shape); null when it is neither shape
+  const fps = a => [...new Set(a.filter(x => typeof x === 'string' && FP_RE.test(x)))];
+  if (Array.isArray(v)) return { checked: fps(v), findings: null };
+  if (v && typeof v === 'object' && Array.isArray(v.checked)) return { checked: fps(v.checked), findings: typeof v.findings === 'string' && STAMP_RE.test(v.findings) ? v.findings : null };
+  return null;
+}
 function readChecked(dir) {
   try {
     const j = JSON.parse(fs.readFileSync(CHECKED_FILE(dir), 'utf8')), out = {};
-    for (const f of Object.keys(j)) if (Array.isArray(j[f])) out[f] = j[f].filter(x => typeof x === 'string' && /^[0-9a-f]{16}$/.test(x));
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return {};
+    for (const f of Object.keys(j)) { const e = checkedEntry(j[f]); if (e) out[f] = e; }
     return out;
   } catch (e) { return {}; }
+}
+/* What shows as checked: a slide's checks hold while its stored stamp is unknown or equals the current one; otherwise none do. */
+function shownChecked(entries, ties) {
+  const out = {};
+  Object.keys(entries).forEach(f => { const e = entries[f], cur = ties[f] ? ties[f].stamp : ''; if (e.findings === null || e.findings === cur) out[f] = e.checked; });
+  return out;
 }
 const fileVersion = text => require('crypto').createHash('sha1').update(text).digest('hex').slice(0, 12);   // a save is refused when the file changed since the page loaded
 /* The deck's page with dev labels, marks and click-to-edit added; held in memory or the temporary folder, never in the deck folder. */
@@ -2083,15 +2133,15 @@ function devPage(dir, opt) {
   refreshHost(dir);
   const { html, parts, files } = render(dir, { dev: true });
   const problems = checkStatic(dir, parts);
-  const { proj, rows } = resultsRows(dir), built = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-  const mine = deckRows(dir, proj, rows, files.map(f => readSlide(dir, f).id));
+  const { proj, rows, period } = resultsRows(dir), built = localStamp(new Date());
+  const ties = slideTies(dir, proj, rows, period, files);
   const slides = files.map((f, i) => {
     const text = fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), id = readSlide(dir, f).id;
-    return { id, file: f, version: fileVersion(text), label: slideLabel(i, id, f), deck: path.basename(dir), path: path.relative(proj || path.dirname(dir), path.join(dir, 'slides', f)).split(path.sep).join('/'), card: slideCard(dir, proj, rows, f, text, built, mine),
+    return { id, file: f, version: fileVersion(text), label: slideLabel(i, id, f), deck: path.basename(dir), path: path.relative(proj || path.dirname(dir), path.join(dir, 'slides', f)).split(path.sep).join('/'), card: slideCard(dir, proj, f, text, built, ties[f]),
       spots: spotsOf(text).map(s => ({ name: s.name, nth: s.nth, kind: s.kind, editable: s.editable, reason: s.reason })),
       warnings: problems.filter(p => p.startsWith(`slides/${f}`)) };
   });
-  const meta = JSON.stringify({ slides, server: !!opt.server, checked: readChecked(dir) }).replace(/</g, '\\u003c');
+  const meta = JSON.stringify({ slides, server: !!opt.server, checked: shownChecked(readChecked(dir), ties) }).replace(/</g, '\\u003c');
   // each slide says which file it came from (ids can be missing or repeated)
   return html.replace(/<!-- slides\/(\S+?) -->\n<section\b/g, (m, f) => `${m} data-dev-file="${escA(f)}"`).replace('</body>', () => `  <script id="dev-meta" type="application/json">${meta}</script>\n  <script id="dev-script">\n${fs.readFileSync(DEV_CLIENT, 'utf8')}\n  </script>\n</body>`);
 }
@@ -2114,26 +2164,37 @@ function cmdDev(a) {
         req.on('data', c => { raw += c; if (raw.length > 200000) req.destroy(); });
         req.on('end', () => {
           try {
-            // one tick: { file, version, fp, on, live }. Merged into the file as it is now, so marks made in another tab are kept;
-            // the slide's marks are cut to the words now on it only when the page shows the slide file as it is (version).
-            const body = JSON.parse(raw), files = slideFiles(dir), FP = /^[0-9a-f]{16}$/;
-            if (!body || !files.includes(body.file) || typeof body.fp !== 'string' || !FP.test(body.fp)) return send(res, 400, JSON.stringify({ error: 'no such slide or mark' }), 'application/json');
+            // one tick: { file, version, fp, on, live }; after a save, { file, version, live, prune: true } only cuts that slide's
+            // marks to its words. Merged into the file as it is now, so marks made in another tab are kept; the slide's marks are cut
+            // to the words now on it only when the page shows the slide file as it is (version), so retyped old words stay unchecked.
+            const body = JSON.parse(raw), files = slideFiles(dir), prune = !!(body && body.prune === true);
+            if (!body || !files.includes(body.file) || (!prune && (typeof body.fp !== 'string' || !FP_RE.test(body.fp)))) return send(res, 400, JSON.stringify({ error: 'no such slide or mark' }), 'application/json');
             let have = {};
             if (fs.existsSync(CHECKED_FILE(dir))) {
               try { have = JSON.parse(fs.readFileSync(CHECKED_FILE(dir), 'utf8')); } catch (e) { have = null; }
               if (!have || typeof have !== 'object' || Array.isArray(have)) return send(res, 409, JSON.stringify({ error: 'dev-checked.json in the deck folder is not valid: fix it or delete it, then reload' }), 'application/json');
             }
-            const out = {};
+            const { proj, rows, period } = resultsRows(dir), ties = slideTies(dir, proj, rows, period, files);   // the stamps as the results log is now
+            const out = {}, entries = {};
             for (const f of files) {   // a slide that no longer exists is dropped
-              let u = new Set((Array.isArray(have[f]) ? have[f] : []).filter(x => typeof x === 'string' && FP.test(x)));
+              const e = checkedEntry(have[f]);
+              let u = new Set(e ? e.checked : []), stamp = e ? e.findings : null;
               if (f === body.file) {
-                if (body.on) u.add(body.fp); else u.delete(body.fp);
+                const cur = ties[f].stamp;
+                if (!prune) {   // a tick: stale checks (stored stamp not the current one) go; the current stamp is stored with the new one
+                  if (stamp !== null && stamp !== cur) u = new Set();
+                  if (body.on) u.add(body.fp); else u.delete(body.fp);
+                  stamp = cur;
+                }
                 if (body.version === fileVersion(fs.readFileSync(path.join(dir, 'slides', f), 'utf8')) && Array.isArray(body.live)) { const live = new Set(body.live); u = new Set([...u].filter(x => live.has(x))); }
               }
-              if (u.size) out[f] = [...u].slice(0, 2000).sort();
+              if (!u.size) continue;
+              const list = [...u].slice(0, 2000).sort();
+              out[f] = stamp === null ? list : { checked: list, findings: stamp };   // an earlier-shape entry keeps its shape until its slide is ticked
+              entries[f] = { checked: list, findings: stamp };
             }
-            fs.writeFileSync(CHECKED_FILE(dir), JSON.stringify(out, null, 2) + '\n');
-            send(res, 200, JSON.stringify({ ok: true, checked: out }), 'application/json');
+            writeText(CHECKED_FILE(dir), JSON.stringify(out, null, 2) + '\n');
+            send(res, 200, JSON.stringify({ ok: true, checked: shownChecked(entries, ties) }), 'application/json');
           } catch (e) { send(res, 400, JSON.stringify({ error: String(e.message || e) }), 'application/json'); }
         });
         return;
@@ -2403,5 +2464,5 @@ function main() {
   if (!run) { console.log(fs.readFileSync(__filename, 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim()); process.exit(cmd ? 1 : 0); }
   run(a);
 }
-module.exports = { resolveDeck, devPage };
+module.exports = { resolveDeck, devPage, writeText };
 if (require.main === module) main();

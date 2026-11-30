@@ -4,7 +4,8 @@ What this does
 1. `npm run tables` writes small summary tables for chosen sections, one set per filter value (a "scenario"),
    with the notes the reader already sees, to a new file in `Data/.tables/`.
 2. The dashboard-commentary skill hands that file to the `commentary-generator` agent, which writes `commentary.json` in the
-   dashboard folder: items with an id (C1, C2 ...), the bullets, their source, and the filter values they are for.
+   dashboard folder: items with an id (C1, C2 ...), the bullets, their source, the filter values they are for, and
+   when they were generated.
 3. A section shows an item when its `meta` names that id; the page picks the item matching the current filters
    and shows nothing when none matches.
 Only for text across many filter values or on every refresh. Text like "cost was $X, up Y%" belongs in the
@@ -25,12 +26,13 @@ Step 3: show it on the section
   In the section file's `meta`, add the item's id:
     id: 's2_paid_by_month', title: '...', tab: 'overview', use: 'CT-35', commentary: 'C1',
   An item in `commentary.json` looks like:
-    { "id": "C1", "filters": { "line_of_business": "Medicare" }, "commentary": ["...", "..."], "source": "..." }
-  Hand edits go straight into `commentary.json`.
+    { "id": "C1", "filters": { "line_of_business": "Medicare" }, "commentary": ["...", "..."], "source": "...", "generated": "2026-11-29T14:05" }
+  Hand edits go straight into `commentary.json`; leave "generated" as it is (a new value marks the item regenerated in dev mode).
 
 If something is missing
   - `meta.commentary` names an id that is not in `commentary.json`: check warns; nothing shows until it is.
   - A filter column in an item that is not a filter's column: check warns; that item only shows at "All".
+  - A "generated" that is not `YYYY-MM-DDTHH:MM`: check warns; the item still shows.
 
 Step 4: check and look
   npm run check

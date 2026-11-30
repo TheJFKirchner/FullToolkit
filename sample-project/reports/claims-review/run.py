@@ -3866,9 +3866,10 @@ def dev_unit_attrs(uid, part, mode, ok, text_hint=""):
     return f' data-dv-part="{part}" data-dv-tip="{part} · made by code: not editable here, ask for the change by label {part}"'
 
 
-def project_results(folder: Path):
+def project_results(folder: Path, period: list | None = None):
     """The project's results log rows, found by walking up from the report folder to the project's CLAUDE.md: results.md beside
-    it, else the latest versions/<period>/results.md. -> (project folder or None, [row dicts])."""
+    it, else the latest versions/<period>/results.md. -> (project folder or None, [row dicts]). period (a list) gets the
+    versions/<period> folder name of the log read, "" for a log beside the plan."""
     proj = next((p for p in [folder.parent] + list(folder.parent.parents) if (p / "CLAUDE.md").is_file()), None)
     if proj is None:
         return None, []
@@ -3878,6 +3879,8 @@ def project_results(folder: Path):
         f = vs[-1] if vs else None
     if f is None:
         return proj, []
+    if period is not None:
+        period.append("" if f.parent == proj else f.parent.name)
     rows, head = [], None
     try:
         lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -3921,7 +3924,12 @@ class Dev:
         self.page = ""
         self.tt = ""
         self.ordinal = 0
-        self.proj, self.rows = project_results(ROOT)
+        per: list = []
+        self.proj, self.rows = project_results(ROOT, per)
+        self.period = per[0] if per else ""
+        self.stamps: dict = {}                       # piece file -> its findings stamp (dev-checked.json)
+        self.finds: dict = {}                        # finding number -> its sentence, for the pinned card
+        self._ties = None
 
     # ---- files read once per build
     def read(self, file: str):
@@ -3990,41 +3998,75 @@ class Dev:
             out.append(f"{metric.split('!')[0]} · {spec or 'no format'} · now {val}")
         return "\n".join(out)
 
-    def finding_lines(self, names) -> tuple:
-        """(findings tied to this piece, findings for the whole report) from the results log, through the Source cell only."""
-        if self.proj is None or not self.rows:
-            return "", ""
-        rel = Path(os.path.relpath(ROOT, self.proj)).as_posix()
+    def _row_ties(self) -> list:
+        """Per results row, in log order: (row, names this report's folder, `python run.py X` arguments, words of the Source
+        cell, the number of the finding it checks or None)."""
+        if self._ties is None:
+            self._ties = []
+            if self.proj is not None:
+                rel = Path(os.path.relpath(ROOT, self.proj)).as_posix()
+                for r in self.rows:
+                    src = r["source"].replace("`", "").replace("\\", "/")   # a path written the Windows way names the same files
+                    ours = bool(re.search(rf"(^|[\s/:(]){re.escape(rel)}(/|$|[\s:,;)])", src)) or (rel == "." and "run.py" in src)
+                    args = re.findall(r"python\s+run\.py\s+([A-Za-z0-9_]+)", src)
+                    words = [w.rstrip(".").removesuffix(".py") for w in re.findall(r"[\w.-]+", src.replace("/", " "))]
+                    chk = re.match(r"\W*checks\s+finding\s+(\d+)", r["finding"], re.I)
+                    self._ties.append((r, ours, args, words, chk.group(1) if chk else None))
+        return self._ties
+
+    def findings_of(self, names, wide: bool = False) -> tuple:
+        """(rows tied to the piece named by names, rows for the whole report, rows of its findings stamp), each a list of results
+        log rows in log order, through the Source cell only. A row starting "Checks finding N" is tied wherever row N is, and
+        wherever its own Source cell points. Rows for the whole report (they name the folder and no piece) go into the stamp of
+        a wide piece only (the answer box and the texts)."""
+        ties = self._row_ties()
         texts = getattr(self.rep, "TEXTS", None)
         every = set(self.section_names or set()) | {f"{n}.html" for n in (texts if isinstance(texts, dict) else {})}
         filelike = lambda n: bool(SECTION_FILE_RE.match(n.removesuffix(".py"))) or n.endswith(".html")  # noqa: E731
-        tied, general = [], []
-        for r in self.rows:
-            src = r["source"].replace("`", "").replace("\\", "/")   # a path written the Windows way names the same files
-            if not re.search(rf"(^|[\s/:(]){re.escape(rel)}(/|$|[\s:,;)])", src) and not (rel == "." and "run.py" in src):
-                continue
-            line = f"finding {r['n']}: {r['finding']}"
-            args = re.findall(r"python\s+run\.py\s+([A-Za-z0-9_]+)", src)
-            words = [w.rstrip(".").removesuffix(".py") for w in re.findall(r"[\w.-]+", src.replace("/", " "))]
+        at = {}
+        for i, t in enumerate(ties):
+            at.setdefault(t[0]["n"], i)
 
-            def hits(pool):
-                return any(a in pool for a in args) or any(w in pool and filelike(w) for w in words)
-            if names and hits(names):
-                tied.append(line)
-            elif not hits(every):
-                general.append(line)
-        return "\n".join(tied), "\n".join(general)
+        def hits(t, pool):
+            return bool(pool) and t[1] and (any(a in pool for a in t[2]) or any(w in pool and filelike(w) for w in t[3]))
+
+        def checked(i, seen):   # the row this one checks, if it is an earlier row not yet followed
+            j = at.get(ties[i][4]) if ties[i][4] else None
+            return j if j is not None and j not in seen else None
+
+        def tied(i, pool, seen=frozenset()):
+            j = checked(i, seen | {i})
+            return hits(ties[i], pool) or (j is not None and tied(j, pool, seen | {i}))
+
+        def general(i, seen=frozenset()):
+            if tied(i, every):
+                return False
+            j = checked(i, seen | {i})
+            return (ties[i][1] and not hits(ties[i], every)) or (j is not None and general(j, seen | {i}))
+        own = [t[0] for i, t in enumerate(ties) if names and tied(i, names)]
+        wide_rows = [t[0] for i, t in enumerate(ties) if general(i)]
+        stamp = [t[0] for t in ties if any(t[0] is r for r in own + (wide_rows if wide else []))]
+        return own, wide_rows, stamp
+
+    def findings_stamp(self, rows) -> str:
+        """A short hash over the results log's period and each row's number and Finding words; "" for no rows."""
+        if not rows:
+            return ""
+        s = self.period + "\n" + "\n".join(f"{r['n']}\t{r['finding']}" for r in rows)
+        return self._hashlib.sha1(s.encode("utf-8")).hexdigest()[:12]
 
     section_names: set = set()
 
-    def card_rows(self, rows, names=None):
-        tied, general = self.finding_lines(names)
-        if tied:
-            rows.append(("Findings", tied))
-        if general:
-            rows.append(("This report's findings", general))
-        rows.append(("Built", self.built))
-        return [(k, v) for k, v in rows if v]
+    def card(self, file, head, details, names=None, wide=False) -> dict:
+        """A piece's source card: head (Data) and the Findings line on hover; details (File, Library item, Period, Source line,
+        Figures, Built) behind "Details" on the pinned card. Works out the piece's findings stamp on the way."""
+        own, general, stamp = self.findings_of(names, wide)
+        self.stamps[file] = self.findings_stamp(stamp)
+        for r in own + general:
+            self.finds[r["n"]] = r["finding"]
+        details = list(details) + [("Built", self.built)]
+        return {"head": [(k, v) for k, v in head if v], "find": {"own": [r["n"] for r in own], "wide": [r["n"] for r in general]},
+                "details": [(k, v) for k, v in details if v]}
 
     def _sink(self):
         return lambda fps: self.sents.extend((self.cur_label, f) for f in fps)
@@ -4039,15 +4081,15 @@ class Dev:
             return f"{name}: a function in report.py (no file)"
         kept = KEEP_DIR / f"{name}.parquet"
         p = kept if name in self.rep.KEEP and kept.exists() else Path(os.path.normpath(ROOT / str(spec)))
-        when = dt.datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M") if p.exists() else "not found"
-        return f"{p.name} (last changed {when})"
+        when = dt.datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d") if p.exists() else "not found"
+        return f"{p.name} ({when})"
 
     def section_pill(self, sec, res, rep, filler, where) -> str:
         label = f"{self.slabel(sec)} · {sec['analytic'].replace('_', '-')}"
         rows = [("File", where), ("Library item", str(sec.get("use") or ""))]
         data = [self._src_line(n) for n in res.get("reads", [])]
         tbl = sec.get("data") or (next(iter(res["tables"]), "") if len(res["tables"]) == 1 else "")
-        rows.append(("Data", "\n".join(data) + (f"\ntable {tbl}" if data and tbl else "")))
+        head = [("Data", ", ".join(data) + (f", table {tbl}" if data and tbl else ""))]
         try:
             per = str(getattr(rep, "PERIOD", "") or "").strip()
             rows.append(("Period", plain_text(filler.fill(per, "PERIOD", [], check=False)) if per else ""))
@@ -4059,13 +4101,13 @@ class Dev:
             pass
         rows.append(("Figures", self._fig_lines()))
         stem = where.split("/")[-1].removesuffix(".py")
-        card = self.card_rows(rows, {sec["analytic"], stem})
+        card = self.card(where, head, rows, {sec["analytic"], stem})
         self.pieces.append((label, where))
         return self.pill(label, card)
 
     def answer_pill(self) -> str:
         """The label of the answer box (A · answer) with its source card."""
-        card = self.card_rows([("File", "report.py"), ("Figures", self._fig_lines())])
+        card = self.card("report.py", [], [("File", "report.py"), ("Figures", self._fig_lines())], wide=True)
         self.figs = []
         self.pieces.append(("A · answer", "report.py"))
         return self.pill("A · answer", card)
@@ -4073,7 +4115,7 @@ class Dev:
     def wrap_text(self, t, inner: str) -> str:
         label = f"{self.tt} · {t['name'].replace('_', '-')}"
         file = f"texts/{t['name']}.html"
-        card = self.card_rows([("File", file), ("Figures", self._fig_lines())], {f"{t['name']}.html"})
+        card = self.card(file, [], [("File", file), ("Figures", self._fig_lines())], {f"{t['name']}.html"}, wide=True)
         self.figs = self.outer_figs
         self.cur_label = self.outer_label
         self.pieces.append((label, file))
@@ -4203,8 +4245,8 @@ class Dev:
         if self.proj is not None:
             base = Path(os.path.relpath(ROOT, self.proj)).as_posix()
             base = "" if base == "." else base
-        refs = json.dumps({"report": ROOT.name, "files": {l: (base + "/" if base else "") + f for l, f in self.pieces}},
-                          ensure_ascii=False).replace("</", "<\\/")
+        refs = json.dumps({"report": ROOT.name, "files": {l: (base + "/" if base else "") + f for l, f in self.pieces},
+                           "finds": self.finds}, ensure_ascii=False).replace("</", "<\\/")
         dev_js = (f'<script>window.__DV = {{token: "__DVTOKEN__", build: "{self.build_id}", checked: __DVCHECKED__}};</script>\n'
                   f'<script type="application/json" id="dv-cards">{cards}</script>\n'
                   f'<script type="application/json" id="dv-refs">{refs}</script>\n<script>\n{DEV_JS}</script>\n')
@@ -4512,12 +4554,15 @@ def dev_page_text(token: str = "") -> tuple:
     return dev, warns
 
 
-DEV_CHECKED = "dev-checked.json"   # the one file dev mode writes in the report folder: {piece file: [sentence fingerprints]}
+DEV_CHECKED = "dev-checked.json"   # the one file dev mode writes in the report folder:
+# {piece file: {"checked": [sentence fingerprints], "findings": "<findings stamp>"}}; a bare list (the earlier shape) means
+# "stamp unknown": its checks hold until the next tick on that piece writes it in the new shape
 
 
 def dev_checked_read(strict: bool = False) -> dict:
-    """The checked sentences kept by dev mode, per piece file; {} when there is no file. A file not as written here is {}, or,
-    strict (before a write), a Stop, so a file damaged by hand or by a merge is never overwritten. Only dev mode reads it."""
+    """The checked sentences kept by dev mode, per piece file: {file: {"checked": [...], "findings": stamp, or None when the
+    entry is in the earlier shape}}; {} when there is no file. A file not as written here is {}, or, strict (before a write),
+    a Stop, so a file damaged by hand or by a merge is never overwritten. Only dev mode reads it."""
     try:
         text = (ROOT / DEV_CHECKED).read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -4530,25 +4575,60 @@ def dev_checked_read(strict: bool = False) -> dict:
         d = json.loads(text) if text.strip() else {}
     except ValueError:
         d = None
-    if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(v, list) for k, v in d.items()):
+
+    def entry(v):
+        if isinstance(v, list):
+            return {"checked": [f for f in v if isinstance(f, str)], "findings": None}
+        if isinstance(v, dict) and isinstance(v.get("checked"), list) and isinstance(v.get("findings", ""), str):
+            return {"checked": [f for f in v["checked"] if isinstance(f, str)], "findings": v.get("findings", "")}
+        return None
+    out = {k: entry(v) for k, v in d.items()} if isinstance(d, dict) else None
+    if out is None or not all(isinstance(k, str) and v is not None for k, v in out.items()):
         if strict:
             raise Stop(f"{DEV_CHECKED} is not as dev mode writes it (damaged by hand or by a merge?): fix it or delete it, "
                        "then reload. Nothing saved")
         return {}
-    return {k: [f for f in v if isinstance(f, str)] for k, v in d.items()}
+    return out
+
+
+def dev_checked_live(dev: "Dev", file: str, e: dict | None) -> list:
+    """The checks of one entry that hold: none when the findings tied to the piece changed since they were made."""
+    if not e or (e["findings"] is not None and e["findings"] != dev.stamps.get(file, "")):
+        return []
+    return e["checked"]
 
 
 def dev_checked_page(dev: "Dev") -> str:
     """The checked sentences as the page reads them, per piece label: JSON, safe inside a <script>."""
     cur = dev_checked_read()
-    out = {label: cur[file] for label, file in dev.piece_file.items() if file in cur}
-    return json.dumps(out, ensure_ascii=False).replace("</", "<\\/")
+    out = {label: dev_checked_live(dev, file, cur.get(file)) for label, file in dev.piece_file.items() if file in cur}
+    return json.dumps({k: v for k, v in out.items() if v}, ensure_ascii=False).replace("</", "<\\/")
+
+
+def dev_checked_write(dev: "Dev", cur: dict) -> dict:
+    """Write dev-checked.json: entries for sentences no longer on a piece of this build dropped (a piece not in this build keeps
+    its entries), an entry in the earlier shape kept in it. -> the checks that hold per piece label, for the page."""
+    on_page = set(dev.piece_file.values())
+    kept = {}
+    for k, e in sorted(cur.items()):
+        fps = sorted({f for f in e["checked"] if k not in on_page or f in dev.sent_set.get(k, set())})
+        if fps:
+            kept[k] = fps if e["findings"] is None else {"checked": fps, "findings": e["findings"]}
+    text = json.dumps(kept, indent=2, ensure_ascii=False) + "\n"
+    try:
+        same = (ROOT / DEV_CHECKED).read_text(encoding="utf-8") == text
+    except (OSError, ValueError):
+        same = False
+    if not same:
+        (ROOT / DEV_CHECKED).write_text(text, encoding="utf-8")
+    now_ = dev_checked_read()
+    return {label: v for label, f in dev.piece_file.items() for v in [dev_checked_live(dev, f, now_.get(f))] if v}
 
 
 def dev_checked_set(dev: "Dev", piece, fp, on) -> dict:
     """Mark one sentence of a piece (by its label) checked or not and write dev-checked.json, kept per piece file so a text
-    renumbered (T1 to T2) keeps its checks. Entries for sentences no longer on a piece of this build are dropped; a piece not
-    in this build keeps its entries. -> the checked sentences per piece label, for the page."""
+    renumbered (T1 to T2) keeps its checks. The piece's entry is written with its findings stamp now; checks made before the
+    findings tied to it changed are dropped. -> the checks that hold per piece label, for the page."""
     if not (isinstance(piece, str) and isinstance(fp, str) and isinstance(on, bool)):
         raise Stop("not a check request")
     file = dev.piece_file.get(piece)
@@ -4556,12 +4636,20 @@ def dev_checked_set(dev: "Dev", piece, fp, on) -> dict:
         raise Stop("this sentence is not on the current build: reload the page")
     cur = dev_checked_read(strict=True)
     if file:
-        cur[file] = [f for f in cur.get(file, []) if f != fp] + ([fp] if on else [])
-    on_page = set(dev.piece_file.values())
-    kept = {k: sorted({f for f in v if k not in on_page or f in dev.sent_set.get(k, set())}) for k, v in sorted(cur.items())}
-    kept = {k: v for k, v in kept.items() if v}
-    (ROOT / DEV_CHECKED).write_text(json.dumps(kept, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return {label: kept[f] for label, f in dev.piece_file.items() if f in kept}
+        live = dev_checked_live(dev, file, cur.get(file))
+        cur[file] = {"checked": [f for f in live if f != fp] + ([fp] if on else []), "findings": dev.stamps.get(file, "")}
+    return dev_checked_write(dev, cur)
+
+
+def dev_checked_prune(dev: "Dev"):
+    """After a saved edit: drop the checks of sentences no longer on the page, so retyping old words does not bring a check
+    back. Nothing is written when there is no file, or it is not as dev mode writes it."""
+    try:
+        cur = dev_checked_read(strict=True)
+    except Stop:
+        return
+    if cur:
+        dev_checked_write(dev, cur)
 
 
 def dev_signature(dev=None) -> tuple:
@@ -4697,6 +4785,10 @@ def dev_serve(port: int = 0) -> int:
                             err = state["err"]
                             rebuild()
                             raise Stop(f"the build failed after this edit, so it was not kept: {err.splitlines()[-1] if err else ''}")
+                        try:
+                            dev_checked_prune(state["dev"])
+                        except OSError:
+                            pass
                         warns = [w if isinstance(w, str) else w[1] for w in state["warns"]]
                         out = {"ok": True, "changed": True, "warnings": [w for w in warns if dev_about(w, p, state["dev_prev"])]}
                 except Stop as e:
@@ -4760,19 +4852,27 @@ html.dv-off #dv-tick { display: none !important; }
 #dv-corner a:hover, #dv-corner button:hover { text-decoration: underline; }
 #dv-corner .dv-w-n { background: rgba(220, 38, 38, .55); padding: 2px 6px; border-radius: 3px; }
 #dv-corner .dv-t-n { background: rgba(220, 38, 38, .85); padding: 2px 6px; border-radius: 3px; }
+#dv-corner .dv-done { background: rgba(22, 163, 74, .80); color: #fff; cursor: default; }
+#dv-corner .dv-done:hover, #dv-corner .dv-n0:hover { text-decoration: none; }
+#dv-corner .dv-n0 { padding: 2px 6px; cursor: default; }
 #dv-tip { position: fixed; z-index: 9500; pointer-events: none; display: none; max-width: 320px; font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace;
   background: #111827; color: #f3f4f6; padding: 4px 8px; border-radius: 4px; }
-#dv-card { position: fixed; z-index: 9600; display: none; width: 360px; max-width: calc(100vw - 24px); font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+#dv-card { position: fixed; z-index: 9600; display: none; width: 440px; max-width: calc(100vw - 24px); font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
   background: #111827; color: #f3f4f6; padding: 10px 12px; border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .4); pointer-events: none;
   user-select: text; }
-#dv-card.dv-pinned { pointer-events: auto; outline: 1px solid #60a5fa; }
+#dv-card.dv-pinned { pointer-events: auto; outline: 1px solid #60a5fa; max-height: calc(100vh - 16px); overflow: auto; }
+#dv-card .dv-fn { font: inherit; color: #93c5fd; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; }
+#dv-card .dv-fn.dv-on { color: #fff; text-decoration: underline; }
+#dv-card .dv-say { margin: 2px 0 4px 12px; color: #d1d5db; font-size: 11px; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+#dv-card .dv-details { margin-top: 6px; }
+#dv-card .dv-details summary { cursor: pointer; color: #9ca3af; }
 #dv-card .dv-parts { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
 #dv-card .dv-part { font: 11px ui-monospace, Menlo, Consolas, monospace; background: #374151; color: #e5e7eb; border: 1px solid #6b7280; border-radius: 3px; padding: 1px 6px; cursor: pointer; }
 #dv-card .dv-part:hover { background: #4b5563; }
 #dv-card .dv-part.dv-copied { background: #166534; }
 #dv-card .dv-ct { font-weight: 700; margin-bottom: 6px; color: #fff; }
 #dv-card .dv-cr { display: flex; gap: 8px; margin: 3px 0; }
-#dv-card .dv-ck { flex: 0 0 82px; color: #9ca3af; }
+#dv-card .dv-ck { flex: 0 0 auto; color: #9ca3af; }
 #dv-card .dv-cv { flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; }
 #dv-toast { position: fixed; left: 12px; bottom: 12px; z-index: 9400; max-width: 520px; font: 12px/1.4 system-ui, sans-serif; background: #111827; color: #f3f4f6;
   padding: 8px 12px; border-radius: 6px; display: none; cursor: pointer; }
@@ -4823,9 +4923,11 @@ DEV_JS = r"""
   }
   function typedList(all) { return qa('.dv-typed').filter(function (e) { return all || !e.classList.contains('dv-c'); }); }
   function paintCounts() {
-    var w = writtenFirsts(true).length, t = typedList(true).length;
-    nw.textContent = w + ' written (' + (w - writtenFirsts().length) + ' checked)'; nw.className = 'dv-w-n';
-    nt.textContent = t + ' typed (' + (t - typedList().length) + ' checked)'; nt.className = 'dv-t-n';
+    var w = writtenFirsts(true).length, t = typedList(true).length, wl = writtenFirsts().length, tl = typedList().length;
+    // green once there is at least one and every one is checked; a click on a green count does nothing (nothing left to visit)
+    // a count of 0 is neutral: the corner's plain text, no red or green
+    nw.textContent = w + ' written (' + (w - wl) + ' checked)'; nw.className = !w ? 'dv-n0' : !wl ? 'dv-w-n dv-done' : 'dv-w-n';
+    nt.textContent = t + ' typed (' + (t - tl) + ' checked)'; nt.className = !t ? 'dv-n0' : !tl ? 'dv-t-n dv-done' : 'dv-t-n';
   }
   paintChecked();
   var last = { w: -1, t: -1 };
@@ -4846,24 +4948,61 @@ DEV_JS = r"""
   // the source card
   var card = mk('div'); card.id = 'dv-card'; document.body.appendChild(card);
   var pinned = null;
+  function cardRow(k, v) {
+    var row = mk('div', 'dv-cr'); row.appendChild(mk('div', 'dv-ck', k + ':')); var cv = mk('div', 'dv-cv'); if (v != null) cv.textContent = v; row.appendChild(cv); return row;
+  }
+  // a section, text or answer box: {head: Data, find: {own, wide}, details}; a control's card is a plain list of rows
   function fillCard(label, parts) {
+    var c = CARDS[label] || [], full = !Array.isArray(c);
     card.textContent = '';
     card.appendChild(mk('div', 'dv-ct', label));
-    if (parts) {
-      var host = (qa('.dv-pill').filter(function (p) { return p.getAttribute('data-dv-label') === label; })[0] || {}).parentNode, seen = {}, row = mk('div', 'dv-parts');
-      qa('[data-dv-part]', host).forEach(function (e) {
-        var n = e.getAttribute('data-dv-part');
-        if (e.closest('[data-dv-host]') !== host || seen[n]) return;
-        seen[n] = 1;
-        var b = mk('button', 'dv-part', n.indexOf(label.split(' ')[0] + '.') === 0 ? n.slice(label.split(' ')[0].length + 1) : n); b.type = 'button'; b.title = 'Copy ' + n;
-        b.onclick = function () { copyText(refLine(label, n), b); };
-        row.appendChild(b);
-      });
-      if (row.childNodes.length) card.appendChild(row);
+    if (!full) { if (parts) partButtons(label); c.forEach(function (r) { card.appendChild(cardRow(r[0], r[1])); }); return; }
+    (c.head || []).forEach(function (r) { card.appendChild(cardRow(r[0], r[1])); });
+    var f = c.find || {}, own = f.own || [], wide = f.wide || [];
+    if (own.length || wide.length) {
+      var fr = cardRow('Findings'), cv = fr.lastChild, says = mk('div', 'dv-says');
+      card.appendChild(fr);
+      var add = function (n) {
+        if (!parts) { cv.appendChild(document.createTextNode(n)); return; }
+        var b = mk('button', 'dv-fn', n); b.type = 'button'; b.title = 'Show finding ' + n;
+        b.onclick = function () {   // a click shows the row's sentence under the line; a second click hides it
+          var open = says.querySelector('[data-n="' + n + '"]');
+          if (open) open.remove();
+          else { var s = mk('div', 'dv-say', 'finding ' + n + ': ' + ((REFS.finds || {})[n] || '')); s.setAttribute('data-n', n); says.appendChild(s); }
+          b.classList.toggle('dv-on', !open); fitCard();
+        };
+        cv.appendChild(b);
+      };
+      own.forEach(function (n, i) { if (i) cv.appendChild(document.createTextNode(', ')); add(n); });
+      if (wide.length) {
+        cv.appendChild(document.createTextNode((own.length ? '; ' : '') + 'whole report: '));
+        wide.forEach(function (n, i) { if (i) cv.appendChild(document.createTextNode(', ')); add(n); });
+      }
+      if (parts) card.appendChild(says);
     }
-    (CARDS[label] || []).forEach(function (r) {
-      var row = mk('div', 'dv-cr'); row.appendChild(mk('div', 'dv-ck', r[0])); row.appendChild(mk('div', 'dv-cv', r[1])); card.appendChild(row);
+    if (!parts) return;
+    partButtons(label);
+    if ((c.details || []).length) {
+      var d = mk('details', 'dv-details'); d.appendChild(mk('summary', null, 'Details'));
+      c.details.forEach(function (r) { d.appendChild(cardRow(r[0], r[1])); });
+      d.addEventListener('toggle', fitCard); card.appendChild(d);
+    }
+  }
+  function fitCard() {   // a pinned card that grew (Details opened, a finding shown) moves up to stay on screen
+    var r = card.getBoundingClientRect();
+    if (r.bottom > innerHeight - 8) card.style.top = Math.max(8, innerHeight - 8 - r.height) + 'px';
+  }
+  function partButtons(label) {   // the piece's parts as buttons, each copying the reference line for that part
+    var host = (qa('.dv-pill').filter(function (p) { return p.getAttribute('data-dv-label') === label; })[0] || {}).parentNode, seen = {}, row = mk('div', 'dv-parts');
+    qa('[data-dv-part]', host).forEach(function (e) {
+      var n = e.getAttribute('data-dv-part');
+      if (e.closest('[data-dv-host]') !== host || seen[n]) return;
+      seen[n] = 1;
+      var b = mk('button', 'dv-part', n.indexOf(label.split(' ')[0] + '.') === 0 ? n.slice(label.split(' ')[0].length + 1) : n); b.type = 'button'; b.title = 'Copy ' + n;
+      b.onclick = function () { copyText(refLine(label, n), b); };
+      row.appendChild(b);
     });
+    if (row.childNodes.length) card.appendChild(row);
   }
   function placeCard(x, y) {
     var w = card.offsetWidth, h = card.offsetHeight;

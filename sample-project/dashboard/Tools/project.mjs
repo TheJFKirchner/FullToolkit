@@ -283,6 +283,9 @@ export function validateProject(p) {
     const bad = !it || typeof it.id !== 'string' || !Array.isArray(it.commentary) || (it.source !== undefined && typeof it.source !== 'string')
       || (it.filters !== undefined && (typeof it.filters !== 'object' || it.filters === null || Array.isArray(it.filters)));
     if (bad) warnings.push(`commentary.json item ${i + 1}: needs "id" (text), "commentary" (list of text), "source" (text), optional "filters" (object column: value); it is skipped`);
+    else if (it.generated !== undefined && !(typeof it.generated === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(it.generated))) {
+      warnings.push(`commentary.json item ${i + 1}: "generated" is the date and time the generator wrote it, as YYYY-MM-DDTHH:MM (dev mode reads it)`);
+    }
   });
   const noData = !a.error && (!p.manifest?.tables || !Object.keys(p.manifest.tables).length);
   // a brand-new project (no cards yet) is fine: say what's next instead of failing

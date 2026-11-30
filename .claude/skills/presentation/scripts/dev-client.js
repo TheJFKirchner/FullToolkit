@@ -32,10 +32,13 @@
     '#dev-panel .row{display:flex;gap:10px;align-items:center;white-space:nowrap}',
     '#dev-panel button,#dev-bar button{font:inherit;color:inherit;background:transparent;border:1px solid #5b7189;border-radius:3px;padding:1px 7px;cursor:pointer}',
     '#dev-panel button:hover,#dev-bar button:hover{background:#1c3a63}',
+    '#dev-panel button.dev-done,#dev-panel button.dev-done:hover{background:#166534;border-color:#22c55e;color:#dcfce7;cursor:default}',   // every item of the count checked
     '#dev-panel .warn{max-width:520px;margin-top:4px;border-top:1px solid #5b7189;padding-top:4px;max-height:180px;overflow:auto;white-space:normal}',
     '#dev-tip{position:fixed;display:none;padding:4px 8px;max-width:420px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}',
     '#dev-tip.pinned{pointer-events:auto;user-select:text;-webkit-user-select:text;cursor:text}',
     '#dev-tip .dev-spotbtn{font:inherit;color:inherit;background:transparent;border:1px solid #5b7189;border-radius:3px;padding:0 5px;margin:2px 2px 0 0;cursor:pointer}#dev-tip .dev-spotbtn:hover{background:#1c3a63}',
+    '#dev-tip .dev-fbtn{font:inherit;color:#9fc5ff;background:transparent;border:1px solid #5b7189;border-radius:3px;padding:0 4px;cursor:pointer}#dev-tip .dev-fbtn:hover,#dev-tip .dev-fbtn.on{background:#1c3a63}',
+    '#dev-tip summary{cursor:pointer;color:#9fc5ff}#dev-tip details{margin-top:3px}',
     '#dev-tip b{color:#9fc5ff;font-weight:600}',
     '#dev-tip .ln{margin-top:2px;word-break:break-word}',
     '#dev-bar{position:fixed;display:none;padding:4px 8px;gap:4px 8px;align-items:center;flex-wrap:wrap;box-sizing:border-box;width:max-content}'
@@ -75,8 +78,9 @@
     segs.forEach(function (sg, si) {
       if (sg[1] <= sg[0]) return;
       html += esc(txt.slice(gap, sg[0]));
-      var formula = false; for (var q = sg[0]; q < sg[1]; q++) if (out[q][2]) { formula = true; break; }
-      html += '<span class="dev-s ' + (formula ? 'dev-f' : 'dev-w') + (sample ? ' dev-sample' : '') + '">';
+      var formula = false, typed = false; for (var q = sg[0]; q < sg[1]; q++) { if (out[q][2]) formula = true; else if (fig[q]) typed = true; }
+      // what a tick can check (data-dev-u): a written sentence (w), and a formula sentence holding a typed figure (t)
+      html += '<span class="dev-s ' + (formula ? 'dev-f' + (typed ? ' dev-t' : '') : 'dev-w') + (sample ? ' dev-sample' : '') + '"' + (!formula ? ' data-dev-u="w"' : typed ? ' data-dev-u="t"' : '') + '>';
       var b = false, f = false, k = null;
       for (var i = sg[0]; i < sg[1]; i++) {
         var nb = out[i][1], nf = !!fig[i] && !out[i][2], nk = out[i][2];
@@ -90,23 +94,37 @@
   }
   function markBlock(b, readonly) {
     b._clean = b.innerHTML;
-    if (readonly) { if (b.textContent.trim()) b.classList.add('dev-w'); return; }   // markup the editor cannot keep: the block is marked whole
+    if (readonly) { if (b.textContent.trim()) { b.classList.add('dev-w'); b.dataset.devU = 'w'; } return; }   // markup the editor cannot keep: the block is marked whole
     var h = markHtml(b); if (h !== null) b.innerHTML = h;
   }
 
-  /* ---- checked state: per slide file, a fingerprint of each checked sentence's words (kept in dev-checked.json through the dev server) ---- */
+  /* ---- checked state: per slide file, a fingerprint of each checked sentence's words (kept in dev-checked.json through the dev server;
+     the server sends only the checks that still hold: a slide whose findings changed since its checks were made shows none) ---- */
   function fpOf(s) { var h1 = 0xdeadbeef, h2 = 0x41c6ce57, c; for (var i = 0; i < s.length; i++) { c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return ('00000000' + (h2 >>> 0).toString(16)).slice(-8) + ('00000000' + (h1 >>> 0).toString(16)).slice(-8); }
-  function words(n) { return n.textContent.replace(/\s+/g, ' ').trim(); }
+  /* the words a fingerprint is taken over: the text, a calculated figure counting as its placeholder ({largest:$short}), so a check
+     survives new data and goes when the words change. Text with no calculated figure gives its plain words, as before. */
+  function words(n) {
+    var s = '';
+    (function w(x) { Array.prototype.forEach.call(x.childNodes, function (c) { if (c.nodeType === 3) s += c.nodeValue; else if (c.nodeType === 1) { if (c.hasAttribute('data-calc')) s += '{' + c.getAttribute('data-calc') + '}'; else w(c); } }); })(n);
+    return s.replace(/\s+/g, ' ').trim();
+  }
   var checked = {};   // file -> { fingerprint: true }
-  Object.keys(META.checked || {}).forEach(function (f) { checked[f] = {}; (META.checked[f] || []).forEach(function (x) { checked[f][x] = true; }); });
-  var UNIT = '.dev-w,.dev-c,[data-spot].dev-n';   // what a tick can check: a written sentence, a block marked whole, a typed hero number
-  function isHero(u) { return u.hasAttribute('data-spot') && u.classList.contains('dev-n'); }
+  function setChecked(map) { checked = {}; Object.keys(map || {}).forEach(function (f) { checked[f] = {}; (map[f] || []).forEach(function (x) { checked[f][x] = true; }); }); }
+  setChecked(META.checked);
+  var UNIT = '[data-dev-u]';   // what a tick can check: a written sentence or a block marked whole (w), a formula sentence holding a typed figure (t), a typed hero number (h)
+  function isHero(u) { return u.dataset.devU === 'h'; }
   function stamp(sec, file) {
+    Array.prototype.forEach.call(sec.querySelectorAll(UNIT), function (u) { u.dataset.devFp = fpOf((isHero(u) ? 'hero|' + u.getAttribute('data-spot') + '|' : '') + words(u)); });
+    applyChecked(sec, file);
+  }
+  /* checked text is orange (dev-c) in place of its red; a formula sentence stays green under it when unchecked */
+  function applyChecked(sec, file) {
     Array.prototype.forEach.call(sec.querySelectorAll(UNIT), function (u) {
-      u.dataset.devFp = fpOf((isHero(u) ? 'hero|' + u.getAttribute('data-spot') + '|' : '') + words(u));
-      if (checked[file] && checked[file][u.dataset.devFp]) { u.classList.add('dev-c'); u.classList.remove('dev-w'); }
+      var on = !!(u.dataset.devFp && checked[file] && checked[file][u.dataset.devFp]);
+      u.classList.toggle('dev-c', on); if (u.dataset.devU === 'w') u.classList.toggle('dev-w', !on);
     });
   }
+  function applyAll() { Object.keys(sections).forEach(function (f) { applyChecked(sections[f], f); }); }
 
   var sections = {};
   function setup() {
@@ -120,7 +138,7 @@
         if (sp.reason) node.dataset.devReason = sp.reason;
         if (sp.kind === 'text') markBlock(node, !sp.editable);
         else if (/^figure/.test(sp.name) && sp.kind === 'other' && /\d/.test(node.textContent) && !node.matches('[data-slot]') && !node.querySelector('[data-slot]')) {   // a hero number typed into a figure spot: not tied to data, not editable here
-          node._clean = node.innerHTML; node.classList.add('dev-n'); node.dataset.devReason = 'not editable here: ask for the change by label';
+          node._clean = node.innerHTML; node.classList.add('dev-n'); node.dataset.devU = 'h'; node.dataset.devReason = 'not editable here: ask for the change by label';
         } else if (sp.kind === 'list') Array.prototype.forEach.call(node.children, function (li, i) { li.dataset.i = i; markBlock(li, !sp.editable); });
         if (sp.editable && META.server) node.setAttribute('data-dev-edit', '1');
       });
@@ -160,11 +178,34 @@
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   }
   function refOf(sm, head) { return head + ', deck ' + sm.deck + ', file ' + sm.path; }
-  function showCard(sm) {
-    tip.innerHTML = '';
-    var t = el('div'); t.innerHTML = '<b>' + esc(sm.label) + '</b>'; tip.appendChild(t);
-    sm.card.forEach(function (l) { var d = el('div', 'ln'); d.innerHTML = '<b>' + esc(l[0]) + '</b>: ' + esc(l[1]); tip.appendChild(d); });
-    tip.style.display = 'block';
+  /* the source card: the slide's label as its heading, then Data and Findings (each left out when empty), every line "Key: value";
+     pinned, each finding number is a button that opens its row's sentence under the line ("finding N: ..."), several at once */
+  function line(key, value) { var d = el('div', 'ln'); d.appendChild(el('b', '', key)); d.appendChild(document.createTextNode(': ' + value)); return d; }
+  function cardLines(sm, pin) {
+    var c = sm.card, h = el('div'); h.appendChild(el('b', '', sm.label)); tip.appendChild(h);
+    if (c.data) tip.appendChild(line('Data', c.data));
+    if (!c.findings.length) return;
+    var f = line('Findings', ''), sents = el('div');
+    var own = c.findings.filter(function (x) { return !x.wide; }), wide = c.findings.filter(function (x) { return x.wide; });
+    function add(x, i) {
+      if (i) f.appendChild(document.createTextNode(', '));
+      if (!pin) { f.appendChild(document.createTextNode(x.n)); return; }
+      var b = el('button', 'dev-fbtn', x.n); b.type = 'button'; b.title = 'Show or hide this finding'; f.appendChild(b);
+      b._s = el('div', 'ln dev-fsent', 'finding ' + x.n + ': ' + x.text); b._s.style.display = 'none'; sents.appendChild(b._s);
+    }
+    own.forEach(add);
+    if (wide.length) { f.appendChild(document.createTextNode((own.length ? '; ' : '') + 'whole deck: ')); wide.forEach(add); }
+    tip.appendChild(f); if (pin) tip.appendChild(sents);
+  }
+  function showCard(sm) { tip.innerHTML = ''; cardLines(sm, false); tip.style.display = 'block'; }
+  function flashText(node, text) {   // "copied" for a moment in place of a label or button's own words, at the same size
+    if (node._was === undefined) node._was = node.textContent;
+    node.textContent = text; clearTimeout(node._t); node._t = setTimeout(function () { node.textContent = node._was; node._was = undefined; }, 1200);
+  }
+  function details(sm) {   // a closed "Details" on a pinned card: File, Library item, Source line, Figures, Built
+    var det = el('details'), sum = el('summary', '', 'Details'); det.appendChild(sum);
+    sm.card.details.forEach(function (l) { det.appendChild(line(l[0], l[1])); });
+    tip.appendChild(det);
   }
   function showPart(e, spot, target) {
     var sec = spot.closest('section[data-dev-label]'); if (!sec) return false;
@@ -173,6 +214,7 @@
     if (kc) lines.push('calculated figure: ' + (kc.getAttribute('data-calc-metric') || '') + (kc.getAttribute('data-calc-fmt') !== null ? ', format ' + (kc.getAttribute('data-calc-fmt') || 'none (text)') : ''));
     if (target.closest('.dev-n')) lines.push('typed figure: typed into the words, not tied to data' + (target.closest('.dev-c') ? ' (checked)' : ''));
     else if (target.closest('.dev-sample') || /^\s*WORD:/.test(spot.textContent)) lines.push('written sentence: sample wording');
+    else if (target.closest('.dev-t')) lines.push('formula sentence with a typed figure: check the typed figure');
     else if (target.closest('.dev-f')) lines.push('formula sentence: follows the data');
     else if (target.closest('.dev-s') || spot.classList.contains('dev-w')) lines.push('written sentence');
     if (target.closest('.dev-c')) lines.push('checked: click the tick to uncheck');
@@ -198,10 +240,16 @@
     var t = e.target; if (!t.closest) return;
     var pill = t.closest('.dev-pill');
     var sb = t.closest('.dev-spotbtn');
-    if (sb) { copy(sb._text); var cd = tip.querySelector('.dev-copied'); if (cd) cd.innerHTML = '<b>copied</b>: ' + esc(sb._text); e.stopPropagation(); return; }
-    if (pill) { var sm0 = pill._slide; copy(refOf(sm0, sm0.label)); showCard(sm0); var d = el('div', 'ln dev-copied'); d.innerHTML = '<b>copied</b>: ' + esc(refOf(sm0, sm0.label)); tip.appendChild(d); var sr = el('div', 'ln');
-      var seen = {}; sm0.spots.forEach(function (sp) { var k = sp.name + '#' + sp.nth; if (seen[k]) return; seen[k] = 1; var txt = refOf(sm0, short(sm0.label) + '.' + sp.name + ' \u00b7 ' + sm0.label.split(' \u00b7 ')[1]); var b = el('button', 'dev-spotbtn', sp.name + (sp.nth ? ' #' + (sp.nth + 1) : '')); b._text = txt; sr.appendChild(b); sr.appendChild(document.createTextNode(' ')); });
-      tip.appendChild(sr); if (pinPill) pinPill.classList.remove('dev-pin'); pinned = true; pinPill = pill; pill.classList.add('dev-pin'); tip.classList.add('pinned'); place(e); e.stopPropagation(); return; }
+    if (sb) { copy(sb._text); flashText(sb, 'copied'); e.stopPropagation(); return; }
+    var fb = t.closest('.dev-fbtn');
+    if (fb) {   // a finding number opens its row's sentence under the line; a second click closes it; several can be open
+      var open = fb._s.style.display === 'none'; fb._s.style.display = open ? 'block' : 'none'; fb.classList.toggle('on', open);
+      e.stopPropagation(); return;
+    }
+    if (pill) { var sm0 = pill._slide; copy(refOf(sm0, sm0.label)); flashText(pill, 'copied'); tip.innerHTML = ''; cardLines(sm0, true); var sr = el('div', 'ln'); sr.appendChild(el('b', '', 'Parts')); sr.appendChild(document.createTextNode(': '));
+      var seen = {}; sm0.spots.forEach(function (sp) { var k = sp.name + '#' + sp.nth; if (seen[k]) return; seen[k] = 1; var txt = refOf(sm0, short(sm0.label) + '.' + sp.name + ' \u00b7 ' + sm0.label.split(' \u00b7 ')[1]); var b = el('button', 'dev-spotbtn', sp.name + (sp.nth ? ' #' + (sp.nth + 1) : '')); b._text = txt; b.title = 'Copy ' + txt; sr.appendChild(b); sr.appendChild(document.createTextNode(' ')); });
+      tip.appendChild(sr); details(sm0); tip.style.display = 'block';
+      if (pinPill) pinPill.classList.remove('dev-pin'); pinned = true; pinPill = pill; pill.classList.add('dev-pin'); tip.classList.add('pinned'); place(e); e.stopPropagation(); return; }
     if (pinned && !t.closest('#dev-tip')) unpin();
     var spot = t.closest('[data-dev-edit]');
     if (spot && !document.body.classList.contains('dev-off')) startEdit(spot, e);
@@ -242,23 +290,22 @@
     if (editing && sec.contains(editing.sp)) { var d = el('div'); d.innerHTML = editing.marked; Array.prototype.forEach.call(d.querySelectorAll('[data-dev-fp]'), function (u) { out[u.dataset.devFp] = u.classList.contains('dev-c'); }); }
     return out;
   }
+  function postChecked(body) {
+    return fetch('/checked', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-Mode': '1' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(r.error || 'unknown'); setChecked(r.checked); applyAll(); updateCounts(); return r; });
+  }
   function toggleChecked(u) {
     var sec = u.closest('section[data-dev-file]'), file = sec.dataset.devFile, fp = u.dataset.devFp, to = !u.classList.contains('dev-c');
-    Array.prototype.forEach.call(sec.querySelectorAll('[data-dev-fp="' + fp + '"]'), function (x) {   // the same words twice on a slide go together
-      x.classList.toggle('dev-c', to); if (!isHero(x)) x.classList.toggle('dev-w', !to);
-    });
+    var before = {}; Object.keys(checked[file] || {}).forEach(function (x) { before[x] = true; });
     checked[file] = checked[file] || {}; if (to) checked[file][fp] = true; else delete checked[file][fp];
-    updateCounts();
-    var sm = META.slides.filter(function (s) { return s.file === file; })[0];   // one tick is sent; the server merges it into the file as it is now (other tabs' marks kept) and drops marks for words gone from this slide
-    var body = { file: file, version: sm && sm.version, fp: fp, on: to, live: Object.keys(liveFps(sec)) };
-    fetch('/checked', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-Mode': '1' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json(); })
-      .then(function (r) { if (!r.ok) throw new Error(r.error || 'unknown'); checked = {}; Object.keys(r.checked || {}).forEach(function (f) { checked[f] = {}; r.checked[f].forEach(function (x) { checked[f][x] = true; }); }); say(''); })
-      .catch(function (err) {
-        Array.prototype.forEach.call(sec.querySelectorAll('[data-dev-fp="' + fp + '"]'), function (x) { x.classList.toggle('dev-c', !to); if (!isHero(x)) x.classList.toggle('dev-w', to); });
-        if (to) delete checked[file][fp]; else checked[file][fp] = true;
-        updateCounts(); say('Not saved: ' + err.message);
-      });
+    applyChecked(sec, file); updateCounts();   // the same words twice on a slide go together (one fingerprint)
+    // one tick is sent; the server merges it into the file as it is now (other tabs' marks kept), drops marks for words gone from this
+    // slide and, when the slide's findings changed since its checks were made, the stale checks; it answers with what now shows as checked
+    var sm = META.slides.filter(function (s) { return s.file === file; })[0];
+    postChecked({ file: file, version: sm && sm.version, fp: fp, on: to, live: Object.keys(liveFps(sec)) })
+      .then(function () { say(''); })
+      .catch(function (err) { checked[file] = before; applyChecked(sec, file); updateCounts(); say('Not saved: ' + err.message); });
   }
   function say(msg) { if (!note) return; note.textContent = msg; note.style.display = msg ? 'block' : 'none'; }
 
@@ -328,6 +375,7 @@
   function cancelEdit() {
     var sp = editing.sp, m = editing.marked, cleans = editing.cleans; endEdit(); sp.removeAttribute('contenteditable'); sp.innerHTML = m;
     if (cleans) Array.prototype.forEach.call(sp.children, function (li, i) { li._clean = cleans[i]; });   // the bullets are new elements: keep their source text for the next edit
+    var sec = sp.closest('section[data-dev-file]'); if (sec) { applyChecked(sec, sec.dataset.devFile); updateCounts(); }
   }
   /* a click on a chip puts the caret beside it (the chip itself takes no typing) */
   function onChipDown(ev) {
@@ -397,7 +445,7 @@
       .then(function (r) { return r.json(); })
       .then(function (r) {
         if (!r.ok) { setBar('Not saved: ' + (r.error || 'unknown')); return; }
-        sessionStorage.setItem('devSaved', JSON.stringify({ label: short(slide.dataset.devLabel) + '.' + body.name, warnings: r.warnings }));
+        sessionStorage.setItem('devSaved', JSON.stringify({ label: short(slide.dataset.devLabel) + '.' + body.name, file: sm.file, warnings: r.warnings }));
         location.reload();
       }).catch(function (e) { setBar('Not saved: ' + e.message); });
   }
@@ -407,8 +455,10 @@
   var last = { w: null, n: null }, counts = {};
   var flashed = null, flashTimer = null, flashClear = null;
   function clearFlash() { clearTimeout(flashTimer); clearTimeout(flashClear); Array.prototype.forEach.call(document.querySelectorAll('.dev-flash'), function (x) { x.classList.remove('dev-flash'); }); }
+  function isChecked(x) { return x.matches('.dev-c') || !!x.closest('.dev-c'); }
+  function items(kind) { return Array.prototype.slice.call(document.querySelectorAll('.reveal .slides ' + (kind === 'w' ? '[data-dev-u="w"]' : '.dev-n'))); }   // written sentences (and blocks marked whole); typed figures
   function jump(kind) {
-    var all = Array.prototype.slice.call(document.querySelectorAll('.reveal .slides ' + (kind === 'w' ? '.dev-w' : '.dev-n'))).filter(function (x) { return !x.matches('.dev-c') && !x.closest('.dev-c'); });   // checked text is skipped
+    var all = items(kind).filter(function (x) { return !isChecked(x); });   // checked text is skipped; none left (a green count): nothing happens
     if (!all.length) return;
     var cur = Reveal.getCurrentSlide(), i;
     if (last[kind] && cur.contains(last[kind])) i = all.indexOf(last[kind]) + 1;
@@ -422,16 +472,17 @@
   var countBtn = null;
   function updateCounts() {
     if (!countBtn) return;
-    var q = function (sel) { return document.querySelectorAll('.reveal .slides ' + sel).length; };
-    var wc = q('.dev-c:not(.dev-n)'), nc = q('.dev-c .dev-n') + q('.dev-n.dev-c');
-    countBtn.w.textContent = 'Written: ' + (q('.dev-w') + wc) + ' (' + wc + ' checked)';
-    countBtn.n.textContent = 'Typed: ' + q('.dev-n') + ' (' + nc + ' checked)';
+    [['w', 'Written'], ['n', 'Typed']].forEach(function (k) {   // green once there is at least one and every one is checked (for the whole deck)
+      var all = items(k[0]), done = all.filter(isChecked).length, b = countBtn[k[0]], green = all.length > 0 && done === all.length;
+      b.textContent = k[1] + ': ' + all.length + ' (' + done + ' checked)';
+      b.classList.toggle('dev-done', green);
+      b.title = green ? 'Every one checked' : (k[0] === 'w' ? 'Written sentences' : 'Typed figures') + ' (checked ones in brackets): click to jump to the next unchecked one';
+    });
   }
   function panelSetup() {
     var row = el('div', 'row'), sw = el('button', '', 'Dev marks: on');
     sw.onclick = function () { var off = document.body.classList.toggle('dev-off'); sw.textContent = 'Dev marks: ' + (off ? 'off' : 'on'); };
     var w = el('button'), n = el('button');
-    w.title = 'Written sentences (checked ones in brackets): click to jump to the next unchecked one'; n.title = 'Typed figures (checked ones in brackets): click to jump to the next unchecked one';
     w.onclick = function () { jump('w'); }; n.onclick = function () { jump('n'); };
     row.appendChild(sw); row.appendChild(w); row.appendChild(n); panel.appendChild(row);
     countBtn = { w: w, n: n }; updateCounts();
@@ -444,6 +495,11 @@
     }
     note = el('div', 'warn'); note.style.display = 'none'; panel.appendChild(note);
     document.body.appendChild(panel);
+    // after a save: the edited slide's marks are cut to the words now on it, so retyping a checked sentence's old words does not bring its check back
+    if (saved && saved.file && META.server && sections[saved.file]) {
+      var sm = META.slides.filter(function (s) { return s.file === saved.file; })[0];
+      postChecked({ file: saved.file, version: sm.version, live: Object.keys(liveFps(sections[saved.file])), prune: true }).catch(function (err) { say('Checked marks not tidied: ' + err.message); });
+    }
   }
 
   function init() {

@@ -11,11 +11,12 @@ Run every command in the dashboard folder.
 
 Start it
   npm run dev          -> prints two addresses: `Local: http://localhost:5173/` and `Dev view ...: http://localhost:5173/?dev=1`
-  npm run shot -- overview --dev     a picture of a tab in the dev view; prints `dev:` with the corner's counts
+  npm run shot -- overview --dev     a picture of a tab in the dev view; prints `dev:` with the corner's counts (`green`: all checked)
   The corner (bottom right) has "Dev marks: on / off" (hides and shows everything without leaving dev mode) and
   three counts for the open tab: written sentences, typed figures, generated commentary bullets, each with its
-  checked part: `7 written sentences (2 checked)`. Clicking a count jumps to the next one not checked.
-  The counts cover the open tab only (they change when the tab does). With the switch off no dev tooltip shows,
+  checked part: `7 written sentences (2 checked)`. Clicking a count jumps to the next one not checked. A count turns
+  green when it has at least one and all are checked (clicking it then does nothing); a count of 0 is grey (neutral).
+  The counts and green cover the open tab only (they change when the tab does). With the switch off no dev tooltip shows,
   and editing is off too: a click on a commentary bullet opens nothing, and an open editor closes without saving (its
   words come back when the switch is on again). The choice is remembered across reloads, per browser (localStorage `dv-off`,
   as in the report tool). A unit being edited still counts its bullets as last saved.
@@ -40,23 +41,33 @@ label, and while its card is pinned; only its opacity changes, so nothing shifts
     A commentary card has no part buttons (parts belong to sections).
   - Hovering a label shows the source card beside the mouse; it follows the mouse. Clicking pins it (the text can be
     selected; a click elsewhere closes it) and still copies the label.
+  - Every card (12px text) starts with the piece's label as its heading (a pinned one adds "(pinned, click elsewhere to
+    close)", cut short rather than wrapping the heading); every line reads `Key: value`. A card stays on screen above
+    the corner's counts: it moves up when it would run off the bottom (also when Details or a finding's sentence opens)
+    and scrolls inside itself when taller than the window.
 
 The source card (dashboard section; a line with nothing to show is left out)
+  On hover, two lines:
+  | Line | Comes from |
+  | --- | --- |
+  | Data | per table in `meta.tables`: its input file's name and last-changed date (the manifest's source up to its first comma, looked for beside the project, the dashboard and `Pipeline/`), then `table <name>`: `claims.csv (2026-11-29), table claims_paid` |
+  | Findings | the numbers of the results log rows tied to the section, then the whole dashboard's: `1, 3; whole dashboard: 2` |
+  Pinned (a click on the label): the same two lines, each finding number a button (a click shows `finding N: <sentence>`
+  under the line, a second click hides it; several can be open), the part buttons, then a closed "Details" that opens to:
   | Line | Comes from |
   | --- | --- |
   | File | the section file |
   | Library item | `meta.use` |
-  | Data | `meta.tables`, the input file behind each (the manifest's source) and when the data was loaded |
   | Period | the dashboard's period line and the filters that reach this section (a set filter the section ignores is named as "set but does not apply here") |
   | Source line | the basis under the chart, as shown |
   | Figures | each metric the title and note use, with its value now (a title or note made by code: every metric of the section) |
-  | Findings | `finding N: <sentence>` for each row of the project's results log whose Source cell names this dashboard and the section |
-  | This dashboard's findings | rows whose Source cell names this dashboard but none of its sections: on every section's card |
-  | Built | when the data was last loaded |
+  | Built | when the data was last loaded, local time, `2026-11-29 19:40` |
   - Findings: the dev server reads `results.md` beside the project's `CLAUDE.md` (else the latest `versions/<period>/results.md`;
     found by walking up from the dashboard folder) each time a card opens. Matched through the Source cell only, never
     by wording: the dashboard by its folder as the project sees it (`dashboard`, `dashboards/claims`; `dashboards` or
     `other/dashboard` do not count), a section by its id or file as a whole word (`s2_paid_by_month`, `s2_paid_by_month.jsx`).
+    A row naming the dashboard and no section is the whole dashboard's: on every section's card. A row whose Finding
+    begins `Checks finding N` is tied wherever row N is, as well as wherever its own Source cell says.
     A pipe in a cell is written `\|`. No log, or no row: no line.
   - A filter's card shows its name, column, label and type; a commentary unit's its file, filters and source.
   - A card may show file paths and finding numbers: the dev page is never handed out.
@@ -90,13 +101,29 @@ Checking text (dev server only)
     a commentary unit `commentary.json#C1` (so a renumbered label keeps its checks; a file renamed starts unchecked and
     gets its checks back under its old name). A file written with label keys (`S1`, `C1`) is still read; on the first
     write each old entry moves to its new key when the label still resolves to a file, else it is left as it is.
-    Per piece a fingerprint of each checked sentence's
+    Per piece: `{"checked": ["<fingerprint>", ...], "findings": "<stamp>"}`. A fingerprint is of a checked sentence's
     words, calculated figures counted as their metric, so a filter or data change keeps the check. A bullet's fingerprint
-    also holds its scenario's filters. A sentence whose words change is red again. Each click sends one check or uncheck,
-    applied to the file as it is then (two open pages do not undo each other). An entry is dropped only when it is
-    unchecked or its commentary bullet is no longer in `commentary.json` (a missing section file keeps its entries); a section's old
-    fingerprints (words since changed) stay in the file, harmless. A file damaged by hand or by a merge is never
-    overwritten: a click says so (fix or delete it) and changes nothing.
+    also holds its scenario's filters and its item's `generated` value when it has one. A sentence whose words change is
+    red again. Each click sends one check or uncheck, applied to the file as it is then (two open pages do not undo each
+    other). A click on a section also drops that section's fingerprints not on the page now, so old words typed back do
+    not bring their check back (a sentence that shows only under another filter choice loses its check too). A commentary
+    unit's checks go when their bullet is no longer in `commentary.json` (any scenario). A missing section file keeps its
+    entries. A file damaged by hand or by a merge is never overwritten: a click says so (fix or delete it) and changes nothing.
+  - Findings stamp: each time checks are read, the dev server works out per section a short hash over the results log's
+    period (the `versions/<period>` folder name; empty for a log beside the plan) and, in row order, each tied row's
+    number and Finding words (tied as on the card). Rows of the whole dashboard go into the summary sections' stamps only:
+    a summary section is one whose `meta.use` is a design-library item named `summary-...` (LY-10, LY-11, LY-12; the
+    library from `dashboard.config.json` "library", else those three). A section with no tied row has the stamp `""`;
+    a commentary unit always has `""` (regenerating is what resets it, below).
+    So a new results row naming the dashboard and the section, a `Checks finding N` row against one of its findings, or
+    a new period's log turns every check of that section red (unchecked, counted as not checked). The first click on it
+    then drops its old checks and stores the new stamp with the new check. Other sections keep theirs.
+  - The earlier file shape, a bare list per piece, is still read as "stamp unknown": its checks show as checked, and the
+    entry is rewritten in the new shape at the next click on that piece; the others stay as they are.
+  - Generated commentary: every item the commentary generator writes carries `"generated": "YYYY-MM-DDTHH:MM"`, one value
+    per run (a partial redo stamps only the redone items). A new value turns all that item's checked bullets red, same
+    words or not; items not rewritten keep their checks. An item with no `generated` (written before this) is
+    fingerprinted as before, so its checks hold until it is next regenerated.
   - The built and offline pages never read the file.
 
 Editing generated commentary (dev page only; nothing else on a dashboard is editable)
@@ -106,10 +133,10 @@ Editing generated commentary (dev page only; nothing else on a dashboard is edit
     changed on disk since this page read it, so nothing can be saved. The words you typed are still in the box: copy them,
     then reload the page", and Save is refused from then on. With no editor open the page reloads at once.
   - Save (`/__dev/commentary`) rewrites only the `commentary` list of the item now shown (its id and `filters`); every
-    other item, field, the indentation, key order and trailing newline stay byte for byte. It is refused when
+    other item, field (its `generated` too), the indentation, key order and trailing newline stay byte for byte. It is refused when
     `commentary.json` changed on disk since the page read it: the message says to reload and that the typed words are
     still in the box. After a save the page reloads itself with the new text (not while another unit is open for
-    editing: the message then says to reload). An edited bullet that was checked is red again.
+    editing: the message then says to reload). An edited bullet that was checked is red again; the unit's other bullets keep theirs.
   - An open edit belongs to its scenario: choosing another filter value shows that scenario's bullets (the edit is
     never saved into it); choosing the first value again shows the edit again.
 
@@ -133,3 +160,4 @@ A dashboard made before dev mode
     Src/Controls/FilterControl.jsx, vite.config.js
     Tools/devcard.mjs, devedit.mjs, dev.mjs, shot.mjs, cdp.mjs, status.mjs
   Hand edits to those files are replaced: tell the user first. Then `npm run check` and `npm run dev`.
+  A dashboard with an earlier dev mode takes the same files; its `dev-checked.json` is read as it is, checks kept.

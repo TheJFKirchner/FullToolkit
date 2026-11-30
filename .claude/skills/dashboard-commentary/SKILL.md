@@ -24,6 +24,7 @@ Brief for the subagent:
 ```
 Tables file: <the name npm run tables printed> (each scenario has its already_on_page)
 Write to: <dashboard root>/commentary.json
+Generated: <date and time now, YYYY-MM-DDTHH:MM>
 Audience: <who reads it>          Tone: <optional line>
 Unit C1, section <section id>: <question> | Length: <n bullets or one paragraph>
   Notes: <project log findings: definitions, basis, causes>
@@ -43,6 +44,7 @@ In the dashboard project's root folder. A JSON list, one item per unit per scena
 | `commentary` | List of strings, one per bullet |
 | `source` | `<section id>, <filters>: <table or metric keys>; <computation>` |
 | `filters` | Object of column: value for the filters the scenario sets to something other than All. Left out for "all" |
+| `generated` | When the subagent wrote the item, `YYYY-MM-DDTHH:MM`: the brief's Generated line, one value per run. A hand edit leaves it as it is. Dev mode shows a newly generated item unchecked, even with the same words |
 
 An item shows only when its `filters` equal the filters currently set (other than All) among those that reach its section. No `filters`: shown only when none is set. No match: nothing shown.
 
@@ -50,4 +52,4 @@ An item shows only when its `filters` equal the filters currently set (other tha
 
 ## Each refresh
 
-Read the current `commentary.json` first, then rerun steps 3 to 6 with its ids and filters (and step 7 if the units changed). Tell the user any headline that changed (largest, fastest, direction of change). To redo only some units, say so in the brief; the subagent keeps the rest. Never generated when someone views the dashboard.
+Read the current `commentary.json` first, then rerun steps 3 to 6 with its ids and filters (and step 7 if the units changed). Tell the user any headline that changed (largest, fastest, direction of change). To redo only some units, say so in the brief; the subagent keeps the rest, and only the redone items get the new Generated value. Never generated when someone views the dashboard.

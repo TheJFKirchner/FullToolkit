@@ -1,5 +1,20 @@
 {
-  "Src/Sections/s2_paid_by_month.jsx": [
-    "5c07d5bc"
-  ]
+  "Src/Sections/s2_paid_by_month.jsx": {
+    "checked": [
+      "5c07d5bc"
+    ],
+    "findings": ""
+  },
+  "Src/Sections/s4_paid_by_type.jsx": {
+    "checked": [
+      "519d65fe"
+    ],
+    "findings": "44fcb11c"
+  },
+  "commentary.json#C1": {
+    "checked": [
+      "0a1985e5"
+    ],
+    "findings": ""
+  }
 }

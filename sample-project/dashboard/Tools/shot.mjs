@@ -1,5 +1,5 @@
 // npm run shot -- [tab or section id] [out.png] [filter=value ...] [--dev]
-// --dev: the dev view (address ending ?dev=1): labels and marks; also prints the corner's counts.
+// --dev: the dev view (address ending ?dev=1): labels and marks; also prints the corner's counts ("green": all checked).
 // A screenshot of the dashboard, e.g. npm run shot -- costs costs-west.png region=West, or of one section alone:
 // npm run shot -- s8_paid_by_month s8.png
 // Uses the running npm run dev, or starts its own and stops it afterwards (no npm run stop needed). Drives a headless
@@ -83,7 +83,8 @@ for (const exe of exes) {
     fs.writeFileSync(file, Buffer.from(data, 'base64'));
     // faults the page found in library items (Src/Components/Item.jsx writes them on each section)
     faults = await b.evaluate(`[...document.querySelectorAll('section.section[data-faults]')].filter((s) => s.offsetParent !== null).map((s) => [s.id, s.dataset.faults])`);
-    if (dev) devLine = await b.evaluate(`document.querySelector('[data-dv-corner]')?.textContent ?? ''`);
+    // the corner's switch and counts, a green count (every one checked) marked "green"
+    if (dev) devLine = await b.evaluate(`[...(document.querySelector('[data-dv-corner]')?.children ?? [])].map((e) => e.textContent + (e.classList.contains('done') ? ' green' : '')).join(' | ')`);
     errors = b.errors;
     wrote = fs.existsSync(file);
   } catch (e) {

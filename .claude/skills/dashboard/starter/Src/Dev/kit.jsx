@@ -1,7 +1,7 @@
 // Dev mode for the author's own page: npm run dev, address ending ?dev=1 (Src/main.jsx loads this file only then).
 // Labels (S5 · paid-by-lob, F1 · region, C1), marks on text, the source card, the corner switch and counts.
 // Nothing here is imported by the served or offline page: it sits behind `import.meta.env.DEV` in Src/main.jsx.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import config from '../../dashboard.config.json';
 import { filterLabel, sectionLabel, shortLabel } from '../Lib/labels.js';
@@ -47,7 +47,7 @@ const loadRef = fetch('/__dev/ref').then((r) => r.json()).then((r) => { if (r?.n
 const refLine = (head, file) => `${head}, dashboard ${refInfo.name}, file ${refInfo.base ? `${refInfo.base}/` : ''}${file}`;
 const partHead = (label, part) => { const [short, ...rest] = label.split(' · '); return `${short}.${part}${rest.length ? ` · ${rest.join(' · ')}` : ''}`; };
 
-/** The label pill, top-right of its piece. lines(): the card's [name, text] rows (may be async-filled by `load`);
+/** The label pill, top-right of its piece. lines(): the card's [name, text] rows, or a section's { lines, findings, details } (async);
  *  file: the piece's file inside the dashboard folder; parts(): its part names, shown as buttons on the pinned card. */
 let hover = null;   // the label under the mouse: a card whose lines arrive after the mouse has left is dropped
 function Pill({ label, lines, file, parts }) {
@@ -71,29 +71,76 @@ function Pill({ label, lines, file, parts }) {
   );
 }
 
+/** A section card's Findings line: the numbers, then the whole dashboard's; on the pinned card each number is a button
+ *  that shows its row's sentence under the line (a second click hides it). */
+function Findings({ f, pinned, open, setOpen }) {
+  const rows = [...f.piece, ...f.whole];
+  const num = (r) => (pinned
+    ? <button type="button" key={r.n} className={`dv-fnum${open.includes(r.n) ? ' on' : ''}`} title="Show this finding's sentence"
+      onClick={(e) => { e.stopPropagation(); setOpen((o) => (o.includes(r.n) ? o.filter((x) => x !== r.n) : [...o, r.n])); }}>{r.n}</button>
+    : <span key={r.n}>{r.n}</span>);
+  const list = (rs) => rs.flatMap((r, i) => (i ? [<span key={`c${i}`}>, </span>, num(r)] : [num(r)]));
+  return (
+    <>
+      <div className="dv-card-row"><b>Findings:</b> <span>{list(f.piece)}{f.piece.length && f.whole.length ? '; ' : ''}{f.whole.length ? <>whole dashboard: {list(f.whole)}</> : null}</span></div>
+      {pinned && rows.filter((r) => open.includes(r.n)).map((r) => <div className="dv-card-row dv-fsay" key={r.n}>finding {r.n}: {r.finding}</div>)}
+    </>
+  );
+}
+
 function Card() {
   const c = useCard();
   const [done, setDone] = useState('');
+  const [open, setOpen] = useState([]);   // finding numbers whose sentence shows
+  const box = useRef(null);
   useEffect(() => { if (done) { const t = setTimeout(() => setDone(''), 900); return () => clearTimeout(t); } return undefined; }, [done]);
+  useEffect(() => { setOpen([]); }, [c?.label, c?.pinned]);
   useEffect(() => {
     const away = (e) => { if (store.card?.pinned && !e.target.closest?.('.dv-card, .dv-pill')) setCard(null); };
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, []);
+  // the card stays on screen and above the corner's counts: moved up when it would run off the bottom (also when Details
+  // or a finding's sentence opens), and scrolling inside itself when it is taller than the room there is
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !c) return undefined;
+    const place = () => {
+      const corner = document.querySelector('[data-dv-corner]')?.getBoundingClientRect();
+      const floor = (corner?.height ? corner.top : window.innerHeight) - 8;
+      el.style.maxHeight = `${Math.max(80, floor - 8)}px`;
+      el.style.top = `${Math.max(8, Math.min(c.y + 14, floor - el.offsetHeight))}px`;
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   if (!c) return null;
   const right = c.x > window.innerWidth * 0.5;
-  const style = { top: Math.min(c.y + 14, window.innerHeight - 40), ...(right ? { right: window.innerWidth - c.x + 16 } : { left: c.x + 16 }) };
+  const style = right ? { right: window.innerWidth - c.x + 16 } : { left: c.x + 16 };   // top: set above
+  // a section's card: { lines (Data), findings, details }; a filter's or commentary unit's: a plain list of rows
+  const card = Array.isArray(c.lines) ? { lines: c.lines } : c.lines;
+  const f = card.findings && (card.findings.piece.length || card.findings.whole.length) ? card.findings : null;
+  const row = ([k, v], i) => <div className="dv-card-row" key={i}><b>{k}:</b> <span>{v}</span></div>;
   return (
-    <div className={`dv-card${c.pinned ? ' pinned' : ''}`} style={style}>
-      <div className="dv-card-head">{c.label}{c.pinned ? ' (pinned, click elsewhere to close)' : ''}</div>
-      {c.lines.length === 0 && <div className="dv-card-row">nothing to show</div>}
-      {c.lines.map(([k, v], i) => <div className="dv-card-row" key={i}><b>{k}</b> <span>{v}</span></div>)}
+    <div ref={box} className={`dv-card${c.pinned ? ' pinned' : ''}${Array.isArray(c.lines) ? '' : ' section-card'}`} style={style}>
+      <div className="dv-card-head"><span>{c.label}</span>{c.pinned && <span className="dv-card-note">(pinned, click elsewhere to close)</span>}</div>
+      {card.lines.length === 0 && !f && <div className="dv-card-row">nothing to show</div>}
+      {card.lines.map(row)}
+      {f && <Findings f={f} pinned={c.pinned} open={open} setOpen={setOpen} />}
       {c.pinned && c.parts?.length > 0 && (
-        <div className="dv-card-row dv-parts"><b>Parts</b>
+        <div className="dv-card-row dv-parts"><b>Parts:</b>
           {c.parts.map((p) => (
             <button type="button" key={p} className="dv-part" onClick={(e) => { e.stopPropagation(); copy(refLine(partHead(c.label, p), c.file)); setDone(p); }}>{done === p ? 'copied' : p}</button>
           ))}
         </div>
+      )}
+      {c.pinned && card.details?.length > 0 && (
+        <details className="dv-details" key={c.label}>
+          <summary>Details</summary>
+          {card.details.map(row)}
+        </details>
       )}
     </div>
   );
@@ -203,20 +250,33 @@ function markHtml(root) {
   for (let n = walker.nextNode(); n; n = walker.nextNode()) if (/[-]/.test(n.nodeValue)) n.nodeValue = strip(n.nodeValue);
 }
 
-// ---- the source card for a section
+/** a time as YYYY-MM-DD HH:MM in this machine's time: the manifest writes local time; one with a zone is converted */
+const localTime = (s) => {
+  const t = String(s);
+  if (!/(?:Z|[+-]\d\d:?\d\d)$/.test(t)) return t.slice(0, 16).replace('T', ' ');
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return t;
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+// ---- the source card for a section: { lines: [Data], findings: { piece, whole } (rows { n, finding }), details: [rows
+// shown on the pinned card behind a closed "Details"] }
 async function sectionLines({ meta, metrics, values, noteText, headline, note, filterMeta, filterNames }) {
   let info = {};
   try { info = await (await fetch(`/__dev/card?id=${encodeURIComponent(meta.id)}`)).json(); } catch { /* the dev server only */ }
-  const lines = [];
-  if (info.file) lines.push(['File', info.file]);
-  if (meta.use || meta.library) lines.push(['Library item', meta.use ?? meta.library]);
+  const short = [];
+  const lines = [];   // the details
   const tables = meta.tables ?? [];
+  // Data: each table's input file and its last-changed date, then the table name
   if (tables.length) {
-    lines.push(['Data', tables.map((t) => {
-      const e = info.tables?.[t] ?? {};
-      return `${t}${e.source || e.path ? ` from ${e.source ?? e.path}` : ''}${info.loaded ? `, loaded ${String(info.loaded).slice(0, 16).replace('T', ' ')}` : ''}`;
+    short.push(['Data', tables.map((t) => {
+      const i = info.inputs?.[t];
+      return `${i?.file ? `${i.file}${i.changed ? ` (${i.changed})` : ''}, ` : ''}table ${t}`;
     }).join('; ')]);
   }
+  if (info.file) lines.push(['File', info.file]);
+  if (meta.use || meta.library) lines.push(['Library item', meta.use ?? meta.library]);
   const setNow = Object.entries(values ?? {}).filter(([, v]) => v !== undefined && String(v) !== 'All' && String(v) !== '');
   const label = (k) => filterMeta?.[k]?.label ?? k;
   const reach = (k) => !filterNames || filterNames.includes(k);   // a filter the section ignores does not reach it
@@ -246,19 +306,28 @@ async function sectionLines({ meta, metrics, values, noteText, headline, note, f
     if (!figs.includes(f)) figs.push(f);
   }
   if (figs.length) lines.push(['Figures', `${made ? '(title or note made by code: every metric) ' : ''}${figs.join('; ')}`]);
-  for (const f of info.findings ?? []) lines.push(['Findings', f]);
-  for (const f of info.dashboardFindings ?? []) lines.push(["This dashboard's findings", f]);   // rows that name no section
-  if (info.loaded) lines.push(['Built', `data loaded ${String(info.loaded).slice(0, 16).replace('T', ' ')}`]);
-  return lines;
+  if (info.loaded) lines.push(['Built', localTime(info.loaded)]);   // when the data was last loaded
+  // rows that name no section are the whole dashboard's: on every section's card
+  return { lines: short, findings: { piece: info.findings ?? [], whole: info.dashboardFindings ?? [] }, details: lines };
 }
 
-// ---- checked marks: dev-checked.json, kept through the dev server; { "Src/Sections/s1_x.jsx": [fingerprint, ...], "commentary.json#C1": [...] }
+// ---- checked marks: dev-checked.json, kept through the dev server. The server sends its entries
+// { "Src/Sections/s1_x.jsx": { checked: [fingerprint, ...], findings: stamp (null: not known, the earlier shape) }, ... }
+// and each section's findings stamp now (Tools/devcard.mjs). A stored stamp that differs shows the piece's checks unchecked.
 let checked = {};
-const isChecked = (label, fp) => !!checked[label]?.includes(fp);
-const loadChecked = fetch('/__dev/checked').then((r) => r.json()).then((o) => { if (o && typeof o === 'object') checked = o; }).catch(() => { /* the dev server only */ });
+let stampsNow = {};
+const takeChecked = (o) => {
+  checked = o?.checked && typeof o.checked === 'object' ? o.checked : {};
+  stampsNow = o?.stamps && typeof o.stamps === 'object' ? o.stamps : {};
+};
+/** the piece's checks were made against findings that have changed since */
+const stale = (label) => { const e = checked[label]; return !!e && e.findings !== null && e.findings !== (stampsNow[label] ?? ''); };
+const isChecked = (label, fp) => !stale(label) && !!checked[label]?.checked?.includes(fp);
+const loadChecked = fetch('/__dev/checked').then((r) => r.json()).then(takeChecked).catch(() => { /* the dev server only */ });
 const canon = (filters) => Object.entries(filters ?? {}).filter(([, v]) => String(v) !== 'All').map(([k, v]) => `${k}=${v}`).sort().join('&');
-/** A commentary bullet's fingerprint: its scenario's filters and its words. */
-const bulletFp = (item, line) => fingerprint(`${canon(item.filters)}\n${line.replace(/\s+/g, ' ').trim()}`);
+/** A commentary bullet's fingerprint: its scenario's filters, the item's "generated" stamp when it has one (so a regenerated
+ *  item is red again, identical words or not) and its words. */
+const bulletFp = (item, line) => fingerprint(`${canon(item.filters)}\n${typeof item.generated === 'string' && item.generated ? `generated ${item.generated}\n` : ''}${line.replace(/\s+/g, ' ').trim()}`);
 /** every commentary bullet in commentary.json, by unit: the server drops a C check whose bullet is gone. A section's
  *  checks are kept whatever this page has drawn (a sentence may show only under a filter not chosen this session). */
 const liveBullets = () => {
@@ -267,18 +336,21 @@ const liveBullets = () => {
   return out;
 };
 let saving = Promise.resolve();
-/** one check or uncheck, applied by the server to the file as it is now; the reply is the whole file */
-const saveChecked = (label, fp, on) => {
-  saving = saving.then(() => fetch('/__dev/save-checked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: label, fp, on, live: liveBullets() }) })
+/** one check or uncheck, applied by the server to the file as it is now; the reply is the whole file and the stamps.
+ *  present: the piece's fingerprints on the page now (a section's others are dropped). */
+const saveChecked = (label, fp, on, present) => {
+  saving = saving.then(() => fetch('/__dev/save-checked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: label, fp, on, present, live: liveBullets() }) })
     .then((r) => r.json()).then((o) => {
-      if (o && typeof o === 'object' && !o.error) { checked = o; return; }
+      if (o && typeof o === 'object' && !o.error) { takeChecked(o); return; }
       window.alert(`Not saved: ${o?.error ?? 'no reply'}`);   // the click is undone: the page shows the file as it is
-      return fetch('/__dev/checked').then((r) => r.json()).then((f) => { checked = f && typeof f === 'object' ? f : {}; });
+      return fetch('/__dev/checked').then((r) => r.json()).then(takeChecked);
     }).catch(() => {}));
   return saving;
 };
 /** what a marked text's check is kept under: its piece's file (a commentary unit: commentary.json#C1), so a renumbered label keeps it */
 const labelOf = (el) => el.closest('[data-dv-key]')?.getAttribute('data-dv-key') ?? (el.closest('section.section[id]') ? `Src/Sections/${el.closest('section.section[id]').id}.jsx` : null);
+/** the fingerprints of a piece's text on the page now */
+const presentFps = (label) => [...new Set([...document.querySelectorAll('[data-dv-s]')].filter((el) => labelOf(el) === label).map((el) => el.getAttribute('data-dv-s')))];
 function applyChecks() {
   for (const el of document.querySelectorAll('[data-dv-s]')) {
     const label = labelOf(el);
@@ -388,11 +460,14 @@ function Layer() {
   const toggle = () => {
     const { label, fp } = tick;
     const on = !isChecked(label, fp);
-    const list = (checked[label] ?? []).filter((f) => f !== fp);
-    checked = { ...checked, [label]: on ? [...list, fp] : list };   // shown at once; the server's reply then replaces it
+    // as the server does it: stale checks go; a section's fingerprints not on the page now go
+    const present = presentFps(label);
+    const keep = stale(label) ? [] : (checked[label]?.checked ?? []);
+    const list = keep.filter((f) => f !== fp && (!label.startsWith('Src/') || present.includes(f)));
+    checked = { ...checked, [label]: { checked: on ? [...list, fp] : list, findings: stampsNow[label] ?? '' } };   // shown at once; the server's reply then replaces it
     runNow.current();
     redraw((n) => n + 1);
-    saveChecked(label, fp, on).then(() => { runNow.current(); redraw((n) => n + 1); });
+    saveChecked(label, fp, on, present).then(() => { runNow.current(); redraw((n) => n + 1); });
   };
   const jump = (k, sel) => {
     const list = visible(sel).filter((e) => !e.hasAttribute('data-dv-ck') && !e.hasAttribute('data-dv-ghost'));
@@ -408,11 +483,15 @@ function Layer() {
     <>
       <div className="dv-corner" data-dv-corner="">
         <button type="button" className="dv-switch" aria-pressed={on} onClick={() => setOn(!sw.on)}>Dev marks: {on ? 'on' : 'off'}</button>
-        {on && KINDS.map(([k, name, sel]) => (
-          <button type="button" key={k} className="dv-count" title={`${name} on this tab: click to jump to the next one not checked`} onClick={() => jump(k, sel)}>
-            {counts[k]} {name.toLowerCase()} ({counts[`${k}k`]} checked)
-          </button>
-        ))}
+        {on && KINDS.map(([k, name, sel]) => {
+          const done = counts[k] > 0 && counts[`${k}k`] === counts[k];   // green: every one on this tab checked
+          return (
+            <button type="button" key={k} className={`dv-count${done ? ' done' : counts[k] === 0 ? ' zero' : ''}`} title={done ? `${name} on this tab: all checked` : counts[k] === 0 ? `${name} on this tab: none` : `${name} on this tab: click to jump to the next one not checked`}
+              onClick={() => { if (!done) jump(k, sel); }}>
+              {counts[k]} {name.toLowerCase()} ({counts[`${k}k`]} checked)
+            </button>
+          );
+        })}
       </div>
       {on && tick && (
         <button type="button" className={`dv-tick${ticked ? ' checked' : ''}`} style={{ left: tick.x, top: tick.y }} title={ticked ? 'Checked: click to uncheck' : 'Mark as checked'}

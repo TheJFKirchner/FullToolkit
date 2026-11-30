@@ -18,9 +18,9 @@ Step 2: read the labels (the same label is in `python run.py list`, beside the f
   | `F1 · region` | a control | its order on the page and `controls/region.html` |
   | `A · answer` | the answer box | fixed; its card: File `report.py`, Figures, This report's findings, Built |
   Parts show on hover: `S5.title`, `S5.chart` (or `.table`, `.tiles`, `.animation`), `S5.bullets`, `S5.bullet-2`, `S5.basis`; a text's `T1.headline`, `T1.bullet-2`; the answer box `A.headline`, `A.bullet-1`.
-  A label is hidden until the mouse is over its piece or the label itself (nothing on the page moves when it appears); it stays while its card is pinned.
+  A label is hidden until the mouse is over its piece or the label itself, or a text in the piece is being edited (nothing on the page moves when it appears); it stays while its card is pinned.
   Hovering any part shows its name.
-  Clicking a label copies one line for the agent and pins the card: `S5 · paid-by-month, report <report folder name>, file <path>`. The path is as the project sees it (found like the results log: up to the project's `CLAUDE.md`), else relative to the report folder's parent. The label shows "copied" for a moment.
+  Clicking a label copies one line for the agent and pins the card: `S5 · paid-by-month, report <report folder name>, file <path>`. The path is as the project sees it (found like the results log: up to the project's `CLAUDE.md`), else relative to the report folder's parent. The label shows "copied" for a moment, at the same size; "not copied", in red, when the browser refuses the clipboard.
   The pinned card lists the piece's parts as small buttons (title, chart, bullets, basis ...); each copies the same line for that part: `S5.chart · paid-by-month, report <name>, file <path>`.
   Hovering a label shows the source card beside the mouse (it follows the mouse); clicking pins it, selectable, until a click elsewhere.
   The corner switch "Dev marks: on / off" hides and shows labels and marks. Beside it: "4 written (2 checked)", "1 typed (0 checked)" (a formula count is not shown); clicking one jumps to the next that is not checked (skipping any in a hidden tab or section).
@@ -38,8 +38,10 @@ Step 3: read the marks (decided per sentence)
 
 Step 3b: mark text as checked
   Hover a written sentence, or a sentence holding a typed figure (even a formula sentence): a small tick button shows at its end. Click it: red turns orange. Click again: unchecked. Clicking the tick never starts an edit.
-  State is kept in `dev-checked.json` in the report folder (the only file dev mode writes there): per piece label, a fingerprint of each checked sentence's words, a calculated figure counting as its placeholder, so new data does not clear a check and changed words do. The dev server writes it only for a request with the page's token, Host and Origin; it is never read by `python run.py report`, never shown on a page and never served.
-  After an edit that changes a checked sentence's words it is red again; an edit that leaves the sentence alone keeps it orange. Entries for sentences that no longer exist are dropped at the next write. Two sentences with the same words in one piece check together.
+  The tick overlaps the edge of the sentence's last letter and can cover the first letters of the next one; it goes a quarter second after the mouse leaves the sentence and the tick, and on a scroll. No tick while a text is edited or the switch is off.
+  State is kept in `dev-checked.json` in the report folder (the only file dev mode writes there): per piece file (`sections/s5_paid_by_month.py`, `texts/exec-summary.html`, `report.py` for the answer box, so a text renumbered from T1 to T2 keeps its checks), a fingerprint of each checked sentence's words, a calculated figure counting as its placeholder, so new data does not clear a check and changed words do. The dev server writes it only for a request with the page's token, Host and Origin; it is never read by `python run.py report`, never shown on a page and never served.
+  After an edit that changes a checked sentence's words it is red again; an edit that leaves the sentence alone keeps it orange. Entries for sentences that are no longer on a piece of the page are dropped at the next write; a piece not on the page (taken out of `SECTIONS`, say) keeps its entries. Two sentences with the same words in one piece check together.
+  A `dev-checked.json` that is not as dev mode writes it (damaged by hand, a merge conflict) shows as nothing checked and is never overwritten: a click on a tick says so; fix the file or delete it. `shot --dev` shows the checks too.
 
 Step 4: the source card (hover a label)
   | Line | Filled from |

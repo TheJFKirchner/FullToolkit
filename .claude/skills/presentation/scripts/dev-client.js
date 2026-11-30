@@ -28,11 +28,11 @@
     '.dev-flash{outline:3px solid #dc2626;outline-offset:3px;animation:devflash 1.4s ease-out 1}',
     '@keyframes devflash{from{outline-color:#dc2626}to{outline-color:transparent}}',
     '#dev-panel,#dev-tip,#dev-bar{font:12px/1.35 ' + MONO + ';color:' + LIGHT + ';background:' + INK + ';border-radius:4px;z-index:9999}',
-    '#dev-panel{position:fixed;top:8px;left:50%;transform:translateX(-50%);padding:4px 8px;max-width:520px}',
-    '#dev-panel .row{display:flex;gap:10px;align-items:center}',
+    '#dev-panel{position:fixed;top:8px;left:50%;transform:translateX(-50%);padding:4px 8px;max-width:calc(100vw - 16px);box-sizing:border-box}',
+    '#dev-panel .row{display:flex;gap:10px;align-items:center;white-space:nowrap}',
     '#dev-panel button,#dev-bar button{font:inherit;color:inherit;background:transparent;border:1px solid #5b7189;border-radius:3px;padding:1px 7px;cursor:pointer}',
     '#dev-panel button:hover,#dev-bar button:hover{background:#1c3a63}',
-    '#dev-panel .warn{margin-top:4px;border-top:1px solid #5b7189;padding-top:4px;max-height:180px;overflow:auto;white-space:normal}',
+    '#dev-panel .warn{max-width:520px;margin-top:4px;border-top:1px solid #5b7189;padding-top:4px;max-height:180px;overflow:auto;white-space:normal}',
     '#dev-tip{position:fixed;display:none;padding:4px 8px;max-width:420px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}',
     '#dev-tip.pinned{pointer-events:auto;user-select:text;-webkit-user-select:text;cursor:text}',
     '#dev-tip .dev-spotbtn{font:inherit;color:inherit;background:transparent;border:1px solid #5b7189;border-radius:3px;padding:0 5px;margin:2px 2px 0 0;cursor:pointer}#dev-tip .dev-spotbtn:hover{background:#1c3a63}',
@@ -62,8 +62,9 @@
     var out = []; flat(block, false, out);
     var txt = out.map(function (x) { return x[0]; }).join('');
     if (!txt.trim()) return null;
+    var cut = out.map(function (x) { return x[2] ? 'A' : x[0]; }).join('');   // a calculated figure counts as a capital, so where sentences end does not move with the data
     var sample = /^\s*WORD:/.test(txt), segs = [], start = 0, m, re = /[.!?]["')\]\u201d\u2019]*\s+(?=[A-Z0-9"'\u201c\u2018$\u00a3\u20ac(])/g;   // a sentence ends before a capital, a figure or a quote, so "e.g. the" stays one
-    while ((m = re.exec(txt))) { segs.push([start, m.index + m[0].replace(/\s+$/, '').length]); start = m.index + m[0].length; }
+    while ((m = re.exec(cut))) { segs.push([start, m.index + m[0].replace(/\s+$/, '').length]); start = m.index + m[0].length; }
     segs.push([start, txt.replace(/\s+$/, '').length]);
     var fig = []; while ((m = FIG.exec(txt))) { if (/^(19|20)\d\d$/.test(m[0])) continue; for (var k = m.index; k < m.index + m[0].length; k++) fig[k] = true; }
     var html = '', gap = 0;
@@ -244,11 +245,11 @@
     });
     checked[file] = checked[file] || {}; if (to) checked[file][fp] = true; else delete checked[file][fp];
     updateCounts();
-    var out = {};   // what is written: only checked words that are still on their slide; other slides and gone sentences are dropped
-    Object.keys(sections).forEach(function (f) { var live = liveFps(sections[f]), a = Object.keys(checked[f] || {}).filter(function (x) { return live[x] !== undefined; }); if (a.length) out[f] = a.sort(); });
-    fetch('/checked', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-Mode': '1' }, body: JSON.stringify({ checked: out }) })
+    var sm = META.slides.filter(function (s) { return s.file === file; })[0];   // one tick is sent; the server merges it into the file as it is now (other tabs' marks kept) and drops marks for words gone from this slide
+    var body = { file: file, version: sm && sm.version, fp: fp, on: to, live: Object.keys(liveFps(sec)) };
+    fetch('/checked', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-Mode': '1' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
-      .then(function (r) { if (!r.ok) throw new Error(r.error || 'unknown'); checked = {}; Object.keys(out).forEach(function (f) { checked[f] = {}; out[f].forEach(function (x) { checked[f][x] = true; }); }); say(''); })
+      .then(function (r) { if (!r.ok) throw new Error(r.error || 'unknown'); checked = {}; Object.keys(r.checked || {}).forEach(function (f) { checked[f] = {}; r.checked[f].forEach(function (x) { checked[f][x] = true; }); }); say(''); })
       .catch(function (err) {
         Array.prototype.forEach.call(sec.querySelectorAll('[data-dev-fp="' + fp + '"]'), function (x) { x.classList.toggle('dev-c', !to); if (!isHero(x)) x.classList.toggle('dev-w', to); });
         if (to) delete checked[file][fp]; else checked[file][fp] = true;
@@ -306,6 +307,7 @@
       b.innerHTML = b._clean; b.contentEditable = 'true';
       Array.prototype.forEach.call(b.querySelectorAll('[data-calc]'), function (c) { c.className = 'dev-chip'; c.contentEditable = 'false'; c.title = 'calculated figure: ' + (c.getAttribute('data-calc-metric') || '') + ' (locked: delete it, or cut and paste it in this text)'; });   // a locked chip
     });
+    editing.chips = chipCount(sp);
     var first = blocks[0]; if (e && e.target.closest) { var li = e.target.closest('li'); if (list && li && sp.contains(li)) first = li; }
     first.focus(); var r = document.createRange(); r.selectNodeContents(first); r.collapse(false); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
     bar.innerHTML = '';
@@ -345,10 +347,13 @@
     ev.preventDefault(); ev.clipboardData.setData('text/plain', d.textContent);
     if (ev.type === 'cut') document.execCommand('delete');
   }
+  /* a pasted chip may only put back one that left: never more of a figure than the text held when the edit began */
+  function chipCount(root) { var c = {}; Array.prototype.forEach.call(root.querySelectorAll('[data-calc]'), function (x) { var k = x.getAttribute('data-calc'); c[k] = (c[k] || 0) + 1; }); return c; }
+  function moreChips(html) { var d = el('div'); d.innerHTML = html; var add = chipCount(d), now = chipCount(editing.sp); return Object.keys(add).some(function (k) { return (now[k] || 0) + add[k] > (editing.chips[k] || 0); }); }
   function onPaste(ev) {
     ev.preventDefault(); var t = (ev.clipboardData || window.clipboardData).getData('text').replace(/\s+/g, ' ');
     var sel = getSelection();
-    if (clip && clip.sp === editing.sp && t === clip.text && sel.rangeCount && editing.sp.contains(sel.anchorNode)) {   // the chip is put back as an element (insertHTML would drop its marks)
+    if (clip && clip.sp === editing.sp && t === clip.text && sel.rangeCount && editing.sp.contains(sel.anchorNode) && !moreChips(clip.html)) {   // the chip is put back as an element (insertHTML would drop its marks)
       var rg = sel.getRangeAt(0), d = el('div'), frag = document.createDocumentFragment(); d.innerHTML = clip.html; while (d.firstChild) frag.appendChild(d.firstChild);
       var tail = frag.lastChild; rg.deleteContents(); rg.insertNode(frag); rg.setStartAfter(tail); rg.collapse(true); sel.removeAllRanges(); sel.addRange(rg);
     } else document.execCommand('insertText', false, t);
@@ -415,14 +420,14 @@
     if (!countBtn) return;
     var q = function (sel) { return document.querySelectorAll('.reveal .slides ' + sel).length; };
     var wc = q('.dev-c:not(.dev-n)'), nc = q('.dev-c .dev-n') + q('.dev-n.dev-c');
-    countBtn.w.textContent = 'Written sentences: ' + (q('.dev-w') + wc) + ' (' + wc + ' checked)';
-    countBtn.n.textContent = 'Typed figures: ' + q('.dev-n') + ' (' + nc + ' checked)';
+    countBtn.w.textContent = 'Written: ' + (q('.dev-w') + wc) + ' (' + wc + ' checked)';
+    countBtn.n.textContent = 'Typed: ' + q('.dev-n') + ' (' + nc + ' checked)';
   }
   function panelSetup() {
     var row = el('div', 'row'), sw = el('button', '', 'Dev marks: on');
     sw.onclick = function () { var off = document.body.classList.toggle('dev-off'); sw.textContent = 'Dev marks: ' + (off ? 'off' : 'on'); };
     var w = el('button'), n = el('button');
-    w.title = 'Written sentences: click to jump to the next'; n.title = 'Typed figures: click to jump to the next';
+    w.title = 'Written sentences (checked ones in brackets): click to jump to the next unchecked one'; n.title = 'Typed figures (checked ones in brackets): click to jump to the next unchecked one';
     w.onclick = function () { jump('w'); }; n.onclick = function () { jump('n'); };
     row.appendChild(sw); row.appendChild(w); row.appendChild(n); panel.appendChild(row);
     countBtn = { w: w, n: n }; updateCounts();

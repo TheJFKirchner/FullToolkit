@@ -50,7 +50,13 @@ function cleanChecked(o) {
 const readChecked = () => { try { return cleanChecked(JSON.parse(fs.readFileSync(CHECKED, 'utf8'))); } catch { return {}; } };
 /** One check or uncheck applied to the file as it is now (so two open pages never undo each other's checks). */
 function toggleChecked({ label, fp, on, live }) {
-  const o = readChecked();
+  let o = {};
+  try {   // a file damaged by hand or by a merge is never overwritten: the page says to fix or delete it
+    const t = fs.existsSync(CHECKED) ? fs.readFileSync(CHECKED, 'utf8').trim() : '';
+    const raw = t ? JSON.parse(t) : {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('not an object');
+    o = cleanChecked(raw);
+  } catch { return [409, { error: 'dev-checked.json is not as dev mode writes it (damaged by hand or by a merge?): fix it or delete it' }]; }
   if (typeof label === 'string' && typeof fp === 'string') {
     const list = (o[label] ?? []).filter((f) => f !== fp);
     o[label] = on ? [...list, fp] : list;
@@ -60,7 +66,7 @@ function toggleChecked({ label, fp, on, live }) {
   }
   const next = cleanChecked(o);
   if (Object.keys(next).length || fs.existsSync(CHECKED)) fs.writeFileSync(CHECKED, `${JSON.stringify(next, null, 2)}\n`);
-  return next;
+  return [200, next];
 }
 
 // ---- commentary.json: find the byte span of one item's "commentary" list, replace only that
@@ -139,7 +145,7 @@ export function devEdit() {
     configureServer(server) {
       route(server, '/__dev/ref', (req, res) => send(res, 200, refInfo()), false);
       route(server, '/__dev/checked', (req, res) => send(res, 200, readChecked()), false);
-      route(server, '/__dev/save-checked', async (req, res) => send(res, 200, toggleChecked(await body(req))), true);
+      route(server, '/__dev/save-checked', async (req, res) => send(res, ...toggleChecked(await body(req))), true);
       route(server, '/__dev/commentary', async (req, res) => { const [code, out] = saveCommentary(await body(req)); send(res, code, out); }, true);
     },
   };

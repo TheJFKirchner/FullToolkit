@@ -1014,9 +1014,10 @@ function wordLines(text) {
 /* ---------------------------------------------------------------- figures that follow the data */
 /* A placeholder in a slide's words: {metric}, {metric:format}, {column.metric} or {column.metric:format}. The metric is lower case
    (a letter, then letters, digits and underscores), the column is letters, digits and underscores, the format has no space and no
-   brace. Any other braces ({ x }, {X}, {}, {1,2}) are plain text: no fill, no warning. Only text spots (headline, title, text, bullets)
+   brace. Any other braces ({ x }, {X}, {}, {1,2}) are plain text: never filled (the wording check still names {X} as unfilled). Only text spots (headline, title, text, bullets)
    are filled. */
 const PH_SRC = '\\{(?:([A-Za-z_][A-Za-z0-9_]*)\\.)?([a-z][a-z0-9_]*)(?::([^{}\\s]*))?\\}';
+const MARKUP = /(<!--[\s\S]*?(?:-->|$)|<script\b[\s\S]*?<\/script\s*>|<style\b[\s\S]*?<\/style\s*>|<(?:[^>"']|"[^"]*"|'[^']*')*>)/i;   // words are what lies between these
 const FIG_FORMATS = ['$short', 'short', '$0', '0', '$,', ',', '%', 'none'];
 const METRICS = ['largest', 'largest_label', 'smallest', 'smallest_label', 'latest', 'latest_label', 'first', 'first_label', 'total', 'average',
   'change', 'change_pct', 'change_last', 'change_last_pct', 'count'];
@@ -1092,15 +1093,21 @@ function seriesMetrics(s) {
   const lab = i => (l && l[i] !== undefined && l[i] !== null && String(l[i]) !== '' ? String(l[i]) : null);
   let hi = 0, lo = 0; v.forEach((x, i) => { if (x > v[hi]) hi = i; if (x < v[lo]) lo = i; });
   const sum = v.reduce((a, b) => a + b, 0), pct = (a, b) => (b ? (a - b) / Math.abs(b) * 100 : null);
-  const put = (name, value, kind) => { if (value !== null && value !== undefined) out.push({ name, value, kind }); };
-  put('largest', v[hi], 'value'); put('largest_label', lab(hi), 'label'); put('smallest', v[lo], 'value'); put('smallest_label', lab(lo), 'label');
-  put('latest', v[n - 1], 'value'); put('latest_label', lab(n - 1), 'label'); put('first', v[0], 'value'); put('first_label', lab(0), 'label');
+  const put = (name, value, kind, at) => { if (value !== null && value !== undefined) out.push({ name, value, kind, at }); };
+  put('largest', v[hi], 'value', hi); put('largest_label', lab(hi), 'label'); put('smallest', v[lo], 'value', lo); put('smallest_label', lab(lo), 'label');
+  put('latest', v[n - 1], 'value', n - 1); put('latest_label', lab(n - 1), 'label'); put('first', v[0], 'value', 0); put('first_label', lab(0), 'label');
+  if (s.kind === 'table') { put('count', n, 'count'); return out; }   // a table's or tiles' numbers are rounded as shown: a total, average or change worked out from them can be visibly wrong
   put('total', sum, 'value'); put('average', sum / n, 'value');
   if (n > 1) { put('change', v[n - 1] - v[0], 'value'); put('change_pct', pct(v[n - 1], v[0]), 'pct'); put('change_last', v[n - 1] - v[n - 2], 'value'); put('change_last_pct', pct(v[n - 1], v[n - 2]), 'pct'); }
   put('count', n, 'count');
   return out;
 }
-const sayFigure = (v, spec) => { const plus = spec.startsWith('+'), s = fmtNum(v, spec.replace(/^\+/, '') || 'none'); return plus && v >= 0 ? '+' + s : s; };
+const sayFigure = (v, spec) => {   // a leading + shows the sign; a figure that rounds to zero has none
+  let s = fmtNum(v, spec.replace(/^\+/, '') || 'none'); if (!/[1-9]/.test(s)) s = s.replace('-', '');
+  return spec.startsWith('+') && v > 0 && /[1-9]/.test(s) ? '+' + s : s;
+};
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const TABLE_ONLY = 'a table or tiles hold figures rounded as shown, so a total, average or change worked out from them can be visibly wrong; use a chart\'s data, or type the figure';
 const defaultFigureFormat = (m, s) => (m.kind === 'pct' ? '%' : m.kind === 'count' ? '0' : s.fmt);
 /* One placeholder: { text, fmt } or { why }. fmt is the format used ('' for a label). */
 function resolveFigure(series, col, metric, spec) {
@@ -1108,8 +1115,15 @@ function resolveFigure(series, col, metric, spec) {
   const s = col ? series.find(x => x.key === col) : series[0];
   if (!s) return { why: `no series "${col}" on this slide (its series: ${series.map(x => x.key).join(', ')})` };
   const ms = seriesMetrics(s), m = ms.find(x => x.name === metric);
+  if (!m && s.kind === 'table' && METRICS.includes(metric) && !/_label$/.test(metric) && metric !== 'count') return { why: `"${metric}" is not offered for ${s.key}: ${TABLE_ONLY}` };
   if (!m) return { why: METRICS.includes(metric) ? `"${metric}" cannot be worked out for ${s.key} (${s.values.length} point${s.values.length === 1 ? '' : 's'}${/_label$/.test(metric) ? ', or no labels' : ''})` : `no metric "${metric}" (metrics: ${METRICS.join(', ')})` };
-  if (m.kind === 'label') return spec !== undefined ? { why: `"${metric}" is text and takes no format` } : { text: m.value, fmt: '' };
+  if (m.kind === 'label') {   // a label takes no format but month: 2026-05 as May 2026
+    if (spec === undefined) return { text: m.value, fmt: '' };
+    if (spec !== 'month') return { why: `"${metric}" is text and takes no format but month (2026-05 as May 2026)` };
+    const mo = String(m.value).match(/^(\d{4})-(0[1-9]|1[0-2])(?:-\d{2})?$/);
+    return mo ? { text: `${MONTHS[mo[2] - 1]} ${mo[1]}`, fmt: 'month' } : { why: `"${metric}" is "${m.value}", not a month like 2026-05` };
+  }
+  if (s.kind === 'table' && m.kind === 'value') return spec === undefined || spec === s.fmt ? { text: s.shown[m.at], fmt: 'as shown' } : { why: `"${metric}" of ${s.key} prints as the slide shows it ("${s.shown[m.at]}"): no format, or the slide's own (${s.fmt})` };
   if (spec !== undefined && (spec === '' || !/^\+?(\$short|short|\$0|0|\$,|,|%|none)?$/.test(spec))) return { why: `format "${spec}" is not one of ${FIG_FORMATS.map(x => (x === ',' ? '"," ' : x)).join(' ')} (a leading + shows the sign)` };
   const fmt = spec !== undefined ? spec : defaultFigureFormat(m, s);
   return { text: sayFigure(m.value, fmt), fmt };
@@ -1126,7 +1140,7 @@ function fillText(text, opt) {
   spots.forEach(s => {
     const inner = text.slice(s.innerStart, s.innerEnd);
     let pos = 0, changed = false;
-    const out = inner.split(/(<[^>]*>)/).map(part => {
+    const out = inner.split(MARKUP).map(part => {
       const at = pos; pos += part.length;
       if (part.startsWith('<')) return part;
       return part.replace(new RegExp(PH_SRC, 'g'), (all, col, metric, spec, off) => {
@@ -1146,7 +1160,7 @@ function fillText(text, opt) {
   res.text = t;
   return res;
 }
-const hasFigures = text => spotsOf(text).some(s => s.innerStart !== undefined && TEXT_SPOT.test(s.name) && new RegExp(PH_SRC).test(text.slice(s.innerStart, s.innerEnd)));
+const hasFigures = text => spotsOf(text).some(s => s.innerStart !== undefined && TEXT_SPOT.test(s.name) && text.slice(s.innerStart, s.innerEnd).split(MARKUP).some(p => !p.startsWith('<') && new RegExp(PH_SRC).test(p)));
 function staleFigures(before, after) {
   const oldV = dataValues(before), newV = dataValues(after), near = (f, vs) => vs.some(v => Math.abs(v - f.v) <= f.tol);
   const out = [];
@@ -1660,13 +1674,14 @@ function showFigures(a) {
   else {
     out.push('Write a placeholder in a headline, bullet or text spot: {metric}, {metric:format} or {column.metric:format}. `build` fills it; the slide file keeps it.',
       '"first" and "latest" follow the order of the data as it sits in the slide (first row or point to last), not a sort by date.',
-      'Formats, after a colon: $short $7.5M, short 7.5M, $0 $1,209, 0 1,209, $, $1,209.46, "," 1,209.46, % 12.3%, none; a leading + shows the sign (+$short). No format: the slide\'s own data format (shown below), changes in % in %, count as a whole number.');
+      'Formats, after a colon: $short $7.5M, short 7.5M, $0 $1,209, 0 1,209, $, $1,209.46, "," 1,209.46, % 12.3%, none; a leading + shows the sign (+$short). A label takes month: {largest_label:month} prints 2026-05 as May 2026. No format: the slide\'s own data format (shown below), changes in % in %, count as a whole number.');
     series.forEach((s, k) => {
       const pre = k ? `${s.key}.` : '';
       out.push('', `Series ${k + 1}: ${s.key}  (${s.kind === 'chart' ? 'chart' : 'table or tiles'}, ${s.values.length} point${s.values.length === 1 ? '' : 's'}, data format ${s.fmt}${k ? `; write it as {${s.key}.metric}` : '; the first series needs no prefix'})`);
-      const rows = seriesMetrics(s).map(m => { const r = resolveFigure(series, k ? s.key : undefined, m.name); return [m.name, r.text, `{${pre}${m.name}${m.kind === 'label' ? '' : ':' + r.fmt}}`]; });
+      const rows = seriesMetrics(s).map(m => { const r = resolveFigure(series, k ? s.key : undefined, m.name); return [m.name, r.text, `{${pre}${m.name}${m.kind === 'label' || r.fmt === 'as shown' ? '' : ':' + r.fmt}}`]; });
       const w = Math.max(...rows.map(r => r[0].length)), w2 = Math.max(...rows.map(r => String(r[1]).length));
       rows.forEach(r => out.push(`  ${r[0].padEnd(w)}  ${String(r[1]).padEnd(w2)}  ${r[2]}`));
+      if (s.kind === 'table') out.push(`  Figures print as the slide shows them: no format, or the slide's own. total, average and the changes are not offered: ${TABLE_ONLY}.`);
     });
   }
   console.log(out.join('\n'));
@@ -2099,14 +2114,26 @@ function cmdDev(a) {
         req.on('data', c => { raw += c; if (raw.length > 200000) req.destroy(); });
         req.on('end', () => {
           try {
-            const body = JSON.parse(raw), files = slideFiles(dir), out = {};
-            if (!body || typeof body.checked !== 'object' || body.checked === null || Array.isArray(body.checked)) return send(res, 400, JSON.stringify({ error: 'no checked marks' }), 'application/json');
+            // one tick: { file, version, fp, on, live }. Merged into the file as it is now, so marks made in another tab are kept;
+            // the slide's marks are cut to the words now on it only when the page shows the slide file as it is (version).
+            const body = JSON.parse(raw), files = slideFiles(dir), FP = /^[0-9a-f]{16}$/;
+            if (!body || !files.includes(body.file) || typeof body.fp !== 'string' || !FP.test(body.fp)) return send(res, 400, JSON.stringify({ error: 'no such slide or mark' }), 'application/json');
+            let have = {};
+            if (fs.existsSync(CHECKED_FILE(dir))) {
+              try { have = JSON.parse(fs.readFileSync(CHECKED_FILE(dir), 'utf8')); } catch (e) { have = null; }
+              if (!have || typeof have !== 'object' || Array.isArray(have)) return send(res, 409, JSON.stringify({ error: 'dev-checked.json in the deck folder is not valid: fix it or delete it, then reload' }), 'application/json');
+            }
+            const out = {};
             for (const f of files) {   // a slide that no longer exists is dropped
-              const a = body.checked[f];
-              if (Array.isArray(a)) { const u = [...new Set(a.filter(x => typeof x === 'string' && /^[0-9a-f]{16}$/.test(x)))].slice(0, 2000).sort(); if (u.length) out[f] = u; }
+              let u = new Set((Array.isArray(have[f]) ? have[f] : []).filter(x => typeof x === 'string' && FP.test(x)));
+              if (f === body.file) {
+                if (body.on) u.add(body.fp); else u.delete(body.fp);
+                if (body.version === fileVersion(fs.readFileSync(path.join(dir, 'slides', f), 'utf8')) && Array.isArray(body.live)) { const live = new Set(body.live); u = new Set([...u].filter(x => live.has(x))); }
+              }
+              if (u.size) out[f] = [...u].slice(0, 2000).sort();
             }
             fs.writeFileSync(CHECKED_FILE(dir), JSON.stringify(out, null, 2) + '\n');
-            send(res, 200, JSON.stringify({ ok: true }), 'application/json');
+            send(res, 200, JSON.stringify({ ok: true, checked: out }), 'application/json');
           } catch (e) { send(res, 400, JSON.stringify({ error: String(e.message || e) }), 'application/json'); }
         });
         return;

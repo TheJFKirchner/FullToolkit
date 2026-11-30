@@ -265,7 +265,11 @@ let saving = Promise.resolve();
 /** one check or uncheck, applied by the server to the file as it is now; the reply is the whole file */
 const saveChecked = (label, fp, on) => {
   saving = saving.then(() => fetch('/__dev/save-checked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label, fp, on, live: liveBullets() }) })
-    .then((r) => r.json()).then((o) => { if (o && typeof o === 'object' && !o.error) checked = o; }).catch(() => {}));
+    .then((r) => r.json()).then((o) => {
+      if (o && typeof o === 'object' && !o.error) { checked = o; return; }
+      window.alert(`Not saved: ${o?.error ?? 'no reply'}`);   // the click is undone: the page shows the file as it is
+      return fetch('/__dev/checked').then((r) => r.json()).then((f) => { checked = f && typeof f === 'object' ? f : {}; });
+    }).catch(() => {}));
   return saving;
 };
 /** the label a marked text belongs to: a commentary bullet's unit id, else its section's label (S5) */
@@ -353,7 +357,10 @@ function Layer() {
     obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'title', 'data-dv-s'] });
     loadChecked.then(run);
     run();
+    // the tick lives in this layer's own root, where React's onMouseEnter does not fire for a mouse coming from the page:
+    // the page's own events keep it, so it stays while the mouse rests on it
     const over = (e) => {
+      if (e.target.closest?.('.dv-tick')) { clearTimeout(hide.current); return; }
       const el = e.target.closest?.('[data-dv-s]');
       if (!el || !onNow.current || el.querySelector('textarea') || e.target.closest('textarea')) return;
       const label = labelOf(el);
@@ -361,7 +368,7 @@ function Layer() {
       clearTimeout(hide.current);
       if (label && pos) { tickEl.current = el; setTick({ ...pos, label, fp: el.getAttribute('data-dv-s') }); }
     };
-    const out = (e) => { if (e.target.closest?.('[data-dv-s]')) { clearTimeout(hide.current); hide.current = setTimeout(() => setTick(null), 300); } };
+    const out = (e) => { if (e.target.closest?.('[data-dv-s], .dv-tick')) { clearTimeout(hide.current); hide.current = setTimeout(() => setTick(null), 300); } };
     const away = () => {   // the sentence moved with the scroll: the tick follows it
       const el = tickEl.current;
       const pos = el?.isConnected ? tickAt(el) : null;
@@ -403,7 +410,7 @@ function Layer() {
       </div>
       {on && tick && (
         <button type="button" className={`dv-tick${ticked ? ' checked' : ''}`} style={{ left: tick.x, top: tick.y }} title={ticked ? 'Checked: click to uncheck' : 'Mark as checked'}
-          onMouseEnter={() => clearTimeout(hide.current)} onMouseLeave={() => { hide.current = setTimeout(() => setTick(null), 300); }} onClick={toggle}>
+          onClick={toggle}>
           {'✓'}
         </button>
       )}
@@ -438,7 +445,9 @@ function Bullets({ item }) {
   const start = (i) => { setMsg(''); focus.current = { i, caret: lines[i].length }; setDraft([...lines]); };
   const put = (i, v) => setDraft((d) => d.map((x, j) => (j === i ? v : x)));
   const cancel = () => { setDraft(null); setMsg(''); };
+  const sent = useRef(false);   // one save per page load: the next one waits for the reload (the page's copy of the file is old)
   const save = async () => {
+    if (busy || sent.current) return;
     const out = draft.map((l) => l.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
     setBusy(true);
     try {
@@ -446,6 +455,7 @@ function Bullets({ item }) {
       if (r.status === 409) setMsg('commentary.json changed on disk since this page read it, so nothing was saved. Reload the page; the words you typed are still in the box (copy them first).');
       else if (!r.ok) setMsg(`Not saved: ${(await r.json().catch(() => ({}))).error ?? r.status}`);
       else {
+        sent.current = true;
         drafts.delete(scenario(item));
         setMsg('Saved. The page reloads with the new text.');
         // the file's change reloads the page at once; this is the fallback, never while another unit is open for editing

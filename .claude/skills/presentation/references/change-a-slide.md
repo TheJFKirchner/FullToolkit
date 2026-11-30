@@ -50,8 +50,8 @@ Step 2: worked edits
        -> Series 1: paid_amount (chart, 24 points, data format $short)
        ->   largest  $719K  {largest:$short}      largest_label  2026-05  {largest_label}      latest  $528K  {latest:$short} ...
      In the headline or a bullet, in place of the typed figure:
-       <h2 data-spot="headline">Paid claims peaked at {largest:$short} in {largest_label}</h2>
-     node <skill>/scripts/deck.js build may-claims  -> presentation.html reads "Paid claims peaked at $719K in 2026-05"; the slide file keeps the placeholder.
+       <h2 data-spot="headline">Paid claims peaked at {largest:$short} in {largest_label:month}</h2>
+     node <skill>/scripts/deck.js build may-claims  -> presentation.html reads "Paid claims peaked at $719K in May 2026"; the slide file keeps the placeholder.
      After a refill the figures follow the data. A number typed by hand does not.
 
   | Part | Where it comes from |
@@ -60,8 +60,8 @@ Step 2: worked edits
   | `"col":"billed_amount"` | a column of the slide's data: `data-source` names the file or report; `show CT-35 <deck> --data <file>` lists columns |
   | `"var(--chart-muted)"` | a colour token: `var(--blue)` highlight, `var(--chart-muted)` context, `var(--navy)`, `var(--orange)`; never hex |
   | `"${value:short}"` | a number format: `${c:short}` $7.5M, `{c:comma}` 7,500,000, `{c}%` (axes use `value` for `c`) |
-  | `{largest:$short}` | `{metric}`, `{metric:format}` or `{column.metric:format}` (the first series needs no column; another is named by its column, `{billed_amount.largest}`). Metrics: largest, smallest, latest, first (each with `_label`), total, average, count, change, change_pct (first to latest), change_last, change_last_pct (one before latest to latest). Formats are the number formats above, `$short` `short` `$0` `0` `$,` `,` `%`, a leading `+` shows the sign; none: the slide's `data-format`. `show` lists them with values now |
-  Placeholder rule: braces holding a lower-case metric (letters, digits, underscores), an optional `column.` before it and an optional `:format` with no space. Any other braces are plain text. Only headlines, titles, text spots and bullets are filled. first and latest follow the order of the data as it sits in the slide, not a date sort; table and tile figures are read back from the text the slide shows, so they carry its rounding.
+  | `{largest:$short}` | `{metric}`, `{metric:format}` or `{column.metric:format}` (the first series needs no column; another is named by its column, `{billed_amount.largest}`). Metrics: largest, smallest, latest, first (each with `_label`), total, average, count, change, change_pct (first to latest), change_last, change_last_pct (one before latest to latest). Formats are the number formats above, `$short` `short` `$0` `0` `$,` `,` `%`, a leading `+` shows the sign (none on a figure that rounds to zero); none: the slide's `data-format`. A label takes no format but `month`: `{largest_label:month}` prints `2026-05` as `May 2026`. `show` lists them with values now |
+  Placeholder rule: braces holding a lower-case metric (letters, digits, underscores), an optional `column.` before it and an optional `:format` with no space. Any other braces are plain text. Only headlines, titles, text spots and bullets are filled. Comments, scripts, styles and attributes inside a spot are never filled. first and latest follow the order of the data as it sits in the slide, not a date sort. A table or tiles: largest, smallest, latest, first (with labels) and count only, each printed as the slide shows it (no format, or the slide's own); total, average and the changes are not offered, as worked out from figures rounded on the slide they can be visibly wrong (`$1.0M` to `$1.1M` reads +10% when the data moved 2%). Words that must show a literal `{total}` on a slide with data: a slide with data fills it; write it another way.
   Move a slide: change the number in its file name (`03b-` sits between `03-` and `04-`). Remove it: delete the file.
 
 If a part is missing

@@ -86,7 +86,8 @@ Checking text (dev server only)
     also holds its scenario's filters. A sentence whose words change is red again. Each click sends one check or uncheck,
     applied to the file as it is then (two open pages do not undo each other). An entry is dropped only when it is
     unchecked, its section file is gone, or its commentary bullet is no longer in `commentary.json`; a section's old
-    fingerprints (words since changed) stay in the file, harmless.
+    fingerprints (words since changed) stay in the file, harmless. A file damaged by hand or by a merge is never
+    overwritten: a click says so (fix or delete it) and changes nothing.
   - The built and offline pages never read the file.
 
 Editing generated commentary (dev page only; nothing else on a dashboard is editable)

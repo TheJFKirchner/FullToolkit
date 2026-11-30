@@ -20,14 +20,14 @@ Step 2: read the page
   | `S3 · paid-by-month`, top-right of the slide | the slide's place in the deck, then its id. Hidden until the mouse is over the slide (or the label); stays while its card is pinned; nothing shifts when it appears (the contact sheet shows every label). Hover the label: the source card. Click: copies one line `S3 · paid-by-month, deck <name>, file <path>` (path as the project sees it, found by walking up to the project's `CLAUDE.md`; else relative to the deck folder's parent) and pins the card until the next click elsewhere |
   | spot buttons in the pinned card | one per spot (`headline`, `chart`, `bullets` ...); click copies `S3.chart · paid-by-month, deck <name>, file <path>` |
   | `S3.headline`, `S3.chart`, `S3.bullets`, `S3.footnote` (`S3.text`, `S3.text-2`) | the slide's spots, named on hover |
-  | light red sentence | a written sentence: words typed by hand. a sentence with no placeholder figure. A number typed into the words is a typed figure |
+  | light red sentence | a written sentence: words typed by hand, with no placeholder figure. A number typed into the words is a typed figure |
   | light green sentence (`rgba(22, 163, 74, 0.12)`) | a formula sentence: one holding a figure the data fills (an element with `data-calc`, dotted underline). A figure written as a placeholder in the slide file (`{largest:$short}`, see `change-a-slide.md`) shows as a dotted-underlined calculated figure; hover names its metric and format. Cannot be checked |
   | light orange sentence (`rgba(245, 158, 11, 0.20)`) | a written sentence marked as checked. A typed figure inside it is a stronger orange with an orange underline |
   | tick button at the end of a hovered sentence (also on a typed hero number) | click checks it (red to orange); click again unchecks. It never starts an edit and works at any slide scale |
   | stronger red with a red underline | a typed figure: a number typed into the words |
   | written sentence that starts `WORD:` | sample wording still in the slide; hover says "sample wording" |
   | `Dev marks: on / off` (top centre) | hides and shows labels and marks; off, nothing is editable |
-  | `Written sentences: 21 (3 checked)`, `Typed figures: 9 (1 checked)` | counts; click one to jump to the next unchecked one, on whatever slide it is |
+  | `Written: 21 (3 checked)`, `Typed: 9 (1 checked)` | counts of written sentences and typed figures (one line); click one to jump to the next unchecked one, on whatever slide it is |
   | stronger red, counted, in a `figure` spot | a hero number typed into a figure spot (`81%`): a typed figure, not editable in dev mode; hover says to ask for the change by label. A hero card number the tool filled from a data column (HC items) is a calculated figure: dotted underline, hover names slot, column and format; not editable here |
   | kicker | a kicker that is real text (not the section name) is marked and editable like other text |
   Not marked: the footnote, chart text, the section name in the kicker.
@@ -37,7 +37,9 @@ Step 2: read the page
 Checked marks
   - Kept in `dev-checked.json` in the deck folder, written by the dev server (same protections as a save: `X-Dev-Mode` header, Host and Origin checked; writes only that file). Per slide, keyed by the slide's file name: a fingerprint of each checked sentence's words (a typed hero number: its spot name and words).
   - `deck.js build` never reads it and it never goes into `presentation.html`.
-  - A sentence whose words change is red again; an edit that leaves it alone keeps it orange. Entries for sentences or slides that no longer exist are dropped on the next write.
+  - A sentence whose words change is red again; an edit that leaves it alone keeps it orange, and so does a refill (a written sentence holds no figure from data; a calculated figure counts as a capital where sentences are split, so the split does not move with the data).
+  - Each tick sends that one mark; the server merges it into the file as it is then, so marks made in another tab are kept. Entries for slides that no longer exist are dropped; entries for sentences gone from a slide are dropped when that slide is ticked on a page showing its current file.
+  - A `dev-checked.json` that is not valid JSON is never overwritten: the tick says so; fix or delete the file.
   - Identical words twice on one slide are checked together.
 
 Step 3: reword by clicking
@@ -46,7 +48,7 @@ Step 3: reword by clicking
   - Bullets: Enter adds one; an emptied bullet is removed.
   - A spot holding other markup the editor cannot keep is read-only; hover says to ask for the change by label.
   - Save puts only that spot's inner text into the slide file. Every other byte stays: chart JSON, attributes, comments, other spots. The deck is rebuilt, the page reloads on the same slide, and a status panel at the top centre shows the build's warnings for that slide, with a close button.
-  - A calculated figure is a locked chip (grey pill while editing): a click puts the caret beside it, it takes no typing, Backspace deletes it, and cut and paste moves it inside the same text. On save each chip goes back as its placeholder (`{largest:$short}`). A save holding a placeholder the text did not hold is refused. Changing which figure or its format: ask by label.
+  - A calculated figure is a locked chip (grey pill while editing): a click puts the caret beside it, it takes no typing, Backspace deletes it, and cut and paste moves it inside the same text (a copy pasted while the figure is still there pastes its words, as typed text). On save each chip goes back as its placeholder (`{largest:$short}`). A save holding a placeholder the text did not hold is refused. Changing which figure or its format: ask by label.
   - A number typed into the words is saved as typed and shows as a typed figure.
   - A slide file changed since the page loaded (a hand edit, another tab): the save is refused and the page says to reload. Nothing is written.
 

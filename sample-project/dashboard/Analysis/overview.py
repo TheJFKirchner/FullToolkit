@@ -1,19 +1,20 @@
 """overview: the analytics for this tab's sections (one function per section)."""
+import pandas as pd
 from Shared.registry import section
 
 
-@section("s1_summary", tables=["claims"])
+@section("s1_summary", tables=["claims_paid"])
 def summary(t):
-    """Summary: the figures LY-12's sentences need. Each is a placeholder; work out the real one (a
-    change on the year, a rank, a share) and add any other metric the sentences use."""
-    d = t.claims
+    """Summary: paid total, paid claim lines, paid per line, the peak month and how many months."""
+    d = t.claims_paid
+    months = d.assign(month=pd.to_datetime(d["paid_date"]).dt.strftime("%Y-%m")).groupby("month")["paid_amount"].sum()
     return {
         "data": {"rows": []},
         "metrics": {
-            "figure": float(d["version"].sum()),   # sum of version: a placeholder
-            "figure_2": int(len(d)),   # rows: a placeholder
-            "figure_3": float(d["version"].mean()),   # mean of version: a placeholder
-            "figure_4": float(d["paid_amount"].sum()),   # sum of paid_amount: a placeholder
-            "figure_5": float(d["version"].max()),   # max of version: a placeholder
+            "figure": float(d["paid_amount"].sum()),
+            "figure_2": int(len(d)),
+            "figure_3": float(d["paid_amount"].mean()) if len(d) else 0.0,
+            "figure_4": float(months.max()) if len(months) else 0.0,
+            "figure_5": int(len(months)),
         },
     }

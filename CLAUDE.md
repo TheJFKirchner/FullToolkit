@@ -6,6 +6,11 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Team wiki: `test-wiki/team`
 - Personal wiki: `test-wiki/personal`
 
+## Sample project
+- `sample-project/`: a made-up claims project with one report, one deck and one dashboard. New toolkit features are tried here first.
+- Its data is invented. Nothing in it is a finding about real claims, and nothing from it goes into a wiki or a real project's logs.
+- How to open each output in dev mode: its own `CLAUDE.md`, "Try it".
+
 ## Terms
 - Fact: durable knowledge, true beyond this project.
 - Finding: a takeaway the work established that bears on this project's plan; not every figure a script prints.

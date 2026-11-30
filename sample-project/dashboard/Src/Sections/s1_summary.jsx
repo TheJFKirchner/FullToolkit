@@ -9,23 +9,23 @@ import * as w from '../Lib/words.js';
 export const meta = {
   id: 's1_summary', title: 'Summary', tab: 'overview', use: 'LY-12', library: 'none', frame: 'bare',
   description: 'Summary: summary-band-figures, its figures from its analytic',
-  tables: ['claims'],
+  tables: ['claims_paid'],
 };
 
 // The item's headline sentence (HTML, its figures in spans); the section's heading is the same words as plain text.
-const head = (m) => `Cost per member rose <span data-spot="figure">${w.esc(w.number(m.figure))}</span>, almost all of it from outpatient prices; use of care barely moved at <span data-spot="figure-2">${w.esc(w.number(m.figure_2))}</span>.`;
+const head = (m) => `Paid claims totalled <span data-spot="figure">${w.esc(w.compact(m.figure))}</span> over <span data-spot="figure-2">${w.esc(w.number(m.figure_2))}</span> claim lines.`;
 export const headline = (m) => w.plain(head(m));
 
 // The item's block, its figure spots filled from the metrics at every filter change.
 export const html = (m) => `<section class="xc">
 <div class="xc-say">
-<p class="lib-lab" data-spot="kicker">In short</p>
+<p class="lib-lab" data-spot="kicker">Overview</p>
 <p class="xc-head" data-spot="headline">${head(m)}</p>
 </div>
 <dl class="xc-stats">
-<div class="xc-stat"><dd data-spot="figure-3">${w.esc(w.number(m.figure_3))}</dd><dt data-spot="text">cost per member per month</dt></div>
-<div class="xc-stat"><dd data-spot="figure-4">${w.esc(w.compact(m.figure_4))}</dd><dt data-spot="text-2">above plan, down from 3.9</dt></div>
-<div class="xc-stat"><dd data-spot="figure-5">${w.esc(w.number(m.figure_5))}</dd><dt data-spot="text-3">states above 9%</dt></div>
+<div class="xc-stat"><dd data-spot="figure-3">${w.esc(w.cents(m.figure_3))}</dd><dt data-spot="text">paid per claim line</dt></div>
+<div class="xc-stat"><dd data-spot="figure-4">${w.esc(w.compact(m.figure_4))}</dd><dt data-spot="text-2">paid in the peak month</dt></div>
+<div class="xc-stat"><dd data-spot="figure-5">${w.esc(w.number(m.figure_5))}</dd><dt data-spot="text-3">months with paid claims</dt></div>
 </dl>
 </section>`;
 

@@ -12,24 +12,24 @@ export const meta = {
 
 // Which column fills which slot of the item; the words readers see for a column; number formats.
 export const slots = { label: 'status', value: ['rows'] };
-export const names = { status: 'Status', rows: 'Claims' };
+export const names = { status: 'Claim status', rows: 'Claim lines' };
 export const format = { rows: 'comma' };
 
 // The heading readers see: the section's finding, in words that switch with the numbers. It starts as the title.
 // Make it say what the chart shows, as a template with {metric|format} parts or a function of the metrics (Src/Lib/words.js
 // has rose/fell, above/below, one/many, "National" when nothing is chosen), e.g.
-//   export const headline = '{largest_label|name} is largest, with {largest|int} ({largest_share|pct:0} of the total)';
+//   export const headline = '{largest_label|name} lines are the most common, at {largest|int}';
 //   export const headline = (m, f) => `${w.place(f.region)} ${w.rose(m.change)} ${w.pct(m.change)} on the year before`;   (f: the filter values)
 // Its metrics: total, largest, largest_label, largest_share, smallest, smallest_label, count
-export const headline = 'Claims by status';
+export const headline = '{largest_label|name} lines are the most common, at {largest|int}';
 
 // The bullets under the heading: what else to read from the chart. Keep the {metric|format} parts: they fill in the
 // real numbers. A function of the metrics works too: export const note = (m) => `- ...`.
 export const note = `
-- {largest_label|name} is largest, with {largest|int} ({largest_share|pct:0} of the total).
-- {smallest_label|name} is smallest, with {smallest|int}.
+- {smallest_label|name} lines are the fewest, at {smallest|int}.
+- Pending lines have no paid date, so they are left out of the month chart.
 `;
-export const basis = 'What is measured, the period and the basis. Sample values.';
+export const basis = 'Comes from sample claims data, October 2024 to September 2026; all statuses included';
 
 const chart = {
   legend: { top: 0, right: 0 },

@@ -20,18 +20,18 @@ Step 2: read the page
   | `S3 · paid-by-month`, top-right of the slide | the slide's place in the deck, then its id. Hidden until the mouse is over the slide (or the label); stays while its card is pinned; nothing shifts when it appears (the contact sheet shows every label). Hover the label: the source card. Click: copies one line `S3 · paid-by-month, deck <name>, file <path>` (path as the project sees it, found by walking up to the project's `CLAUDE.md`; else relative to the deck folder's parent) and pins the card until the next click elsewhere |
   | spot buttons in the pinned card | one per spot (`headline`, `chart`, `bullets` ...); click copies `S3.chart · paid-by-month, deck <name>, file <path>` |
   | `S3.headline`, `S3.chart`, `S3.bullets`, `S3.footnote` (`S3.text`, `S3.text-2`) | the slide's spots, named on hover |
-  | light red sentence | a written sentence: words typed by hand. A deck has no formula sentences yet: the tool does not tie a figure in the words to the slide's data (refill only compares typed numbers with the data), so every sentence is written |
-  | light green sentence (`rgba(22, 163, 74, 0.12)`) | a formula sentence: one holding a figure the data fills (an element with `data-calc`, dotted underline). The style and rule are ready; decks show none yet. Cannot be checked |
+  | light red sentence | a written sentence: words typed by hand. a sentence with no placeholder figure. A number typed into the words is a typed figure |
+  | light green sentence (`rgba(22, 163, 74, 0.12)`) | a formula sentence: one holding a figure the data fills (an element with `data-calc`, dotted underline). A figure written as a placeholder in the slide file (`{largest:$short}`, see `change-a-slide.md`) shows as a dotted-underlined calculated figure; hover names its metric and format. Cannot be checked |
   | light orange sentence (`rgba(245, 158, 11, 0.20)`) | a written sentence marked as checked. A typed figure inside it is a stronger orange with an orange underline |
   | tick button at the end of a hovered sentence (also on a typed hero number) | click checks it (red to orange); click again unchecks. It never starts an edit and works at any slide scale |
   | stronger red with a red underline | a typed figure: a number typed into the words |
   | written sentence that starts `WORD:` | sample wording still in the slide; hover says "sample wording" |
   | `Dev marks: on / off` (top centre) | hides and shows labels and marks; off, nothing is editable |
   | `Written sentences: 21 (3 checked)`, `Typed figures: 9 (1 checked)` | counts; click one to jump to the next unchecked one, on whatever slide it is |
-  | stronger red, counted, in a `figure` spot | a hero number typed into a figure spot (`81%`): a typed figure, not editable in dev mode; hover says to ask for the change by label. The tool ties no figure spot's number to the slide's data, so it is always typed (a figure filled from a data column is left unmarked) |
+  | stronger red, counted, in a `figure` spot | a hero number typed into a figure spot (`81%`): a typed figure, not editable in dev mode; hover says to ask for the change by label. A hero card number the tool filled from a data column (HC items) is a calculated figure: dotted underline, hover names slot, column and format; not editable here |
   | kicker | a kicker that is real text (not the section name) is marked and editable like other text |
   Not marked: the footnote, chart text, the section name in the kicker.
-  The source card lists, when the tool can read it: File, Library item (`data-from`), Data (`data-source` and its last-changed date, or "no data"), Source line (the footnote), `finding N` rows, Built (when the page was built). Period and Figures are never shown for a deck: the tool does not know a slide's period, and ties no figure in the words to data.
+  The source card lists, when the tool can read it: File, Library item (`data-from`), Data (`data-source` and its last-changed date, or "no data"), Source line (the footnote), `finding N` rows, Built (when the page was built). Figures: each calculated figure in the words (placeholder, metric, format, value now) and each hero number filled from data. Period is never shown for a deck: the tool does not know a slide's period.
   `finding N`: the project's results log (`results.md` beside the project's `CLAUDE.md`, or the latest `versions/<period>/results.md`) read when the page is built. A row shows on a slide only when its Source cell names the slide's `data-source` file (or the report and section the slide was filled from), or names the deck's folder (`decks/<name>`) and the slide's id. A row naming the deck's folder and no slide id shows on every slide as `This deck's findings: finding N`. No log, or no match: no line. Never matched on wording.
 
 Checked marks
@@ -46,6 +46,7 @@ Step 3: reword by clicking
   - Bullets: Enter adds one; an emptied bullet is removed.
   - A spot holding other markup the editor cannot keep is read-only; hover says to ask for the change by label.
   - Save puts only that spot's inner text into the slide file. Every other byte stays: chart JSON, attributes, comments, other spots. The deck is rebuilt, the page reloads on the same slide, and a status panel at the top centre shows the build's warnings for that slide, with a close button.
+  - A calculated figure is a locked chip (grey pill while editing): a click puts the caret beside it, it takes no typing, Backspace deletes it, and cut and paste moves it inside the same text. On save each chip goes back as its placeholder (`{largest:$short}`). A save holding a placeholder the text did not hold is refused. Changing which figure or its format: ask by label.
   - A number typed into the words is saved as typed and shows as a typed figure.
   - A slide file changed since the page loaded (a hand edit, another tab): the save is refused and the page says to reload. Nothing is written.
 

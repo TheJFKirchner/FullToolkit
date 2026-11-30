@@ -3915,7 +3915,8 @@ class Dev:
         self.build_id = secrets.token_hex(8)
         self.cur_label, self.outer_label = "", ""   # the piece whose words are being marked (for dev-checked.json)
         self.sents: list = []                        # (piece label, fingerprint) of every sentence that can be checked
-        self.sent_set: dict = {}
+        self.sent_set: dict = {}                     # piece file -> fingerprints of its sentences that can be checked
+        self.piece_file: dict = {}                   # piece label -> its file (dev-checked.json is kept per file)
         self.built = now()
         self.page = ""
         self.tt = ""
@@ -4213,8 +4214,11 @@ class Dev:
         for t, v in toks.items():
             page = page.replace(t, v)
         self.pieces = [(self._untok(l, toks), f) for l, f in self.pieces]
+        self.piece_file = dict(self.pieces)
         for l, f in self.sents:
-            self.sent_set.setdefault(self._untok(l, toks), set()).add(f)
+            file = self.piece_file.get(self._untok(l, toks))
+            if file:
+                self.sent_set.setdefault(file, set()).add(f)
         return page
 
     @staticmethod
@@ -4508,36 +4512,56 @@ def dev_page_text(token: str = "") -> tuple:
     return dev, warns
 
 
-DEV_CHECKED = "dev-checked.json"   # the one file dev mode writes in the report folder: {piece label: [sentence fingerprints]}
+DEV_CHECKED = "dev-checked.json"   # the one file dev mode writes in the report folder: {piece file: [sentence fingerprints]}
 
 
-def dev_checked_read() -> dict:
-    """The checked sentences kept by dev mode; {} when there is no file or it is not as written here. Only dev mode reads it."""
+def dev_checked_read(strict: bool = False) -> dict:
+    """The checked sentences kept by dev mode, per piece file; {} when there is no file. A file not as written here is {}, or,
+    strict (before a write), a Stop, so a file damaged by hand or by a merge is never overwritten. Only dev mode reads it."""
     try:
-        d = json.loads((ROOT / DEV_CHECKED).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        text = (ROOT / DEV_CHECKED).read_text(encoding="utf-8")
+    except FileNotFoundError:
         return {}
-    if not isinstance(d, dict):
+    except (OSError, ValueError) as e:
+        if strict:
+            raise Stop(f"{DEV_CHECKED} cannot be read ({type(e).__name__}): nothing saved")
         return {}
-    return {k: [f for f in v if isinstance(f, str)] for k, v in d.items() if isinstance(k, str) and isinstance(v, list)}
+    try:
+        d = json.loads(text) if text.strip() else {}
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(v, list) for k, v in d.items()):
+        if strict:
+            raise Stop(f"{DEV_CHECKED} is not as dev mode writes it (damaged by hand or by a merge?): fix it or delete it, "
+                       "then reload. Nothing saved")
+        return {}
+    return {k: [f for f in v if isinstance(f, str)] for k, v in d.items()}
+
+
+def dev_checked_page(dev: "Dev") -> str:
+    """The checked sentences as the page reads them, per piece label: JSON, safe inside a <script>."""
+    cur = dev_checked_read()
+    out = {label: cur[file] for label, file in dev.piece_file.items() if file in cur}
+    return json.dumps(out, ensure_ascii=False).replace("</", "<\\/")
 
 
 def dev_checked_set(dev: "Dev", piece, fp, on) -> dict:
-    """Mark one sentence checked or not and write dev-checked.json; entries for sentences no longer in the build are dropped."""
+    """Mark one sentence of a piece (by its label) checked or not and write dev-checked.json, kept per piece file so a text
+    renumbered (T1 to T2) keeps its checks. Entries for sentences no longer on a piece of this build are dropped; a piece not
+    in this build keeps its entries. -> the checked sentences per piece label, for the page."""
     if not (isinstance(piece, str) and isinstance(fp, str) and isinstance(on, bool)):
         raise Stop("not a check request")
-    if on and fp not in dev.sent_set.get(piece, set()):
+    file = dev.piece_file.get(piece)
+    if on and (not file or fp not in dev.sent_set.get(file, set())):
         raise Stop("this sentence is not on the current build: reload the page")
-    cur = dev_checked_read()
-    cur.setdefault(piece, [])
-    if on and fp not in cur[piece]:
-        cur[piece].append(fp)
-    if not on:
-        cur[piece] = [f for f in cur[piece] if f != fp]
-    kept = {k: sorted({f for f in v if f in dev.sent_set.get(k, set())}) for k, v in sorted(cur.items())}
+    cur = dev_checked_read(strict=True)
+    if file:
+        cur[file] = [f for f in cur.get(file, []) if f != fp] + ([fp] if on else [])
+    on_page = set(dev.piece_file.values())
+    kept = {k: sorted({f for f in v if k not in on_page or f in dev.sent_set.get(k, set())}) for k, v in sorted(cur.items())}
     kept = {k: v for k, v in kept.items() if v}
     (ROOT / DEV_CHECKED).write_text(json.dumps(kept, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return kept
+    return {label: kept[f] for label, f in dev.piece_file.items() if f in kept}
 
 
 def dev_signature(dev=None) -> tuple:
@@ -4623,7 +4647,7 @@ def dev_serve(port: int = 0) -> int:
                     if state["err"]:
                         msg = html.escape(state["err"])
                         return self._send(200, f"<pre style='font:14px monospace;padding:20px'>STOP: {msg}\n\nFix the file and reload.</pre>".encode())
-                    chk = json.dumps(dev_checked_read(), ensure_ascii=False).replace("</", "<\\/")
+                    chk = dev_checked_page(state["dev"])
                     return self._send(200, state["dev"].page.replace("__DVTOKEN__", token).replace("__DVCHECKED__", chk).encode("utf-8"))
             f = (ROOT / path.lstrip("/")).resolve()   # files the page links to (a logo, a map): read-only, inside the folder
             ok_ext = f.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".csv", ".js", ".css", ".ico", ".json")
@@ -4689,7 +4713,7 @@ def dev_serve(port: int = 0) -> int:
     if state["err"]:
         print(f"STOP: {state['err']}\n(serving anyway: fix the file and reload the page)")
     host = f"http://127.0.0.1:{srv.server_port}/"
-    print(f"Dev mode: {host}   (Ctrl+C to stop; nothing dev is written into this folder)", flush=True)
+    print(f"Dev mode: {host}   (Ctrl+C to stop; the only dev file written here is {DEV_CHECKED}, when text is marked checked)", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -4703,8 +4727,9 @@ DEV_CSS = r"""
 .dv-pill { position: absolute; top: 2px; right: 2px; z-index: 60; font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   background: #1f2937; color: #e5e7eb; padding: 2px 6px; border-radius: 3px; opacity: 0; cursor: pointer; white-space: nowrap;
   user-select: none; letter-spacing: 0; text-transform: none; font-weight: 400; }
-[data-dv-host]:hover > .dv-pill, .dv-pill:hover, .dv-pill.dv-on { opacity: 1; }
+[data-dv-host]:hover > .dv-pill, [data-dv-host]:focus-within > .dv-pill, .dv-pill:hover, .dv-pill.dv-on { opacity: 1; }
 .dv-pill.dv-copied { background: #166534; }
+.dv-pill.dv-nocopy, #dv-card .dv-part.dv-nocopy { background: #991b1b; }
 .dv-fig { border-bottom: 1px dotted currentColor; background: rgba(22, 163, 74, 0.12); }
 .dv-s.dv-f { background: rgba(22, 163, 74, 0.12); }
 .dv-s.dv-w { background: rgba(220, 38, 38, 0.13); }
@@ -4774,7 +4799,7 @@ DEV_JS = r"""
   function marksOn() { return !R.classList.contains('dv-off'); }
   function paintSwitch() { sw.textContent = 'Dev marks: ' + (marksOn() ? 'on' : 'off'); }
   sw.onclick = function () {
-    R.classList.toggle('dv-off'); try { localStorage.setItem('dv-off', marksOn() ? '' : '1'); } catch (e) {} paintSwitch(); hideCard(true);
+    R.classList.toggle('dv-off'); try { localStorage.setItem('dv-off', marksOn() ? '' : '1'); } catch (e) {} paintSwitch(); hideCard(true); hideTick();
   };
   try { if (localStorage.getItem('dv-off')) R.classList.add('dv-off'); } catch (e) {}
   paintSwitch();
@@ -4854,27 +4879,36 @@ DEV_JS = r"""
     qa('.dv-pill.dv-on').forEach(function (p) { p.classList.remove('dv-on'); });   // a label stays shown only while its card is pinned
   }
   function copyText(t, pill) {
-    function done() {
+    function done(copied) {
       if (!pill) return;
-      var was = pill.textContent; pill.classList.add('dv-copied'); pill.textContent = 'copied';
-      setTimeout(function () { pill.classList.remove('dv-copied'); pill.textContent = was; }, 700);
+      if (pill.dvText == null) { pill.dvText = pill.textContent; pill.style.minWidth = pill.offsetWidth + 'px'; }   // same size: a second click lands on it, not on the text under it
+      clearTimeout(pill.dvTimer); pill.classList.add(copied ? 'dv-copied' : 'dv-nocopy'); pill.textContent = copied ? 'copied' : 'not copied';
+      pill.dvTimer = setTimeout(function () {
+        pill.classList.remove('dv-copied', 'dv-nocopy'); pill.textContent = pill.dvText; pill.style.minWidth = ''; pill.dvText = null;
+      }, copied ? 700 : 1500);
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(done, fallback); } else fallback();
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(function () { done(true); }, fallback); } else fallback();
     function fallback() {
-      var ta = mk('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); } catch (e) {} ta.remove(); done();
+      var ta = mk('textarea'), copied = false; ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+      try { copied = document.execCommand('copy'); } catch (e) {} ta.remove(); done(copied);
     }
+  }
+  function toastErr(msg) {
+    var old = document.getElementById('dv-toast'); if (old) old.remove();
+    var t = mk('div'); t.id = 'dv-toast'; t.appendChild(mk('div', 'dv-warn', msg)); t.onclick = function () { t.remove(); }; document.body.appendChild(t); t.style.display = 'block';
   }
   // the tick: one floating button, moved to the end of the sentence under the mouse (it never takes room on the page)
   var tick = mk('button', null, '\u2713'); tick.id = 'dv-tick'; tick.type = 'button'; document.body.appendChild(tick);
-  var tickKey = null;
-  function hideTick() { tick.style.display = 'none'; tickKey = null; }
+  var tickKey = null, tickOff = null;
+  function keepTick() { clearTimeout(tickOff); tickOff = null; }
+  function hideTick() { keepTick(); tick.style.display = 'none'; tickKey = null; }
   function showTick(el) {
     var k = el.getAttribute('data-dv-s'), g = qa('[data-dv-s="' + k + '"]'), rs = g[g.length - 1].getClientRects();
     if (!rs.length) { hideTick(); return; }
     var r = rs[rs.length - 1];
-    tickKey = k; tick.classList.toggle('dv-on', isChecked(el)); tick.title = isChecked(el) ? 'Checked: click to uncheck' : 'Mark as checked';
-    tick.style.display = 'block'; tick.style.left = Math.min(r.right + 1, innerWidth - 22) + 'px'; tick.style.top = (r.top + r.height / 2 - 9) + 'px';
+    keepTick(); tickKey = k; tick.classList.toggle('dv-on', isChecked(el)); tick.title = isChecked(el) ? 'Checked: click to uncheck' : 'Mark as checked';
+    // it overlaps the sentence's last 2px, so the mouse goes from the words onto it without crossing a gap
+    tick.style.display = 'block'; tick.style.left = Math.min(r.right - 2, innerWidth - 22) + 'px'; tick.style.top = (r.top + r.height / 2 - 9) + 'px';
   }
   function toggleCheck() {
     var el = tickKey && qa('[data-dv-s="' + tickKey + '"]')[0]; if (!el) return;
@@ -4883,17 +4917,20 @@ DEV_JS = r"""
                       body: JSON.stringify({ piece: pieceOf(el), fp: el.getAttribute('data-dv-fp'), on: on }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (!j.ok) { var t = mk('div'); t.id = 'dv-toast'; t.appendChild(mk('div', 'dv-warn', j.error || 'Not saved.')); t.onclick = function () { t.remove(); }; document.body.appendChild(t); t.style.display = 'block'; return; }
+        if (!j.ok) { toastErr(j.error || 'Not saved.'); return; }
         CHK = j.checked || {}; paintChecked(); paintCounts(); showTick(el);
       })
-      .catch(function () {});
+      .catch(function (e) { toastErr('Not saved: ' + e); });
   }
   tick.onmousedown = function (e) { e.preventDefault(); };
-  window.addEventListener('scroll', hideTick, true);
+  window.addEventListener('scroll', hideTick, true); window.addEventListener('resize', hideTick);
   document.addEventListener('mousemove', function (e) {
-    if (e.target !== tick) {
+    if (e.target === tick) keepTick();
+    else {
       var sn = e.target.closest && e.target.closest('[data-dv-s]');
-      if (sn && marksOn() && !cur) { if (tickKey !== sn.getAttribute('data-dv-s')) showTick(sn); } else hideTick();
+      if (sn && marksOn() && !cur) { if (tickKey !== sn.getAttribute('data-dv-s')) showTick(sn); else keepTick(); }
+      else if (tickKey && marksOn() && !cur) { if (!tickOff) tickOff = setTimeout(hideTick, 250); }   // a short grace on the way to the tick
+      else hideTick();
     }
     var pill = e.target.closest && e.target.closest('.dv-pill');
     if (pill && marksOn()) {
@@ -5064,7 +5101,7 @@ DEV_JS = r"""
     var pill = e.target.closest && e.target.closest('.dv-pill');
     if (pill) {
       var lb = pill.getAttribute('data-dv-label'); copyText(refLine(lb), pill);
-      pill.classList.add('dv-on'); pinned = lb; fillCard(lb, true); card.style.display = 'block'; card.classList.add('dv-pinned'); card.setAttribute('data-l', lb); placeCard(e.clientX, e.clientY);
+      qa('.dv-pill.dv-on').forEach(function (p) { p.classList.remove('dv-on'); }); pill.classList.add('dv-on'); pinned = lb; fillCard(lb, true); card.style.display = 'block'; card.classList.add('dv-pinned'); card.setAttribute('data-l', lb); placeCard(e.clientX, e.clientY);
       e.stopPropagation(); return;
     }
     if (pinned && !(e.target.closest && e.target.closest('#dv-card'))) hideCard(true);
@@ -5136,7 +5173,8 @@ def screenshot(rep, args: list, dev: bool = False) -> int:
     page = ROOT / f"{ROOT.name}.html"
     dev_text = ""
     if dev:
-        dev_text = dev_page_text()[0].page.replace("__DVTOKEN__", "").replace("__DVCHECKED__", "{}")
+        d = dev_page_text()[0]
+        dev_text = d.page.replace("__DVTOKEN__", "").replace("__DVCHECKED__", dev_checked_page(d))
     elif not page.exists():
         raise Stop(f"{page.name} is not built yet. Run `python run.py report` first")
     found = []

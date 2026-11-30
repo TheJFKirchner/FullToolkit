@@ -28,7 +28,7 @@ To send a deck: `presentation.html` and `styles.css` (and the licence file, if t
 3. Point it at data: the same command fills it from a data file or a report table and records where the data came from.
 4. Edit that one file: reword the lines marked WORD; change the chart if needed.
 5. Build, check and look at the contact sheet of every slide.
-6. When the data changes, one command refills every chart and lists figures in the words that went out of date.
+6. When the data changes, one command refills every chart; words written as placeholders (`{largest:$short}`) follow it, and typed figures that went out of date are listed.
 7. A slide you like can be saved back to the library as a new item.
 
 ## Where decks go

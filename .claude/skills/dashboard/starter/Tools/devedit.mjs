@@ -11,8 +11,10 @@ const COMMENTARY = path.join(ROOT, 'commentary.json');
 
 const send = (res, code, body) => { res.statusCode = code; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };
 
-/** Refuse another host or origin. A POST must carry its own origin and a JSON body (a plain form post cannot). */
+/** Refuse another machine, host or origin. A POST must carry its own origin and a JSON body (a plain form post cannot). */
+const LOOPBACK = /^(?:127\.|::1$|::ffff:127\.)/;   // npm run dev -- --host opens the page to the network; these never are
 function allowed(req, res, post) {
+  if (!LOOPBACK.test(req.socket.remoteAddress ?? '')) { send(res, 403, { error: 'refused: not this machine' }); return false; }
   const host = req.headers.host ?? '';
   if (!['localhost', '127.0.0.1', '[::1]'].includes(host.replace(/:\d+$/, ''))) { send(res, 403, { error: 'refused: not a local host' }); return false; }
   const origin = req.headers.origin;
@@ -28,7 +30,8 @@ const body = (req) => new Promise((resolve, reject) => {
   req.on('end', () => { try { resolve(JSON.parse(s)); } catch { reject(new Error('not JSON')); } });
 });
 
-// ---- checked marks: { "S1": ["8-hex fingerprint", ...], "C1": [...] }
+// ---- checked marks: { "S1": ["8-hex fingerprint", ...], "C1": [...] }. An entry goes only when the user unchecks it,
+// its section file is gone, or (a C unit) its bullet is no longer in commentary.json: `live` from the page.
 const sectionNumbers = () => {
   try { return fs.readdirSync(path.join(ROOT, 'Src', 'Sections')).map((f) => /^s(\d+)_.*\.jsx$/.exec(f)?.[1]).filter(Boolean).map(Number); } catch { return []; }
 };
@@ -45,6 +48,20 @@ function cleanChecked(o) {
   return out;
 }
 const readChecked = () => { try { return cleanChecked(JSON.parse(fs.readFileSync(CHECKED, 'utf8'))); } catch { return {}; } };
+/** One check or uncheck applied to the file as it is now (so two open pages never undo each other's checks). */
+function toggleChecked({ label, fp, on, live }) {
+  const o = readChecked();
+  if (typeof label === 'string' && typeof fp === 'string') {
+    const list = (o[label] ?? []).filter((f) => f !== fp);
+    o[label] = on ? [...list, fp] : list;
+  }
+  if (live && typeof live === 'object') {
+    for (const k of Object.keys(o)) if (/^C/.test(k)) o[k] = o[k].filter((f) => Array.isArray(live[k]) && live[k].includes(f));
+  }
+  const next = cleanChecked(o);
+  if (Object.keys(next).length || fs.existsSync(CHECKED)) fs.writeFileSync(CHECKED, `${JSON.stringify(next, null, 2)}\n`);
+  return next;
+}
 
 // ---- commentary.json: find the byte span of one item's "commentary" list, replace only that
 function scan(text) {
@@ -79,13 +96,13 @@ function saveCommentary({ id, filters, commentary, base }) {
   let text;
   try { text = fs.readFileSync(COMMENTARY, 'utf8'); } catch { return [404, { error: 'commentary.json not found' }]; }
   if (text !== base) return [409, { error: 'commentary.json changed on disk since the page read it' }];
-  const data = JSON.parse(text);
+  const data = JSON.parse(text.replace(/^\uFEFF/, ''));   // a byte order mark stays in the file; scan() skips it as space
   const list = Array.isArray(data) ? data : data.items;
   const root = scan(text);
-  const arr = Array.isArray(data) ? root : root.members.find((m) => m.key === 'items')?.v;
+  const arr = Array.isArray(data) ? root : root.members.findLast((m) => m.key === 'items')?.v;   // a repeated key: the one JSON.parse keeps
   const at = list.findIndex((it) => it && it.id === id && Array.isArray(it.commentary) && setOnly(it.filters) === setOnly(filters));
   if (at < 0) return [404, { error: `no item ${id} with those filters` }];
-  const member = arr.items[at].members.find((m) => m.key === 'commentary');
+  const member = arr.items[at].members.findLast((m) => m.key === 'commentary');
   const old = text.slice(member.v.start, member.v.end);
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   let next;
@@ -122,11 +139,7 @@ export function devEdit() {
     configureServer(server) {
       route(server, '/__dev/ref', (req, res) => send(res, 200, refInfo()), false);
       route(server, '/__dev/checked', (req, res) => send(res, 200, readChecked()), false);
-      route(server, '/__dev/save-checked', async (req, res) => {
-        const next = cleanChecked((await body(req)).checked);
-        if (Object.keys(next).length || fs.existsSync(CHECKED)) fs.writeFileSync(CHECKED, `${JSON.stringify(next, null, 2)}\n`);
-        send(res, 200, next);
-      }, true);
+      route(server, '/__dev/save-checked', async (req, res) => send(res, 200, toggleChecked(await body(req))), true);
       route(server, '/__dev/commentary', async (req, res) => { const [code, out] = saveCommentary(await body(req)); send(res, code, out); }, true);
     },
   };

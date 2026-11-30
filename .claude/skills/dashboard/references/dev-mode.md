@@ -80,12 +80,13 @@ Checking text (dev server only)
   - Hover a written sentence, a sentence holding a typed figure or a commentary bullet: a small tick sits at its end.
     Click: red turns orange; click again: red. A formula sentence with no typed figure cannot be checked.
   - Kept in `dev-checked.json` in the dashboard folder (the only file dev mode writes there besides `commentary.json`),
-    through `/__dev/checked` and `/__dev/save-checked` (Tools/devedit.mjs; `apply: 'serve'`; another origin or host is
-    refused; only that file is written). Per piece label (`S1`, `C1`) a fingerprint of each checked sentence's words, calculated
-    figures counted as their metric, so a filter or data change keeps the check. A bullet's fingerprint also holds its
-    scenario's filters. A sentence whose words change is red again. On each write, entries for commentary no longer in
-    `commentary.json`, for sections whose file is gone, and for sentences a drawn section no longer shows (seen this
-    session) are dropped. A sentence shown only under a filter state not visited this session can be dropped too.
+    through `/__dev/checked` and `/__dev/save-checked` (Tools/devedit.mjs; `apply: 'serve'`; another machine, origin or
+    host is refused; only that file is written). Per piece label (`S1`, `C1`) a fingerprint of each checked sentence's
+    words, calculated figures counted as their metric, so a filter or data change keeps the check. A bullet's fingerprint
+    also holds its scenario's filters. A sentence whose words change is red again. Each click sends one check or uncheck,
+    applied to the file as it is then (two open pages do not undo each other). An entry is dropped only when it is
+    unchecked, its section file is gone, or its commentary bullet is no longer in `commentary.json`; a section's old
+    fingerprints (words since changed) stay in the file, harmless.
   - The built and offline pages never read the file.
 
 Editing generated commentary (dev page only; nothing else on a dashboard is editable)
@@ -94,7 +95,10 @@ Editing generated commentary (dev page only; nothing else on a dashboard is edit
   - Save (`/__dev/commentary`) rewrites only the `commentary` list of the item now shown (its id and `filters`); every
     other item, field, the indentation, key order and trailing newline stay byte for byte. It is refused when
     `commentary.json` changed on disk since the page read it: the message says to reload and that the typed words are
-    still in the box. After a save the page reloads itself with the new text. An edited bullet that was checked is red again.
+    still in the box. After a save the page reloads itself with the new text (not while another unit is open for
+    editing: the message then says to reload). An edited bullet that was checked is red again.
+  - An open edit belongs to its scenario: choosing another filter value shows that scenario's bullets (the edit is
+    never saved into it); choosing the first value again shows the edit again.
 
 Find a file from a label
   npm run status      prints each section as `S5 · paid-by-lob  s5_paid_by_lob.jsx ...` and filters as `F1 · region`

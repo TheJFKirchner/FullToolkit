@@ -5,6 +5,8 @@
  *   node deck.js new <name or folder> --title "..." [--theme TH-02]      a plain name goes in decks/<name>
  *   node deck.js show <id> [<deck>] [--data <file> | --from "<report>::<section>::<table>"]
  *       an item's parts (spots or data slots); with data, the columns that fit and a ready add command
+ *   node deck.js show <deck> <slide>
+ *       the figures a slide's words can follow ({largest:$short} ...): each metric of its data with its value now
  *   node deck.js add <deck> <id> [<item id>] [--after <slide>] [--id <name>] [--section <name>] [--headline "..."]
  *       [--data <file.csv|.json> | --from "<report folder>::<section>[::<table>]"] [--slot <name>=<col>[,<col>]] ...
  *       [--format $short|short|$,|,|%|none] [--agg sum|mean] [--spot chart-2]
@@ -460,11 +462,11 @@ function refreshHost(dir) {
 const NOT_BUILT = 'The deck was not rebuilt (--no-build): run build when every change is in.';
 function rebuild(a, dir) { if (a.opt['no-build']) return NOT_BUILT; build(dir, true); return 'presentation.html rebuilt.'; }
 /* The deck's page and its parts, from the slide files. Writes nothing (build writes the page; dev serves it with dev marks). */
-function render(dir) {
+function render(dir, opt) {
   const files = slideFiles(dir);
   const rt = path.join(dir, 'host-runtime.js'), mo = path.join(dir, 'host-motion.js');
   if (!fs.existsSync(rt)) stop(`${rt} is missing and no design library was found to copy it from`);
-  const parts = files.map(f => splitSlide(fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), f));
+  const parts = files.map(f => splitSlide(fillText(fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), { dev: !!(opt && opt.dev) }).text, f));   // placeholders in the words filled from the slide's data
   const uniq = a => [...new Set(a)];
   const moving = parts.some(p => /data-item="AN-/.test(p.section));
   if (moving && !fs.existsSync(mo)) stop(`${mo} is missing and no design library was found to copy it from`);
@@ -604,7 +606,7 @@ function wordingProblems(f, text, section, libFolder) {
     const hits = W.dashes.filter(d => t.includes(d)).map(d => [`a long dash ("${d}")`, t.indexOf(d)]);
     W.phrases.forEach(([p, r]) => { const m = r.exec(t); if (m) hits.push([`the phrase "${p}"`, m.index]); });
     W.patterns.forEach(([n, r]) => { const m = r.exec(t); if (m) hits.push([`"${n}"`, m.index]); });
-    W.unfilled.forEach(r => { const m = r.exec(t); if (m) hits.push([`unfilled "${m[0]}"`, m.index]); });
+    W.unfilled.forEach(r => { const m = r.exec(t); if (m && !(TEXT_SPOT.test(spot) && new RegExp(`^${PH_SRC}$`).test(m[0]))) hits.push([`unfilled "${m[0]}"`, m.index]); });   // a placeholder left in a words spot has its own line
     hits.forEach(([what, i]) => { const l = `${f}${at} wording: ${spot}: ${what} in "${snip(t, i)}"`; if (!seen.has(l)) { seen.add(l); out.push(l); } });
     W.evidence.forEach(r => { const m = r.exec(t); if (m) out.push(`${f}${at} check this is supported: ${spot}: "${m[0]}" in "${snip(t, m.index)}". Say what shows it (a test, a range, a comparison) or use a plainer word`); });
   });
@@ -668,6 +670,7 @@ function checkStatic(dir, parts) {
       out.push(`${f}${i >= 0 ? ':' + (i + 1) : ''} still the library sample's wording: "${t.slice(0, 80)}${t.length > 80 ? '...' : ''}"`);
     });
     wordingProblems(f, text, p.section, libFolder).forEach(x => out.push(x));
+    fillText(text).problems.forEach(q => out.push(`${f}:${q.line} figure: ${q.spot}: ${q.ph} left as written: ${q.why}. ${ME} show "${dir}" ${id || p.file} lists the metrics`));
     for (const m of text.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
       const at = lineAt(text, m.index);
       let o;
@@ -1004,9 +1007,146 @@ function wordLines(text) {
   const skip = [];
   for (const m of text.matchAll(/<div\b[^>]*\bdata-(?:item|echart)\b[^>]*>/g)) { const e = elementEnd(text, m.index); if (e !== -1) skip.push([m.index, e]); }
   const out = []; let at = 0;
-  text.split('\n').forEach((l, i) => { const s = at; at += l.length + 1; if (!skip.some(([a, b]) => s >= a && s < b) && !/<(style|script)/.test(l)) out.push({ n: i + 1, text: l.replace(/<[^>]+>/g, ' ') }); });
+  text.split('\n').forEach((l, i) => { const s = at; at += l.length + 1; if (!skip.some(([a, b]) => s >= a && s < b) && !/<(style|script)/.test(l)) out.push({ n: i + 1, text: l.replace(/<[^>]+>/g, ' ').replace(new RegExp(PH_SRC, 'g'), ' ') }); });   // a placeholder is not a typed figure
   return out;
 }
+
+/* ---------------------------------------------------------------- figures that follow the data */
+/* A placeholder in a slide's words: {metric}, {metric:format}, {column.metric} or {column.metric:format}. The metric is lower case
+   (a letter, then letters, digits and underscores), the column is letters, digits and underscores, the format has no space and no
+   brace. Any other braces ({ x }, {X}, {}, {1,2}) are plain text: no fill, no warning. Only text spots (headline, title, text, bullets)
+   are filled. */
+const PH_SRC = '\\{(?:([A-Za-z_][A-Za-z0-9_]*)\\.)?([a-z][a-z0-9_]*)(?::([^{}\\s]*))?\\}';
+const FIG_FORMATS = ['$short', 'short', '$0', '0', '$,', ',', '%', 'none'];
+const METRICS = ['largest', 'largest_label', 'smallest', 'smallest_label', 'latest', 'latest_label', 'first', 'first_label', 'total', 'average',
+  'change', 'change_pct', 'change_last', 'change_last_pct', 'count'];
+/* a number as a slide shows it ($8.5M, 1,209, 12.3%, -$1.2K) back to a number; null when it is not one */
+function parseShown(t) {
+  const m = String(t).trim().match(/^([-+−])?\s*\$?\s*([-+−])?\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(K|M|B|bn|k|m)?\s*%?$/);
+  if (!m) return null;
+  const v = Number(m[3].replace(/,/g, '')) * ({ K: 1e3, k: 1e3, M: 1e6, m: 1e6, B: 1e9, bn: 1e9 }[m[4]] || 1);
+  return /[-−]/.test((m[1] || '') + (m[2] || '')) ? -v : v;
+}
+/* The slide's own data, in the order it sits in the file: one entry per chart series (JSON in the slide) and per number column of a
+   table or tile row set (the text the slide shows, read back as numbers). key: how a placeholder names it. */
+function slideSeries(section) {
+  const out = [];
+  const keyOf = raw => { let k = String(raw).trim(); if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) k = k.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); return k && /^\d/.test(k) ? '_' + k : k; };
+  const add = (raw, display, kind, fmt, item, pairs, shown) => {
+    let k = keyOf(raw); if (!k || !pairs.length) return;
+    const base = k; let i = 2; while (out.some(x => x.key === k)) k = `${base}_${i++}`;
+    out.push({ key: k, display, kind, item, fmt: FIG_FORMATS.includes(fmt) ? fmt : 'none', values: pairs.map(p => p[1]), labels: pairs.map(p => p[0]), shown });
+  };
+  const rowsOf = (n, fmt, colsText, item) => {
+    const map = colsText ? parseCols(unesc(colsText)) : {}, typed = map.typed || new Set();
+    const rows = elements(n).map(r => {
+      const cells = [];
+      walk(r, x => { const s = attr(x, 'data-slot'); if (s === null) return; const t = s.split(/\s+/).filter(z => z && !z.includes('@'))[0]; if (t) cells.push({ slot: t, text: normText(textOf(x)) }); });
+      return cells;
+    });
+    const cols = new Map();
+    rows.forEach((cells, ri) => { const seen = {}; cells.forEach(c => { const k = seen[c.slot] = seen[c.slot] === undefined ? 0 : seen[c.slot] + 1, id = `${c.slot}#${k}`; if (!cols.has(id)) cols.set(id, { slot: c.slot, k, texts: [] }); cols.get(id).texts[ri] = c.text; }); });
+    const full = c => c.texts.length === rows.length && c.texts.every(t => t !== undefined);
+    const nums = [...cols.values()].filter(c => full(c) && c.texts.every(t => parseShown(t) !== null));
+    const lab = [...cols.values()].filter(c => full(c) && !nums.includes(c));
+    const labelCol = lab.find(c => c.slot === 'label') || lab[0];
+    nums.forEach(c => {
+      const name = (map[c.slot] || [])[c.k] !== undefined ? map[c.slot][c.k] : c.k ? `${c.slot}_${c.k + 1}` : c.slot;
+      if (typed.has(name)) return;
+      add(name, pretty(name), 'table', fmt, item, c.texts.map((t, i) => [labelCol ? labelCol.texts[i] : null, parseShown(t)]), c.texts);
+    });
+  };
+  const go = (n, fmt, colsText, item) => {
+    if (typeof n !== 'object' || n.comment) return;
+    if (n.tag === 'script') {
+      if (!/application\/json/.test(attr(n, 'type') || '')) return;
+      let o; try { o = JSON.parse(n.raw); } catch (e) { return; }
+      const cat = [].concat(o.xAxis || [], o.yAxis || []).find(a => a && a.type === 'category' && Array.isArray(a.data));
+      [].concat(o.series || []).forEach(s => {
+        if (!s || !Array.isArray(s.data) || (s.itemStyle && s.itemStyle.opacity === 0)) return;
+        const pairs = [];
+        s.data.forEach((d, i) => {
+          const v = d && typeof d === 'object' && !Array.isArray(d) ? d.value : d;
+          if (typeof v !== 'number' || !isFinite(v)) return;
+          const l = cat ? cat.data[i] : d && d.name !== undefined ? d.name : null;
+          pairs.push([l && typeof l === 'object' ? l.value : l, v]);
+        });
+        const col = typeof s.col === 'string' && !s.col.includes(',') ? s.col : s.name;
+        if (col) add(col, s.name || col, 'chart', fmt, item, pairs);
+      });
+      return;
+    }
+    if (attr(n, 'data-format') !== null) fmt = attr(n, 'data-format');
+    if (attr(n, 'data-cols') !== null) colsText = attr(n, 'data-cols');
+    if (attr(n, 'data-item') !== null) item = attr(n, 'data-item');
+    if (attr(n, 'data-rows') !== null) { rowsOf(n, fmt, colsText, item); return; }
+    (n.children || []).forEach(c => go(c, fmt, colsText, item));
+  };
+  go(parse(section), 'none', null, '');
+  return out;
+}
+/* The metrics of one series, in the order of its data (first row to last): the ones that cannot be worked out are left out. */
+function seriesMetrics(s) {
+  const v = s.values, l = s.labels, n = v.length, out = [];
+  if (!n) return out;
+  const lab = i => (l && l[i] !== undefined && l[i] !== null && String(l[i]) !== '' ? String(l[i]) : null);
+  let hi = 0, lo = 0; v.forEach((x, i) => { if (x > v[hi]) hi = i; if (x < v[lo]) lo = i; });
+  const sum = v.reduce((a, b) => a + b, 0), pct = (a, b) => (b ? (a - b) / Math.abs(b) * 100 : null);
+  const put = (name, value, kind) => { if (value !== null && value !== undefined) out.push({ name, value, kind }); };
+  put('largest', v[hi], 'value'); put('largest_label', lab(hi), 'label'); put('smallest', v[lo], 'value'); put('smallest_label', lab(lo), 'label');
+  put('latest', v[n - 1], 'value'); put('latest_label', lab(n - 1), 'label'); put('first', v[0], 'value'); put('first_label', lab(0), 'label');
+  put('total', sum, 'value'); put('average', sum / n, 'value');
+  if (n > 1) { put('change', v[n - 1] - v[0], 'value'); put('change_pct', pct(v[n - 1], v[0]), 'pct'); put('change_last', v[n - 1] - v[n - 2], 'value'); put('change_last_pct', pct(v[n - 1], v[n - 2]), 'pct'); }
+  put('count', n, 'count');
+  return out;
+}
+const sayFigure = (v, spec) => { const plus = spec.startsWith('+'), s = fmtNum(v, spec.replace(/^\+/, '') || 'none'); return plus && v >= 0 ? '+' + s : s; };
+const defaultFigureFormat = (m, s) => (m.kind === 'pct' ? '%' : m.kind === 'count' ? '0' : s.fmt);
+/* One placeholder: { text, fmt } or { why }. fmt is the format used ('' for a label). */
+function resolveFigure(series, col, metric, spec) {
+  if (!series.length) return { why: 'the slide has no data (a chart, table or tiles) to fill it from' };
+  const s = col ? series.find(x => x.key === col) : series[0];
+  if (!s) return { why: `no series "${col}" on this slide (its series: ${series.map(x => x.key).join(', ')})` };
+  const ms = seriesMetrics(s), m = ms.find(x => x.name === metric);
+  if (!m) return { why: METRICS.includes(metric) ? `"${metric}" cannot be worked out for ${s.key} (${s.values.length} point${s.values.length === 1 ? '' : 's'}${/_label$/.test(metric) ? ', or no labels' : ''})` : `no metric "${metric}" (metrics: ${METRICS.join(', ')})` };
+  if (m.kind === 'label') return spec !== undefined ? { why: `"${metric}" is text and takes no format` } : { text: m.value, fmt: '' };
+  if (spec !== undefined && (spec === '' || !/^\+?(\$short|short|\$0|0|\$,|,|%|none)?$/.test(spec))) return { why: `format "${spec}" is not one of ${FIG_FORMATS.map(x => (x === ',' ? '"," ' : x)).join(' ')} (a leading + shows the sign)` };
+  const fmt = spec !== undefined ? spec : defaultFigureFormat(m, s);
+  return { text: sayFigure(m.value, fmt), fmt };
+}
+/* A slide file with its placeholders filled (dev: each filled figure wrapped in a span that names the placeholder, for the dev page).
+   figs: every filled placeholder; problems: every one left as written. A file with no placeholder in a text spot comes back unchanged. */
+function fillText(text, opt) {
+  const res = { text, figs: [], problems: [] };
+  const spots = spotsOf(text).filter(s => s.innerStart !== undefined && TEXT_SPOT.test(s.name) && /\{/.test(text.slice(s.innerStart, s.innerEnd)));
+  if (!spots.length) return res;
+  const a = text.indexOf('<section'), b = text.lastIndexOf('</section>');
+  let series = null;
+  const edits = [];
+  spots.forEach(s => {
+    const inner = text.slice(s.innerStart, s.innerEnd);
+    let pos = 0, changed = false;
+    const out = inner.split(/(<[^>]*>)/).map(part => {
+      const at = pos; pos += part.length;
+      if (part.startsWith('<')) return part;
+      return part.replace(new RegExp(PH_SRC, 'g'), (all, col, metric, spec, off) => {
+        series = series || slideSeries(text.slice(a, b + 10));
+        const r = resolveFigure(series, col, metric, spec), line = lineAt(text, s.innerStart + at + off);
+        if (r.why) { res.problems.push({ spot: s.name, ph: all, why: r.why, line }); return all; }
+        changed = true;
+        const body = all.slice(1, -1), name = `${col ? col + '.' : ''}${metric}`;
+        res.figs.push({ spot: s.name, ph: all, metric: name, fmt: r.fmt, value: r.text, line });
+        return opt && opt.dev ? `<span data-calc="${escA(body)}" data-calc-metric="${escA(name)}" data-calc-fmt="${escA(r.fmt)}">${esc(r.text)}</span>` : esc(r.text);
+      });
+    }).join('');
+    if (changed) edits.push({ start: s.innerStart, end: s.innerEnd, text: out });
+  });
+  let t = text;
+  edits.reverse().forEach(e => { t = t.slice(0, e.start) + e.text + t.slice(e.end); });
+  res.text = t;
+  return res;
+}
+const hasFigures = text => spotsOf(text).some(s => s.innerStart !== undefined && TEXT_SPOT.test(s.name) && new RegExp(PH_SRC).test(text.slice(s.innerStart, s.innerEnd)));
 function staleFigures(before, after) {
   const oldV = dataValues(before), newV = dataValues(after), near = (f, vs) => vs.some(v => Math.abs(v - f.v) <= f.tol);
   const out = [];
@@ -1511,12 +1651,34 @@ function cmdOwn(a) {
   console.log(`\nThen: ${ME} build "${dir}"`);
 }
 
+/* deck.js show <deck> <slide>: every metric the slide's data offers, with its value now and the placeholder that writes it. */
+function showFigures(a) {
+  const dir = deckOf(a.pos[0]), files = slideFiles(dir), i = findSlide(dir, files, a.pos[1]), f = files[i];
+  const text = fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), sec = splitSlide(text, f).section, series = slideSeries(sec);
+  const out = [`${slideLabel(i, readSlide(dir, f).id, f)} (slides/${f}): figures its words can follow`];
+  if (!series.length) out.push('No data in this slide (no chart series, table or tiles): a placeholder in its words is left as written.');
+  else {
+    out.push('Write a placeholder in a headline, bullet or text spot: {metric}, {metric:format} or {column.metric:format}. `build` fills it; the slide file keeps it.',
+      '"first" and "latest" follow the order of the data as it sits in the slide (first row or point to last), not a sort by date.',
+      'Formats, after a colon: $short $7.5M, short 7.5M, $0 $1,209, 0 1,209, $, $1,209.46, "," 1,209.46, % 12.3%, none; a leading + shows the sign (+$short). No format: the slide\'s own data format (shown below), changes in % in %, count as a whole number.');
+    series.forEach((s, k) => {
+      const pre = k ? `${s.key}.` : '';
+      out.push('', `Series ${k + 1}: ${s.key}  (${s.kind === 'chart' ? 'chart' : 'table or tiles'}, ${s.values.length} point${s.values.length === 1 ? '' : 's'}, data format ${s.fmt}${k ? `; write it as {${s.key}.metric}` : '; the first series needs no prefix'})`);
+      const rows = seriesMetrics(s).map(m => { const r = resolveFigure(series, k ? s.key : undefined, m.name); return [m.name, r.text, `{${pre}${m.name}${m.kind === 'label' ? '' : ':' + r.fmt}}`]; });
+      const w = Math.max(...rows.map(r => r[0].length)), w2 = Math.max(...rows.map(r => String(r[1]).length));
+      rows.forEach(r => out.push(`  ${r[0].padEnd(w)}  ${String(r[1]).padEnd(w2)}  ${r[2]}`));
+    });
+  }
+  console.log(out.join('\n'));
+}
+
 /* ---------------------------------------------------------------- show */
 /* One library item's parts, never its code: what it is, its spots or data slots, and with data the columns that fit
    each slot and a ready add command. */
 function cmdShow(a) {
   const id = a.pos.find(x => /^[A-Z]{2}-\d{2,}$/.test(x));
-  if (!id) stop('give a library id: deck.js show LV-05 [<deck>] [--data <file> | --from "<report>::<section>::<table>"]');
+  if (!id && a.pos.length === 2) return showFigures(a);   // a slide of a deck: the figures its words can use
+  if (!id) stop('give a library id: deck.js show LV-05 [<deck>] [--data <file> | --from "<report>::<section>::<table>"]   or a slide of a deck: deck.js show <deck> <slide>');
   const deckArg = a.pos.find(x => x !== id);
   const base = deckArg ? (resolveDeck(deckArg) || process.cwd()) : process.cwd();
   const I = lib(base, a.opt.library);
@@ -1652,8 +1814,8 @@ function cmdRefill(a) {
     newSrc = { report: true, record: `${rel(dir, reportFolder(typed, dir))}::${an}${tb ? '::' + tb : ''}` };
   }
   const which = one ? [files[findSlide(dir, files, a.pos[1])]] : files;
-  const cache = {}, stale = [];
-  let n = 0;
+  const cache = {}, stale = [], moved = [];
+  let n = 0, filled = 0;
   which.forEach(f => {
     const p = path.join(dir, 'slides', f);
     let text = fs.readFileSync(p, 'utf8');
@@ -1743,12 +1905,17 @@ function cmdRefill(a) {
       fs.writeFileSync(p, text);
       staleFigures(before, text).forEach(s => stale.push(`slides/${f} ${s}`));
     }
+    const was = fillText(before).figs, now = fillText(text).figs;   // the figures the placeholders fill, before and after
+    filled += now.length;
+    now.forEach((g, i) => { const o = was[i]; if (o && o.ph === g.ph && o.value !== g.value) moved.push(`slides/${f}:${g.line} ${g.spot} ${g.ph}: ${o.value} -> ${g.value}`); });
   });
   if (!n) { console.log('Nothing to refill: no item with data-source in ' + (one ? 'that slide' : 'the deck') + '.'); return; }
   const built = rebuild(a, dir);
   console.log(`\nCharts and tables hold the new figures; names, styles and axis settings are as you left them. ${built}`);
   if (stale.length) { console.log(`\nFigures in the words that matched the old data and no longer do (reword them from the facts above):\n${stale.map(s => '  ' + s).join('\n')}`); process.exitCode = 1; }
   else console.log('No typed figure that matched the old data is out of date; figures worked out by hand (ratios, differences) are not checked.');
+  if (moved.length) console.log(`\nFigures filled from the data that changed (they follow the data; the sentences around them may need a look):\n${moved.map(s => '  ' + s).join('\n')}`);
+  else if (filled) console.log(`\nFigures filled from the data: ${filled}, none changed.`);
 }
 
 /* ---------------------------------------------------------------- dev mode */
@@ -1807,9 +1974,17 @@ function spotsOf(text) {
 const okInner = h => typeof h === 'string' && h.length < 5000 && !/[\r\n]/.test(h) && !/[<>]/.test(h.replace(/<\/?strong>/g, '')) && !/&(?!(amp|lt|gt);)/.test(h.replace(/<\/?strong>/g, ''))
   && (() => { let d = 0; for (const m of h.matchAll(/<(\/?)strong>/g)) { d += m[1] ? -1 : 1; if (d < 0 || d > 1) return false; } return d === 0; })();
 /* Put new text into one spot; every other byte of the file is kept. Returns the new file text, or { error }. */
+/* A save may hold only the placeholders the spot held (a chip deleted, or moved inside the same text): never a new one. */
+function figuresHeld(orig, saved) {
+  const have = {};
+  (orig.match(new RegExp(PH_SRC, 'g')) || []).forEach(t => { have[t] = (have[t] || 0) + 1; });
+  return (saved.match(new RegExp(PH_SRC, 'g')) || []).every(t => have[t]-- > 0);
+}
 function applyEdit(text, body) {
   const spot = spotsOf(text).find(s => s.name === body.name && s.nth === body.nth);
   if (!spot || !spot.editable) return { error: spot && spot.reason ? `${body.name} ${spot.reason}` : 'that spot cannot be edited' };
+  const held = text.slice(spot.innerStart, spot.innerEnd), said = spot.kind === 'text' ? String(body.html) : (Array.isArray(body.items) ? body.items.map(x => String(x && x.html)).join(' ') : '');
+  if (!figuresHeld(held, said)) return { error: 'a figure in the text is not one the text held: only the figures already there can stay, move or go; type the placeholder into the slide file, or ask for it by label' };
   const wrap = (orig, h) => `${(orig.match(/^\s*/) || [''])[0]}${h}${orig.trim() ? (orig.match(/\s*$/) || [''])[0] : ''}`;
   if (spot.kind === 'text') {
     if (!okInner(body.html)) return { error: 'the text holds something the editor cannot keep' };
@@ -1869,6 +2044,10 @@ function slideCard(dir, proj, rows, f, text, built, mine) {
     if (hit) lines.push([`finding ${r.n}`, r.finding]);
   });
   (mine || []).filter(m => !m.ids.length && !lines.some(l => l[0] === `finding ${m.n}`)).forEach(m => lines.push([`This deck's findings: finding ${m.n}`, m.finding]));
+  const figs = fillText(text).figs;   // calculated figures in the words, and the hero numbers the tool filled from data
+  const hero = slideSeries(splitSlide(text, f).section).filter(x => /^HC-/.test(x.item) && x.shown);
+  const shown = [...figs.map(g => `${g.spot} ${g.ph}: metric ${g.metric}, format ${g.fmt || 'none (text)'}, now ${g.value}`), ...hero.map(x => `hero ${x.key}: format ${x.fmt}, now ${x.shown.join(', ')}`)];
+  if (shown.length) lines.push(['Figures', shown.join('; ')]);
   lines.push(['Built', built]);
   return lines;
 }
@@ -1887,7 +2066,7 @@ const fileVersion = text => require('crypto').createHash('sha1').update(text).di
 function devPage(dir, opt) {
   opt = opt || {};
   refreshHost(dir);
-  const { html, parts, files } = render(dir);
+  const { html, parts, files } = render(dir, { dev: true });
   const problems = checkStatic(dir, parts);
   const { proj, rows } = resultsRows(dir), built = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
   const mine = deckRows(dir, proj, rows, files.map(f => readSlide(dir, f).id));
@@ -1990,7 +2169,7 @@ function cmdList(a) {
     const h = (t.match(/data-spot="headline"[^>]*>([\s\S]*?)<\/(h[12]|blockquote|p)>/) || t.match(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/) || [])[1] || '(no headline)';
     const from = (t.match(/data-from="([^"]*)"/) || [])[1];
     const where = chartPlace(t);
-    const flags = [/WORD/.test(t) ? 'to word' : '', /data-sample/.test(t) ? 'sample values' : '', /data-source=/.test(t) ? 'has data' : '', /data-manual=/.test(t) ? 'MANUAL slot' : '', where ? `chart ${where}` : ''].filter(Boolean);
+    const flags = [/WORD/.test(t) ? 'to word' : '', /data-sample/.test(t) ? 'sample values' : '', /data-source=/.test(t) ? 'has data' : '', /data-manual=/.test(t) ? 'MANUAL slot' : '', hasFigures(t) ? 'figures from data' : '', where ? `chart ${where}` : ''].filter(Boolean);
     console.log(`${String(i + 1).padStart(2)}  slides/${f}  ${slideLabel(i, readSlide(dir, f).id, f)}${from ? `  [${from}]` : ''}${flags.length ? `  (${flags.join(', ')})` : ''}\n    ${h.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 120)}`);
   });
 }

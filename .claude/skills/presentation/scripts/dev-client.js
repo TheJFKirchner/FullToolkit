@@ -1,4 +1,4 @@
-/* The dev view of a deck: labels, source card, marks on text, click to reword. Read by deck.js dev and screenshot.js --dev; never part of a normal build. */
+/* The dev view of a deck: labels, source card, marks on text, calculated figures as locked chips, click to reword. Read by deck.js dev and screenshot.js --dev; never part of a normal build. */
 (function () {
   var META = JSON.parse(document.getElementById('dev-meta').textContent);
   var EXPORT = location.search.indexOf('export') !== -1;
@@ -12,6 +12,8 @@
     '.dev-s{-webkit-box-decoration-break:clone;box-decoration-break:clone}',
     'body:not(.dev-off) .dev-f{background:rgba(22,163,74,0.12)}',
     'body:not(.dev-off) .dev-k{border-bottom:1px dotted #0b1f3a}',
+    'body:not(.dev-off) .dev-kh{text-decoration:underline dotted #0b1f3a;text-underline-offset:6px}',
+    '.dev-chip{background:#d1d5db!important;color:#0b1f3a;border-radius:10px;padding:0 7px;margin:0 1px;border-bottom:none!important;cursor:default;white-space:nowrap}',
     'body:not(.dev-off) .dev-w{background:rgba(220,38,38,0.13)}',
     'body:not(.dev-off) .dev-n{background:rgba(220,38,38,0.30);border-bottom:2px solid #dc2626}',
     'body:not(.dev-off) .dev-c{background:rgba(245,158,11,0.20)}',
@@ -42,17 +44,20 @@
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function escA(t) { return esc(t).replace(/"/g, '&quot;'); }
   function short(label) { return label.split(' ')[0]; }
 
-  /* ---- marks: per sentence; a deck's words are all written (the tool ties no figure in the words to the data) ---- */
+  /* ---- marks: per sentence; a sentence holding a figure the data fills is a formula sentence, any other is written ---- */
   var FIG = /(?<![\w.$]|(?:19|20)\d\d[-\u2013/])\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?(?:K|M|B|bn|k|m)\b|%)?/g;
-  /* a figure the data fills is an element with data-calc (a deck has none today: no figure in its words follows the data); its sentence is a formula sentence */
+  /* a figure the data fills is an element with data-calc (its placeholder; the build writes it only into the dev page): its sentence is a formula sentence.
+     Each character carries that element (or null) so the figure can be marked, named on hover and kept whole while editing. */
   function flat(node, bold, out, calc) {
     Array.prototype.forEach.call(node.childNodes, function (c) {
-      if (c.nodeType === 3) { var s = c.nodeValue; for (var i = 0; i < s.length; i++) out.push([s[i], bold, !!calc]); }
-      else if (c.nodeType === 1) { if (c.tagName === 'BR') out.push([' ', bold, !!calc]); else flat(c, bold || c.tagName === 'STRONG' || c.tagName === 'B', out, calc || c.hasAttribute('data-calc')); }
+      if (c.nodeType === 3) { var s = c.nodeValue; for (var i = 0; i < s.length; i++) out.push([s[i], bold, calc || null]); }
+      else if (c.nodeType === 1) { if (c.tagName === 'BR') out.push([' ', bold, calc || null]); else flat(c, bold || c.tagName === 'STRONG' || c.tagName === 'B', out, calc || (c.hasAttribute('data-calc') ? c : null)); }
     });
   }
+  function calcOpen(c) { return '<span class="dev-k" data-calc="' + escA(c.getAttribute('data-calc')) + '" data-calc-metric="' + escA(c.getAttribute('data-calc-metric') || '') + '" data-calc-fmt="' + escA(c.getAttribute('data-calc-fmt') || '') + '">'; }
   function markHtml(block) {
     var out = []; flat(block, false, out);
     var txt = out.map(function (x) { return x[0]; }).join('');
@@ -67,10 +72,10 @@
       html += esc(txt.slice(gap, sg[0]));
       var formula = false; for (var q = sg[0]; q < sg[1]; q++) if (out[q][2]) { formula = true; break; }
       html += '<span class="dev-s ' + (formula ? 'dev-f' : 'dev-w') + (sample ? ' dev-sample' : '') + '">';
-      var b = false, f = false, k = false;
+      var b = false, f = false, k = null;
       for (var i = sg[0]; i < sg[1]; i++) {
         var nb = out[i][1], nf = !!fig[i] && !out[i][2], nk = out[i][2];
-        if (nb !== b || nf !== f || nk !== k) { if (k) html += '</span>'; if (f) html += '</span>'; if (b) html += '</strong>'; b = nb; f = nf; k = nk; if (b) html += '<strong>'; if (f) html += '<span class="dev-n">'; if (k) html += '<span class="dev-k">'; }
+        if (nb !== b || nf !== f || nk !== k) { if (k) html += '</span>'; if (f) html += '</span>'; if (b) html += '</strong>'; b = nb; f = nf; k = nk; if (b) html += '<strong>'; if (f) html += '<span class="dev-n">'; if (k) html += calcOpen(k); }
         html += esc(out[i][0]);
       }
       if (k) html += '</span>'; if (f) html += '</span>'; if (b) html += '</strong>';
@@ -114,7 +119,25 @@
         } else if (sp.kind === 'list') Array.prototype.forEach.call(node.children, function (li, i) { li.dataset.i = i; markBlock(li, !sp.editable); });
         if (sp.editable && META.server) node.setAttribute('data-dev-edit', '1');
       });
+      heroes(sec);
       stamp(sec, sm.file);
+    });
+  }
+  /* a hero number the tool filled from data (a figure or tile card: HC items): a calculated figure, not editable here */
+  function heroes(sec) {
+    Array.prototype.forEach.call(sec.querySelectorAll('[data-item^="HC-"][data-source]'), function (item) {
+      var cols = {}; (item.getAttribute('data-cols') || '').split(';').forEach(function (p) { var i = p.indexOf('='); if (i > 0) cols[p.slice(0, i).trim()] = p.slice(i + 1).split(',').map(function (x) { return x.trim(); }); });
+      var rows = item.querySelectorAll('[data-rows] > *'); if (!rows.length) rows = [item];
+      Array.prototype.forEach.call(rows, function (row) {
+        var seen = {};   // the k-th cell of a slot in a row is the slot's k-th column
+        Array.prototype.forEach.call(row.querySelectorAll('[data-slot]'), function (n) {
+          var slot = n.getAttribute('data-slot').split(/\s+/).filter(function (z) { return z && z.indexOf('@') < 0; })[0];
+          if (!slot || slot === 'label' || !/^\s*[-+$\u2212]?\$?\d/.test(n.textContent)) return;
+          var k = seen[slot] = seen[slot] === undefined ? 0 : seen[slot] + 1, col = (cols[slot] || [])[k];
+          if (!col || /^"/.test(col)) return;   // a figure typed as is is not from data
+          n.classList.add('dev-kh'); n.setAttribute('data-calc-metric', slot + ' from ' + col); n.setAttribute('data-calc-fmt', item.getAttribute('data-format') || 'none');
+        });
+      });
     });
   }
 
@@ -141,6 +164,8 @@
   function showPart(e, spot, target) {
     var sec = spot.closest('section[data-dev-label]'); if (!sec) return false;
     var lines = [short(sec.dataset.devLabel) + '.' + spot.getAttribute('data-spot')];
+    var kc = target.closest('.dev-k,.dev-kh,.dev-chip');
+    if (kc) lines.push('calculated figure: ' + (kc.getAttribute('data-calc-metric') || '') + (kc.getAttribute('data-calc-fmt') !== null ? ', format ' + (kc.getAttribute('data-calc-fmt') || 'none (text)') : ''));
     if (target.closest('.dev-n')) lines.push('typed figure: typed into the words, not tied to data' + (target.closest('.dev-c') ? ' (checked)' : ''));
     else if (target.closest('.dev-sample') || /^\s*WORD:/.test(spot.textContent)) lines.push('written sentence: sample wording');
     else if (target.closest('.dev-f')) lines.push('formula sentence: follows the data');
@@ -239,7 +264,8 @@
     Array.prototype.forEach.call(n.childNodes, function (c) {
       if (c.nodeType === 3) s += esc(c.nodeValue.replace(/ /g, ' '));
       else if (c.nodeType === 1) {
-        if (c.tagName === 'BR') s += ' ';
+        if (c.hasAttribute('data-calc')) s += '{' + c.getAttribute('data-calc') + '}';   // a calculated figure goes back as its placeholder
+        else if (c.tagName === 'BR') s += ' ';
         else { var inner = ser(c); if (c.tagName === 'STRONG' || c.tagName === 'B') { if (inner.trim()) s += '<strong>' + inner + '</strong>'; } else s += /^(DIV|P|LI|UL|OL|H[1-6])$/.test(c.tagName) ? ' ' + inner + ' ' : inner; }
       }
     });
@@ -276,7 +302,10 @@
     sp.classList.add('dev-editing');
     var blocks = list ? Array.prototype.slice.call(sp.children) : [sp];
     if (list) editing.cleans = blocks.map(function (b) { return b._clean; });
-    blocks.forEach(function (b) { b.innerHTML = b._clean; b.contentEditable = 'true'; });
+    blocks.forEach(function (b) {
+      b.innerHTML = b._clean; b.contentEditable = 'true';
+      Array.prototype.forEach.call(b.querySelectorAll('[data-calc]'), function (c) { c.className = 'dev-chip'; c.contentEditable = 'false'; c.title = 'calculated figure: ' + (c.getAttribute('data-calc-metric') || '') + ' (locked: delete it, or cut and paste it in this text)'; });   // a locked chip
+    });
     var first = blocks[0]; if (e && e.target.closest) { var li = e.target.closest('li'); if (list && li && sp.contains(li)) first = li; }
     first.focus(); var r = document.createRange(); r.selectNodeContents(first); r.collapse(false); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
     bar.innerHTML = '';
@@ -284,17 +313,46 @@
     save.onclick = doSave; cancel.onclick = cancelEdit; bar.appendChild(save); bar.appendChild(cancel);
     bar.appendChild(el('span', '', list ? 'Enter adds a bullet; an emptied bullet is removed' : '')); bar.appendChild(msg);
     bar.style.display = 'flex'; placeBar(sp); tip.style.display = 'none';
-    sp.addEventListener('keydown', onKey, true); sp.addEventListener('paste', onPaste, true); sp.addEventListener('drop', function (ev) { ev.preventDefault(); }, true);
+    sp.addEventListener('keydown', onKey, true); sp.addEventListener('paste', onPaste, true); sp.addEventListener('copy', onCopy, true); sp.addEventListener('cut', onCopy, true); sp.addEventListener('mousedown', onChipDown, true); sp.addEventListener('drop', function (ev) { ev.preventDefault(); }, true);
   }
   function endEdit() {
-    var sp = editing.sp; sp.removeEventListener('keydown', onKey, true); sp.removeEventListener('paste', onPaste, true);
+    var sp = editing.sp; sp.removeEventListener('keydown', onKey, true); sp.removeEventListener('paste', onPaste, true); sp.removeEventListener('copy', onCopy, true); sp.removeEventListener('cut', onCopy, true); sp.removeEventListener('mousedown', onChipDown, true); clip = null;
     sp.classList.remove('dev-editing'); bar.style.display = 'none'; editing = null;
   }
   function cancelEdit() {
     var sp = editing.sp, m = editing.marked, cleans = editing.cleans; endEdit(); sp.removeAttribute('contenteditable'); sp.innerHTML = m;
     if (cleans) Array.prototype.forEach.call(sp.children, function (li, i) { li._clean = cleans[i]; });   // the bullets are new elements: keep their source text for the next edit
   }
-  function onPaste(ev) { ev.preventDefault(); var t = (ev.clipboardData || window.clipboardData).getData('text').replace(/\s+/g, ' '); document.execCommand('insertText', false, t); }
+  /* a click on a chip puts the caret beside it (the chip itself takes no typing) */
+  function onChipDown(ev) {
+    var chip = ev.target.closest && ev.target.closest('.dev-chip'); if (!chip) return;
+    ev.preventDefault();
+    var r = chip.getBoundingClientRect(), rg = document.createRange(), sel = getSelection();
+    if (ev.clientX < r.left + r.width / 2) rg.setStartBefore(chip); else rg.setStartAfter(chip);
+    rg.collapse(true); sel.removeAllRanges(); sel.addRange(rg);
+  }
+  /* a cut or copied chip stays a chip when pasted back into the same text; anywhere else its visible words paste as plain text */
+  var clip = null;
+  function onCopy(ev) {
+    var sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
+    var rg = sel.getRangeAt(0).cloneRange(), a = rg.startContainer, b = rg.endContainer;   // a selection that starts or ends inside a chip takes the whole chip
+    var ca = (a.nodeType === 1 ? a : a.parentElement).closest('.dev-chip'), cb = (b.nodeType === 1 ? b : b.parentElement).closest('.dev-chip');
+    if (ca) rg.setStartBefore(ca); if (cb) rg.setEndAfter(cb);
+    if (ca || cb) { sel.removeAllRanges(); sel.addRange(rg); }
+    var d = el('div'); d.appendChild(rg.cloneContents());
+    if (!d.querySelector('.dev-chip') || d.querySelector('li')) { clip = null; return; }
+    clip = { sp: editing.sp, text: d.textContent.replace(/\s+/g, ' '), html: d.innerHTML };
+    ev.preventDefault(); ev.clipboardData.setData('text/plain', d.textContent);
+    if (ev.type === 'cut') document.execCommand('delete');
+  }
+  function onPaste(ev) {
+    ev.preventDefault(); var t = (ev.clipboardData || window.clipboardData).getData('text').replace(/\s+/g, ' ');
+    var sel = getSelection();
+    if (clip && clip.sp === editing.sp && t === clip.text && sel.rangeCount && editing.sp.contains(sel.anchorNode)) {   // the chip is put back as an element (insertHTML would drop its marks)
+      var rg = sel.getRangeAt(0), d = el('div'), frag = document.createDocumentFragment(); d.innerHTML = clip.html; while (d.firstChild) frag.appendChild(d.firstChild);
+      var tail = frag.lastChild; rg.deleteContents(); rg.insertNode(frag); rg.setStartAfter(tail); rg.collapse(true); sel.removeAllRanges(); sel.addRange(rg);
+    } else document.execCommand('insertText', false, t);
+  }
   function onKey(ev) {
     ev.stopPropagation();
     var k = ev.key, mod = ev.ctrlKey || ev.metaKey;

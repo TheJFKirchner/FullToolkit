@@ -85,6 +85,7 @@ Acting on a MANUAL line
 
 Step 4: word it, build and look
   Open the printed file (inside the deck folder: `decks/may-claims/slides/...`) and replace each text that starts `WORD:`, the `WORD:` too.
+  `WORD:` lines stay as they are: `add` never writes placeholders. To make a figure follow the data, see `change-a-slide.md` (worked edit d).
   Headline: what the slide is about, in a few words or a sentence; a number only when it helps. Bullets: what to look at, with its number, and what it means. Footnote: one line: what data, the period, what was left out.
   node <skill>/scripts/deck.js build may-claims    -> lists what is left: WORD lines, sample wording, MANUAL slots, chart problems
   node <skill>/scripts/deck.js check may-claims    -> draws every slide: overflow, cut-off labels; exits 1 until clean

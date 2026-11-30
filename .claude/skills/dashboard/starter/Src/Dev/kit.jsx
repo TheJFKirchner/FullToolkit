@@ -249,28 +249,24 @@ async function sectionLines({ meta, metrics, values, noteText, headline, note, f
 
 // ---- checked marks: dev-checked.json, kept through the dev server; { "S1": [fingerprint, ...], "C1": [...] }
 let checked = {};
-const seen = {};   // label -> fingerprints of the sentences drawn this session (what is still there when the file is written)
 const isChecked = (label, fp) => !!checked[label]?.includes(fp);
 const loadChecked = fetch('/__dev/checked').then((r) => r.json()).then((o) => { if (o && typeof o === 'object') checked = o; }).catch(() => { /* the dev server only */ });
 const canon = (filters) => Object.entries(filters ?? {}).filter(([, v]) => String(v) !== 'All').map(([k, v]) => `${k}=${v}`).sort().join('&');
 /** A commentary bullet's fingerprint: its scenario's filters and its words. */
 const bulletFp = (item, line) => fingerprint(`${canon(item.filters)}\n${line.replace(/\s+/g, ' ').trim()}`);
-const liveBullets = () => new Set(ITEMS.flatMap((it) => it.commentary.filter((l) => typeof l === 'string' && l.trim()).map((l) => `${it.id}:${bulletFp(it, l)}`)));
-/** the entries still worth keeping: commentary bullets still in commentary.json, sections' sentences still drawn */
-function pruned() {
-  const live = liveBullets();
+/** every commentary bullet in commentary.json, by unit: the server drops a C check whose bullet is gone. A section's
+ *  checks are kept whatever this page has drawn (a sentence may show only under a filter not chosen this session). */
+const liveBullets = () => {
   const out = {};
-  for (const [label, fps] of Object.entries(checked)) {
-    const keep = fps.filter((f) => (/^C/.test(label) ? live.has(`${label}:${f}`) : !seen[label] || seen[label].has(f)));
-    if (keep.length) out[label] = keep;
-  }
+  for (const it of ITEMS) for (const l of it.commentary) if (typeof l === 'string' && l.trim()) (out[it.id] ??= []).push(bulletFp(it, l));
   return out;
-}
+};
 let saving = Promise.resolve();
-const saveChecked = () => {
-  checked = pruned();
-  saving = saving.then(() => fetch('/__dev/save-checked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ checked }) })
+/** one check or uncheck, applied by the server to the file as it is now; the reply is the whole file */
+const saveChecked = (label, fp, on) => {
+  saving = saving.then(() => fetch('/__dev/save-checked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label, fp, on, live: liveBullets() }) })
     .then((r) => r.json()).then((o) => { if (o && typeof o === 'object' && !o.error) checked = o; }).catch(() => {}));
+  return saving;
 };
 /** the label a marked text belongs to: a commentary bullet's unit id, else its section's label (S5) */
 const labelOf = (el) => el.closest('[data-dv-key]')?.getAttribute('data-dv-key') ?? (el.closest('section.section[id]') ? shortLabel(sectionLabel(el.closest('section.section[id]').id)) : null);
@@ -279,7 +275,6 @@ function applyChecks() {
     const label = labelOf(el);
     if (!label) continue;
     const fp = el.getAttribute('data-dv-s');
-    if (!/^C/.test(label) || !el.hasAttribute('data-dv-cb')) (seen[label] ??= new Set()).add(fp);
     el.toggleAttribute('data-dv-ck', isChecked(label, fp));
   }
 }
@@ -347,6 +342,7 @@ function Layer() {
       tagParts();
       syncTitles(onNow.current);
       applyChecks();
+      if (tickEl.current && (!tickEl.current.isConnected || !tickEl.current.hasAttribute('data-dv-s'))) { tickEl.current = null; setTick(null); }   // its text was redrawn or opened for editing
       const next = {};
       for (const [k, , sel] of KINDS) { const list = visible(sel); next[k] = list.length; next[`${k}k`] = list.filter((e) => e.hasAttribute('data-dv-ck')).length; }
       setCounts((c) => (Object.keys(next).every((k) => c[k] === next[k]) ? c : next));
@@ -354,7 +350,7 @@ function Layer() {
     runNow.current = run;
     const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 120); };
     const obs = new MutationObserver(schedule);
-    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'title'] });
+    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'title', 'data-dv-s'] });
     loadChecked.then(run);
     run();
     const over = (e) => {
@@ -378,11 +374,12 @@ function Layer() {
   }, []);
   const toggle = () => {
     const { label, fp } = tick;
-    const list = checked[label] ?? [];
-    checked = { ...checked, [label]: list.includes(fp) ? list.filter((f) => f !== fp) : [...list, fp] };
-    saveChecked();
+    const on = !isChecked(label, fp);
+    const list = (checked[label] ?? []).filter((f) => f !== fp);
+    checked = { ...checked, [label]: on ? [...list, fp] : list };   // shown at once; the server's reply then replaces it
     runNow.current();
     redraw((n) => n + 1);
+    saveChecked(label, fp, on).then(() => { runNow.current(); redraw((n) => n + 1); });
   };
   const jump = (k, sel) => {
     const list = visible(sel).filter((e) => !e.hasAttribute('data-dv-ck'));
@@ -419,10 +416,18 @@ function Layer() {
 const rawFound = import.meta.glob('../../commentary.json', { query: '?raw', import: 'default', eager: true });
 const RAW = Object.values(rawFound)[0] ?? '';
 
-/** A commentary unit's bullets: click one to edit in place; Enter adds a bullet, an emptied one goes; Save / Ctrl+Enter; Esc cancels. */
+// an open edit belongs to its unit and scenario: another filter choice shows that scenario's bullets, and coming back
+// shows the edit again (this session only)
+const scenario = (item) => `${item.id}\n${canon(item.filters)}`;
+const drafts = new Map();
+
+/** A commentary unit's bullets: click one to edit in place; Enter adds a bullet, an emptied one goes; Save / Ctrl+Enter; Esc cancels.
+ *  Drawn with key={scenario(item)}, so an edit is never saved into another scenario's item. */
 function Bullets({ item }) {
   const lines = item.commentary.filter((l) => typeof l === 'string' && l.trim());
-  const [draft, setDraft] = useState(null);
+  const [draft, setDraftNow] = useState(() => drafts.get(scenario(item)) ?? null);
+  const setDraft = (f) => setDraftNow((d) => { const n = typeof f === 'function' ? f(d) : f; if (n) drafts.set(scenario(item), n); else drafts.delete(scenario(item)); return n; });
+  const box = useRef(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const refs = useRef([]);
@@ -440,7 +445,15 @@ function Bullets({ item }) {
       const r = await fetch('/__dev/commentary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: item.id, filters: item.filters ?? null, commentary: out, base: RAW }) });
       if (r.status === 409) setMsg('commentary.json changed on disk since this page read it, so nothing was saved. Reload the page; the words you typed are still in the box (copy them first).');
       else if (!r.ok) setMsg(`Not saved: ${(await r.json().catch(() => ({}))).error ?? r.status}`);
-      else { setMsg('Saved. The page reloads with the new text.'); setTimeout(() => window.location.reload(), 1500); }   // the file's change reloads it sooner
+      else {
+        drafts.delete(scenario(item));
+        setMsg('Saved. The page reloads with the new text.');
+        // the file's change reloads the page at once; this is the fallback, never while another unit is open for editing
+        setTimeout(() => {
+          if ([...document.querySelectorAll('textarea.dv-edit')].some((t) => !box.current?.contains(t))) setMsg('Saved. Reload the page to see it (another commentary is open for editing).');
+          else window.location.reload();
+        }, 1500);
+      }
     } catch (e) { setMsg(`Not saved: ${e.message}`); }
     setBusy(false);
   };
@@ -459,7 +472,7 @@ function Bullets({ item }) {
     }
   };
   return (
-    <div className="commentary">
+    <div className="commentary" ref={box}>
       {draft ? (
         <>
           <ul>{draft.map((l, i) => (
@@ -490,7 +503,7 @@ function Bullets({ item }) {
 /** A section's commentary: a unit with items is marked whole, with its C id (Components/Commentary.jsx draws it when there are none). */
 function CommentaryUnit({ match }) {
   const has = match?.hasItems && (match.item?.commentary ?? []).some((l) => typeof l === 'string' && l.trim());
-  return has ? <Unit item={match.item}><Bullets item={match.item} /></Unit> : <Commentary match={match} />;
+  return has ? <Unit item={match.item}><Bullets key={scenario(match.item)} item={match.item} /></Unit> : <Commentary match={match} />;
 }
 const Unit = ({ item, children }) => (
   <div className="dv-unit">

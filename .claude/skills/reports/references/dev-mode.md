@@ -17,13 +17,13 @@ Step 2: read the labels (the same label is in `python run.py list`, beside the f
   | `T1 · exec-summary` | a text (summary, note, callout) | its order on the page and `texts/exec-summary.html` |
   | `F1 · region` | a control | its order on the page and `controls/region.html` |
   | `A · answer` | the answer box | fixed; its card: File `report.py`, Figures, This report's findings, Built |
-  Parts show on hover: `S5.title`, `S5.chart` (or `.table`, `.tiles`, `.animation`), `S5.bullets`, `S5.bullet-2`, `S5.basis`; a text's `T1.headline`, `T1.bullet-2`; the answer box `A.headline`, `A.bullet-1`.
+  Parts show on hover: `S5.title`, `S5.chart` (or `.table`, `.tiles`, `.animation`), `S5.bullets`, `S5.bullet-2`, `S5.basis`; a text's `T1.headline`, `T1.bullet-2`; the answer box `A.headline`, `A.bullet-1` (the `A.bullet-N` parts exist only when the answer has bullets).
   A label is hidden until the mouse is over its piece or the label itself, or a text in the piece is being edited (nothing on the page moves when it appears); it stays while its card is pinned.
   Hovering any part shows its name.
   Clicking a label copies one line for the agent and pins the card: `S5 · paid-by-month, report <report folder name>, file <path>`. The path is as the project sees it (found like the results log: up to the project's `CLAUDE.md`), else relative to the report folder's parent. The label shows "copied" for a moment, at the same size; "not copied", in red, when the browser refuses the clipboard.
   The pinned card lists the piece's parts as small buttons (title, chart, bullets, basis ...); each copies the same line for that part: `S5.chart · paid-by-month, report <name>, file <path>`.
   Hovering a label shows the source card beside the mouse (it follows the mouse); clicking pins it, selectable, until a click elsewhere.
-  The corner switch "Dev marks: on / off" hides and shows labels and marks. Beside it: "4 written (2 checked)", "1 typed (0 checked)" (a formula count is not shown); clicking one jumps to the next that is not checked (skipping any in a hidden tab or section).
+  The corner switch "Dev marks: on / off" hides and shows labels and marks; the choice is remembered across reloads. Beside it: "4 written (2 checked)", "1 typed (0 checked)" (a formula count is not shown); clicking one jumps to the next that is not checked (skipping any in a hidden tab or section).
 
 Step 3: read the marks (decided per sentence)
   | Look | Meaning |

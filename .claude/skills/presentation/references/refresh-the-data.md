@@ -12,7 +12,7 @@ Step 1: the same source has new figures
   -> slides/02-paid-by-lob.html: CT-34 refilled from ../../data/claims.csv (3 rows).
   ->   Facts for the words (Paid amount): largest $10M (Commercial); second $7.5M (Medicare); ...
   -> Figures in the words that matched the old data and no longer do: slides/02-paid-by-lob.html line 10: "$5.2M"
-  One slide only: add its id or number after the deck name.
+  One slide only: add its id or number after the deck name. A refill also refills the other slides that share the same data source, and lists them.
 
 Step 2: point it at a new file or report
   node <skill>/scripts/deck.js refill may-claims --data data/claims_june.csv

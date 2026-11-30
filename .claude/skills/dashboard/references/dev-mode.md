@@ -43,16 +43,17 @@ label, and while its card is pinned; only its opacity changes, so nothing shifts
     selected; a click elsewhere closes it) and still copies the label.
   - Every card (12px text) starts with the piece's label as its heading (a pinned one adds "(pinned, click elsewhere to
     close)", cut short rather than wrapping the heading); every line reads `Key: value`. A card stays on screen above
-    the corner's counts: it moves up when it would run off the bottom (also when Details or a finding's sentence opens)
-    and scrolls inside itself when taller than the window.
+    the corner's counts: it moves up when it would run off the bottom (also when Details or a finding's sentence opens,
+    or the window gets smaller) and scrolls inside itself when taller than the room there is.
 
 The source card (dashboard section; a line with nothing to show is left out)
-  On hover, two lines:
+  On hover, up to three lines:
   | Line | Comes from |
   | --- | --- |
   | Data | per table in `meta.tables`: its input file's name and last-changed date (the manifest's source up to its first comma, looked for beside the project, the dashboard and `Pipeline/`), then `table <name>`: `claims.csv (2026-11-29), table claims_paid` |
-  | Findings | the numbers of the results log rows tied to the section, then the whole dashboard's: `1, 3; whole dashboard: 2` |
-  Pinned (a click on the label): the same two lines, each finding number a button (a click shows `finding N: <sentence>`
+  | Findings | the numbers of the results log rows tied to the section: `Findings: 1, 3` |
+  | Whole dashboard | the numbers of the rows naming the dashboard and no section, on every section's card: `Whole dashboard: 2` |
+  Pinned (a click on the label): the same lines, each finding number a button (a click shows `finding N: <sentence>`
   under the line, a second click hides it; several can be open), the part buttons, then a closed "Details" that opens to:
   | Line | Comes from |
   | --- | --- |

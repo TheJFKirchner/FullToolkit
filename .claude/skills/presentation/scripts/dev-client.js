@@ -184,18 +184,18 @@
   function cardLines(sm, pin) {
     var c = sm.card, h = el('div'); h.appendChild(el('b', '', sm.label)); tip.appendChild(h);
     if (c.data) tip.appendChild(line('Data', c.data));
-    if (!c.findings.length) return;
-    var f = line('Findings', ''), sents = el('div');
-    var own = c.findings.filter(function (x) { return !x.wide; }), wide = c.findings.filter(function (x) { return x.wide; });
-    function add(x, i) {
-      if (i) f.appendChild(document.createTextNode(', '));
-      if (!pin) { f.appendChild(document.createTextNode(x.n)); return; }
-      var b = el('button', 'dev-fbtn', x.n); b.type = 'button'; b.title = 'Show or hide this finding'; f.appendChild(b);
-      b._s = el('div', 'ln dev-fsent', 'finding ' + x.n + ': ' + x.text); b._s.style.display = 'none'; sents.appendChild(b._s);
-    }
-    own.forEach(add);
-    if (wide.length) { f.appendChild(document.createTextNode((own.length ? '; ' : '') + 'whole deck: ')); wide.forEach(add); }
-    tip.appendChild(f); if (pin) tip.appendChild(sents);
+    // "Findings:" the slide's own rows, "Whole deck:" the deck-wide rows; each line left out when it has none
+    [['Findings', false], ['Whole deck', true]].forEach(function (k) {
+      var list = c.findings.filter(function (x) { return !!x.wide === k[1]; }); if (!list.length) return;
+      var f = line(k[0], ''), sents = el('div');
+      list.forEach(function (x, i) {
+        if (i) f.appendChild(document.createTextNode(', '));
+        if (!pin) { f.appendChild(document.createTextNode(x.n)); return; }
+        var b = el('button', 'dev-fbtn', x.n); b.type = 'button'; b.title = 'Show or hide this finding'; f.appendChild(b);
+        b._s = el('div', 'ln dev-fsent', 'finding ' + x.n + ': ' + x.text); b._s.style.display = 'none'; sents.appendChild(b._s);
+      });
+      tip.appendChild(f); if (pin) tip.appendChild(sents);
+    });
   }
   function showCard(sm) { tip.innerHTML = ''; cardLines(sm, false); tip.style.display = 'block'; }
   function flashText(node, text) {   // "copied" for a moment in place of a label or button's own words, at the same size

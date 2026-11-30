@@ -31,7 +31,7 @@ Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.co
 | green corner count | every one of that kind checked |
 
 - A check goes back to red when a results row tied to its piece is added or checked, or a new period's log starts (the piece's findings stamp in `dev-checked.json`); generated commentary, each time it is regenerated
-- Source card on hover: two lines, Data and Findings (numbers); the rest under Details on the pinned card (click the label)
+- Source card on hover: Data, Findings and (reports) Whole report, finding numbers only; the rest under Details on the pinned card (click the label)
 
 - Parts: `<label>.<part>` (`S5.chart`). A pasted reference line names the file: open it
 - Bare label: `python run.py list`, `deck.js list <deck>`, `npm run status`

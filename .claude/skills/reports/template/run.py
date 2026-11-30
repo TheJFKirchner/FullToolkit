@@ -4959,8 +4959,10 @@ DEV_JS = r"""
     if (!full) { if (parts) partButtons(label); c.forEach(function (r) { card.appendChild(cardRow(r[0], r[1])); }); return; }
     (c.head || []).forEach(function (r) { card.appendChild(cardRow(r[0], r[1])); });
     var f = c.find || {}, own = f.own || [], wide = f.wide || [];
-    if (own.length || wide.length) {
-      var fr = cardRow('Findings'), cv = fr.lastChild, says = mk('div', 'dv-says');
+    // two lines, each left out when empty: "Findings: 1, 3" (tied to the piece) and "Whole report: 2" (rows naming no piece)
+    [['Findings', own], ['Whole report', wide]].forEach(function (line) {
+      if (!line[1].length) return;
+      var fr = cardRow(line[0]), cv = fr.lastChild, says = mk('div', 'dv-says');
       card.appendChild(fr);
       var add = function (n) {
         if (!parts) { cv.appendChild(document.createTextNode(n)); return; }
@@ -4973,13 +4975,9 @@ DEV_JS = r"""
         };
         cv.appendChild(b);
       };
-      own.forEach(function (n, i) { if (i) cv.appendChild(document.createTextNode(', ')); add(n); });
-      if (wide.length) {
-        cv.appendChild(document.createTextNode((own.length ? '; ' : '') + 'whole report: '));
-        wide.forEach(function (n, i) { if (i) cv.appendChild(document.createTextNode(', ')); add(n); });
-      }
+      line[1].forEach(function (n, i) { if (i) cv.appendChild(document.createTextNode(', ')); add(n); });
       if (parts) card.appendChild(says);
-    }
+    });
     if (!parts) return;
     partButtons(label);
     if ((c.details || []).length) {

@@ -71,8 +71,8 @@ function Pill({ label, lines, file, parts }) {
   );
 }
 
-/** A section card's Findings line: the numbers, then the whole dashboard's; on the pinned card each number is a button
- *  that shows its row's sentence under the line (a second click hides it). */
+/** A section card's Findings line (rows tied to the section) and Whole dashboard line (rows naming no section), each
+ *  left out when empty; on the pinned card each number is a button that shows its row's sentence (a second click hides it). */
 function Findings({ f, pinned, open, setOpen }) {
   const rows = [...f.piece, ...f.whole];
   const num = (r) => (pinned
@@ -82,7 +82,8 @@ function Findings({ f, pinned, open, setOpen }) {
   const list = (rs) => rs.flatMap((r, i) => (i ? [<span key={`c${i}`}>, </span>, num(r)] : [num(r)]));
   return (
     <>
-      <div className="dv-card-row"><b>Findings:</b> <span>{list(f.piece)}{f.piece.length && f.whole.length ? '; ' : ''}{f.whole.length ? <>whole dashboard: {list(f.whole)}</> : null}</span></div>
+      {f.piece.length > 0 && <div className="dv-card-row"><b>Findings:</b> <span>{list(f.piece)}</span></div>}
+      {f.whole.length > 0 && <div className="dv-card-row"><b>Whole dashboard:</b> <span>{list(f.whole)}</span></div>}
       {pinned && rows.filter((r) => open.includes(r.n)).map((r) => <div className="dv-card-row dv-fsay" key={r.n}>finding {r.n}: {r.finding}</div>)}
     </>
   );
@@ -114,7 +115,8 @@ function Card() {
     place();
     const ro = new ResizeObserver(place);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', place);   // a smaller window: placed again, so it stays on screen
+    return () => { ro.disconnect(); window.removeEventListener('resize', place); };
   });
   if (!c) return null;
   const right = c.x > window.innerWidth * 0.5;

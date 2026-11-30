@@ -108,7 +108,7 @@ One reviewer opens the three dev pages once, hidden; one fix round; security rev
 
 ## What was built, where it differs from the plan
 
-- The card starts with the piece's label as a heading in all three tools, so the hover card is three lines: heading, Data, Findings. Every line reads "Key: value"; an opened finding reads "finding N: <sentence>"; several can be open at once; dates and times are local.
+- The card starts with the piece's label as a heading in all three tools, so the hover card is heading, Data, Findings, and a fourth line when the piece has output-wide findings: `Whole report: 2` (`Whole deck:`, `Whole dashboard:`), on its own line at the requester's ask, not joined to the Findings line. Every line reads "Key: value"; an opened finding reads "finding N: <sentence>"; several can be open at once; dates and times are local.
 - A deck slide filled from a report section shows `Data: report <name>, section <section>, table <table>` with no date, because the tool has no real date for a report section.
 - A deck sentence that holds both a calculated figure and a typed figure can now be checked, as in the report.
 - A count of 0 is plain text in all three tools (it was red on the report and dashboard).
@@ -118,7 +118,6 @@ One reviewer opens the three dev pages once, hidden; one fix round; security rev
 
 ## Known limits and open points
 
-- Dashboard: a pinned card stays on screen when it opens and when it grows, but is not re-placed when the window is resized while it is open.
 - Dashboard: a label near the bottom right can sit under the corner counts and cannot be clicked there (also true before this round).
 - Dashboard: a tick on a section drops that section's checks on sentences that show only under another filter choice (code-made text with a typed figure).
 - Commentary units carry no findings stamp: only a regeneration resets them, not a new results row.

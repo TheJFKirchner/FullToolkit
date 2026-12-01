@@ -3,20 +3,7 @@
         <h2 data-spot="headline">Paid claims peaked at {largest:$short} in {largest_label:month}</h2>
         <div class="content">
           <div style="flex: 1; display: grid; grid-template-columns: 2fr 1fr; gap: var(--split-gap); min-height: 0; min-width: 0;">
-            <div data-item="CT-35" data-source="../../data/paid_by_month.csv" data-format="$short" data-spot="chart">
-              <div class="chart" data-echart>
-              <script type="application/json">
-              {
-                "grid": {"left":8,"right":130,"top":20,"bottom":8,"containLabel":true},
-                "xAxis": {"slot":"label","type":"category","boundaryGap":false,"data":["2024-10","2024-11","2024-12","2025-01","2025-02","2025-03","2025-04","2025-05","2025-06","2025-07","2025-08","2025-09","2025-10","2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09"],"col":"month"},
-                "yAxis": {"type":"value","axisLabel":{"formatter":"${value:short}"}},
-                "series": [
-                  {"slot":"value","type":"line","name":"Paid amount","showSymbol":false,"endLabel":{"show":true,"formatter":"{a}"},"data":[403436,382317,358447,365716,409201,408279,406686,337370,361606,436998,426590,382484,377114,405328,320472,498948,468810,704722,650317,719393,593330,567253,483613,527869],"col":"paid_amount"}
-                ]
-              }
-              </script>
-              </div>
-            </div>
+            <div data-item="CT-35" data-visual-file="02-paid-by-month.visual.js" data-spot="chart"></div>
             <div class="commentary">
               <h3 data-spot="text">How paid claims moved</h3>
               <ul data-spot="bullets">

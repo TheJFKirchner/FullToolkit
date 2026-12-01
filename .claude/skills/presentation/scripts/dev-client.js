@@ -148,27 +148,24 @@
         } else if (sp.kind === 'list') Array.prototype.forEach.call(node.children, function (li, i) { li.dataset.i = i; markBlock(li, !sp.editable); });
         if (sp.editable && META.server) node.setAttribute('data-dev-edit', '1');
       });
+      sec._sm = sm;
       heroes(sec);
       stamp(sec, sm.file);
     });
   }
-  /* a hero number the tool filled from data (a figure or tile card: HC items): a calculated figure, not editable here */
+  /* the figures of a table or hero card (a visual script returning HTML) all come from its rows: calculated figures, not editable
+     here. The runtime draws them after load and again on every redraw (item:draw), so they are marked each time. */
   function heroes(sec) {
-    Array.prototype.forEach.call(sec.querySelectorAll('[data-item^="HC-"][data-source]'), function (item) {
-      var cols = {}; (item.getAttribute('data-cols') || '').split(';').forEach(function (p) { var i = p.indexOf('='); if (i > 0) cols[p.slice(0, i).trim()] = p.slice(i + 1).split(',').map(function (x) { return x.trim(); }); });
-      var rows = item.querySelectorAll('[data-rows] > *'); if (!rows.length) rows = [item];
-      Array.prototype.forEach.call(rows, function (row) {
-        var seen = {};   // the k-th cell of a slot in a row is the slot's k-th column
-        Array.prototype.forEach.call(row.querySelectorAll('[data-slot]'), function (n) {
-          var slot = n.getAttribute('data-slot').split(/\s+/).filter(function (z) { return z && z.indexOf('@') < 0; })[0];
-          if (!slot || slot === 'label' || !/^\s*[-+$\u2212]?\$?\d/.test(n.textContent)) return;
-          var k = seen[slot] = seen[slot] === undefined ? 0 : seen[slot] + 1, col = (cols[slot] || [])[k];
-          if (!col || /^"/.test(col)) return;   // a figure typed as is is not from data
-          n.classList.add('dev-kh'); n.setAttribute('data-calc-metric', slot + ' from ' + col); n.setAttribute('data-calc-fmt', item.getAttribute('data-format') || 'none');
-        });
+    var vis = (sec._sm && sec._sm.visuals) || {};
+    Array.prototype.forEach.call(sec.querySelectorAll('[data-visual][data-visual-file]:not(.chart)'), function (box) {
+      var v = vis[box.getAttribute('data-visual-file')]; if (!v) return;
+      Array.prototype.forEach.call(box.querySelectorAll('.lib-big, .kpi-value, td'), function (n) {
+        if (n.children.length || !/\d/.test(n.textContent)) return;
+        n.classList.add('dev-kh'); n.setAttribute('data-calc-metric', 'from ' + v.source + ' (' + box.getAttribute('data-visual-file') + ')'); n.setAttribute('data-calc-fmt', v.format || 'none');
       });
     });
   }
+  window.addEventListener('item:draw', function () { Object.keys(sections).forEach(function (f) { heroes(sections[f]); }); });
 
   /* ---- scale: labels keep their size on screen whatever reveal.js scales the slide to ---- */
   function scale() { document.documentElement.style.setProperty('--dev-inv', String(1 / (Reveal.getScale() || 1))); }

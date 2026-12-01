@@ -9,7 +9,7 @@
         return {"data": {...chart-ready...}, "metrics": {"yoy_change": 0.052, ...}}
 
 - tables: the Data tables the section reads (t.<name>); only these are loaded
-- filters: worked out from where each filter lives (dashboard.config.json "filters"): a filter with no "tab" or
+- filters: worked out from where each filter lives (the place in each Src/Filters/<name>.filter.jsx): a filter with no "tab" or
   "section" is dashboard-wide, "tab": "<tab id>" applies on that tab, "section": "<section id>" to that section.
   A section gets every filter in its reach whose column one of its tables has. An explicit filters=[...] list
   (older projects) overrides this.

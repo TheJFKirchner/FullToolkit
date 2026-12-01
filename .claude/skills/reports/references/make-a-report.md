@@ -1,56 +1,40 @@
 # Start a new report
 
-What this does
-1. Creates the report folder: `report.py`, `run.py`, `page.html` and `sections/_shared.py`, by default in
-   `reports/<name>/` under the folder you run it from.
-2. Fills `report.py` with the title, question, reader and sources, and notes where the design library is.
-3. Copies the library's page runtime and, if asked, a theme into `page.html`.
-4. With `--map`, adds one line for the new folder to the project map (the `## Map` section in the project's `CLAUDE.md`). The main conversation completes that row (what it is for, its goal); report the row under `built:`.
+What it makes
+- `reports/<name>/` under the folder it runs from: `report.py`, `run.py`, `page.html`, `host-runtime.js`, `sections/_shared.py`.
+- `report.py` filled with the title, question, reader, sources and where the library is.
+- With `--map`, one row for the folder in the project map (`## Map` in the project's `CLAUDE.md`); the main conversation completes the row; report it under `built:`.
 
 Step 1: agree what to build (one message, one yes)
-  The question, who reads it, the answer in a sentence, and one line per section (its point, its visual).
-  Told "just do it": skip the yes and list what you assumed when you hand over.
+- The question, the reader, the answer in a sentence, one line per section (its point, its visual).
+- Told "just do it": skip the yes; list what you assumed when you hand over.
 
-Step 2: create the folder
-  The script's path: this page is in `<skill>/references/`; the script is `<skill>/scripts/new_report.py`.
-  So if this page is `C:/work/.claude/skills/reports/references/make-a-report.md`, the script is
-  `C:/work/.claude/skills/reports/scripts/new_report.py`. Run it from the project folder (the report goes in
-  `reports/` there):
-    python C:/work/.claude/skills/reports/scripts/new_report.py may-claims --title "Why paid claims rose in May" --question "Why did paid claims rise in May?" --for "the finance lead" --source claims=data/claims.csv
+Step 2: create the folder (from the project folder)
+- The script is `<skill>/scripts/new_report.py` (this page's folder with `references` changed to `scripts`).
+```
+python <skill>/scripts/new_report.py may-claims --title "Why paid claims rose in May" --question "Why did paid claims rise in May?" --for "the finance lead" --source claims=data/claims.csv
+```
+| Part | Is |
+| --- | --- |
+| `may-claims` | a short name; a parent folder before it chooses where (default `reports`) |
+| `--source name=file` | .csv .tsv .parquet .xlsx .sql; repeat for more |
+| `--map <project>/CLAUDE.md` | only when the project has a map |
+| `--theme TH-02` | optional; the library's `support/index/themes.md` |
+| `--masthead MH-02` | optional page top; default MH-03 |
+| `--shell SH-02` | optional frame; default SH-01 (one column); SH-02 side menu, SH-03 tabs |
+| `--library <folder>` | when the library is not found by itself |
 
-  | Part | Where it comes from |
-  | --- | --- |
-  | `C:/work/.claude/skills/reports/scripts/` | this page's folder, with `references` changed to `scripts` |
-  | `may-claims` | a short name; put a parent folder before it to choose where (default `reports`) |
-  | title, question, reader | the agreed brief |
-  | `claims=data/claims.csv` | a name you choose = a file (.csv .tsv .parquet .xlsx .sql); repeat for more |
-  | `--map <project>/CLAUDE.md` | only if the project has a map; it may name the reports folder to use |
-  | `--theme TH-02` | optional: a theme id from the library's `support/index/themes.md`; leave it out (or `default`) for the standard look |
-  | `--masthead MH-02` | optional: the page top, from the library's `support/index/mastheads.md`; leave it out for MH-03 (a report cover) |
-  | `--shell SH-02` | optional: the frame, from `support/index/shells.md`; leave it out for SH-01 (one column); SH-02 is a side menu, SH-03 tabs |
+- A `.sql` source needs `run_query(sql)` in `report.py`; ask how this machine connects; never write a password or connection string.
 
-  A `.sql` source also needs a `run_query(sql)` function in `report.py`; ask how this machine connects and never
-  write a password or connection string into the project.
+Step 3: see the data
+- `python run.py list`: each source's columns, kinds and ranges.
 
-Step 3: see the data (in the new folder)
-  python run.py list
-  -> each source with its columns, their kinds and ranges: the names you will use when adding sections
-
-Step 4: write the answer and add sections
-  In `report.py`: `ANSWER` needs a `headline` (one sentence) and a `basis` (which date, against what, data through
-  when). Figures are placeholders like `{section_name.metric:$short}`.
-  The page top, also in `report.py`: `DESCRIPTION`, `PREPARED_BY`, `DATE` (`None` is the build date), `PERIOD` ("Data through June"),
-  `LOGO` (an image file). All optional: an empty one is left off the page with no gap. The reader (`--for`) stays in the brief and is not shown.
-  Then add one section per point: see `add-a-chart.md`. Words that carry a figure or a name from the data (a month, a group):
-  `change-a-section.md`, lines 8 and 9 of its section layout (TITLE and BULLETS placeholders).
-  The page's "How this was made" footer is written by the tool and names each source by its label and row count only. Leave it.
-
-If a part is missing
-  No sections yet: the report still builds as a page shell, with a `check:` line.
-  No map: fine; the folder goes in `reports/`.
-  A source file not found: the build stops and names the path it tried.
+Step 4: the answer and the sections
+- `report.py` `ANSWER`: `headline` (one sentence) and `basis` (which date, against what, data through when). Figures: `{section_name.metric:$short}`.
+- Page top: typed in `page.html`'s masthead block (title, description, prepared by, date, period, logo); `change-theme-or-layout.md`.
+- One section per point: `add-a-chart.md`. Words with figures: `change-a-section.md`.
+- The "How this was made" footer is written by the tool. Leave it.
 
 Step 5: build and look
-  python run.py report
-  python run.py shot
-  -> `check:` lines are things to fix; `STOP:` names the file and the fix. Open the screenshot and read the page.
+- `python run.py report`, then `python run.py shot`. `check:` lines are things to fix; `STOP:` names the file and the fix.
+- No sections yet: the page builds as a shell, with a `check:` line.

@@ -5,25 +5,18 @@ description: At the start of a project or a new request, find the wiki pages and
 
 # brain-cite
 
-Lists, in the project's `braincite.md`, the wiki pages worth reading for what the user is working on.
+Lists, in the project's `braincite.md`, the wiki pages worth reading for the work. One sub-agent does all of it; you never open a wiki page or an index.
 
-The workspace root is the folder holding `.claude`. The two wikis are the `Team wiki:` and `Personal wiki:` lines in its `CLAUDE.md`; a relative path is from the workspace root. Use both as absolute paths below.
+1. **Write the ask**: a few sentences on what the user is working on, what they want to find out, and the data, clients or methods involved. Cannot write it: ask the user. A run for one missing topic: the ask is that topic.
+   - End it with `Metrics:` and every measure and method the work will use, by name. None known: leave the line out.
+2. **Launch one `brain-context-analyst`** with: the ask, the workspace root (the folder holding `.claude`), and the project folder (or `none` when not in a project). Model: its own for a project's first run; `haiku` for a later run on one topic.
+   - It builds the indexes, picks the entries, writes them into `braincite.md` and replies with the count, the "For the plan" lines and any `no page` lines.
+3. **Use the reply**:
+   - "For the plan" lines: what the plan or the interview must take from the wiki. Use them as given; each names its page.
+   - `no page | <name>`: tell the user "The wiki has no page for <name>", and add a Gaps line to the session document.
+   - Tell the user in one line how many entries were added. Nothing added: say so and suggest a fuller ask.
 
-1. **Get the ask.** Write a few sentences: what the user is working on, what they are trying to do or find out, and the data, clients or methods involved. Take it from the conversation and the argument. If you cannot write it from those, ask the user. A title is not an ask. Run because context is missing for one topic: the ask is that topic, in the project's terms.
-   - End the ask with `Metrics:` and every measure and method the work will use, by name (PMPM, member months, trend, high-cost claimants). None known yet: leave the line out.
-2. **Build the two indexes.** Run `python "<workspace root>/brain/scripts/wiki_index.py" "<team wiki>"`, then the same with `"<personal wiki>"`. Each writes `<wiki>/brain-work/index.md`: every page of that wiki with its description and section headings. Do not read the indexes yourself.
-3. **Hand them to one `brain-context-analyst` sub-agent.** Give it the ask in full, both wiki folders, both index paths, and the path of the project's `braincite.md` if there is one, so it skips what is already listed or dropped. It returns the entries to add, each with a why, and a `no page` line for each metric the wikis have no page for.
-   - Model: the first run for a project uses the sub-agent's own model. A later run for one topic: launch it with model `haiku`.
-4. **Add the entries to `braincite.md`** in the project folder (the folder this session is open in), under `## Team` or `## Personal`, as returned. No file yet: create it in the layout below. Not in a project folder: write no file; use the entries this session.
-   - Never remove or reword an entry, and leave any ` (flagged)` mark as it is.
-   - Never add a page listed under `## Dropped`.
-   - Only the main conversation moves an entry to `## Dropped`, on page feedback; this skill never does.
-5. **Tell the user** what was added, one line per entry. Nothing returned: say so and suggest a fuller ask.
-   - A `no page` line: tell the user "The wiki has no page for <name>", and add a Gaps line to the session document.
-
-Do not open wiki pages yourself; the sub-agent does the reading.
-
-## Layout of braincite.md
+## braincite.md
 
 ```markdown
 # BrainCite: <the project or ask, in a few words>
@@ -47,6 +40,6 @@ Do not open wiki pages yourself; the sub-agent does the reading.
 | [[risk-adjustment]] | Not used: this pack has no risk-adjusted lines. |
 ```
 
-- A side with no entries shows `None.` in place of its table.
-- ` (flagged)` at the end of a "Why read it" cell: someone said once that the entry is not useful for this project. A second time, the row moves to `## Dropped` with the reason.
-- `## Dropped` comes last and appears only once a row is dropped. A dropped page is never opened or listed again for this project.
+- A side with no entries shows `None.`
+- ` (flagged)`: someone said once the entry is not useful here. A second time, the main conversation moves the row to `## Dropped` (last in the file) with the reason. A dropped page is never listed again.
+- Entries are never removed or reworded by this skill.

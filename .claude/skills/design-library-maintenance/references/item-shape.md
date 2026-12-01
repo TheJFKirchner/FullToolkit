@@ -1,119 +1,202 @@
-# Item shape: what a library item must look like, and how to make a chart fit
+# Item shape
 
-Follow this literally. Edit only the item you are working on, and only its header and the part between `<!-- ITEM:START -->` and `<!-- ITEM:END -->` (plus `<style id="item-css">` if needed). To read it, `Read` the file up to the line of `<script id="item-engine">` (find it with Grep); never read the engine. Run every command from the workspace root (the folder that holds `.claude`). Background and full rules: `references/authoring.md`; slots and the data note in full: `design-library/support/using-items.md`.
+**The rule, any type:** you paste one thing; its top says where its data comes from; you edit it there. Data shows only through a box (section 1's box, or section 7's boxes in spots). Never static chart JSON, figures typed into a script or table cell, or fill marks.
 
-## 1. A chart item (copy this shape)
+- Edit only the item you work on: its header and the part between `<!-- ITEM:START -->` and `<!-- ITEM:END -->` (and `<style id="item-css">`).
+- Read it up to `<script id="item-engine">` (Grep for the line); never read the engine.
+- Run commands from the workspace root. The script contract: `design-library/support/chart-scripts.md`.
 
-`CT-XX` stands for the id the script gave your item; keep that id.
+## 1. A chart, table, hero card or animation (a visual item)
 
 ```html
 <!-- ITEM
 id: CT-XX
 type: chart
-name: bars-by-group
-purpose: Use to compare one measure across a few groups: vertical bars with value labels and a reference line.
+name: plain-bars
+purpose: Use to compare one or more measures across groups: vertical bars with value labels and a legend.
 from: analysis
-data: label (text, one); value (number, one); target (figure, optional)
+data: label (text, one); value (number, one or more)
 recipe: target: the overall figure the bars are read against
 -->
 ...
 <h2>Heading: what is measured, the period</h2>
 <!-- ITEM:START -->
-<div class="chart" data-echart>
-<script type="application/json">
-{
-  "xAxis": { "slot": "label", "type": "category", "data": ["Group A", "Group B", "Group C", "Group D"] },
-  "yAxis": { "type": "value", "axisLabel": { "formatter": "${value}K" } },
-  "series": [
-    { "slot": "value", "type": "bar", "name": "Value", "label": { "show": true, "position": "top", "formatter": "${c}K" },
-      "data": [60, 45, 80, 35],
-      "markLine": { "symbol": "none", "data": [{ "slot": "target:yAxis", "yAxis": 55 }] } }
-  ]
-}
+<div class="chart" data-visual>
+<script type="text/x-visual">
+const file   = "sample";
+const label  = "group";
+const value  = ["measure_a"];
+const format = ",";
+
+export default (rows, h) => ({ ...an ECharts option... });
 </script>
+<script type="application/json" data-rows>{"sample": [
+ {"group": "Group A", "measure_a": 60},
+ {"group": "Group B", "measure_a": 45}
+]}</script>
 </div>
-<div class="key"><span><i></i>Value</span><span><i class="dash mid"></i>Target</span></div>
+<div class="key"><span><i></i>Value</span></div>
 <p class="basis">What is measured, the period and the basis. Sample values.</p>
 <!-- ITEM:END -->
 ```
 
-- Fixed text, never change: `<!-- ITEM`, the field names `id: type: name: purpose: from: data: recipe:`, `-->`, `<!-- ITEM:START -->`, `<!-- ITEM:END -->`, `<div class="chart" data-echart>`, `<script type="application/json">`, `<p class="basis">`, `<div class="key">`.
-- Written by the script, never change: `id`, `type`, `from` (where it came from: `presentation`, `analysis`, `dashboard`). Change: `purpose` (`node .claude/skills/design-library-maintenance/scripts/save-item.js purpose <id> "<sentence>."`), `recipe` (`node .claude/skills/design-library-maintenance/scripts/save-item.js recipe <id> "<line>"`), `data` (edit the line), the JSON, the key, the basis text.
-- `name` (and the file name) when the script's guess is wrong (`bars-by-month` for a stacked area): `node .claude/skills/design-library-maintenance/scripts/save-item.js rename <id> <new-name>`. Never rename the file by hand.
-- Allowed in the block: the chart div (only its JSON inside), at most one `<div class="key">` (optional), one `<p class="basis">`. One plain `<div>` around a chart and its key is allowed. Nothing else: no headings, lists, tables or text.
-- `recipe:` is optional: leave the line out when the columns go in as they are.
+- The script returns an ECharts option (chart), a draw function `(el) => {...}` (freeform chart) or `` h.html`...` `` (table, hero card, animation).
+- Table, hero card, animation: the box is `<div data-visual>` (no `chart` class) and there is no `<h2>` outside; the heading and caption are in the script.
+- `.key` is optional. Nothing else in the block.
+- Fixed: `<!-- ITEM`, the header field names, `-->`, the two markers, `<div ... data-visual>`, both `<script>` types, `<p class="basis">`, `<div class="key">`.
+- Never change: `id`, `type`, `from` (`presentation`, `analysis`, `dashboard`, `design-library`).
+- Change: `purpose` (`save-item.js purpose <id> "<sentence>."`), `recipe` (`save-item.js recipe <id> "<line>"`), `data`, the script, the rows, the key, the basis.
+- Rename with `save-item.js rename <id> <new-name>`, never by hand.
+- `item-css` and `item-js` only when the visual needs them (a table's CSV button is `item-js`; an animation's motion is `item-css`).
 
-**Table** (block): `<div class="lib-panel">` with `<h2>`, `<p class="cap">`, a `<button type="button" class="lib-mini" data-csv>CSV</button>`, then `<table class="lib-table">`; `<tbody data-rows>`; the first row's cells carry `data-slot="label"`, `data-slot="value"`; the matching `<th>` carry the same `data-slot`. Text cells `class="left"`. Example: `items/tables/TB-09`.
-**Hero card** (block): `<div class="lib-cards" data-rows>` holding cards `<div class="lib-card" data-slot="status@class">` with `<div class="lib-lab" data-slot="label">`, `<div class="lib-big" data-slot="value">`, `<div class="lib-sub" data-slot="note">`. Example: `items/hero-cards/HC-15`.
+## 2. The script's header
 
-## 2. The data note
+- Every line from the top to the first line that is not blank, not a `//` comment and not a header `const`.
+- `const file = "sample";` and, for a second source, `const <name>_file = "<key>";`: `<key>` is a key of the sample rows.
+- One const per slot of the data note: its name with `-` as `_`. Value: `"column"`, `["a", "b"]` or `null`.
+- `format` (the `value` slot) and `<slot>_format`: a number format (`","`, `"$short"`, `".1%"`, `"month"`, `"text"`, `"{v} days"`).
+- No other const. JSON on one line, double quotes.
+- Sample columns are named for their role (`group`, `measure_a`), never a field (`region`, `month`).
+- Lines 1 and 2 (`// <id> <name>, copied ...`, `// data: ...`) are not in the block: `item.js` adds them.
+- A freeform chart that needs D3 and the like: nothing to write; the library is detected and its pinned urls load in the head (`LIBRARIES` in `design-library/support/item.js`).
 
-`data: <name> (<kind>, <count>); <name> (<kind>, <count>)` — kind is `text`, `number` or `figure` (one value, not a column); count is `one`, `one or more`, `optional` or `any`. Names: lowercase, hyphens, no spaces.
+## 3. The data note
 
-| Chart | Data note | Slots in the JSON |
-| --- | --- | --- |
-| One category, one value | `label (text, one); value (number, one)` | category axis `"slot": "label"`; the series `"slot": "value"` |
-| One label, several values (lines, grouped bars) | `label (text, one); value (number, one or more)` | the axis `label`; each sample series `"slot": "value"` |
-| Points | `x (number, one); y (number, one); name (text, one)` | the scatter series `"slot": "x,y,name"`, data `[[10, 40, "Group A"], ...]` |
-| A target line | `...; target (figure, optional)` | the markLine entry `{ "slot": "target:yAxis", "yAxis": 55 }` |
-| An optional column | `...; prior (number, optional)` | the prior-year series `"slot": "prior"` (dropped when not given) |
-| Slope chart (one line per group, two points) | `label (text, one); value (number, one or more)` | the axis `label` (the two periods); every line `"slot": "value"`: one column per group |
-| Stacked bands (stacked area or bars) | `label (text, one); part (number, one or more)` | the axis `label`; every layer `"slot": "part"` (each keeps its `stack` and `areaStyle`) |
-| Lollipop (stem + dot, largest highlighted) | `label (text, one); value (number, one)` + `recipe: Sort rows largest first: the first dot keeps the highlight colour` | the stem bar `"slot": "value"`, the dot `"slot": "=value"` (a follower: it takes the same column, so `--slot value=v` fills both); the highlight on the dot's first data entry, no separate slot |
-| Needs a recipe (waterfall) | `step (text, one); base (number, one); total (number, one); rise (number, optional); fall (number, optional)` | + `recipe: base: 0 on totals, the running total before a rise, after a fall; rise and fall: the step's size, always positive` |
+`data: <name> (<kind>, <count>); ...`
 
-## 3. Changing a chart to fit (do every step, in order)
+- kind: `text`, `number`, `figure` (one value; the column's first is used).
+- count: `one`, `one or more`, `optional`, `any`, `figure` (one value, a column's first: text boxes `figure (number, figure); figure_2 (text, figure)`, a masthead's `value (text, figure)`).
+- Names: lowercase, hyphens or underscores, a role (`label`, `group`, `period`, `series`, `value`, `part`, `target`), never a field.
+- One const per slot; one slot per const.
+- `recipe:` only when Python must write a column first (a share, a running total, a median). The script never works out a figure a reader reads.
 
-1. **Sample data.** 4 to 6 points, made-up round values, neutral labels. Before `"data": ["North Region", "South Region", ...]`, `[1234567, 987654, ...]` → after `"data": ["Group A", "Group B", "Group C", "Group D"]`, `[60, 45, 80, 35]`. Months may stay as `Jan` … `Jun`; never years.
-2. **Colours and fonts as tokens.** `"color": "#0170BC"` → `"color": "var(--blue)"`; highlight `var(--blue)`, the rest `var(--chart-muted)`, totals `var(--muted)`, good/bad `var(--good)` / `var(--bad)`. `"fontFamily": "Arial"` → delete it (the theme sets fonts). No `rgb()`, no colour names.
-3. **Formatters as strings, with a format.** Functions cannot live in JSON. `formatter: v => '$' + (v/1e6).toFixed(1) + 'M'` → `"formatter": "${value:short}"` on an axis, `"${c:short}"` on a label; with commas `"{value:comma}"` / `"{c:comma}"`. Give every label you write a format (`{c:short}`, `{c:comma}`), never a bare `{c}`: real data has long decimals. Also `"{c}%"`, `"{b}: {c:short}"`, `"{a}"` (series name), `"{@[2]}"` (third value of a point). On a point `[value, "name"]`, `{c}` prints the value, not the name. Anything else: drop the formatter (the script writes `{c:short}` for it).
-4. **Slots.** Put `"slot"` as the first key of each object a column feeds: the category axis, each series, a markLine entry. Choose the name from the role the column plays (`label`, `group`, `second-group`, `period`, `category`, `series`, `value`, `actual`, `plan`, `prior`, `target`), never from a field (`product`, `region`, `month`, `year` ...) or the project's column name. Every slot in the JSON must be in the data note and the other way round.
-5. **Several series.** Same role (several measures, several years) → the same slot on each, count `one or more`. Different roles (actual and plan) → different slots, count `one` or `optional`. An invisible helper series (opacity 0, a waterfall base) gets its own slot and a recipe line.
-6. **Per-point styles.** A style on single points stays at that position whatever the data, so keep at most one highlight. A style that means something (totals, estimates, rises and falls) goes in its own series: before one series with `{ "value": 480, "itemStyle": { "color": "var(--muted)" } }` on the totals → after a `total` series coloured `var(--muted)` and a `rise` series, each with its own label formatter (`"+${c}"`).
-7. **Axis limits.** Delete `min`, `max`, `interval` copied from the project (`"min": 1200000` → gone). Keep them only on hidden layout axes (`"show": false`).
-8. **Project words.** Remove every name, column, product, region, client, year and date: in axis `name`, `title.text`, series `name`, label text, the key and the basis. `"name": "FY2025 Paid Claims"` → `"name": "Value"`. If a word cannot be removed without breaking the chart: STOP and report it.
-9. **Key and basis.** Use the ECharts legend, end labels or a key (`<span><i></i>Name</span>`; swatch classes `i`, `i.dash`, `i.mid`, `i.lite`, `i.box`). The basis line says what is measured and how, generically, ending `Sample values.`
-10. **Outside the block.** Headings, bullets, commentary, tables, filters, buttons around the chart: drop them (the heading stays the placeholder `<h2>` above the block). Two charts side by side: one JSON with two `grid`s, or keep only the main chart.
-11. **6 KB.** The text `node design-library/support/item.js <id>` prints (not the item file) must be under 6 KB. Cut points to 6, panels to 4, delete repeated styles that equal the theme's (font sizes, label colours `var(--ink)`).
+| Visual | Data note |
+| --- | --- |
+| One category, one value | `label (text, one); value (number, one)` |
+| One label, several values | `label (text, one); value (number, one or more)` |
+| A reference line | `...; target (figure, optional)` |
+| An optional column | `...; prior (number, optional)` |
+| A waterfall | `step (text, one); base (number, one); total (number, one); rise (number, optional); fall (number, optional)` + recipe for `base` |
 
-## 4. When the check fails (`node .claude/skills/design-library-maintenance/scripts/build-index.js`)
+## 4. Saving a visual from a project
+
+`save-item.js report-section | chart --deck | dashboard-section` copies the project's `.visual.js`:
+
+- header: `file = "sample"`, columns renamed to roles (`group`, `measure_a`), the `// data:` line (else guessed) as the data note;
+- rows: 5 made-up round rows, no dates; a second source gets the same rows;
+- body: unchanged, its quoted column names renamed;
+- then `item.js check` and `run` on the new item.
+
+Fix after it:
+
+1. Words in the script that the library never uses are listed in a WARNING and recorded in `denylist.json`. Rewrite them as neutral wording (headings, captions, series names, comments).
+2. Colours as `"var(--blue)"` strings or `h.theme`; no hex, no `rgb()`, no colour names, no font family.
+3. A value a reader reads is a column, never a literal in the script.
+4. Basis line: what is measured and how, generically, ending `Sample values.`
+5. Under 6 KB printed (12 KB for a draw function).
+6. `purpose` last, from the item as it now is.
+
+A slide (`save-item.js slide`): its sentences become placeholders; each chart or table box becomes the library box of the item it names (that item's script and sample rows, never the project's rows). A box naming no library visual stops it: save that visual first (`chart --deck`). A static chart stops it: convert the deck first.
+
+Not saved: an animation (`new animation`, then copy the script in).
+
+## 5. When the check fails
+
+`node design-library/support/item.js check <id>` or `build-index.js`.
 
 | Message | Fix |
 | --- | --- |
-| `no data note ("data: ...")` | Add the `data:` line under `from:` (section 2). |
-| `data note: "..." is not "<name> (<text\|number\|figure>, ...)"` | Rewrite that slot exactly as `name (kind, count)`. |
-| `data note: slot X named twice` | Rename one of them. |
-| `slot X is in the data note but marked nowhere in the block` | Add `"slot": "X"` to the object it feeds, or remove X from the note. |
-| `slot X is marked in the block but not in the data note` | Add `X (kind, count)` to the note, or remove the marker. |
-| `<tag ...> is not the chart, its key or its basis line` / `text outside the options, key and basis line` | Delete that element or text (step 10). |
-| `no chart (div.chart[data-echart]) in the block` | Restore `<div class="chart" data-echart>` round the JSON. |
-| `chart JSON does not parse` | Fix the JSON: double quotes, no trailing commas, no functions. |
-| `node design-library/support/item.js prints N KB for it; a chart stays under 6 KB` | Step 11. |
-| `N points; sample data is 4 to 6 points` | Step 1. |
-| `date "..."` | Step 8 (use `Jan`, `Group A`). |
-| `"..." comes from the project it was copied from` | Step 8, for that word. |
-| `hard-coded colour ...` / `hard-coded font ...` / `font shorthand without a font token` | Step 2. |
-| `loads "..." from outside the item` | Remove that `src` / `href` / `url(...)`. |
-| `no drawing (<div class="chart" data-draw="ID">) in the block` / `data-draw="X" must be the item's own id` | Freeform chart: restore the drawing div with the item's id. |
-| `slot X has no entry in the sample's "names"` / `row N of the sample has no "X"` / `"X" is in the sample but not in the data note` / `figure slot X is not in the sample's "figures"` | Make the sample match the data note: every column slot in `names` and in every row (a list for `one or more`), every figure in `figures`. |
-| `no draw function registered for ID ...` | Register it exactly as the message shows. |
-| `hard-coded colour/font ... in the draw function` | Use `theme.blue`, `theme.series[0]`, `theme.bodyFont` ... |
-| `the draw function holds the sample text "..."` | Read it from `data.rows` or `data.names`. |
-| `draws with X but does not load it` | Use the pinned url from `LIBRARIES` in `design-library/support/item.js`, or add the library's row there. |
-| `... a freeform chart stays under 12 KB` | Shorten the draw function or the sample. |
-| `slot X is named after a field ...` | Rename the slot everywhere in the item (data note, recipe, every `"slot"` and `data-slot` marker, attributes and script keyed on it) to its role. A domain idea the visual is about goes on `DOMAIN_SLOTS` in `build-index.js`, only with the owner's agreement. |
-| `text under 11px that is not uppercase` | Make it 11px or more; only an uppercase label may be smaller. |
-| `line height under 1.25 on body text` | Give it 1.25 or more. |
-| `transition: all in "..."` | Name the properties: `transition: background .12s, color .12s`. |
-| `bouncy easing ...` | Keep cubic-bezier values within 0 to 1; `cubicOut` in chart options, `ease-out` in CSS. |
-| `... lacks the text-wrapping lines` | Rebuild without `--skip`. |
-| `no purpose sentence` | `node .claude/skills/design-library-maintenance/scripts/save-item.js purpose <id> "<sentence>."` |
-| `a recipe without a data note` | Add the data note, or delete the recipe line. |
+| `text outside the box, key and basis line` / `<tag> is not the box, its key or its basis line` | Delete it |
+| `the block starts with the visual box` | `<div class="chart" data-visual>` (table, hero card: `<div data-visual>`) first in the block |
+| `the box holds exactly one <script type="text/x-visual"> and one ... data-rows` | One of each, nothing else in the box |
+| `the script holds "</script"` | Write `<\/script` |
+| `no basis line` | Add `<p class="basis">` after the box |
+| `the sample rows do not parse` | One JSON object: `{ "sample": [ {...}, ... ] }` |
+| `no data note` | Add `data:` under `from:` (section 3) |
+| `data note: "..." is not "<name> (<kind>, <count>)"` | Rewrite that slot |
+| `data note: slot X named twice` | Rename one |
+| `header: ...` (`its value is not JSON on one line`, `only ";" and a // comment may follow its value`, `const X is written twice`, `a source is a "string"`, `a number format is a "string"`, `a column is a "name", a ["list"] or null`, `no const file`) | Fix that line (section 2) |
+| `const file is "x"; in the library it is "sample"` | `const file = "sample";` |
+| `the sample rows hold no "f"` | Add key `f` to the rows, or drop the `*_file` const |
+| `slot X has no const x in the script's header` | Add the const, or remove the slot from the note |
+| `const k must be a "column" / a ["list"] of columns / a "column" or null` | Match the slot's count |
+| `const k is not a slot in the data note` | Add the slot to the note, or delete the const |
+| `const k names "c", not a column of the sample` | Use a column of the sample rows |
+| `sample column c is named after a field` | Rename it for its role (`group`, `measure_a`) |
+| `N sample rows; sample data is 4 to 6 rows` | Cut rows (hand-made items are exempt) |
+| `colour "..." in the script (line n)` | `"var(--blue)"` or `h.theme` |
+| `a font family in the script (line n)` | `h.theme.bodyFont` or `h.theme.headingFont` |
+| `the script holds the sample text "x"` / `... the sample values of c` | Draw them from `rows` |
+| `it fails on its sample: ...` | Fix the script; the message has the line |
+| `on its sample: <check>` | The run and static checks below, on the sample |
+| `node support/item.js prints N KB for it` | Cut under 6 KB (12 KB for a draw function) |
+| `date "..."` | Use `Group A`, never a year or month and year |
+| `"..." comes from the project it was copied from` | Replace that word |
+| `slot X is named after a field` | Rename the slot everywhere in the item; a domain idea goes on `DOMAIN_SLOTS` in `build-index.js`, with the owner's agreement |
+| `hard-coded colour ...` / `hard-coded font ...` / `font shorthand without a font token` | Tokens only: `var(--blue)`, `var(--body-font)` |
+| `loads "..." from outside the item` | Remove that `src`, `href` or `url(...)` |
+| `draws with X but does not load it` | Add the pinned urls from `LIBRARIES` to the head, or add the library's row there |
+| `no visual script in its block` | Old form: convert the item to a visual script |
+| `no "attaches:" line ...` / `no "fits:" line ...` | Animation header: `attaches:` figure, chart, table, blocks, steps; `fits:` deck, report, `deck, report` or `none: <why>` |
+| `text under 11px that is not uppercase` | 11px or more; only an uppercase label is smaller |
+| `line height under 1.25 on body text` | 1.25 or more |
+| `transition: all in "..."` | Name the properties |
+| `bouncy easing ...` | cubic-bezier values within 0 to 1; `ease-out` |
+| `... lacks the text-wrapping lines` | Rebuild without `--skip` |
+| `no purpose sentence` | `save-item.js purpose <id> "<sentence>."` |
+| `a recipe without a data note` | Add the note, or delete the recipe |
+| `the box in spot "s": <check>` / `the box N: <check>` | That box's script or rows, as the rows above; its data note is that of the item its `data-item` names |
+| `a static chart ([data-echart]) shows data without a script` | Replace it with a box of a library visual item (section 7) |
+| `an old freeform box ([data-draw])` | A box whose script returns a draw function |
+| `data-when: ...` | Delete it; the control's `script[data-shows]` lists what it shows |
+| `a text box is exactly one standard box` | The block is one `<div data-visual>` (script and one-row sample) |
+| `a figure-n span` / `placeholder "{...}"` / `a WORD: marker` | Write the figure in the box's script (`h.format(h.first(rows, figure), format)`); delete the mark |
+| `spot "chart" is not a box` | `<div data-spot="chart" data-item="<visual id>" data-visual>` holding that item's script and sample rows |
+| `the box in spot "s" names data-item="X", not a library chart, table or hero card` | Name an existing visual item; none fits: make the CT or TB item first |
+| `typed figure "x" in a table cell` | Show the table through a TB item's box. (Figures in a slide's text, bullets, figure and headline spots are sample wording and pass) |
+| `spot "s" is empty` | Type its sample text |
+| `the period spot is typed text` / `a masthead's other boxes name the library ...` / `has no data-spot of its own` | The `period` spot is a box (`data-item` the masthead's id); any other box names the library chart, table or hero card whose script it holds, in a spot of its own (`figure`, `chart`) |
+| `no <spot> spot` (shell) | Add `data-spot="masthead"`, `sections`, `footer`, `nav` (menu or tabs) |
+| `its js does not rebuild on item:layout` / `does not fire item:tab` | As SH-02 and SH-03's js |
+| `control "n": no script[data-shows] ...` / `its js does not apply data-shows` | Add `<script type="application/json" data-shows>{...}</script>` in the root and the applying js (as any CL item) |
 
-## 5. Confirm it worked
+Checks printed after `on its sample:` (also `item.js run`, and `check:` lines in a build):
 
-After your last edit and `node .claude/skills/design-library-maintenance/scripts/build-index.js` passes:
+| Check | Fix |
+| --- | --- |
+| `MANUAL: <what> (line n)` | Do it, delete the line |
+| `k is null: give it a <kind> column of <file>` | Give the const a column, or make the slot `optional` |
+| `column "c" is not in <file> (its columns: ...)` | Use one of those columns |
+| `const k is "%" but c reaches N` / `... holds fractions` / `... is "month" but c holds numbers` | Match the format to the values: `.1%` shows 0.052 as 5.2% |
+| `const k: "..." is not a number format` | Use one of the formats in section 2 |
+| `typed figure "x" in the script (line n)` | Take it from a column |
+| `sample wording "w" left in (...)` | Write your own words (outside the library only) |
+| `no rows in <file>` | Give the source rows |
+| `the script returned nothing` / `returned a list` | Return an option, a draw function or `h.html` |
+| `the option has no series` / `series N has no type` / `series N has no data` | Fix that series |
+| `N series; a chart reads 4 at most` | Stack them or show fewer |
+| `series N has M points; a chart reads 12` (24 for periods, 5 for a pie) | Group the rest, or use quarters |
+| `the script failed: <message> (line n)` | Fix the script |
 
-1. `node design-library/support/item.js <id>` — prints the id, `data:` (your note), `html:` with the block inside `<div data-item="<id>">`; no engine; short.
-2. Make a tiny CSV in a scratch folder with one column per slot and 3 rows, e.g. `g,v` / `North,10` / `South,20` / `East,15`, then `node design-library/support/item.js fill <id> --data <that file> --slot label=g --slot value=v` (several columns: `--slot value=a,b,c`; one column for two series: `--slot value=v,v`; a figure: `--slot target=12`). Good: no `STOP:` and no `NOTE:` line; the printed JSON has `"data":["North","South","East"]` and `[10,20,15]` where the sample was; and it has as many series (`"type":"bar"`, `"type":"line"` ...) as the source chart. Each filled series is named after its column header. `STOP:` names a slot that is missing or wrong; `NOTE: series ... left out` means a series got no column: give it one, or mark it with a slot that has one.
-3. `node design-library/support/item.js shot <id> --out <scratch folder>/<id>.png`, then Read the picture. Good: it looks like the source chart (same kind of marks, stacking, colours by role, labels), with sample values.
+## 6. Confirm
+
+1. `node design-library/support/item.js check <id>`: no problems.
+2. `node design-library/support/item.js run <id>`: `checks: none`.
+3. `node design-library/support/item.js shot <id> --out <scratch folder>/<id>.png`, then Read the picture: it shows what the source showed, on sample values.
+4. A fill test on a made-up CSV in a scratch folder: `node design-library/support/item.js script <id> --file data/x.csv --data <csv> --col label=g --col value=v` prints the script with no `STOP:`.
+
+## 7. Other types (boxes in spots)
+
+```html
+<div class="chart" data-spot="chart" data-item="CT-35" data-visual>
+<script type="text/x-visual">...CT-35's script, file "sample"...</script>
+<script type="application/json" data-rows>{"sample": [...]}</script>
+</div>
+```
+
+- Slide, layout with a chart: every chart or table spot is such a box; `data-item` names a library visual item; the box passes that item's data note. No typed figure in a `<td>`; text spots are sample wording, and the box's sample labels match their words.
+- Text box (LY-10 to LY-14): the block is one box (no basis line needed); the item's `data:` note, its script writes the sentences.
+- Masthead: typed text in every spot; the `period` spot is a box, `data-item` the masthead's own id, `data:` note `value (text, figure)`; other boxes (MH-01's lead card and trend) name their library visual and sit in their own spot.
+- Shell, control: spots, `data-shows` and events as `design-library/support/using-items.md` says.
+- `item.js <id> --json` gives such an item's `html` with each box emptied and `visuals`; `item.js run <id>` runs each box.
+- Theme: `references/authoring.md`.

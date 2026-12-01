@@ -18,6 +18,9 @@
 //                                         numbers or unfilled template text is flagged.
 //   { "shot": "<file.png>", "full": true, "width": 600 }   a picture (full page: the whole height); width resizes first
 //   { "wait": 500 }                      milliseconds
+//   { "visuals": true, "as": "name" }    every visual drawn: its rows, how often drawn, a chart's category labels and
+//                                         points per series, a table's rows (a filter change shows as a redraw)
+// After the steps it prints every visual's checks (the runtime's data-checks), one "check:" line each.
 // --hover-all: no steps file; hovers every chart on every tab with nothing chosen, then with a value of the most
 // specific dashboard-wide choice filter (a "within" child brings its parent), then with the middle third of each
 // number range filter.
@@ -83,11 +86,11 @@ const MARKS = `(() => {
   const chosen = [...hp.entries()].filter(([k, v]) => k !== 'tab' && k !== 'only' && v && v !== 'All').flatMap(([, v]) => v.split('|'));
   const low = (s) => String(s ?? '').trim().toLowerCase();
   const isChosen = (s) => chosen.some((c) => low(c) === low(s));
-  for (const el of document.querySelectorAll('section.section .chart[data-echart], section.section .chart[data-draw]')) {
+  for (const el of document.querySelectorAll('section.section .chart[data-visual], section.section .chart[data-echart]')) {
     if (!el.offsetParent || !el.clientWidth) continue;
     const sid = el.closest('section.section').id;
     let p = null;
-    let kind = el._chart ? 'echarts' : 'draw:' + el.dataset.draw;
+    let kind = el._chart ? 'echarts' : 'draw:' + (el.dataset.draw || el.dataset.visualFile);
     if (el._chart) {
       const c = el._chart, opt = c.getOption();
       const cats = [].concat(opt.xAxis || [], opt.yAxis || []).find((a) => a && a.type === 'category' && Array.isArray(a.data));
@@ -153,13 +156,13 @@ const READOUT = (k, section, x, y) => `(() => {
   const text = (t) => t.innerText.replace(/\\s*\\n\\s*/g, ' / ').trim();
   const tips = [...s.querySelectorAll('.chart-tip')].filter(shown);
   if (tips.length) return tips.map(text).join(' || ');
-  const box = [...document.querySelectorAll('section.section .chart[data-echart], section.section .chart[data-draw]')].filter((e) => e.offsetParent && e.clientWidth)[${k}];
+  const box = [...document.querySelectorAll('section.section .chart[data-visual], section.section .chart[data-echart]')].filter((e) => e.offsetParent && e.clientWidth)[${k}];
   if (!box) return null;
   if (box._chart) {   // an ECharts tooltip without the class (a chart drawn before it was set)
     const t = [...box.querySelectorAll('div')].filter((d) => getComputedStyle(d).position === 'absolute' && /z-index/.test(d.getAttribute('style') || '') && shown(d));
     return t.length ? t.map(text).join(' || ') : null;
   }
-  const floating = [...box.querySelectorAll('div')].filter((d) => d !== box && !d.classList.contains('draw-holder') && getComputedStyle(d).position === 'absolute' && getComputedStyle(d).pointerEvents === 'none' && shown(d));
+  const floating = [...box.querySelectorAll('div')].filter((d) => d !== box && !d.classList.contains('draw-holder') && !d.classList.contains('visual-out') && getComputedStyle(d).position === 'absolute' && getComputedStyle(d).pointerEvents === 'none' && shown(d));
   if (floating.length) return floating.map(text).join(' || ');
   for (let el = document.elementFromPoint(${x}, ${y}); el && el !== box; el = el.parentElement) {
     const t = el.querySelector && el.querySelector(':scope > title');
@@ -169,6 +172,17 @@ const READOUT = (k, section, x, y) => `(() => {
   if (cj && cj.tooltip && cj.tooltip.opacity > 0) return [...(cj.tooltip.title || []), ...(cj.tooltip.body || []).flatMap((b) => b.lines)].join(' / ') + ' (canvas)';
   return null;
 })()`;
+
+// In the page: every visual drawn (section, its file, rows given, times drawn, what it shows: the category labels of a
+// chart, the row count of a table), for a { "visuals": true } step; and every visual's checks (the runtime's data-checks)
+const VISUALS = `[...document.querySelectorAll('section.section [data-visual]')].map((b) => {
+  const c = b._chart, o = c && c.getOption();
+  const cat = o && [].concat(o.xAxis || [], o.yAxis || []).find((a) => a && a.type === 'category' && Array.isArray(a.data));
+  return { section: b.closest('section.section').id, file: b.dataset.visualFile, rows: Number(b.dataset.rows), drawn: Number(b.dataset.drawn),
+    shown: !!b.offsetParent, labels: cat ? cat.data.map((d) => (d && typeof d === 'object' ? d.value : d)) : undefined,
+    series: o ? (o.series || []).map((s) => (s.data || []).length) : undefined, tableRows: b.querySelectorAll('tbody tr').length || undefined };
+})`;
+const CHECKS = `[...document.querySelectorAll('section.section [data-visual][data-checks]')].flatMap((b) => b.dataset.checks.split('\\n').map((c) => [b.closest('section.section').id, b.dataset.visualFile, c]))`;
 
 /** What is wrong with a readout, or null. */
 function flagOf(t) {
@@ -188,7 +202,7 @@ async function hoverCharts(b) {
     const item = list[k];
     if (!item.at) { readouts.push({ section: item.section, kind: item.kind, readout: null, flag: 'NO MARK found to hover' }); continue; }
     // scroll the chart into view, then work out where its mark is now
-    const pt = await b.evaluate(`(() => { const box = [...document.querySelectorAll('section.section .chart[data-echart], section.section .chart[data-draw]')].filter((e) => e.offsetParent && e.clientWidth)[${k}]; box.scrollIntoView({ block: 'center' }); const r = box.getBoundingClientRect(); return { x: r.left + ${item.at.x}, y: r.top + ${item.at.y} }; })()`);
+    const pt = await b.evaluate(`(() => { const box = [...document.querySelectorAll('section.section .chart[data-visual], section.section .chart[data-echart]')].filter((e) => e.offsetParent && e.clientWidth)[${k}]; box.scrollIntoView({ block: 'center' }); const r = box.getBoundingClientRect(); return { x: r.left + ${item.at.x}, y: r.top + ${item.at.y} }; })()`);
     await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 });
     await sleep(120);
     for (const dx of [-1, 0]) await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x + dx, y: pt.y });
@@ -243,6 +257,8 @@ async function main() {
         await sleep(300);
         await settle();
         await sleep(600);   // charts draw after the data arrives
+      } else if (step.visuals) {
+        done.value = await evaluate(VISUALS);
       } else if (step.hover === 'charts') {
         done.value = await hoverCharts(b);
       } else if (step.settle) {
@@ -270,6 +286,7 @@ async function main() {
       }
       out.steps.push(done);
     }
+    out.checks = await evaluate(CHECKS);
     out.ok = true;
   } catch (e) {
     out.ok = false;
@@ -297,6 +314,11 @@ main().then(
     }
     const hovers = out.steps.filter((s) => s.hover === 'charts');
     if (hovers.length) console.log(`hover: ${hovers.reduce((n, s) => n + (s.value?.length ?? 0), 0)} readouts, ${flagged ? `${flagged} flagged` : 'none flagged'}`);
+    for (const s of out.steps.filter((x) => x.visuals)) {
+      console.log(`visuals ${s.as ?? ''}:`);
+      for (const v of s.value ?? []) console.log(`  ${v.section} (${v.file}): ${v.rows} rows, drawn ${v.drawn}x${v.labels ? `, labels ${v.labels.join(' | ')}` : ''}${v.series ? `, series points ${v.series.join(', ')}` : ''}${v.tableRows ? `, ${v.tableRows} table rows` : ''}${v.shown ? '' : ' (hidden tab)'}`);
+    }
+    for (const [sid, f, c] of out.checks ?? []) console.log(/^warning: /.test(c) ? `warning: ${sid} (Src/Sections/${f}): ${c.slice(9)}` : `check: ${sid} (Src/Sections/${f}): ${c}`);   // a warning (too many series or points): information
     const pe = pageErrors(out.errors);
     for (const line of pe.lines) console.log(line);
     console.log(JSON.stringify({ ...out, clean: pe.clean, steps: out.steps.map((s) => (s.hover === 'charts' ? { hover: s.hover, as: s.as, charts: s.value?.length ?? 0, readouts: s.value } : s)) }));

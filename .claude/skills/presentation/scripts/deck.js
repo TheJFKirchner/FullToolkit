@@ -4,28 +4,31 @@
  *
  *   node deck.js new <name or folder> --title "..." [--theme TH-02]      a plain name goes in decks/<name>
  *   node deck.js show <id> [<deck>] [--data <file> | --from "<report>::<section>::<table>"]
- *       an item's parts (spots or data slots); with data, the columns that fit and a ready add command
+ *       an item's parts (spots or data slots); with data, its columns and a ready add command
  *   node deck.js show <deck> <slide> [--diffs]
  *       the figures a slide's words can follow ({largest:$short}, {row[West]}, {diff[West,East]} ...): each with its value now
  *   node deck.js data <deck> <slide> --data <file> | --from "..." [--slot label=<col>] [--slot value=<col>[,<col>]] [--no-build]
- *       data for a slide's words (a text or figure slide above all), kept in the slide file and refilled like a chart's
- *   node deck.js add <deck> <id> [<item id>] [--after <slide>] [--id <name>] [--section <name>] [--headline "..."]
- *       [--data <file.csv|.json> | --from "<report folder>::<section>[::<table>]"] [--slot <name>=<col>[,<col>]] ...
- *       [--format $short|short|$,|,|%|none] [--agg sum|mean] [--spot chart-2]
- *   node deck.js animate <deck> [<slide>] <AN id> [--spot chart] [--data ... | --from ...] [--slot ...] [and add's options]
- *       an animation as a slide of its own, or into the spot of an existing slide that holds what it moves
- *   node deck.js own <deck> [--after <slide>] [--id <name>] [--section <name>] [--headline "..."]
+ *       data for a slide's words (a text or figure slide above all): <div data-words data-file data-columns> in the slide file
+ *   node deck.js add <deck> [<slide id>] [<item id>] --data <file.csv|.json> | --from "<report folder>::<section>::<table>"
+ *       [--data <spot>=<file>] [--slot [<spot>.]<slot>=<col>[,<col>]] ... [--format [<spot>.][<slot>=]<spec>] [--spot chart-2]
+ *       [--after <slide>] [--id <name>] [--section <name>] [--headline "..."]
+ *       writes the slide file and one visual script per box, slides/NN-<name>.visual.js (.visual-2.js ...), whose header names
+ *       the data file and columns. An item id: a chart, table, hero card (CT TB HC) or text box (LY-10 to LY-15)
+ *   node deck.js swap <deck> <slide> [<spot>] <item id> [--slot <slot>=<col>] [--format [<slot>=]<spec>] [--no-build]
+ *       another library visual in that spot: keeps the data file, carries the slots both items have, asks for the rest
+ *   node deck.js animate <deck> [<slide>] <AN id> [--spot chart] [and add's options]
+ *   node deck.js own <deck> [--data <file> | --from "..."] [--after <slide>] [--id <name>] [--section <name>] [--headline "..."]
+ *   node deck.js convert <deck>             an old-form deck (data copied into slides, static charts, typed tables) to visual scripts
  *   node deck.js list <deck>
  *   node deck.js dev <deck> [--port N]      the deck in dev mode on 127.0.0.1: labels, marks, click a text to reword it
- *   node deck.js refill <deck> [<slide>]
  *   node deck.js theme <deck> <TH id>
  *   node deck.js place <deck> <slide> left|right|full
- *   node deck.js build <deck>
+ *   node deck.js build <deck>               runs each visual script on its data; new data: rerun the data script, build
  *   node deck.js check <deck> [--browser <path>]
  *
- * <deck> is the deck folder (or its presentation.html). Each slide is slides/NN-<name>.html; the number orders them.
- * presentation.html is built from those files. Copied items follow the design library's support/using-items.md,
- * "Adding an item to a project". Engine adapted from github.com/ryanbbrown/revealjs-skill (MIT).
+ * <deck> is the deck folder (or its presentation.html). Each slide is slides/NN-<name>.html; the number orders them; its
+ * visuals are slides/NN-<name>.visual.js (a second one .visual-2.js). presentation.html is built from those files. Visual
+ * scripts: the design library's support/chart-scripts.md. Engine adapted from github.com/ryanbbrown/revealjs-skill (MIT).
  */
 
 const fs = require('fs');
@@ -38,15 +41,18 @@ const { pathToFileURL } = require('url');
 const SKILL = path.join(__dirname, '..');
 const BASE_CSS = path.join(SKILL, 'references', 'base-styles.css');
 const SLIDE_ID = /^(FR|EX|LV|CH|CP|BD|UN|DE|BK)-\d{2,}$/;
-const ITEM_ID = /^(CT|TB|HC)-\d{2,}$/;
+const ITEM_ID = /^(CT|TB|HC)-\d{2,}$|^LY-1[0-5]$/;
+const TEXT_ID = /^LY-1[0-5]$/;   // a text box (chart-scripts.md 14.1): a script that writes sentences with their figures
 /* The slide spots an added item may go into: a chart only into a chart spot (a figure or table spot sizes to its text, so a
-   chart there draws at no height); a table into a chart or table spot; a hero card into a chart, table or figure spot. */
+   chart there draws at no height); a table into a chart or table spot; a hero card into a chart, table or figure spot; a text
+   box into the first text or bullets spot. */
 const SPOT_FOR = { CT: /^chart/, TB: /^(chart|table)/, HC: /^(chart|table|figure)/ };
-const spotFor = (itemId, spots) => ['chart', 'table', 'figure'].map(k => spots.find(s => s.replace(/-\d+$/, '') === k)).find(s => s && (SPOT_FOR[itemId.slice(0, 2)] || /^$/).test(s));
+const spotFor = (itemId, spots) => TEXT_ID.test(itemId) ? spots.find(s => /^(text|bullets)(-\d+)?$/.test(s))
+  : ['chart', 'table', 'figure'].map(k => spots.find(s => s.replace(/-\d+$/, '') === k)).find(s => s && (SPOT_FOR[itemId.slice(0, 2)] || /^$/).test(s));
 const PERIOD = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(\s*'?\d{2,4})?$|^\d{4}[-/]\d{1,2}(-\d{1,2})?$|^q[1-4]\s*'?\d{2,4}$|^\d{4}\s*q[1-4]$|^\d{4}$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 const SAMPLE = /Sample values|Heading: what|Caption: the|What is measured, the period and the basis|"(Group|Measure|Part|Item) [A-Z]"/;
-const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'at', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'agg', 'spot', 'library', 'browser', 'by', 'top', 'port']);
+const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'at', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'spot', 'library', 'browser', 'port']);
 const BROWSERS = [   // Chrome first: hidden Edge writes no picture on some machines
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
@@ -104,18 +110,23 @@ function writeText(file, text) {
 /* Git Bash paths (/c/Users/...) as Windows paths. */
 const fixPath = p => (process.platform === 'win32' && typeof p === 'string' ? p.replace(/^\/([a-zA-Z])(?=\/|$)/, (m, d) => `${d.toUpperCase()}:`) : p);
 function parseArgs(argv) {
-  const pos = [], opt = {}, slots = [];
+  const pos = [], opt = {}, slots = [], formats = [], spotData = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) { pos.push(fixPath(a)); continue; }
     const k = a.slice(2);
     if (!VALUE_FLAGS.has(k)) { opt[k] = true; continue; }
     if (argv[i + 1] === undefined) stop(`--${k} needs a value`);
-    if (k === 'slot') slots.push(argv[++i]); else opt[k] = fixPath(argv[++i]);
+    if (k === 'slot') slots.push(argv[++i]);
+    else if (k === 'format') { formats.push(argv[++i]); opt.format = formats[formats.length - 1]; }
+    else if (k === 'data') {   // --data <file> for the item (or a slide's first box); --data chart-2=<file> for that box
+      const v = argv[++i], m = /^([a-z]+(?:-\d+)?)=(.+)$/.exec(v);
+      if (m) spotData[m[1]] = fixPath(m[2]); else opt.data = fixPath(v);
+    }
+    else opt[k] = fixPath(argv[++i]);
   }
-  return { pos, opt, slots };
+  return { pos, opt, slots, formats, spotData };
 }
-
 /* ---------------------------------------------------------------- a small HTML tree (as in the library's item.js) */
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
 function parse(html) {
@@ -209,18 +220,20 @@ function resolveDeck(p) {
   if (plainName(p)) { const h = path.join(decksHome(process.cwd()).folder, p); if (fs.existsSync(h)) return h; }
   return null;
 }
+let DECK = null;   // the deck being worked on: the words' placeholders read its visuals' data
 function deckOf(p) {
   if (!p) stop('give the deck: its folder, or its name when it is in the decks folder');
   const d = resolveDeck(p);
   if (!d) stop(`no deck "${p}" (looked for ${path.resolve(p)}${plainName(p) ? ` and ${path.join(decksHome(process.cwd()).folder, p)}` : ''})`);
   try { const m = fs.readFileSync(path.join(d, 'styles.css'), 'utf8').match(/--acronyms:\s*["']([^"']*)["']/); DECK_ACRONYMS = m ? m[1].split(/[\s,]+/).filter(Boolean) : []; } catch (e) { DECK_ACRONYMS = []; }   // the deck's own acronyms
+  DECK = d;
   return d;
 }
 function fileKey(f) { const m = f.match(/^(\d+)([a-z]?)-/i); return [Number(m[1]), m[2].toLowerCase(), f]; }
 function slideFiles(dir) {
   const s = path.join(dir, 'slides');
   if (!fs.existsSync(s)) {
-    if (fs.existsSync(path.join(dir, 'presentation.html'))) stop(`${dir} is a deck made by the old scripts (no slides/ folder). It still opens; edit its slides by hand in presentation.html between SLIDES:START and SLIDES:END. check, theme and screenshot work on it; add, own, place, refill and build do not.`);
+    if (fs.existsSync(path.join(dir, 'presentation.html'))) stop(`${dir} is a deck made by the old scripts (no slides/ folder). It still opens; edit its slides by hand in presentation.html between SLIDES:START and SLIDES:END. check, theme and screenshot work on it; add, swap, own, place, convert and build do not.`);
     stop(`no slides/ folder in ${dir}. Make a deck first: ${ME} new <folder> --title "..."`);
   }
   return fs.readdirSync(s).filter(f => /^\d+[a-z]?-[^.]+\.html$/i.test(f)).sort((a, b) => {
@@ -245,12 +258,26 @@ function titleOf(dir) {
   const t = fs.existsSync(p) ? (fs.readFileSync(p, 'utf8').match(/<title>([\s\S]*?)<\/title>/) || [])[1] : null;
   return t ? unesc(t) : path.basename(dir);
 }
-/* Renumber the slide files 01, 02 ... in the given order (names after the number kept). */
+/* Renumber the slide files 01, 02 ... in the given order (names after the number kept). A slide's visual scripts
+   (NN-<name>.visual.js, .visual-2.js, and any .visual.old.txt) move with it, and its data-visual-file names follow. */
 function renumber(dir, order) {
   const s = path.join(dir, 'slides'), w = String(order.length).length > 2 ? 3 : 2;
+  const stem = f => f.replace(/\.html$/, '');
   const named = order.map((f, i) => ({ from: f, to: `${String(i + 1).padStart(w, '0')}-${f.replace(/^\d+[a-z]?-/, '')}` }));
-  named.forEach((n, i) => { if (n.from !== n.to && fs.existsSync(path.join(s, n.from))) fs.renameSync(path.join(s, n.from), path.join(s, `~${i}.tmp`)); });
-  named.forEach((n, i) => { if (n.from !== n.to && fs.existsSync(path.join(s, `~${i}.tmp`))) fs.renameSync(path.join(s, `~${i}.tmp`), path.join(s, n.to)); });
+  const all = fs.readdirSync(s);
+  named.forEach((n, i) => {
+    if (n.from === n.to || !fs.existsSync(path.join(s, n.from))) return;
+    n.extra = all.filter(x => x.startsWith(stem(n.from) + '.visual')).map(x => x.slice(stem(n.from).length));
+    fs.renameSync(path.join(s, n.from), path.join(s, `~${i}.tmp`));
+    n.extra.forEach(x => fs.renameSync(path.join(s, stem(n.from) + x), path.join(s, `~${i}${x}.tmp`)));
+  });
+  named.forEach((n, i) => {
+    if (n.from === n.to || !fs.existsSync(path.join(s, `~${i}.tmp`))) return;
+    fs.renameSync(path.join(s, `~${i}.tmp`), path.join(s, n.to));
+    (n.extra || []).forEach(x => fs.renameSync(path.join(s, `~${i}${x}.tmp`), path.join(s, stem(n.to) + x)));
+    const p = path.join(s, n.to), t = fs.readFileSync(p, 'utf8'), u = t.split(`data-visual-file="${stem(n.from)}.visual`).join(`data-visual-file="${stem(n.to)}.visual`);
+    if (u !== t) fs.writeFileSync(p, u);
+  });
   return named.map(n => n.to);
 }
 
@@ -340,14 +367,14 @@ const SETTINGS = `/* Deck look. Change the settings below for spacing and sizes,
   --section-divider-bg: var(--paper);
   --divider-text: var(--navy);
 
-  /* Names add and refill build from column names keep these acronyms (PMPM, HCC, YTD, YoY, ID ... are built in) */
+  /* Names built from column names keep these acronyms (PMPM, HCC, YTD, YoY, ID ... are built in) */
   --acronyms: "";
 }`;
 const DECK_EXTRA = `/* ---- library items on a slide (deck.js) ---- */
 .reveal .slides [data-item] { min-height: 0; min-width: 0; }
 .reveal .slides [data-item] .chart[data-echart] { height: auto; flex: 1 1 0; min-height: 0; }
 .reveal .slides [data-item][data-spot^="chart"]:has(> .chart) { flex: 1 1 0; }   /* a chart put in a slide's chart spot grows as the chart it replaced did */
-.reveal .slides [data-item] .chart[data-draw] { height: auto; flex: 1 1 0; min-height: 0; }
+.reveal .slides [data-item] .chart[data-visual] { height: auto; flex: 1 1 0; min-height: 0; }   /* a visual script's chart fills its spot */
 .reveal .slides [data-item] .lib-cards { gap: 16px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .reveal .lib-table { margin: 0; width: 100%; }
 .reveal .lib-table th, .reveal .lib-table td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--rule); font-size: 13pt; color: var(--ink); }
@@ -420,9 +447,11 @@ const ENGINE = `(function () {
         Array.prototype.forEach.call(slide.querySelectorAll('[data-item^="AN-"][data-trigger="manual"]'), function (el) { window.ItemMotion.play(el); });
       }
       Reveal.on('ready', function () { placeBar(); buildBar(); updateBar(); if (window.ItemHost) window.ItemHost.draw(); playMotion(Reveal.getCurrentSlide()); });
-      /* a freeform item draws to its box's size: draw it again when its slide shows (hidden slides have no size) */
-      function drawFree(slide) { if (window.ItemHost && window.ItemHost.drawOne && slide) Array.prototype.forEach.call(slide.querySelectorAll('.chart[data-draw]'), function (b) { window.ItemHost.drawOne(b); }); }
-      Reveal.on('slidechanged', function (e) { updateBar(); playMotion(e.currentSlide); drawFree(e.currentSlide); });
+      /* a visual draws to its box's size: size it again when its slide shows (hidden slides have no size) */
+      function fitVisuals(slide) {
+        if (window.ItemHost && window.ItemHost.resize && slide && slide.querySelector('[data-visual]')) window.ItemHost.resize();
+      }
+      Reveal.on('slidechanged', function (e) { updateBar(); playMotion(e.currentSlide); fitVisuals(e.currentSlide); });
       Reveal.on('resize', placeBar);
     })();`;
 
@@ -437,7 +466,7 @@ function shell(o) {
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
   <link rel="stylesheet" href="styles.css">
-${o.css ? `  <style id="item-css">\n${o.css}\n  </style>\n` : ''}  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+${o.css ? `  <style id="item-css">\n${o.css}\n  </style>\n` : ''}  <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
 ${(o.srcs || []).map(u => `  <script src="${u}"></script>\n`).join('')}</head>
 <body>
   <div class="reveal">
@@ -473,20 +502,31 @@ function splitSlide(text, file) {
   return { file, section: text.slice(a, b + 10), styles, scripts, srcs, offset: (text.slice(0, a).match(/\n/g) || []).length };
 }
 
-/* The library's host files, kept current in the deck when the library is found (the deck keeps its copies otherwise):
-   host-runtime.js and host-motion.js beside the deck, host.css inside styles.css. */
+/* The library's host files, kept current in the deck when the library is found (the deck keeps its copies otherwise, and the
+   build says so): host-runtime.js and host-motion.js beside the deck, host.css inside styles.css. Never edited by hand. */
+const VISUAL_CSS = '.reveal .slides [data-item] .chart[data-visual] { height: auto; flex: 1 1 0; min-height: 0; }   /* a visual script\'s chart fills its spot */';
 function refreshHost(dir) {
+  const css = path.join(dir, 'styles.css');
+  if (fs.existsSync(css)) {   // decks made before visual scripts: the deck rule their charts need
+    const t = fs.readFileSync(css, 'utf8');
+    if (!t.includes('.chart[data-visual] { height: auto')) {
+      const at = t.indexOf('.reveal .slides [data-item][data-spot^="chart"]'), eol = at === -1 ? -1 : t.indexOf('\n', at);
+      writeText(css, eol === -1 ? t.replace(/\s*$/, '\n') + VISUAL_CSS + '\n' : t.slice(0, eol + 1) + VISUAL_CSS + '\n' + t.slice(eol + 1));
+    }
+  }
   const l = findLibrary(dir, null, true);
-  if (!l) return;
+  if (!l) { HOST_NOTE = `No design library found: the deck uses its own copy of host-runtime.js${fs.existsSync(path.join(dir, 'host-motion.js')) ? ', host-motion.js' : ''} and host.css.`; return; }
+  HOST_NOTE = '';
   // compared and written by writeText: the library's copy and the deck's can carry different line endings (CRLF on Windows)
   ['host-runtime.js', 'host-motion.js'].forEach(f => { const s = inLib(l, f); if (fs.existsSync(s)) writeText(path.join(dir, f), fs.readFileSync(s, 'utf8')); });
-  const css = path.join(dir, 'styles.css'), host = inLib(l, 'host.css');
+  const host = inLib(l, 'host.css');
   if (!fs.existsSync(css) || !fs.existsSync(host)) return;
   const text = fs.readFileSync(css, 'utf8').replace(/\r\n/g, '\n'), mark = '/* ---- host.css, copied from the design library ---- */', end = '/* ---- library items on a slide (deck.js) ---- */';
   const a = text.indexOf(mark), b = text.indexOf(end);
   if (a === -1 || b === -1) return;
   writeText(css, text.slice(0, a + mark.length) + '\n' + fs.readFileSync(host, 'utf8').replace(/\r\n/g, '\n').trim() + '\n\n' + text.slice(b));
 }
+let HOST_NOTE = '';
 /* A change to one slide rebuilds presentation.html unless --no-build is given: workers changing slides side by side
    each pass it, and one build runs when every change is in. */
 const NOT_BUILT = 'The deck was not rebuilt (--no-build): run build when every change is in.';
@@ -494,18 +534,24 @@ function rebuild(a, dir) { if (a.opt['no-build']) return NOT_BUILT; build(dir, t
 /* The deck's page and its parts, from the slide files. Writes nothing (build writes the page; dev serves it with dev marks). */
 function render(dir, opt) {
   const files = slideFiles(dir);
-  const rt = path.join(dir, 'host-runtime.js'), mo = path.join(dir, 'host-motion.js');
+  freshData();
+  DECK = dir;   // the words' placeholders read this deck's visuals (devPage and screenshot.js come here without deckOf)
+  const rt =path.join(dir, 'host-runtime.js'), mo = path.join(dir, 'host-motion.js');
   if (!fs.existsSync(rt)) stop(`${rt} is missing and no design library was found to copy it from`);
-  const parts = files.map(f => splitSlide(fillText(fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), { dev: !!(opt && opt.dev) }).text, f));   // placeholders in the words filled from the slide's data
+  const texts = files.map(f => fs.readFileSync(path.join(dir, 'slides', f), 'utf8'));
+  files.forEach((f, i) => { const s = splitSlide(texts[i], f).section; if (oldForm(s)) stop(`slides/${f} is in an old form: ${staticSpots(s).length ? 'a static chart or typed table sits in a spot' : 'its chart, table or words\' data was copied into the slide'}. Convert the deck once: ${ME} convert "${dir}"`); });
+  const parts = files.map((f, i) => splitSlide(withVisuals(dir, fillText(texts[i], { dev: !!(opt && opt.dev) }).text), f));   // placeholders filled from the slide's data; each visual's box with its script and rows
   const uniq = a => [...new Set(a)];
   const moving = parts.some(p => /data-item="AN-/.test(p.section));
   if (moving && !fs.existsSync(mo)) stop(`${mo} is missing and no design library was found to copy it from`);
   const pinned = pinnedScripts(dir) || [];   // any other script address stays out of the deck; checkStatic says so
+  const loads = uniq(files.flatMap(f => fs.readdirSync(path.join(dir, 'slides')).filter(x => x.startsWith(f.replace(/\.html$/, '.visual')) && /\.js$/.test(x))
+    .flatMap(x => (visualOf(dir, x) || { header: { loads: [] } }).header.loads)));   // a freeform visual's drawing library (// loads:)
   const html = shell({
     title: titleOf(dir),
     css: uniq(parts.flatMap(p => p.styles)).join('\n'),
     js: uniq(parts.flatMap(p => p.scripts)),
-    srcs: uniq(parts.flatMap(p => p.srcs || [])).filter(u => pinned.includes(u)),
+    srcs: uniq(parts.flatMap(p => p.srcs || []).concat(loads)).filter(u => pinned.includes(u)),
     motion: moving ? fs.readFileSync(mo, 'utf8').trim() : '',
     runtime: fs.readFileSync(rt, 'utf8').trim(),
     // maps the slides draw (maps/<name>.js, copied by add): once each, before host-runtime.js registers them
@@ -514,15 +560,22 @@ function render(dir, opt) {
   });
   return { html, parts, files };
 }
+/* Every build: one line per copy of a visual before conversion, until it is deleted (never counted as a problem). */
+const oldCopies = dir => fs.readdirSync(path.join(dir, 'slides')).filter(f => /\.visual(-\d+)?\.old\.txt$/.test(f))
+  .map(f => `check: slides/${f}: the visual before conversion; redo any hand edits in slides/${f.replace(/\.old\.txt$/, '.js')}, then delete it`);
 function build(dir, quiet) {
   refreshHost(dir);
   const { html, parts, files } = render(dir);
   writeText(path.join(dir, 'presentation.html'), html);   // slide files and host copies checked out with CRLF come in beside LF text: one ending, unwritten when unchanged
   const problems = checkStatic(dir, parts);
   if (quiet) return problems;
-  console.log(`Built ${path.join(dir, 'presentation.html')}: ${files.length} slide${files.length === 1 ? '' : 's'}.`);
+  console.log(`Built ${path.join(dir, 'presentation.html')}: ${files.length} slide${files.length === 1 ? '' : 's'}.${HOST_NOTE ? ' ' + HOST_NOTE : ''}`);
   if (problems.length) console.log(`\n${problems.length} to fix (file:line):\n${problems.map(p => '  ' + p).join('\n')}`);
   else console.log('Static checks: nothing to fix.');
+  const vw = visWarnings();
+  if (vw) console.log(vw);
+  const old = oldCopies(dir);
+  if (old.length) console.log(`\n${old.join('\n')}`);
   const typed = typedWarning(dir, files);
   if (typed) console.log(typed);
   console.log(`\nNext: ${ME} check "${dir}"   then   node "${path.join(__dirname, 'screenshot.js')}" "${dir}"`);
@@ -675,8 +728,12 @@ function commentaryProblems(dir, files, libFolder) {
   return out;
 }
 // A note, not a problem: headlines that hold no digit. Slides with no chart, table or figure of their own (a title, a section divider, a quote) are left out.
+/* Warnings from the visuals' run checks (too many series or points: chart-scripts.md, section 9): shown, never counted. */
+const VIS_WARN = [];
+const visWarnings = () => { const w = [...new Set(VIS_WARN)]; return w.length ? `\n${w.length} visual warning${w.length === 1 ? '' : 's'} (information, not counted above):\n${w.map(x => '  ' + x).join('\n')}` : ''; };
 function checkStatic(dir, parts) {
-  const out = [], ids = {}, libFolder = findLibrary(dir, null, true), pinned = pinnedScripts(dir);
+  VIS_WARN.length = 0;
+  const out = [], ids = {}, libFolder = findLibrary(dir, null, true), pinned = pinnedScripts(dir), named = new Set();
   parts.forEach(p => {
     const f = `slides/${p.file}`;
     if (p.bad) { out.push(`${f}: ${p.bad}`); return; }
@@ -687,14 +744,10 @@ function checkStatic(dir, parts) {
     const id = (p.section.match(/<section\b[^>]*\bid="([^"]*)"/) || [])[1];
     if (!id) out.push(`${f}: the <section> has no id`);
     else if (ids[id]) out.push(`${f}: id "${id}" is also used by slides/${ids[id]}`); else ids[id] = p.file;
-    const manual = new Set();
-    const routes = s => `name a column (change "MANUAL ${s}" to it) and run ${ME} refill "${dir}" ${id}; or type the figures and change data-manual="${s}" to data-typed="${s}" (add-a-slide.md, "Acting on a MANUAL line")`;
-    for (const m of text.matchAll(/data-manual="([^"]*)"/g)) m[1].split(/\s+/).filter(Boolean).forEach(s => { manual.add(s); out.push(`${f}:${lineAt(text, m.index)} MANUAL: ${s} is not filled from data yet - ${routes(s)}`); });
-    const typedSlots = new Set([...text.matchAll(/data-typed="([^"]*)"/g)].flatMap(m => m[1].split(/\s+/)));
     text.split('\n').forEach((l, i) => {
-      for (const m of l.matchAll(/MANUAL ([a-z][a-z0-9-]*)/g)) if (!manual.has(m[1])) { manual.add(m[1]); out.push(`${f}:${i + 1} MANUAL: ${m[1]} is on placeholder data${typedSlots.has(m[1]) ? ' (marked data-typed, but "MANUAL ' + m[1] + '" is still there)' : ''} - ${routes(m[1])}`); }
       if (/WORD/.test(l)) out.push(`${f}:${i + 1} to reword: ${l.trim().slice(0, 110)}`);
-      else if (/\bdata-sample\b/.test(l)) out.push(`${f}:${i + 1} sample values from the library: fill it (add with a chart id and --data) or edit its data, then delete data-sample`);
+      else if (/\bMANUAL:/.test(l)) out.push(`${f}:${i + 1} ${l.trim().replace(/^<!--\s*|\s*-->$/g, '').slice(0, 200)}`);
+      else if (/\bdata-sample\b/.test(l)) out.push(`${f}:${i + 1} sample values from the library: add the slide again with a chart, table or hero card id and --data, or replace this part by hand, then delete data-sample`);
       else if (SAMPLE.test(l) && !/application\/json|^\s*[{"]/.test(l)) out.push(`${f}:${i + 1} library sample text: ${l.trim().slice(0, 90)}`);
     });
     if (libFolder) sampleWording(libFolder, p.section).forEach(t => {
@@ -703,40 +756,73 @@ function checkStatic(dir, parts) {
     });
     wordingProblems(f, text, p.section, libFolder).forEach(x => out.push(x));
     fillText(text).problems.forEach(q => out.push(`${f}:${q.line} figure: ${q.spot}: ${q.ph} left as written: ${q.why}. ${ME} show "${dir}" ${id || p.file} lists the metrics`));
-    const wordsData = [...text.matchAll(/<div\b[^>]*\bdata-words\b[^>]*>/g)].map(m => [m.index, elementEnd(text, m.index)]);   // data kept for the words: never drawn
-    for (const m of text.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
-      const at = lineAt(text, m.index), words = wordsData.some(([x, y]) => m.index > x && (y === -1 || m.index < y));
+    /* each visual script the slide names: its sources, its header and the checks of running it on its rows (chart-scripts.md, section 9) */
+    for (const m of text.matchAll(/<div\b[^>]*\bdata-visual-file="([^"]+)"[^>]*>/g)) {
+      const name = unesc(m[1]), item = (m[0].match(/\bdata-item="([^"]*)"/) || [])[1] || '', v = visualOf(dir, name, item);
+      named.add(name);
+      if (!v) { out.push(`${f}:${lineAt(text, m.index)} data-visual-file "${name}": no such file in slides/`); continue; }
+      [...new Set(v.problems.concat(v.checks))].forEach(c => (/^warning: /.test(c) ? VIS_WARN : out).push(`slides/${name} check: ${c}`));   // a warning (too many series or points) is information
+    }
+    for (const m of text.matchAll(/<div\b[^>]*\bdata-words\b[^>]*>/g)) {   // data for the words: its file and columns
+      const file = unesc((m[0].match(/\bdata-file="([^"]*)"/) || [])[1] || ''), at = `${f}:${lineAt(text, m.index)}`;
+      if (!file) { out.push(`${at} data for the words names no data-file`); continue; }
+      const r = sourceRows(dir, file);
+      if (r.error) { out.push(`${at} data for the words: ${r.error}`); continue; }
+      const cols = lib(dir).columnsOf(r.rows), want = wordsCols(unesc((m[0].match(/\bdata-columns="([^"]*)"/) || [])[1] || ''));
+      [want.label].concat(want.value).filter(Boolean).filter(c => !cols.includes(c)).forEach(c => out.push(`${at} data for the words: column "${c}" is not in ${file} (its columns: ${cols.join(', ')})`));
+    }
+    for (const m of text.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {   // a slide's own static sample chart
+      const at = lineAt(text, m.index);
       let o;
-      try { o = JSON.parse(m[1]); } catch (e) { out.push(`${f}:${at} ${words ? 'the data for the words' : 'chart JSON'} is not valid: ${e.message}`); continue; }
-      if (words) continue;
+      try { o = JSON.parse(m[1]); } catch (e) { out.push(`${f}:${at} chart JSON is not valid: ${e.message}`); continue; }
       if (SAMPLE.test(m[1])) out.push(`${f}:${at} chart still holds library sample labels (Group A, Measure A ...)`);
       checkChart(o).forEach(w => out.push(`${f}:${at} ${w}`));
     }
     let still = p.section;   // an animation's own buttons belong to it; everything else on a slide is fixed
     for (const m of [...p.section.matchAll(/<div\b[^>]*\bdata-item="AN-[^"]*"[^>]*>/g)].reverse()) { const e = elementEnd(p.section, m.index); if (e !== -1) still = still.slice(0, m.index) + still.slice(e); }
+    still = still.replace(/<script type="text\/x-visual">[\s\S]*?<\/script>/g, '');   // a visual's script is not slide markup
     for (const m of still.matchAll(/<(select|input|button|details|iframe|textarea)\b/g)) out.push(`${f}:${lineAt(text, text.indexOf(m[0]))} <${m[1]}> on a slide: a slide shows one fixed cut, no controls`);
     const h = p.section.match(/data-spot="headline"[^>]*>([\s\S]*?)<\/h[12]>/);
     if (h && h[1].replace(/<[^>]+>/g, '').trim().length > 120) out.push(`${f}: headline over 2 lines (120 characters)`);
-    for (const m of text.matchAll(/data-source="([^"]+)"/g)) { const s = unesc(m[1]); const where = s.split('::')[0]; if (!fs.existsSync(path.resolve(dir, where))) out.push(`${f}:${lineAt(text, m.index)} data-source "${s}" not found from the deck folder`); }
   });
+  fs.readdirSync(path.join(dir, 'slides')).filter(x => /\.visual(-\d+)?\.js$/.test(x) && !named.has(x))
+    .forEach(x => out.push(`slides/${x}: no slide names it (data-visual-file): put it in a slide's spot, or delete it`));
   return out;
 }
-
-/* ---------------------------------------------------------------- data */
-const toNum = v => (typeof v === 'string' && /^\s*-?\d+(\.\d+)?([eE][-+]?\d+)?\s*$/.test(v) ? Number(v) : v);
-function readTable(file) {
-  const t = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+/* ---------------------------------------------------------------- data: the sources a visual script or the words name */
+/* The project folder a source is named from (chart-scripts.md, section 2): two folders above a deck in decks/<d>/, else the deck's own folder. */
+const projectRoot = dir => (path.basename(path.dirname(dir)).toLowerCase() === 'decks' ? path.dirname(path.dirname(dir)) : dir);
+const CSV_ONLY = src => `${src}: a deck reads a .csv or .json table. Write it as CSV in the Python script that makes it (df.to_csv("${src.replace(/\.\w+$/, '.csv')}", index=False)) and name that file`;
+const SOURCES = new Map(), VISUALS = new Map();
+function freshData() { SOURCES.clear(); VISUALS.clear(); }   // one read per source and per visual, each build
+function sourceRows(dir, src) {
+  const key = `${dir}|${src}`;
+  if (!SOURCES.has(key)) SOURCES.set(key, readSource(dir, src));
+  return SOURCES.get(key);
+}
+/* A source as a header or data-words names it: { rows } or { error }. A source the deck can never read (not .csv or .json,
+   over 10,000 rows) stops: a visual reads a prepared, chart-ready table. */
+function readSource(dir, src) {
+  const root = projectRoot(dir), I = lib(dir);
+  if (typeof src !== 'string' || !src.trim()) return { error: 'no source named (const file = "data/<table>.csv";)' };
   let rows;
-  if (/\.json$/i.test(file)) {
-    rows = JSON.parse(t);
-    if (!Array.isArray(rows)) rows = rows && Array.isArray(rows.rows) ? rows.rows : stop(`${file} is not a list of rows`);
-  } else {
-    const lines = t.split(/\r?\n/).filter(l => l.trim());
-    const cells = l => { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
-    const head = cells(lines[0] || '').map(h => h.trim());
-    rows = lines.slice(1).map(l => { const c = cells(l), r = {}; head.forEach((h, i) => { r[h] = c[i] === undefined ? '' : c[i]; }); return r; });
+  if (src.includes('::')) {
+    const [f, an, tb] = src.split('::').map(s => s.trim());
+    if (!f || !an) return { error: `${src}: a report table is "reports/<report>::<section>::<table>", named from the project folder` };
+    const folder = path.resolve(root, f);
+    if (!fs.existsSync(path.join(folder, 'run.py'))) return { error: `${src}: no report (run.py) in ${folder}` };
+    const r = runReport(folder, an, tb);
+    if (r.error) return { error: `${src}: ${r.error}` };
+    rows = r.rows;
+    if (rows.length > I.ROW_LIMIT) stop(`${src} has ${rows.length.toLocaleString('en-US')} rows; a visual reads a prepared table: aggregate it in Python`);
+    return { rows };
   }
-  return rows.map(r => { const o = {}; Object.keys(r).forEach(k => { o[k] = toNum(r[k]); }); return o; });
+  if (!/\.\w+$/.test(src)) return { error: `"${src}" is not a source a deck reads: a data file (.csv, .json) or a report table ("reports/<report>::<section>::<table>"), named from the project folder` };
+  if (!/\.(csv|json)$/i.test(src)) stop(CSV_ONLY(src));
+  const file = path.resolve(root, src);
+  if (!fs.existsSync(file)) return { error: `${src} not found (read from the project folder, ${root})` };
+  try { rows = I.loadRows(file, src); } catch (e) { if (/ rows; /.test(e.message)) stop(e.message); return { error: `${src}: ${e.message}` }; }
+  return { rows };
 }
 function runReport(folder, analytic, table) {
   const go = a => {
@@ -745,15 +831,16 @@ function runReport(folder, analytic, table) {
     if (r.error) r = spawnSync('python3', cmd, { cwd: folder, encoding: 'utf8' });
     const s = r.stdout || '', at = Math.min(...['[', '{'].map(c => { const i = s.indexOf(c); return i === -1 ? 1e9 : i; }));
     try { r.rows = at < 1e9 ? JSON.parse(s.slice(at)) : null; } catch (e) { r.rows = null; }
+    if (table === 'metrics' && r.rows && typeof r.rows === 'object' && !Array.isArray(r.rows)) r.rows = [r.rows];   // a section's metrics: one row, a column per metric
     return r;
   };
   let r = go(analytic);
   if ((r.status || !Array.isArray(r.rows)) && /^s\d+_/.test(analytic)) r = go(analytic.replace(/^s\d+_/, ''));
   if (r.status || !Array.isArray(r.rows)) {
     const said = ((r.stderr || '') + (r.stdout || '')).trim().split(/\r?\n/).filter(l => /STOP|Error|It has/i.test(l)).slice(-2).join(' / ');
-    stop(`python run.py data ${analytic}${table ? ' ' + table : ''} failed in ${folder}: ${said || 'no rows'}\nSee what it offers: ${ME} add <deck> CT-34 --from "${folder}"`);
+    return { error: `python run.py data ${analytic}${table ? ' ' + table : ''} failed in ${folder}: ${said || 'no rows'}` };
   }
-  return r.rows.map(x => { const o = {}; Object.keys(x).forEach(k => { o[k] = toNum(x[k]); }); return o; });
+  return { rows: r.rows.map(x => { const o = {}; Object.keys(x).forEach(k => { o[k] = x[k] === '' || x[k] === undefined ? null : x[k]; }); return o; }) };
 }
 /* A report folder as typed: from here, the deck folder, or the project root (nearest folder above with a CLAUDE.md). */
 function reportFolder(given, dir) {
@@ -784,18 +871,28 @@ function catalog(folder) {
   if (!lines.length) read(py(['data']), false);
   return lines.length ? lines.join('\n') : '  (run.py listed nothing; run python run.py list there)';
 }
-/* The source a slide records: a file path, or "<report folder>::<section>[::<table>]", relative to the deck folder. */
-function loadSource(src, dir) {
-  if (src.includes('::')) {
-    const [f, a, t] = src.split('::').map(s => s.trim());
-    const folder = path.resolve(dir, f);
-    if (!fs.existsSync(path.join(folder, 'run.py'))) stop(`report folder ${folder} not found (data-source "${src}")`);
-    return { rows: runReport(folder, a, t), label: `${path.basename(folder)} report, ${a.replace(/^s\d+_/, '')}${t ? ' ' + t : ''}` };
+/* --data or --from, as add, own and data take them: { record (as a header writes it, from the project folder), rows }. Stops when
+   the source cannot be read. */
+function sourceArg(a, dir) {
+  const root = projectRoot(dir);
+  if (a.opt.data && a.opt.from) stop('give --data or --from, not both');
+  let record;
+  if (a.opt.from) {
+    const [typed, an, tb] = a.opt.from.split('::').map(s => s.trim());
+    if (!an) stop('--from "<report folder>::<section>::<table>" (the folder alone lists its sections and tables)');
+    record = `${rel(root, reportFolder(typed, dir))}::${an}${tb ? '::' + tb : ''}`;
+  } else {
+    let f = path.resolve(a.opt.data);
+    if (!fs.existsSync(f) && fs.existsSync(path.resolve(root, a.opt.data))) f = path.resolve(root, a.opt.data);
+    record = rel(root, f);
+    if (/\.\w+$/.test(record) && !/\.(csv|json)$/i.test(record)) stop(CSV_ONLY(record));
+    if (!fs.existsSync(f)) stop(`data file ${f} not found`);
   }
-  const file = path.resolve(dir, src);
-  if (!fs.existsSync(file)) stop(`data file ${file} not found (data-source "${src}" is read from the deck folder)`);
-  return { rows: readTable(file), label: path.basename(file) };
+  const r = readSource(dir, record);
+  if (r.error) stop(r.error);
+  return { record, rows: r.rows };
 }
+/* ---- the old form's data-shape, read only by convert (does the slide's reshaping change the rows?) ---- */
 function parseShape(s) {
   if (!s) return null;
   const o = {};
@@ -835,29 +932,11 @@ function applyShape(rows, sh) {
   if (sh.top && out.length > Number(sh.top)) { const parts = out.parts; out = out.slice(0, Number(sh.top)); out.parts = parts; }
   return out;
 }
-/* Numbers: % turns fractions into percents; whole formats round to whole numbers, $short and short too once
-   values reach 100 (so $499 sits beside $1.2K, never $499.22); the rest keep two decimals. */
+const toNumber = v => (typeof v === 'number' ? v : Number(String(v).replace(/[^0-9.\-]/g, '')));
+/* ---- number formats of the words' placeholders ($short, short, $0, 0, $, , , %, none; a decimal count after it) ---- */
 const WHOLE = f => f === '$0' || f === '0';
-/* data-format: the item's number format, then any column's own after a semicolon ("$short; trend_pct=%.1"). A format may end in a
-   decimal count (",.1"): cells and the words show that many decimals; chart labels and axes show the format without it. */
-function fmtFor(fmt, col) {
-  const parts = String(fmt || 'none').split(';').map(x => x.trim()).filter(Boolean);
-  const own = col === undefined ? null : parts.find(p => p.includes('=') && p.slice(0, p.indexOf('=')).trim() === String(col));
-  return own ? own.slice(own.indexOf('=') + 1).trim() : parts.find(p => !p.includes('=')) || 'none';
-}
 const fmtBase = f => String(f).replace(/\.[0-3]$/, '');
 const fmtValid = f => f === 'none' || /^none\.[0-3]$/.test(f) || !!FORMATS[fmtBase(f)];
-const fmtAllValid = fmt => String(fmt).split(';').map(x => x.trim()).filter(Boolean).every(p => fmtValid(p.includes('=') ? p.slice(p.indexOf('=') + 1).trim() : p));
-function tidy(rows, cols, fmtAll) {
-  cols.forEach(c => {
-    const vs = rows.map(r => r[c]).filter(v => typeof v === 'number'), fmt = fmtBase(fmtFor(fmtAll, c));
-    const pct = fmt === '%' && vs.length && vs.every(v => Math.abs(v) <= 1.5);
-    const whole = WHOLE(fmt) || (/short/.test(fmt || '') && vs.some(v => Math.abs(v) >= 100));
-    const k = pct ? 10 : whole ? 1 : 100;
-    rows.forEach(r => { if (typeof r[c] === 'number') r[c] = Math.round((pct ? r[c] * 100 : r[c]) * k) / k; });
-  });
-  return rows;
-}
 function short(v) {
   const a = Math.abs(v), u = a >= 1e9 ? ['B', 1e9] : a >= 1e6 ? ['M', 1e6] : a >= 1e3 ? ['K', 1e3] : ['', 1], n = v / u[1];
   return n.toLocaleString('en-US', { maximumFractionDigits: u[1] === 1 ? (a >= 100 ? 0 : 2) : Math.abs(n) < 10 ? 1 : 0 }) + u[0];
@@ -880,198 +959,86 @@ const FORMATS = {
   '$0': { c: '${c:comma}', value: '${value:comma}' }, '0': { c: '{c:comma}', value: '{value:comma}' },
   '$,': { c: '${c:comma}', value: '${value:comma}' }, ',': { c: '{c:comma}', value: '{value:comma}' }, '%': { c: '{c}%', value: '{value}%' },
 };
-const FORMAT_NAMES = '$short, short, $0 (whole dollars), 0 (whole numbers), $, , , %, none; a decimal count after it (,.1 %.1) for cells and words; a column\'s own after a semicolon ("$short; trend_pct=%.1")';
+/* the words' own default format for a column of data-words (none is written in the slide) */
 function guessFormat(col, rows) {
   const vs = rows.map(r => r[col]).filter(v => typeof v === 'number');
   if (/paid|cost|amount|revenue|spend|premium|price|dollar|billed|allowed|charge/i.test(col)) return vs.some(v => Math.abs(v) >= 10000) ? '$short' : '$0';
   if (/rate|share|pct|percent|ratio/i.test(col)) return '%';
   return vs.some(v => Math.abs(v) >= 10000) ? 'short' : vs.some(v => Math.abs(v) >= 100) ? '0' : ',';
 }
-
-/* ---------------------------------------------------------------- charts: fill marks with "col", refill keeps edits */
-function colsOfChart(o) { const out = []; const go = x => { if (Array.isArray(x)) return x.forEach(go); if (!x || typeof x !== 'object') return; if (typeof x.col === 'string') out.push(...x.col.split(',')); Object.values(x).forEach(go); }; go(o); return out; }
-/* After the library's fill: write on each data object which column it holds, and give series readable names. */
-function annotate(I, o, map, rows) {
-  const count = {}, has = c => rows.length && c in rows[0];
-  I.marks(o).forEach(m => {
-    const spec = m.obj.slot, names = I.slotNames(spec);
-    if (spec.includes(':')) { const c = (map[names[0]] || [])[0]; if (c !== undefined && has(c)) m.obj.col = c; return; }
-    if (names.length > 1) { m.obj.col = names.map(n => (map[n] || [])[0]).join(','); return; }
-    const cols = map[names[0]] || [];
-    if (/^(category|value|time|log)$/.test(m.obj.type || '')) { if (cols[0] !== undefined) m.obj.col = cols[0]; return; }
-    const k = count[names[0]] = (count[names[0]] || 0) + 1;
-    if (cols[k - 1] !== undefined) { m.obj.col = cols[k - 1]; if (m.obj.type && m.obj.type !== 'value') m.obj.name = pretty(cols[k - 1]); }
-  });
+/* A visual's number format (chart-scripts.md, section 3) as the words' placeholder format, the figure the words show without one. */
+function wordsFormat(spec) {
+  const s = String(spec || '').replace(/^\+/, ''), pct = /^\.(\d)%$/.exec(s), dec = /^(\$short|short|\$,|,)\.([0-3])$/.exec(s);
+  if (pct) return `%.${Math.min(3, +pct[1])}`;
+  if (dec) return `${dec[1]}.${dec[2]}`;   // fixed decimals: "$short.1" stays "$short.1", ",.2" stays ",.2"
+  return { '$short': '$short', short: 'short', '$,': '$0', ',': ',', '$cents': '$,.2' }[s] || 'none';
 }
-/* Axis names and titles hold the library sample's subject: scatter axes and category axes filled from a slot take their
-   columns' names, the rest are marked to reword. */
-function nameAxes(I, o, map) {
-  const axes = k => [].concat(o[k] || []).filter(a => a && typeof a === 'object');
-  const xy = ['xAxis', 'yAxis'].every(k => axes(k).length && axes(k).every(a => a.type === 'value'));   // a scatter of two measures: its axes take the columns' names
-  const tuple = xy ? I.marks(o).map(m => I.slotNames(m.obj.slot)).find(n => n.length > 1) : null;
-  ['xAxis', 'yAxis'].forEach((k, i) => axes(k).forEach(a => {
-    if (typeof a.name !== 'string' || !a.name.trim() || a.show === false) return;
-    const own = a.type === 'category' && typeof a.slot === 'string' && (map[I.slotNames(a.slot)[0]] || [])[0];   // the grouping's own column
-    const col = own || (tuple && tuple[i] && (map[tuple[i]] || [])[0]);
-    a.name = col && !/^MANUAL /.test(col) ? pretty(col) : `WORD: ${a.name}`;
-  }));
-  [].concat(o.title || []).forEach(t => { if (t && typeof t.text === 'string' && t.text.trim()) t.text = `WORD: ${t.text}`; });
-}
-/* Number formats on labels and value axes. pct: columns that are percents whatever the item's format (a worked-out share);
-   an axis used only by those series reads in %. */
-function formatChart(o, f, pct) {
-  pct = pct || new Set();
-  const series = [].concat(o.series || []);
-  const fmtOf = s => FORMATS[typeof s.col === 'string' && pct.has(s.col) ? '%' : fmtBase(fmtFor(f, s.col))];
-  series.forEach(s => {
-    const F = fmtOf(s);
-    if (!F || typeof s.col !== 'string' || s.col.includes(',')) return;
-    if (s.label && s.label.show) s.label.formatter = F.c;
-    if (s.endLabel && s.endLabel.show && typeof s.endLabel.formatter === 'string' && s.endLabel.formatter.includes('{c}')) s.endLabel.formatter = s.endLabel.formatter.replace(/\$?\{c\}%?/g, F.c);
-  });
-  ['xAxis', 'yAxis'].forEach(k => [].concat(o[k] || []).forEach((a, i) => {
-    if (!a || a.type !== 'value' || a.show === false) return;
-    const users = series.filter(s => (s[`${k}Index`] || 0) === i && typeof s.col === 'string');
-    const F = users.length && users.every(s => pct.has(s.col)) ? FORMATS['%'] : FORMATS[fmtBase(fmtFor(f, users.length ? users[0].col : undefined))];
-    if (F) a.axisLabel = Object.assign({}, a.axisLabel, { formatter: F.value });
-  }));
-}
-function keepStyle(old, v) {
-  if (!old || typeof old !== 'object' || Array.isArray(old) || !('value' in old)) return v;
-  const o = JSON.parse(JSON.stringify(old)); o.value = v;
-  if (o.label && typeof o.label.formatter === 'string' && !/\{/.test(o.label.formatter)) { delete o.label.formatter; if (!Object.keys(o.label).length) delete o.label; }
-  return o;
-}
-/* Only the data of objects marked "col" changes: names, styles, axis ranges and formats stay as edited.
-   An object with "col" and "figure" (first, sum, mean, max, min) takes that one number: a markLine entry's
-   yAxis or xAxis, or the property named by "set". A series with "highlight" (a category name or a list)
-   gets var(--blue) on those categories, whatever their position. */
-const FIGURES = { first: v => v[0], sum: v => v.reduce((a, b) => a + b, 0), mean: v => v.reduce((a, b) => a + b, 0) / (v.length || 1), max: v => Math.max(...v), min: v => Math.min(...v) };
-/* A category axis's labels as the data writes them: "codes" when the axis shows months in words (monthAxis), else its data. */
-const catCodes = a => (Array.isArray(a.codes) && a.codes.length === a.data.length ? a.codes : a.data);
-/* On add and refill: a category axis whose labels are all months (2024-10) shows them as "Oct 2024"; the codes stay in "codes", which
-   placeholders, rows and highlights read. On the axis, "months": "long" shows "October 2024"; "months": false keeps the codes. A plain
-   build never changes a stored slide. Data for the words is left as it is. */
-function monthAxis(o) {
-  const isCodes = arr => arr.length > 0 && arr.every(v => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(v)));
-  [].concat(o.xAxis || [], o.yAxis || []).forEach(a => {
-    if (!a || typeof a !== 'object' || a.type !== 'category' || !Array.isArray(a.data)) return;
-    const codes = isCodes(a.data) ? a.data.slice() : Array.isArray(a.codes) && a.codes.length === a.data.length ? a.codes.slice() : null;
-    if (!codes) { delete a.codes; return; }
-    if (a.months === false) { a.data = codes; delete a.codes; return; }
-    a.codes = codes;
-    a.data = codes.map(v => { const [y, m] = String(v).split('-'); return `${(a.months === 'long' ? MONTHS_LONG : MONTHS)[m - 1]} ${y}`; });
-  });
-}
-function highlightSeries(o) {
-  const cat = [].concat(o.xAxis || [], o.yAxis || []).find(a => a && a.type === 'category' && Array.isArray(a.data));
-  if (!cat) return;
-  [].concat(o.series || []).forEach(s => {
-    if (!s || s.highlight === undefined || !Array.isArray(s.data)) return;
-    const want = [].concat(s.highlight).map(String);
-    s.data = s.data.map((d, k) => {
-      const v = d && typeof d === 'object' && !Array.isArray(d) ? d.value : d;
-      return want.includes(String(cat.data[k])) || want.includes(String(catCodes(cat)[k])) ? { value: v, itemStyle: { color: s.highlightColor || 'var(--blue)' } } : v;
-    });
-  });
-}
-function refillChart(o, rows, fmt) {
-  const has = c => rows.length && c in rows[0];
-  const col = c => { const v = rows.map(r => (r[c] === '' || r[c] === undefined ? null : r[c])); while (v.length && v[v.length - 1] === null) v.pop(); return v; };
-  const missing = new Set();
-  const go = x => {
-    if (Array.isArray(x)) return x.forEach(go);
-    if (!x || typeof x !== 'object') return;
-    if (typeof x.col === 'string' && typeof x.figure === 'string') {
-      if (!has(x.col)) missing.add(x.col);
-      else {
-        const vs = col(x.col).filter(v => typeof v === 'number'), f = FIGURES[x.figure] || FIGURES.first;
-        const prop = x.set || ('yAxis' in x ? 'yAxis' : 'xAxis' in x ? 'xAxis' : 'value');
-        const xf = fmtBase(fmtFor(fmt, x.col)), k = WHOLE(xf) || (/short/.test(xf) && vs.some(v => Math.abs(v) >= 100)) ? 1 : 100;   // rounded as the item's format reads
-        if (vs.length) x[prop] = Math.round(f(vs) * k) / k;
-      }
-      return;
-    }
-    if (typeof x.col === 'string') {
-      const cs = x.col.split(',').map(s => s.trim());
-      cs.forEach(c => { if (!has(c)) missing.add(c); });
-      if (cs.every(has)) {
-        if (typeof x.slot === 'string' && x.slot.includes(':')) x[x.slot.split(':')[1]] = col(cs[0]).find(v => v !== null);
-        else if (cs.length > 1) { const old = x.data || []; x.data = rows.map(r => cs.map(c => r[c])).filter(t => t.every(v => v !== '' && v !== undefined && v !== null)).map((t, i) => keepStyle(old[i], t)); }
-        else if (x.type === 'category') x.data = [...new Set(col(cs[0]).filter(v => v !== null).map(String))];
-        else if (/^(value|time|log)$/.test(x.type || '')) x.data = col(cs[0]);
-        else { const old = x.data || []; x.data = col(cs[0]).map((v, k) => keepStyle(old[k], v)); }
-      }
-    }
-    Object.keys(x).forEach(k => { if (k !== 'data' || x.type === undefined) go(x[k]); });   // a series' data is not walked; a markLine's is
-  };
-  go(o);
-  highlightSeries(o);
-  return [...missing];
-}
-/* One key per line, one series per line: short enough to read and edit. */
-function prettyJson(o, ind) {
-  if (!o || typeof o !== 'object' || Array.isArray(o)) return JSON.stringify(o);
-  const lines = Object.keys(o).map(k => {
-    const v = o[k];
-    if (Array.isArray(v) && (v.length > 1 || (k === 'series' && v.length)) && v.every(x => x && typeof x === 'object' && !Array.isArray(x))) return `${ind}  "${k}": [\n${v.map(x => `${ind}    ${JSON.stringify(x)}`).join(',\n')}\n${ind}  ]`;
-    return `${ind}  "${k}": ${JSON.stringify(v)}`;
-  });
-  return `{\n${lines.join(',\n')}\n${ind}}`;
-}
-function prettyScripts(text) {
-  return text.replace(/^([ \t]*)(.*?)<script type="application\/json">([\s\S]*?)<\/script>/gm, (all, ind, before, json) => {
-    let o; try { o = JSON.parse(json); } catch (e) { return all; }
-    const base = ind + (before.trim() ? '  ' : '');
-    return `${ind}${before}<script type="application/json">\n${base}${prettyJson(o, base)}\n${base}</script>`;
-  });
+/* An old data-format ("$short; trend_pct=%.1") part as a visual's number format; null for none. */
+function visualFormat(old) {
+  const m = /^(.*?)(?:\.([0-3]))?$/.exec(String(old || '').trim()), base = m[1], dec = m[2];
+  if (base === '%') return `.${dec === undefined ? 1 : dec}%`;
+  return { '$short': '$short', short: 'short', '$0': '$,', '0': ',', '$,': '$cents', ',': ',' }[base] || null;
 }
 
-/* --by on a slide already added: one series per group, copied from the chart's first value series. */
-function splitSeries(o, parts, valueCol) {
-  const list = [].concat(o.series || []);
-  const isValue = s => s && typeof s.col === 'string' && !s.col.includes(',') && typeof s.figure !== 'string' && (s.col === valueCol || parts.includes(s.col));
-  const tpl = list.find(isValue);
-  if (!tpl) stop(`the chart has no series showing ${valueCol}; nothing to split`);
-  const clean = s => { ['itemStyle', 'lineStyle', 'areaStyle', 'endLabel', 'label'].forEach(k => { if (s[k] && typeof s[k] === 'object') { delete s[k].color; delete s[k].borderColor; } }); return s; };
-  const made = parts.map(p => { const s = clean(JSON.parse(JSON.stringify(tpl))); s.name = pretty(p); s.col = p; s.data = []; delete s.highlight; return s; });
-  const at = list.indexOf(tpl);
-  o.series = list.filter((s, i) => i < at && !isValue(s)).concat(made, list.filter((s, i) => i > at && !isValue(s)));
+/* ---------------------------------------------------------------- visual scripts on the slides */
+function deckTheme(dir) {
+  try { const m = fs.readFileSync(path.join(dir, 'styles.css'), 'utf8').match(/THEME:START (TH-\d{2,})/); return lib(dir).themeTokens(m ? m[1] : undefined); } catch (e) { return { series: [] }; }
 }
-
-/* ---------------------------------------------------------------- figures typed in the words */
-/* "$4.6M", "1,209", "38%": each with the range of values it can stand for. Bare small whole numbers and years are left out. */
-function typedFigures(text) {
-  const out = [];
-  for (const m of text.matchAll(/(\$)?(-?\d[\d,]*(?:\.\d+)?)\s?(K|M|B|bn|k|m)?\b(%)?/g)) {
-    const raw = m[2].replace(/,/g, ''), dec = (raw.split('.')[1] || '').length;
-    const mult = { K: 1e3, k: 1e3, M: 1e6, m: 1e6, B: 1e9, bn: 1e9 }[m[3]] || 1;
-    if (!m[1] && !m[3] && !m[4] && !dec && (Math.abs(Number(raw)) < 100 || /^(19|20)\d\d$/.test(raw))) continue;
-    out.push({ text: m[0].trim(), v: Number(raw) * mult, tol: 0.5 * Math.pow(10, -dec) * mult + 1e-9 });
+/* The sample wording of a library item the checks look for in a copy: its sample rows' text. */
+function sampleOf(I, id) { try { return I.sampleTexts(I.get(id)); } catch (e) { return []; } }
+/* A slide's visual script, slides/<name>: { name, text, header, files (rows by source), run, problems (sources), checks (static
+   and run, chart-scripts.md section 9) }; null when the file is missing. Run in Node with the deck's theme. */
+function visualOf(dir, name, itemId) {
+  const p = path.join(dir, 'slides', name);
+  if (VISUALS.has(p)) return VISUALS.get(p);
+  let v = null;
+  if (fs.existsSync(p)) {
+    const I = lib(dir), text = fs.readFileSync(p, 'utf8'), header = I.CORE.header(text), files = {}, problems = [];
+    header.files.forEach(src => { const r = sourceRows(dir, src); if (r.error) problems.push(r.error); else files[src] = r.rows; });
+    const id = /^[A-Z]{2}-\d{2,}$/.test(itemId || '') ? itemId : (String(header.from || '').match(/^[A-Z]{2}-\d{2,}/) || [])[0];
+    const opts = { words: I.sampleWords(), samples: id ? sampleOf(I, id) : [] };
+    let run = null, checks;
+    if (Array.isArray(files[header.file])) { run = I.CORE.run(text, files, deckTheme(dir), opts); checks = run.checks; }
+    else checks = I.CORE.lint(text, files, opts);
+    v = { name, text, header, files, run, problems, checks };
+  }
+  VISUALS.set(p, v);
+  return v;
+}
+/* The box the runtime draws (chart-scripts.md, section 4, "Deck"): the script and the rows of every source its header names. A
+   table or hero card (the script returns HTML) has no chart class. */
+function visualBox(dir, name, itemId) {
+  const v = visualOf(dir, name, itemId);
+  if (!v || v.header.file == null) return `\n<div data-visual data-visual-file="${escA(name)}"></div>\n`;   // nothing to draw: checkStatic names the missing file, or the MANUAL line of a box given no data
+  const kind = v.run && !v.run.error ? lib(dir).CORE.kindOf(v.run.out) : /^(TB|HC)-/.test(itemId || '') ? 'html' : 'option';
+  const rows = {};
+  v.header.files.forEach(f => { if (v.files[f]) rows[f] = v.files[f]; });
+  return `\n<div${kind === 'html' ? '' : ' class="chart"'} data-visual data-visual-file="${escA(name)}">\n<script type="text/x-visual">\n${v.text.replace(/\r\n/g, '\n').replace(/<\/script/gi, '<\\/script').replace(/\n?$/, '\n')}</script>\n` +
+    `<script type="application/json" data-rows>${JSON.stringify(rows).replace(/</g, '\\u003c')}</script>\n</div>\n`;
+}
+/* A slide's text with each spot that names a visual (data-visual-file) holding its box. */
+function withVisuals(dir, text) {
+  let out = text;
+  for (const m of [...text.matchAll(/<div\b[^>]*\bdata-visual-file="([^"]+)"[^>]*>/g)].reverse()) {
+    const end = elementEnd(out, m.index);
+    if (end === -1) continue;
+    const item = (m[0].match(/\bdata-item="([^"]*)"/) || [])[1] || '';
+    out = out.slice(0, m.index + m[0].length) + visualBox(dir, unesc(m[1]), item) + out.slice(end - 6);
   }
   return out;
 }
-/* Every number the slide's charts and tables show, plus each series' total. */
-function dataValues(text) {
-  const vals = [];
-  for (const m of text.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
-    let o; try { o = JSON.parse(m[1]); } catch (e) { continue; }
-    [].concat(o.series || []).forEach(s => {
-      const nums = (s.data || []).map(d => (d && typeof d === 'object' && !Array.isArray(d) ? d.value : d)).flat().filter(v => typeof v === 'number');
-      vals.push(...nums); if (nums.length > 1) vals.push(nums.reduce((a, b) => a + b, 0));
-    });
-  }
-  for (const m of text.matchAll(/<t[dh]\b[^>]*data-slot="[^"]*"[^>]*>([^<]*)</g)) typedFigures(m[1]).forEach(f => vals.push(f.v));
-  return vals;
-}
-/* Lines of a slide outside its copied items: the words. */
-function wordLines(text) {
-  const skip = [];
-  for (const m of text.matchAll(/<div\b[^>]*\bdata-(?:item|echart|words)\b[^>]*>/g)) { const e = elementEnd(text, m.index); if (e !== -1) skip.push([m.index, e]); }   // data-words: the data kept for the words
-  const out = []; let at = 0;
-  text.split('\n').forEach((l, i) => { const s = at; at += l.length + 1; if (!skip.some(([a, b]) => s >= a && s < b) && !/<(style|script)/.test(l)) out.push({ n: i + 1, text: l.replace(/<[^>]+>/g, ' ').replace(new RegExp(PH_SRC, 'g'), ' ') }); });   // a placeholder is not a typed figure
+/* data-columns of data for the words: "label=month; value=paid,count" as { label, value: [...] } */
+function wordsCols(s) {
+  const out = { label: null, value: [] };
+  String(s || '').split(';').map(x => x.trim()).filter(Boolean).forEach(x => {
+    const at = x.indexOf('='), k = x.slice(0, at).trim(), v = x.slice(at + 1).split(',').map(c => c.trim()).filter(Boolean);
+    if (k === 'label') out.label = v[0] || null; else if (k === 'value') out.value = v;
+  });
   return out;
 }
+/* The header lines of a visual script (everything before its body), to print after add and convert. */
+const headerLines = (I, script) => script.replace(/\r\n/g, '\n').split('\n').slice(0, I.CORE.header(script).lines).filter(l => l.trim());
+
 
 /* ---------------------------------------------------------------- figures that follow the data */
 /* A placeholder in a slide's words: {metric}, {metric:format}, {column.metric} or {column.metric:format}. The metric is lower case
@@ -1100,75 +1067,56 @@ function parseShown(t) {
   const v = Number(m[3].replace(/,/g, '')) * ({ K: 1e3, k: 1e3, M: 1e6, m: 1e6, B: 1e9, bn: 1e9 }[m[4]] || 1);
   return /[-−]/.test((m[1] || '') + (m[2] || '')) ? -v : v;
 }
-/* The slide's own data, in the order it sits in the file: one entry per chart series (JSON in the slide) and per number column of a
-   table or tile row set (the text the slide shows, read back as numbers). key: how a placeholder names it. */
+/* The slide's own data, in the order it sits in the file (chart-scripts.md, section 11): for each visual, from its header and its
+   rows, one series per numeric column const (in header order), labelled by its first text column const; then data for the words
+   (<div data-words data-file data-columns>): one series per value column, a text one as text. key: how a placeholder names it. A
+   series whose number format is a % (a fraction, 0.052) holds percents (5.2), as the placeholders' % format reads them. */
 function slideSeries(section) {
-  const out = [], later = [];
+  const out = [], dir = DECK;
+  if (!dir) return out;
   const keyOf = raw => { let k = String(raw).trim(); if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) k = k.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); return k && /^\d/.test(k) ? '_' + k : k; };
-  const add = (raw, display, kind, fmt, item, pairs, shown, words, hidden) => {
+  const add = (raw, kind, fmt, item, pairs, words) => {
     let k = keyOf(raw); if (!k || !pairs.length) return;
     const base = k; let i = 2;
-    if (words && out.some(x => x.key === k)) k = `${base}_words`;   // the words' own copy of a column a chart on the slide also shows
+    if (words && out.some(x => x.key === k)) k = `${base}_words`;   // the words' own copy of a column a visual on the slide also shows
     while (out.some(x => x.key === k)) k = `${base}_${i++}`;
-    const f = fmtFor(fmt, raw);
-    out.push({ key: k, col: String(raw), display, kind, item, fmt: fmtValid(f) ? f : 'none', values: pairs.map(p => p[1]), labels: pairs.map(p => p[0]), shown, words: !!words, hidden: !!hidden });
+    out.push({ key: k, col: String(raw), display: pretty(raw), kind, item, fmt: fmtValid(fmt) ? fmt : 'none', values: pairs.map(p => p[1]), labels: pairs.map(p => p[0]), words: !!words });
   };
-  const rowsOf = (n, fmt, colsText, item) => {
-    const map = colsText ? parseCols(unesc(colsText)) : {}, typed = map.typed || new Set();
-    const rows = elements(n).map(r => {
-      const cells = [];
-      walk(r, x => { const s = attr(x, 'data-slot'); if (s === null) return; const t = s.split(/\s+/).filter(z => z && !z.includes('@'))[0]; if (t) cells.push({ slot: t, text: normText(textOf(x)) }); });
-      return cells;
-    });
-    const cols = new Map();
-    rows.forEach((cells, ri) => { const seen = {}; cells.forEach(c => { const k = seen[c.slot] = seen[c.slot] === undefined ? 0 : seen[c.slot] + 1, id = `${c.slot}#${k}`; if (!cols.has(id)) cols.set(id, { slot: c.slot, k, texts: [] }); cols.get(id).texts[ri] = c.text; }); });
-    const full = c => c.texts.length === rows.length && c.texts.every(t => t !== undefined);
-    const nums = [...cols.values()].filter(c => full(c) && c.texts.every(t => parseShown(t) !== null));
-    const lab = [...cols.values()].filter(c => full(c) && !nums.includes(c));
-    const labelCol = lab.find(c => c.slot === 'label') || lab[0];
-    nums.forEach(c => {
-      const name = (map[c.slot] || [])[c.k] !== undefined ? map[c.slot][c.k] : c.k ? `${c.slot}_${c.k + 1}` : c.slot;
-      if (typed.has(name)) return;
-      add(name, pretty(name), 'table', fmt, item, c.texts.map((t, i) => [labelCol ? labelCol.texts[i] : null, parseShown(t)]), c.texts);
-    });
-  };
-  const go = (n, fmt, colsText, item, words) => {
-    if (typeof n !== 'object' || n.comment) return;
-    if (n.tag === 'script') {
-      if (!/application\/json/.test(attr(n, 'type') || '')) return;
-      let o; try { o = JSON.parse(n.raw); } catch (e) { return; }
-      const cat = [].concat(o.xAxis || [], o.yAxis || []).find(a => a && a.type === 'category' && Array.isArray(a.data));
-      [].concat(o.series || []).forEach(s => {
-        if (!s || !Array.isArray(s.data)) return;
-        const hidden = !!(s.itemStyle && s.itemStyle.opacity === 0);   // a helper series (a waterfall's base): offered after the others
-        const exact = Array.isArray(s.exact) && s.exact.length === s.data.length ? s.exact : null;   // the data's own values, where the chart's are rounded
-        const text = s.data.length && s.data.every(d => typeof d === 'string' || d === null) && s.data.some(d => typeof d === 'string' && d !== '');   // a text column of the words' data
-        const pairs = [];
-        s.data.forEach((d, i) => {
-          let v = d && typeof d === 'object' && !Array.isArray(d) ? d.value : d;
-          if (exact && typeof exact[i] === 'number') v = exact[i];
-          if (text ? typeof v !== 'string' || v === '' : typeof v !== 'number' || !isFinite(v)) return;
-          const l = cat ? catCodes(cat)[i] : d && d.name !== undefined ? d.name : null;   // months shown in words keep their codes for the words
-          pairs.push([l && typeof l === 'object' ? l.value : l, v]);
-        });
-        const col = typeof s.col === 'string' && !s.col.includes(',') ? s.col : s.name;
-        if (!col) return;
-        const run = () => add(col, s.name || col, text ? 'text' : 'chart', fmt, item, pairs, undefined, words, hidden);
-        if (hidden) later.push(run); else run();
+  const isText = (rows, c) => rows.some(r => r && typeof r[c] === 'string' && r[c] !== '');
+  const isNum = (rows, c) => rows.some(r => r && typeof r[c] === 'number') && rows.every(r => !r || r[c] == null || typeof r[c] === 'number');
+  const pairsOf = (rows, label, c, pct) => rows.filter(r => r && typeof r[c] === 'number' && isFinite(r[c])).map(r => [label ? r[label] : null, pct ? r[c] * 100 : r[c]]);
+  walk(parse(section), n => {
+    if (n.raw !== undefined) return false;
+    const vf = attr(n, 'data-visual-file'), item = attr(n, 'data-item') || '';
+    if (vf !== null) {
+      const v = visualOf(dir, unesc(vf), item), hd = v && v.header, rows = v && v.files[hd.file];
+      if (!Array.isArray(rows)) return false;
+      const cols = Object.keys(hd.columns).flatMap(k => [].concat(hd.columns[k] == null ? [] : hd.columns[k]).map(col => ({ slot: k, col }))).filter(x => typeof x.col === 'string');
+      const label = (cols.find(x => isText(rows, x.col)) || {}).col, seen = new Set();
+      cols.filter(x => !seen.has(x.col) && isNum(rows, x.col)).forEach(x => {
+        seen.add(x.col);
+        const spec = lib(dir).CORE.specFor(hd.formats[x.slot === 'value' ? 'format' : `${x.slot}_format`], x.col);   // a map: this column's spec
+        add(x.col, 'data', wordsFormat(spec), item, pairsOf(rows, label, x.col, /%$/.test(String(spec || ''))), false);
       });
-      return;
+      return false;
     }
-    if (attr(n, 'data-format') !== null) fmt = attr(n, 'data-format');
-    if (attr(n, 'data-cols') !== null) colsText = attr(n, 'data-cols');
-    if (attr(n, 'data-item') !== null) item = attr(n, 'data-item');
-    if (attr(n, 'data-words') !== null) words = true;   // data kept for the words of a slide (deck.js data): read like a chart's
-    if (attr(n, 'data-rows') !== null) { rowsOf(n, fmt, colsText, item); return; }
-    (n.children || []).forEach(c => go(c, fmt, colsText, item, words));
-  };
-  go(parse(section), 'none', null, '');
-  later.forEach(run => run());   // helper series last, so the first series stays the first one shown
+    if (attr(n, 'data-words') !== null) {
+      const file = unesc(attr(n, 'data-file') || ''), r = file ? sourceRows(dir, file) : { error: 'no file' };
+      if (r.error) return false;
+      const rows = r.rows, want = wordsCols(unesc(attr(n, 'data-columns') || '')), label = want.label && rows.some(x => x && want.label in x) ? want.label : null;
+      want.value.forEach(c => {
+        if (isNum(rows, c)) {
+          const g = wordsGuess(c, rows), pct = fmtBase(g) === '%' && rows.every(x => !x || typeof x[c] !== 'number' || Math.abs(x[c]) <= 1.5);
+          add(c, 'data', g, item, pairsOf(rows, label, c, pct), true);
+        } else if (isText(rows, c)) add(c, 'text', 'none', item, rows.filter(x => x && typeof x[c] === 'string' && x[c] !== '').map(x => [label ? x[label] : null, x[c]]), true);
+      });
+      return false;
+    }
+  });
   return out;
 }
+/* the words' default format for a column: guessed from its name and values, decimals kept in view */
+const wordsGuess = (c, rows) => { const g = guessFormat(c, rows); return WHOLE(g) && rows.some(r => r && typeof r[c] === 'number' && !Number.isInteger(r[c])) ? (g === '$0' ? '$,' : ',') : g; };
 /* The metrics of one series, in the order of its data (first row to last): the ones that cannot be worked out are left out. */
 function seriesMetrics(s) {
   const v = s.values, l = s.labels, n = v.length, out = [];
@@ -1250,7 +1198,7 @@ function rowMetric(s, metric, args) {
 }
 /* One placeholder: { text, fmt } or { why }. fmt is the format used ('' for a label). args: the row labels of row and diff, as written. */
 function resolveFigure(series, col, metric, spec, args) {
-  if (!series.length) return { why: 'the slide has no data (a chart, table or tiles, or data for its words) to fill it from' };
+  if (!series.length) return { why: 'the slide has no data (a visual, or data for its words) to fill it from' };
   const s = col ? series.find(x => x.key === col) : series[0];
   if (!s) return { why: `no series "${col}" on this slide (its series: ${series.map(x => x.key).join(', ')})` };
   if (args !== undefined && !ROW_METRICS[metric]) return { why: `"${metric}" takes no row label in brackets (only row, diff and diff_pct do)` };
@@ -1305,12 +1253,6 @@ function fillText(text, opt) {
 /* spots not inside another of the list (a spot inside another is filled and checked with it) */
 const outerSpots = list => list.filter(s => !list.some(o => o !== s && o.innerStart <= s.innerStart && s.innerEnd <= o.innerEnd && (o.innerStart < s.innerStart || o.innerEnd > s.innerEnd)));
 const hasFigures = text => spotsOf(text).some(s => s.innerStart !== undefined && FILL_SPOT.test(s.name) && text.slice(s.innerStart, s.innerEnd).split(MARKUP).some(p => !p.startsWith('<') && new RegExp(PH_SRC).test(p)));
-function staleFigures(before, after) {
-  const oldV = dataValues(before), newV = dataValues(after), near = (f, vs) => vs.some(v => Math.abs(v - f.v) <= f.tol);
-  const out = [];
-  wordLines(after).forEach(l => typedFigures(l.text).forEach(f => { if (near(f, oldV) && !near(f, newV)) out.push(`line ${l.n}: "${f.text}" matched the old data and no longer does`); }));
-  return out;
-}
 
 /* ---------------------------------------------------------------- typed figures the slide's data holds (a warning) */
 /* Every figure a slide's data offers to its words, with the placeholder that writes it: the named metrics, each row by its label,
@@ -1396,83 +1338,6 @@ function typedFromData(dir, files) {
   });
   return out;
 }
-/* The numbers typed into a text (the same rules as the words: years, small bare counts and numbers joined to a word left alone), each
-   with the value it stands for and how far off it may be and still read the same. */
-function textNumbers(t) {
-  const out = [];
-  for (const m of String(t).matchAll(TYPED_RE)) {
-    const end = m.index + m[0].length, next = t.slice(end, end + 2);
-    if (/^[A-Za-z]|^-[A-Za-z]/.test(next)) continue;
-    const whole = m[3].replace(/,/g, ''), dec = (m[4] || '').length ? m[4].length - 1 : 0;
-    if (!m[2] && !m[4] && !m[5] && !m[6] && (Number(whole) < 100 || /^(19|20)\d\d$/.test(whole))) continue;
-    const mult = { K: 1e3, M: 1e6, B: 1e9 }[m[5] ? UNIT[m[5]] : ''] || 1, sign = m[1] && m[1] !== '+' ? -1 : 1;
-    out.push({ text: m[0].trim(), v: sign * Number(whole + (m[4] || '')) * mult, tol: 0.5 * Math.pow(10, -dec) * mult + 1e-9 });
-  }
-  return out;
-}
-/* Numbers in a chart's own text (axis names, titles, reference-line labels, notes) that are still the library sample's, or that no data
-   on the slide holds: the chart's values and axis bounds, and every figure the slide's data offers. Real axis units (an axis that starts
-   at 380, named so) are held. */
-const SAMPLE_JSON = {};
-function sampleChartStrings(libFolder, id) {
-  if (SAMPLE_JSON[id]) return SAMPLE_JSON[id];
-  const set = new Set();
-  try {
-    const I = require(inLib(libFolder, 'item.js'));
-    for (const m of I.copyOf(I.get(id)).html.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) chartStrings(JSON.parse(m[1])).forEach(x => set.add(x.s.trim()));
-  } catch (e) { /* not in this library */ }
-  return (SAMPLE_JSON[id] = set);
-}
-function chartStrings(o) {   // [{ where, s }]: the chart's own wording, series names and category labels left out
-  const out = [];
-  const go = (x, where, isSeries) => {
-    if (Array.isArray(x)) { x.forEach(y => go(y, where, false)); return; }
-    if (!x || typeof x !== 'object') return;
-    Object.keys(x).forEach(k => {
-      const v = x[k];
-      if (typeof v === 'string') { if (/^(name|text|subtext|formatter)$/.test(k) && !(isSeries && k === 'name')) out.push({ where: where ? `${where} ${k}` : k, s: k === 'formatter' ? v.replace(/\{[^{}]*\}/g, ' ') : v }); return; }
-      if (k === 'data' && (isSeries || /Axis$/.test(where))) return;   // a series' values, an axis's categories
-      if (k === 'series') { [].concat(v || []).forEach(s => go(s, 'series', true)); return; }
-      go(v, /^(xAxis|yAxis|title|markLine|markPoint|markArea|graphic)$/.test(k) ? k : where, false);
-    });
-  };
-  go(o, '', false);
-  return out;
-}
-function chartTextWarnings(dir, files) {
-  const out = [], libFolder = findLibrary(dir, null, true);
-  files.forEach(f => {
-    const text = fs.readFileSync(path.join(dir, 'slides', f), 'utf8');
-    const a = text.indexOf('<section'), b = text.lastIndexOf('</section>');
-    if (a === -1 || b === -1) return;
-    let held = null;
-    const words = [...text.matchAll(/<div\b[^>]*\bdata-words\b[^>]*>/g)].map(m => [m.index, elementEnd(text, m.index)]);
-    for (const m of text.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
-      if (words.some(([x, y]) => m.index > x && (y === -1 || m.index < y))) continue;
-      let o; try { o = JSON.parse(m[1]); } catch (e) { continue; }
-      const item = ([...text.slice(0, m.index).matchAll(/data-item="([A-Z]{2}-\d{2,})"/g)].pop() || [])[1];
-      const samples = item && libFolder ? sampleChartStrings(libFolder, item) : new Set();
-      chartStrings(o).forEach(({ where, s }) => {
-        const nums = textNumbers(s);
-        if (!nums.length) return;
-        if (!held) {
-          held = [];
-          const walkNums = x => { if (typeof x === 'number') held.push(x); else if (Array.isArray(x)) x.forEach(walkNums); else if (x && typeof x === 'object') Object.keys(x).forEach(k => { if (!/^(name|text|formatter|col|slot|type)$/.test(k)) walkNums(x[k]); }); };
-          for (const q of text.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) { try { walkNums(JSON.parse(q[1])); } catch (e) { /* reported elsewhere */ } }
-          figureCandidates(slideSeries(text.slice(a, b + 10))).forEach(c => { if (typeof c.m.value === 'number') held.push(c.m.value); });
-        }
-        const sample = samples.has(s.trim().replace(/^WORD:\s*/, ''));
-        nums.forEach(n => {
-          const ok = held.some(v => Math.abs(v - n.v) <= n.tol || Math.abs(Math.abs(v) - Math.abs(n.v)) <= n.tol);
-          if (!sample && ok) return;
-          const i = text.indexOf(s.slice(0, 40), m.index), line = lineAt(text, i === -1 ? m.index : i);
-          out.push(`slides/${f}:${line} chart text: ${where}: "${n.text}" in "${s.trim().slice(0, 60)}" ${sample ? 'is still the library sample\'s' : 'is not in the slide\'s data'}: reword it from the data, or delete it`);
-        });
-      });
-    }
-  });
-  return out;
-}
 /* File names and paths in a slide's words: a slide names no files ("Comes from claims data, ..."). */
 const FILE_RE = /(?:[\w.-]+[\\/])*[\w-]+\.(?:csv|xlsx|xls|parquet|json|py|sql|md|html?|txt|ipynb)\b/gi;
 function fileNameWarnings(dir, files) {
@@ -1512,217 +1377,121 @@ function caseWarnings(dir, files) {
   return out;
 }
 /* The warning block build and check print: never counted as something to fix, never an exit code, never a stop. Each check runs one
-   slide at a time; a failure inside it becomes one warning line naming that slide. */
+   slide at a time; a failure inside it becomes one warning line naming that slide. (Figures typed in a visual's own text are its
+   script's static check, listed with the problems.) */
 function typedWarning(dir, files) {
   const run = (what, fn) => [].concat(...files.map(f => { try { return fn(dir, [f]); } catch (e) { return [`slides/${f} ${what}: the ${what} check could not read this slide (${String(e && e.message || e).slice(0, 120)}); the build went on`]; } }));
-  const w = run('typed figure', typedFromData), c = run('chart text', chartTextWarnings), n = run('file name', fileNameWarnings), lc = run('capital', caseWarnings);
+  const w = run('typed figure', typedFromData), n = run('file name', fileNameWarnings), lc = run('capital', caseWarnings);
   let out = '';
   if (w.length) out += `\n${w.length} typed figure${w.length === 1 ? '' : 's'} the slide's own data can supply (a warning, not counted above: write the placeholder, or another one show lists that says what the sentence means, so the figure follows the data):\n${w.map(x => '  ' + x).join('\n')}`;
-  if (c.length || n.length) out += `\n${c.length + n.length} more warning${c.length + n.length === 1 ? '' : 's'}, not counted above (numbers in a chart's own text the data does not hold; file names on a slide):\n${c.concat(n).map(x => '  ' + x).join('\n')}`;
+  if (n.length) out += `\n${n.length} more warning${n.length === 1 ? '' : 's'}, not counted above (file names on a slide):\n${n.map(x => '  ' + x).join('\n')}`;
   if (lc.length) out += `\n${lc.length} text${lc.length === 1 ? '' : 's'} starting with a lowercase letter (a warning, not counted above: every headline, bullet, label under a figure and note starts with a capital):\n${lc.map(x => '  ' + x).join('\n')}`;
   return out;
 }
 
-/* ---------------------------------------------------------------- tables and hero cards */
-function htmlSlotsWithProp(html) { const s = new Set(); for (const m of html.matchAll(/data-slot="([^"]*)"/g)) m[1].split(/\s+/).forEach(t => { if (t.includes('@')) s.add(t.split('@')[0]); }); return s; }
-function formattedRows(rows, map, html, fmt) {
-  const raw = htmlSlotsWithProp(html), keep = new Set(Object.keys(map).filter(k => raw.has(k)).flatMap(k => map[k]));
-  return rows.map(r => { const o = {}; Object.keys(r).forEach(k => { o[k] = keep.has(k) ? r[k] : fmtNum(r[k], fmtFor(fmt, k)); }); return o; });
-}
-function stripControls(html) { return html.replace(/\s*<button[^>]*\bdata-csv\b[^>]*>[\s\S]*?<\/button>/g, ''); }
-const hasHtmlSlots = html => /data-(slot|rows)/.test(html.replace(/<script[\s\S]*?<\/script>/g, ''));
-/* Any copied block: chart options get the columns (marked "col", formats set), then HTML slots get formatted text. */
-const DRAW_JSON = /(<script type="application\/draw\+json"[^>]*>)([\s\S]*?)(<\/script>)/g;
-/* A freeform item's data: rows keyed by slot name (the library's fillDraw), each column named as a reader would. */
-const fillDrawing = (I, html, rows, map) => html.replace(DRAW_JSON, (m, x, j, y) => x + JSON.stringify(I.fillDraw(JSON.parse(j), rows, map, pretty)).replace(/<\//g, '<\\/') + y);
-function fillBlock(I, html, rows, map, fmt, pct) {
-  if (I.fillDraw) html = fillDrawing(I, html, rows, map);
-  let out = html.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, x, j, y) => {
-    const o = I.fillChart(JSON.parse(j), rows, map, [], pretty); annotate(I, o, map, rows); nameAxes(I, o, map); formatChart(o, fmt, pct); return x + JSON.stringify(o) + y;
-  });
-  if (hasHtmlSlots(out)) {
-    out = I.fillHtml(out, formattedRows(rows, map, out, fmt), map, pretty);   // headings (thead, name@heading) in a reader's words
-    Object.values(map).flat().forEach(c => { out = out.replace(new RegExp(`(<th\\b[^>]*data-slot="[^"]*"[^>]*>)${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(</th>)`, 'g'), `$1${esc(pretty(c))}$2`); });
-  }
-  return stripControls(out);
-}
-function refillHtmlItem(I, inner, rows, map, fmt) {
-  const oldHead = (inner.match(/<thead>[\s\S]*?<\/thead>/) || [])[0];
-  const leads = [...inner.matchAll(/<tr\b[^>]*class="[^"]*\bon\b[^"]*"[^>]*>\s*<t[dh]\b[^>]*>([^<]*)</g)].map(m => m[1].trim());
-  let out = I.fillHtml(inner, formattedRows(rows, map, inner, fmt), map, pretty);   // HTML slots only: the chart options were refilled already, keeping edits
-  const newHead = (out.match(/<thead>[\s\S]*?<\/thead>/) || [])[0];
-  if (oldHead && newHead && (oldHead.match(/<th\b/g) || []).length === (newHead.match(/<th\b/g) || []).length) out = out.replace(newHead, () => oldHead);
-  if (leads.length) out = out.replace(/<tr\b([^>]*)>(\s*<t[dh]\b[^>]*>)([^<]*)</g, (m, a, td, txt) => {
-    if (!leads.includes(txt.trim())) return m;
-    const withOn = /class="/.test(a) ? a.replace(/class="([^"]*)"/, (x, c) => `class="${c ? c + ' ' : ''}on"`) : `${a} class="on"`;
-    return `<tr${withOn}>${td}${txt}<`;
-  });
-  return stripControls(out);
-}
-
-/* data-cols: "label=region; value=paid,allowed"; a comma or semicolon inside one value (a figure typed as is) is %2C / %3B */
-/* A figure typed as is (not a column) is quoted: value="+7.0%". */
-const colsText = (map, cols) => Object.entries(map).map(([k, v]) => `${k}=${v.map(x => { const t = String(x).replace(/%/g, '%25').replace(/,/g, '%2C').replace(/;/g, '%3B'); return cols && !cols.includes(x) && x !== 'count' ? `"${t}"` : t; }).join(',')}`).join('; ');
-function parseCols(s) {
-  const map = {}, typed = new Set();
-  s.split(';').map(x => x.trim()).filter(Boolean).forEach(x => {
-    const at = x.indexOf('=');
-    map[x.slice(0, at).trim()] = x.slice(at + 1).split(',').map(v => { v = v.trim(); const q = /^".*"$/.test(v); v = decodeURIComponent(q ? v.slice(1, -1) : v); if (q) typed.add(v); return v; });
-  });
-  Object.defineProperty(map, 'typed', { value: typed, enumerable: false });
-  return map;
-}
-
 /* ---------------------------------------------------------------- add */
-/* Which columns fill which slot. Never stops: a slot the item does not have, a column the data lacks or extra columns
-   become notes; a required slot left without a column is returned in `missing` (it goes on placeholder data). */
-function slotMap(slots, note, rows, itemId, notes) {
-  const map = {}, cols = Object.keys(rows[0] || {});
-  const isText = c => rows.slice(0, 200).some(r => typeof r[c] === 'string' && r[c] !== '');
-  const inputs = calcInputs(itemId).filter(n => !note.some(s => s.name === n)).map(n => ({ name: n, kind: 'number', count: 'optional' }));   // columns a worked-out slot is made from (high)
-  slots.forEach(s => {
-    const at = String(s).indexOf('='), k = String(s).slice(0, at).trim(), v = String(s).slice(at + 1);
-    if (at < 1) { notes.push(`Ignored --slot ${s}: write it as --slot <name>=<column>.`); return; }
-    const slot = note.find(x => x.name === k) || inputs.find(x => x.name === k);
-    if (!slot) { notes.push(`Ignored --slot ${k}: ${itemId} has no slot "${k}" (its slots: ${note.map(x => x.name).join(', ') || 'none'}).`); return; }
-    let cs = slot.kind === 'figure' ? [v.trim()] : v.split(',').map(x => x.trim()).filter(Boolean);   // a figure is one value, commas and all
-    if (slot.kind !== 'figure') {
-      const absent = cs.filter(c => !cols.includes(c) && c !== 'count');
-      if (absent.length) { cs = cs.filter(c => !absent.includes(c)); notes.push(`--slot ${k}: the data has no column ${absent.join(', ')}${cs.length ? '' : /optional|any/.test(slot.count) ? ', so it is left out' : ''} (columns: ${cols.join(', ')}).`); }
-    }
-    if (/^(one|optional)$/.test(slot.count) && cs.length > 1) { notes.push(`${k} takes one column: used ${cs[0]}, ignored ${cs.slice(1).join(', ')}.`); cs = cs.slice(0, 1); }
-    if (cs.length) map[k] = cs;
-  });
-  if (!slots.length && cols.length <= 4) {   // a small shaped table: text slots take text columns, number slots the numbers, in order
-    const texts = cols.filter(isText), nums = cols.filter(c => !texts.includes(c));
-    note.forEach(s => {
-      const pool = s.kind === 'text' ? texts : nums;
-      if (s.kind === 'figure' || !pool.length) return;
-      if (s.count === 'one') map[s.name] = [pool.shift()];
-      else if (s.count === 'one or more') map[s.name] = pool.splice(0);
-    });
-  }
-  const missing = note.filter(s => /^(one|one or more)$/.test(s.count) && !(map[s.name] || []).length);
-  return { map, missing, texts: cols.filter(isText), nums: cols.filter(c => !isText(c)) };
-}
-/* ---- slots worked out from others (an item's recipe line) ----
-   A slot is derived when its recipe part is a calculation ("low: the smaller of start and end"). Where the calculation
-   is mechanical from columns given, add works it out (COMPUTE) and refill repeats it (data-calc on the item). */
-const CALC_WORDS = /\bfit\b|minus|difference|smaller|larger|sum\b|cumulative|running|share|as a %|% of|÷|×|=|scale|combined|change on|width|position|the same as/i;
-function derivedSlots(item) {
-  const out = {};
-  String(item.recipe || '').split(';').forEach(part => {
-    const m = part.match(/^\s*([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*[:=]\s*(.+)$/);
-    if (!m) return;
-    const how = m[2].trim();
-    m[1].split(',').map(x => x.trim()).forEach(n => { if ((item.data || []).some(s => s.name === n) && !/^empty/i.test(how) && CALC_WORDS.test(how)) out[n] = how; });
-  });
-  return out;
-}
-/* What add can work out itself: item -> slot -> [function, input slots]. Inputs that are not slots (high) are given with --slot too. */
-const COMPUTE = {
-  'CT-08': { low: ['min', 'start', 'end'], gap: ['absdiff', 'start', 'end'] },
-  'CT-11': { range: ['minus', 'high', 'low'] },
-  'CT-22': { running: ['cumsum', 'variance'] },
-  'CT-24': { share: ['runshare', 'value'] },
-  'CT-19': { part: ['rowpct', 'part'] },
-  'TB-08': { incurred: ['plus', 'paid', 'ibnr'], pmpm: ['divide', 'incurred', 'members'] },
-  'AN-01': { 'value-number': ['number', 'value'] },
-  'AN-10': { 'value-number': ['number', 'value'] },
-};
-const SORT_FIRST = { 'CT-02': 'value', 'CT-24': 'value' };   // items whose rows go largest first
-const calcInputs = id => [...new Set(Object.values(COMPUTE[id] || {}).flatMap(c => c.slice(1)))];
-const toNumber = v => (typeof v === 'number' ? v : Number(String(v).replace(/[^0-9.\-]/g, '')));
-/* Works out one derived column (or several, for rowpct) into rows; returns the new column names, or null when an input is missing. */
-function computeSlot(rows, fn, inputs, slot) {
-  if (inputs.some(c => !c || !c.length)) return null;
-  const col = c => rows.map(r => toNumber(r[c]));
-  const name = (s) => `${s} (worked out)`;
-  if (fn === 'rowpct') {
-    const cs = inputs[0], made = cs.map(c => name(c));
-    rows.forEach(r => { const tot = cs.reduce((a, c) => a + (toNumber(r[c]) || 0), 0); cs.forEach((c, i) => { r[made[i]] = tot ? Math.round(toNumber(r[c]) / tot * 1000) / 10 : null; }); });
-    return made;
-  }
-  const [a, b] = inputs.map(x => x[0]), out = name(slot);
-  const A = col(a), B = b ? col(b) : null;
-  let run = 0;
-  const tot = A.reduce((s, v) => s + (v || 0), 0);
-  rows.forEach((r, i) => {
-    const x = A[i], y = B ? B[i] : null;
-    r[out] = fn === 'min' ? Math.min(x, y) : fn === 'absdiff' ? Math.abs(y - x) : fn === 'minus' ? x - y : fn === 'plus' ? x + y
-      : fn === 'divide' ? (y ? x / y : null) : fn === 'cumsum' ? (run += x || 0) : fn === 'runshare' ? Math.round((run += x || 0) / (tot || 1) * 1000) / 10 : fn === 'number' ? x : null;
-  });
-  return [out];
-}
-/* Fills what can be worked out; returns the data-calc text that lets refill repeat it. */
-function applyCalc(itemId, rows, map, notes) {
-  const plan = COMPUTE[itemId], done = [];
-  if (!plan) return '';
-  Object.entries(plan).forEach(([slot, [fn, ...ins]]) => {
-    if (fn === 'number') {   // a figure typed as is (or a column's first value): its plain number for a count-up
-      const v = (map[ins[0]] || [])[0];
-      if (v === undefined || (map[slot] || []).length) return;
-      const first = rows.length && v in rows[0] ? rows[0][v] : v;
-      if (!isNaN(toNumber(first))) { map[slot] = [String(toNumber(first))]; notes.push(`Worked out ${slot}: ${toNumber(first)}, the plain number in ${ins[0]}.`); }
-      return;
-    }
-    const inputs = ins.map(s => (s === slot ? map[s] : map[s] || []));
-    if (fn !== 'rowpct' && (map[slot] || []).length && !/ \(worked out\)$/.test(map[slot][0])) notes.push(`${slot} is worked out from ${ins.join(' and ')}, so the column you gave it (${map[slot].join(', ')}) was not used.`);
-    const made = computeSlot(rows, fn, fn === 'rowpct' ? [map[slot] || []] : inputs, slot);
-    if (!made) return;
-    map[slot] = made;
-    done.push(`${slot}=${fn}(${(fn === 'rowpct' ? map[slot].map(c => c.replace(/ \(worked out\)$/, '')) : ins.map(s => (map[s] || [])[0])).join(',')})`);
-    const cols = ins.map(s => (map[s] || [])[0]);
-    const words = { min: `the smaller of ${cols.join(' and ')}`, absdiff: `the difference between ${cols.join(' and ')}`, minus: `${cols[0]} minus ${cols[1]}`, plus: `${cols[0]} plus ${cols[1]}`,
-      divide: `${cols[0]} divided by ${cols[1]}`, cumsum: `the running total of ${cols[0]}`, runshare: `the running total of ${cols[0]} as a % of its total`, rowpct: 'each column as a % of the row total' }[fn];
-    notes.push(`Worked out ${slot}: ${words}.`);
-  });
-  return done.join('; ');
-}
-/* refill: repeat the calculations recorded in data-calc ("low=min(start,end); share=runshare(value)"). */
-function reapplyCalc(rows, calc) {
-  String(calc || '').split(';').map(s => s.trim()).filter(Boolean).forEach(s => {
-    const m = s.match(/^([a-z0-9-]+)=(\w+)\(([^)]*)\)$/);
-    if (!m) return;
-    const cols = m[3].split(',').map(x => x.trim());
-    computeSlot(rows, m[2], m[2] === 'rowpct' ? [cols] : cols.map(c => [c]), m[1]);
-  });
-  return rows;
-}
-
-/* Required slots with no column: a clearly marked placeholder column ("MANUAL <slot>") in the rows. */
-function placeholders(rows, missing, map) {
-  /* placeholder numbers sit on the scale of a number column already filled, so the chart stays readable */
-  const real = Object.values(map).flat().find(c => !/^MANUAL /.test(c) && rows.some(r => typeof r[c] === 'number'));
-  const top = real ? Math.max(...rows.map(r => Math.abs(toNumber(r[real]) || 0))) : 50;
-  missing.forEach(s => {
-    const c = `MANUAL ${s.name}`;
-    rows.forEach((r, i) => { r[c] = s.kind === 'number' ? Math.round(top * (0.5 + 0.1 * (i % 5)) * 100) / 100 : s.kind === 'text' ? `MANUAL ${i + 1}` : 'MANUAL'; });
-    map[s.name] = [c];
-  });
-}
-/* A MANUAL line with both routes and the exact commands ({file}, {refill} and {build} are filled in once the slide exists). */
-const manualLine = (s, cols, how) => `MANUAL: ${s.name} is not filled - it shows placeholder data, marked "MANUAL ${s.name}", in {file}.
-  Either name a column: in that file change "MANUAL ${s.name}" to one of your ${s.kind === 'number' ? 'number ' : s.kind === 'text' ? 'text ' : ''}columns (${cols.join(', ') || 'none fits yet'})${how ? `; ${s.name} must be worked out first (${how}): add that column to your data` : ''}, then run
-    {refill}
-  Or type the figures by hand: replace the placeholder figures with yours, delete "MANUAL ${s.name}" from that item (the "col" in a chart, the data-cols entry in a table), and change data-manual="${s.name}" to data-typed="${s.name}" on it; then run
-    {build}
-  build and check list this slot until one of the two is done.`;
-const fillTokens = (s, dir, file, id) => s.split('{file}').join(`slides/${file}`).split('{id}').join(id).split('{refill}').join(`${ME} refill "${dir}" ${id}`).split('{build}').join(`${ME} build "${dir}"`);
 function getItem(I, id) { try { return I.get(id); } catch (e) { stop(`no library item ${id}. The library's index pages list the ids (support/index/slides.md, charts.md, tables.md, hero-cards.md, animations.md).`); } }
-function facts(rows, label, value, fmt) {
-  if (!label || !value || !rows.length || !rows.every(r => typeof r[value] === 'number')) return '';
-  const order = rows.map((r, i) => i).sort((a, b) => rows[b][value] - rows[a][value]);
-  fmt = fmtFor(fmt, value);
-  const at = i => `${fmtNum(rows[i][value], fmt)} (${rows[i][label]})`;
-  return `Facts for the words (${pretty(value)}): largest ${at(order[0])}` + (order.length > 1 ? `; second ${at(order[1])}; smallest ${at(order[order.length - 1])}` : '') +
-    `; latest ${at(rows.length - 1)}; total ${fmtNum(rows.reduce((a, r) => a + r[value], 0), fmt)}; ${rows.length} rows.`;
-}
-/* Facts for every number column shown (a series, a table column), at most 8. */
-function factsAll(rows, label, cols, fmt) {
-  const out = [...new Set(cols)].slice(0, 8).map(c => facts(rows, label, c, fmt)).filter(Boolean);
-  if (cols.length > 8) out.push(`(${cols.length - 8} more columns not listed)`);
+/* --slot label=claim_type --slot value=paid,allowed as { label: ['claim_type'], value: ['paid', 'allowed'] } */
+function slotArgs(slots) {
+  const out = {};
+  slots.forEach(s => {
+    const at = String(s).indexOf('=');
+    if (at < 1) stop(`--slot ${s}: write it as --slot <slot>=<column>[,<column>]`);
+    out[String(s).slice(0, at).trim()] = String(s).slice(at + 1).split(',').map(x => x.trim()).filter(Boolean);
+  });
   return out;
+}
+/* --format $short (the value slot) or --format rate=.1% as { value: '$short', rate: '.1%' } */
+function formatArgs(a) {
+  const out = {};
+  (a.formats || []).forEach(f => { const m = /^([a-z][a-z0-9_.-]*)=(.+)$/.exec(f); if (m) out[m[1]] = m[2]; else out.value = f; });
+  return out;
+}
+/* The --slot or --format entries for one box: "<spot>.<slot>" for that spot; a bare "<slot>" for the item or a slide's first box. */
+function forSpot(map, spot, first) {
+  const out = {};
+  Object.entries(map).forEach(([k, v]) => { const at = k.indexOf('.'); if (at === -1) { if (first) out[k] = v; } else if (spot && k.slice(0, at) === spot) out[k.slice(at + 1)] = v; });
+  return out;
+}
+/* The library's item.js run as a command (chart-scripts.md 14: script --spot, script --from), its --json read: the object, or { error }. */
+let ROWS_N = 0;
+function itemCli(I, args) {
+  const r = spawnSync(process.execPath, [inLib(I.folder, 'item.js'), ...args, '--json'], { cwd: I.folder, encoding: 'utf8' });
+  if (r.status || r.error) return { error: ((r.stderr || r.stdout || (r.error && r.error.message) || '').trim().split(/\r?\n/).filter(l => l.trim()).pop() || 'failed').replace(/^STOP: /, '') };
+  try { return JSON.parse(r.stdout); } catch (e) { return { error: `item.js ${args.slice(0, 2).join(' ')} gave no JSON` }; }
+}
+/* Rows as a temporary .json file, for item.js --data (a report table has no file of its own). */
+function rowsFile(rows) { const p = path.join(os.tmpdir(), `deck-rows-${process.pid}-${++ROWS_N}.json`); fs.writeFileSync(p, JSON.stringify(rows)); return p; }
+const cliPairs = (flag, map) => Object.entries(map).flatMap(([k, v]) => [flag, `${k}=${[].concat(v).join(',')}`]);
+const saidOf = (r, pre) => (r.manual || []).map(m => `MANUAL: ${pre}${m}`).concat((r.info || []).map(m => `info: ${pre}${m}`), (r.notes || []).map(m => `note: ${pre}${m}`));
+/* item.js script <holder> --spot <spot>: one box of an item holding several (a slide, LY-15), its header filled with a source. */
+function spotScript(I, holder, spot, src, cols, formats) {
+  const tmp = rowsFile(src.rows);
+  const r = itemCli(I, ['script', holder, '--spot', spot, '--file', src.record, '--data', tmp, ...cliPairs('--col', cols), ...cliPairs('--format', formats)]);
+  try { fs.unlinkSync(tmp); } catch (e) { /* gone */ }
+  if (r.error) stop(`${holder} ${spot}: ${r.error}`);
+  return r;
+}
+/* A source given for one box (--data <spot>=<file or report table>): { record, rows }, or null. */
+function spotSource(a, dir, spot) {
+  const v = (a.spotData || {})[spot];
+  return v ? sourceArg({ opt: v.includes('::') ? { from: v } : { data: v } }, dir) : null;
+}
+const FILE_CONST = /^([ \t]*const\s+file\s*=\s*)("(?:[^"\\]|\\.)*"|null)[ \t]*;?[^\n]*$/m;
+const NO_DATA = 'MANUAL: file: name its rows (a "data/<table>.csv" or "reports/<report>::<section>::<table>"), then the columns below; then delete this comment';
+/* A box of a library slide given no data: the box's own script, file null with a MANUAL line (chart-scripts.md 14.2). */
+function unpointed(I, vis) {
+  let s = String(vis.script || '').replace(/\r\n/g, '\n');
+  if (!I.CORE.header(s).from) { const it = getItemOr(I, vis.id); if (it) s = `// ${vis.id} ${it.h.name}, copied from the design library. Edit freely.\n${it.h.data ? `// data: ${it.h.data}\n` : ''}${s}`; }
+  return FILE_CONST.test(s) ? s.replace(FILE_CONST, `$1null;   // ${NO_DATA}`) : `const file = null;   // ${NO_DATA}\n${s}`;
+}
+/* A text box's const format is its figure slot's (chart-scripts.md 14.1); item.js reads a bare format as the value slot's, which a
+   text box lacks. So --format figure=<spec> is passed as the format and, none given, the format is guessed from the figure column. */
+function textFormats(I, itemId, cols, formats, rows, said) {
+  if (!TEXT_ID.test(itemId)) return formats;
+  const out = Object.assign({}, formats);
+  if (out.figure !== undefined) { if (out.value === undefined) out.value = out.figure; delete out.figure; }
+  /* a figure slot given a text column (a name, a label): "text" */
+  const isText = c => (rows || []).some(r => r && typeof r[c] === 'string');
+  Object.entries(cols).forEach(([k, v]) => { const key = k === 'figure' ? 'value' : k; if (/^figure(_\d+)?$/.test(k) && out[key] === undefined && isText([].concat(v)[0])) out[key] = 'text'; });
+  if (out.value === undefined && cols.figure && rows) { const g = I.guessFormat([].concat(cols.figure), rows); out.value = g.spec; said.push(`info: format: "${g.spec}" (${g.why}); --format figure=<spec> to choose`); }
+  return out;
+}
+/* The one box of an item holding several that a deck takes for it alone: LY-15's note (not its sample chart). */
+const noteBox = copy => (copy.visuals || []).find(v => !/^chart/.test(v.spot)) || (copy.visuals || []).slice(-1)[0];
+/* A library item's own visual script, its header filled with this deck's data (item.js scriptOf). Stops on a column the data lacks,
+   with the data's columns. Gives { copy, script, src, said }. */
+function prepareVisual(I, a, dir, itemId, types, what) {
+  const it = getItem(I, itemId);
+  if (!types.test(it.h.type)) stop(`${itemId} is a ${it.h.type}, not ${what}`);
+  const copy = I.copyOf(it), note = copy.script === undefined ? noteBox(copy) : null;
+  if (copy.script === undefined && !note) stop(`${itemId} is not a visual script in the library (support/chart-scripts.md), so a deck cannot fill it: write your own, ${ME} own "${dir}" --data <file>`);
+  if (!a.opt.data && !a.opt.from) stop(`give ${itemId} its data: --data <file.csv|.json> (a chart-ready table in the project's data/ folder) or --from "<report folder>::<section>::<table>"${TEXT_ID.test(itemId) ? ' (a text box: one row of figures, or "reports/<report>::<section>::metrics")' : ''}`);
+  const src = sourceArg(a, dir), cols = forSpot(slotArgs(a.slots), null, true), pre = [];
+  const formats = textFormats(I, itemId, cols, forSpot(formatArgs(a), null, true), src.rows, pre);
+  let r;
+  if (note) r = spotScript(I, itemId, note.spot, src, cols, formats);   // LY-15: its note box; the slide's own chart sits beside it
+  else try { r = I.scriptOf(it, { file: src.record, rows: src.rows, cols, formats }); } catch (e) { stop(e.message); }
+  const said = saidOf(r, '').filter(s => !(pre.length && /^info: format: /.test(s))).concat(pre);
+  if (note) said.push(`note: ${itemId}'s chart is a sample: the note sits beside the slide's own chart`);
+  if (copy.js && /data-csv/.test(copy.js)) { copy.js = ''; said.push(`note: ${itemId}'s CSV button is for a page, not a slide: delete it from the script`); }
+  return { copy, script: r.script, src, said };
+}
+/* An item's own CSS, drawing-library files, maps and script, put once at the end of a slide's text (the build loads each once). */
+function appendCopy(I, dir, text, copy) {
+  if (!copy) return text;
+  if (copy.css && !text.includes(copy.css)) text += `<style>\n${copy.css}\n</style>\n`;
+  (copy.scripts || []).forEach(u => { if (!text.includes(`<script src="${u}">`)) text += `<script src="${u}"></script>\n`; });
+  (copy.maps || []).forEach(n => {   // a map it draws (support/maps/<name>.js): copied once into maps/; build puts it in the deck before host-runtime.js
+    const src = inLib(I.folder, path.join('maps', n + '.js')), to = path.join(dir, 'maps', n + '.js');
+    if (!fs.existsSync(src) || fs.existsSync(to)) return;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(src, to);
+    const lic = src.replace(/\.js$/, '-LICENSE.txt');
+    if (fs.existsSync(lic)) fs.copyFileSync(lic, to.replace(/\.js$/, '-LICENSE.txt'));
+  });
+  if (copy.js && !/data-csv/.test(copy.js) && !text.includes(copy.js)) text += `<script>\n${copy.js}\n</script>\n`;
+  return text;
 }
 function plainSlide({ id, section, headline, spot, from, footnote }) {
   return `<section id="${id}"${section ? ` data-section="${escA(section)}"` : ''}${from ? ` data-from="${from}"` : ''}>
@@ -1744,33 +1513,57 @@ ${spot}
 </section>
 `;
 }
-const BLANK_CHART = `      <div class="chart" data-echart data-spot="chart">
-        <script type="application/json">{"xAxis": {"type": "category", "data": []}, "yAxis": {"type": "value"}, "series": []}</script>
-      </div>`;
-
-function place(dir, files, after, id, text, at, explicit) {
+/* A plain slide around a text box (LY-10 to LY-15): headline, the box, footnote. */
+function plainTextSlide({ id, section, headline, spot, from, footnote }) {
+  return `<section id="${id}"${section ? ` data-section="${escA(section)}"` : ''}${from ? ` data-from="${from}"` : ''}>
+  <p class="kicker" data-spot="kicker">${section ? esc(section) : 'WORD: section name'}</p>
+  <h2 data-spot="headline">${headline ? esc(headline) : 'WORD: the point as a sentence; any figure as a placeholder'}</h2>
+  <div class="content middle">
+${spot}
+  </div>
+  <div class="footnote" data-spot="footnote">${footnote}</div>
+</section>
+`;
+}
+/* Writes a new slide file (and its visual scripts: "__VISUAL__" in the slide names the first, "__VISUAL-2__" the second ...) and
+   renumbers the deck. script: one script, or a list of them in that order. */
+function place(dir, files, after, id, text, at, explicit, script) {
   const ids = files.map(f => readSlide(dir, f).id);
   let base = id, n = 2;
   const taken = x => ids.includes(x) || files.some(f => f.replace(/^\d+[a-z]?-/, '') === `${x}.html`);
   if (taken(id) && explicit) stop(`slide id "${id}" is already used by slides/${files.find(f => readSlide(dir, f).id === id || f.replace(/^\d+[a-z]?-/, '') === `${id}.html`)}. Nothing was written: give another --id, or delete that slide first`);
   while (taken(id)) id = `${base}-${n++}`;
   if (id !== base) console.log(`Note: the slide id "${base}" is already used, so this slide is "${id}". Give --id <name> to choose one.`);
-  const name = `00-${id}.html`;
-  const finalText = text.replace(/<section id="[^"]*"/, `<section id="${id}"`);
-  if (at !== undefined) {   // a fixed number: this slide's file only; no other file is renamed and the deck is not rebuilt
+  const scripts = script === undefined ? [] : [].concat(script);
+  const put = (file, t) => {
+    const stem = file.replace(/\.html$/, '');
+    fs.writeFileSync(path.join(dir, 'slides', file), prettyScripts(t.replace(/<section id="[^"]*"/, `<section id="${id}"`).replace(/__VISUAL(-\d+)?__/g, (m, k) => `${stem}.visual${k || ''}.js`)), { flag: 'wx' });
+    scripts.forEach((s, i) => fs.writeFileSync(path.join(dir, 'slides', `${stem}.visual${i ? '-' + (i + 1) : ''}.js`), s));
+  };
+  if (at !== undefined) {   // a fixed number: this slide's files only; no other file is renamed and the deck is not rebuilt
     const num = Number(at);
     if (!Number.isInteger(num) || num < 1) stop(`--at takes a slide number (1, 2, ...), not "${at}"`);
-    const taken = fs.readdirSync(path.join(dir, 'slides')).find(f => new RegExp(`^0*${num}[a-z]?-`).test(f));
-    if (taken) stop(`slide number ${num} is taken by slides/${taken}. Nothing was written`);
+    const busy = fs.readdirSync(path.join(dir, 'slides')).find(f => new RegExp(`^0*${num}[a-z]?-`).test(f));
+    if (busy) stop(`slide number ${num} is taken by slides/${busy}. Nothing was written`);
     const fixed = `${String(num).padStart(2, '0')}-${id}.html`;
-    try { fs.writeFileSync(path.join(dir, 'slides', fixed), prettyScripts(finalText), { flag: 'wx' }); }
-    catch (e) { stop(`slides/${fixed} already exists. Nothing was written`); }
+    try { put(fixed, text); } catch (e) { stop(`slides/${fixed} already exists. Nothing was written`); }
     return { file: fixed, id, fixed: num };
   }
-  fs.writeFileSync(path.join(dir, 'slides', name), prettyScripts(finalText));
+  const name = `00-${id}.html`;
+  fs.readdirSync(path.join(dir, 'slides')).filter(x => x === name || x.startsWith(`00-${id}.visual`)).forEach(x => { try { fs.rmSync(path.join(dir, 'slides', x)); } catch (e) { /* none left over */ } });
+  put(name, text);
   const order = files.slice(); order.splice(after + 1, 0, name);
   const done = renumber(dir, order);
   return { file: done[after + 1], id };
+}
+/* Only the JSON of a slide's own static sample chart is laid out one key per line; visual scripts are files of their own. */
+function prettyScripts(text) {
+  return text.replace(/^([ \t]*)(.*?)<script type="application\/json">([\s\S]*?)<\/script>/gm, (all, ind, before, json) => {
+    let o; try { o = JSON.parse(json); } catch (e) { return all; }
+    const base = ind + (before.trim() ? '  ' : '');
+    const lines = Object.keys(o).map(k => `${base}  "${k}": ${JSON.stringify(o[k])}`);
+    return `${ind}${before}<script type="application/json">\n${base}{\n${lines.join(',\n')}\n${base}}\n${base}</script>`;
+  });
 }
 function sectionNear(dir, files, after, given) {
   if (given !== undefined) return given;
@@ -1785,83 +1578,29 @@ function reportLines(dir, file) {
 }
 
 /* ---------------------------------------------------------------- data for a slide's words */
-/* Any slide (a text, statement or figure slide above all, which has no chart, table or tiles) can keep data for its words: rows from a
-   data file or report table, kept in the slide file like a chart's, in a hidden <div data-words> that names its data-source (and
-   data-shape, data-format), the rows as chart JSON (xAxis: the labels; one series per number column). refill refreshes it, show lists
-   its figures, and placeholders in the slide's words follow it. Text columns besides the label (a period, a name) are kept too, as text.
-   shown: the columns a chart on the slide holds already (left out unless --slot value names them). Returns { html, said, src } (html null
-   when the data has nothing to keep). */
+/* Any slide (a text, statement or figure slide above all, which has no visual) can name data for its words: a hidden
+   <div data-words data-file="<source>" data-columns="label=<column>; value=<column>,<column>"> holding nothing. The build reads
+   the source; show lists its figures and placeholders in the slide's words follow it. Text columns besides the label (a period,
+   a name) are kept too, as text. shown: the columns a visual on the slide shows already (left out unless --slot value names
+   them). Returns { html, said, src } (html null when the data has nothing to keep). */
 function wordsBlock(a, dir, shown) {
-  const said = [];
-  let rows, record, label;
-  if (a.opt.from) {
-    const [typed, an, tb] = a.opt.from.split('::').map(s => s.trim());
-    if (!an) stop('--from "<report folder>::<section>[::<table>]" (the folder alone lists its sections and tables: add <deck> CT-34 --from "<folder>")');
-    const folder = reportFolder(typed, dir);
-    rows = runReport(folder, an, tb); record = `${rel(dir, folder)}::${an}${tb ? '::' + tb : ''}`; label = `${path.basename(folder)} report, ${an.replace(/^s\d+_/, '')}${tb ? ' ' + tb : ''}`;
-  } else {
-    const f = path.resolve(a.opt.data);
-    if (!fs.existsSync(f)) stop(`data file ${f} not found`);
-    rows = readTable(f); record = rel(dir, f); label = path.basename(f);
-  }
-  const cols = Object.keys(rows[0] || {}), isText = c => rows.slice(0, 200).some(r => typeof r[c] === 'string' && r[c] !== '');
+  const said = [], src = sourceArg(a, dir), rows = src.rows, cols = lib(dir).columnsOf(rows);
+  const isText = c => rows.slice(0, 200).some(r => r && typeof r[c] === 'string' && r[c] !== '');
   let lab, vals;
-  a.slots.forEach(s => {
-    const at = String(s).indexOf('='), k = String(s).slice(0, at).trim();
-    if (at < 1 || !/^(label|value)$/.test(k)) { said.push(`Ignored --slot ${s}: data for the words takes --slot label=<text column> and --slot value=<number column>[,<number column> ...].`); return; }
-    const cs = String(s).slice(at + 1).split(',').map(x => x.trim()).filter(Boolean), absent = cs.filter(c => !cols.includes(c)), ok = cs.filter(c => cols.includes(c));
-    if (absent.length) said.push(`--slot ${k}: the data has no column ${absent.join(', ')} (columns: ${cols.join(', ')}).`);
-    if (k === 'label') { lab = ok[0] || null; if (ok.length > 1) said.push(`label takes one column: used ${ok[0]}.`); } else vals = ok;
+  Object.entries(slotArgs(a.slots)).forEach(([k, cs]) => {
+    if (!/^(label|value)$/.test(k)) { said.push(`Ignored --slot ${k}: data for the words takes --slot label=<text column> and --slot value=<column>[,<column> ...].`); return; }
+    cs.forEach(c => { if (!cols.includes(c)) stop(`column "${c}" is not in ${src.record} (its columns: ${cols.join(', ')})`); });
+    if (k === 'label') { lab = cs[0] || null; if (cs.length > 1) said.push(`label takes one column: used ${cs[0]}.`); } else vals = cs;
   });
   if (lab === undefined) lab = cols.find(isText) || null;   // no label given: the first text column
-  const held = vals ? [] : (shown || []).filter(c => cols.includes(c) && c !== lab);   // columns a chart on the slide already holds: read from the chart
-  vals = (vals || cols.filter(c => !held.includes(c))).filter(c => c !== lab);   // number columns, and text columns (periods, names) too
-  if (held.length) said.push(`Left out ${held.join(', ')}: the slide's chart already holds ${held.length > 1 ? 'them' : 'it'}, and its placeholders read the chart (--slot value= to keep ${held.length > 1 ? 'them' : 'it'} anyway).`);
-  if (!rows.length || !vals.length) { said.push(`MANUAL: ${record} has no ${rows.length ? 'number column' : 'rows'} to keep for the words of {file} (columns: ${cols.join(', ') || 'none'}). Give data that has them: ${ME} data "${dir}" {id} --data <file> --slot label=<text column> --slot value=<number column>`); return { html: null, said }; }
-  let shape = null;
-  if (lab && new Set(rows.map(r => r[lab])).size < rows.length) {   // raw rows: summed (or averaged) by the label, days as months when there are many
-    const days = rows.every(r => typeof r[lab] === 'string' && ISO_DAY.test(r[lab])), month = days && new Set(rows.map(r => r[lab])).size > 24;
-    const periods = month || rows.slice(0, 50).every(r => PERIOD.test(String(r[lab])) || ISO_DAY.test(String(r[lab])));
-    shape = { agg: a.opt.agg === 'mean' ? 'mean' : 'sum', by: lab, month, order: periods ? 'label' : vals[0] };
-    rows = applyShape(rows, shape);
-    said.push(`Grouped: ${shape.agg} by ${lab}${month ? ' month' : ''}, ${rows.length} rows, ${periods ? 'in order' : `largest ${vals[0]} first`}.`);
-  }
-  const top = a.opt.top !== undefined ? Number(a.opt.top) : 0;
-  if (top > 0 && rows.length > top) { const all = rows.length; rows = rows.slice(0, top); shape = Object.assign(shape || {}, { top }); said.push(`Kept the first ${top} of ${all} rows.`); }
-  const nums = vals.filter(c => !isText(c)), first = nums[0] || vals[0];
-  vals = nums.concat(vals.filter(c => !nums.includes(c)));   // number columns first: the first series is a number one
-  const guess = () => { const g = guessFormat(first, rows); return WHOLE(g) && rows.some(r => typeof r[first] === 'number' && !Number.isInteger(r[first])) ? (g === '$0' ? '$,' : ',') : g; };   // decimals kept in view
-  let fmt = a.opt.format || guess();
-  if (!fmtAllValid(fmt)) { said.push(`Ignored --format ${fmt}: it is one of ${FORMAT_NAMES}.`); fmt = guess(); }
-  rows = wordsTidy(rows, nums, fmt);
-  const o = Object.assign(lab ? { xAxis: { type: 'category', data: [], col: lab } } : {}, { series: vals.map(c => ({ name: pretty(c), data: [], col: c })) });
-  refillChart(o, rows, fmt);   // filled as refill fills it
-  said.push(`Data for the words: ${lab ? `label=${lab}; ` : 'no label column (rows cannot be named); '}value=${vals.join(',')} from ${record}, ${rows.length} rows.`, formatLine(fmt, !a.opt.format, first));
-  const html = `<div data-words data-source="${escA(record)}"${shape ? ` data-shape="${escA(shapeText(shape))}"` : ''} data-format="${fmt}" hidden>\n  <script type="application/json">${JSON.stringify(o).replace(/<\//g, '<\\/')}</script>\n</div>`;
-  return { html, said, src: { record, label } };
+  const held = vals ? [] : (shown || []).filter(c => cols.includes(c) && c !== lab);   // columns a visual on the slide shows already: read from it
+  vals = (vals || cols.filter(c => !held.includes(c))).filter(c => c !== lab);
+  if (held.length) said.push(`Left out ${held.join(', ')}: a visual on the slide shows ${held.length > 1 ? 'them' : 'it'} already, and its placeholders read the visual (--slot value= to keep ${held.length > 1 ? 'them' : 'it'} anyway).`);
+  if (!rows.length || !vals.length) { said.push(`MANUAL: ${src.record} has no ${rows.length ? 'column' : 'rows'} to keep for the words of {file} (columns: ${cols.join(', ') || 'none'}). Give data that has them: ${ME} data "${dir}" {id} --data <file> --slot label=<text column> --slot value=<column>`); return { html: null, said }; }
+  const html = `<div data-words data-file="${escA(src.record)}" data-columns="${escA(`${lab ? `label=${lab}; ` : ''}value=${vals.join(',')}`)}" hidden></div>`;
+  said.push(`Data for the words: ${lab ? `label=${lab}; ` : 'no label column (rows cannot be named); '}value=${vals.join(',')} from ${src.record}, ${rows.length} rows. The build reads it each time; nothing is copied into the slide.`);
+  return { html, said, src };
 }
-/* The words' numbers are kept as the data has them (a placeholder's format rounds them), but fractions read as percents with %, as on a chart. */
-function wordsTidy(rows, cols, fmt) {
-  cols.forEach(c => {
-    const vs = rows.map(r => r[c]).filter(v => typeof v === 'number'), pct = fmtBase(fmtFor(fmt, c)) === '%' && vs.length && vs.every(v => Math.abs(v) <= 1.5);
-    rows.forEach(r => { if (typeof r[c] === 'number') r[c] = pct ? Math.round(r[c] * 1e8) / 1e6 : Math.round(r[c] * 1e6) / 1e6; });
-  });
-  return rows;
-}
-/* A chart keeps its data rounded as its format shows it; a series whose figures were rounded also keeps the data's own values in
-   "exact", which the words read (placeholders, show, the typed-figure warning). No rounding: no "exact". */
-function addExact(o, rows) {
-  const col = c => { const v = rows.map(r => (r[c] === '' || r[c] === undefined ? null : r[c])); while (v.length && v[v.length - 1] === null) v.pop(); return v; };
-  [].concat(o.series || []).forEach(s => {
-    if (!s || typeof s !== 'object') return;
-    delete s.exact;
-    if (typeof s.col !== 'string' || s.col.includes(',') || typeof s.figure === 'string' || !Array.isArray(s.data) || !rows.length || !(s.col in rows[0])) return;
-    const ex = col(s.col), shown = s.data.map(d => (d && typeof d === 'object' && !Array.isArray(d) ? d.value : d));
-    if (ex.length === shown.length && ex.some((v, i) => typeof v === 'number' && typeof shown[i] === 'number' && Math.abs(v - shown[i]) > 1e-9)) s.exact = ex;
-  });
-}
-/* The line add prints about the number format: what it is, what follows it, how to change it. */
-const formatLine = (fmt, guessed, col) => `Number format: ${fmt}${guessed ? ` (guessed from ${col || 'the data'})` : ''}. Chart labels and axes, table cells, and every placeholder written without a format follow it. To change it: --format <format> on add (${FORMAT_NAMES}), or edit data-format on the item and refill.`;
 /* A slide file with its data for the words put in: in place of the one it holds, else just before </section>, indented as the
    slide's other parts and with the file's own line endings. Nothing else in the file changes. */
 function putWords(text, html) {
@@ -1885,19 +1624,20 @@ function putWords(text, html) {
 /* deck.js data <deck> <slide> --data <file> | --from "...": give a slide that is already in the deck data for its words. */
 function cmdData(a) {
   const dir = deckOf(a.pos[0]), files = slideFiles(dir);
-  if (a.pos[1] === undefined) stop(`say which slide: ${ME} data <deck> <slide> --data <file> [--slot label=<text column>] [--slot value=<number column>[,<number column> ...]]`);
-  if (!a.opt.data && !a.opt.from) stop('give the data: --data <file.csv|.json> or --from "<report folder>::<section>[::<table>]"');
-  if (a.opt.data && a.opt.from) stop('give --data or --from, not both');
+  if (a.pos[1] === undefined) stop(`say which slide: ${ME} data <deck> <slide> --data <file> [--slot label=<text column>] [--slot value=<column>[,<column> ...]]`);
+  if (!a.opt.data && !a.opt.from) stop('give the data: --data <file.csv|.json> or --from "<report folder>::<section>::<table>"');
   const f = files[findSlide(dir, files, a.pos[1])], p = path.join(dir, 'slides', f), id = readSlide(dir, f).id || f;
-  const before = fs.readFileSync(p, 'utf8').replace(/<div\b[^>]*\bdata-words\b[\s\S]*?<\/script>/g, '');   // the chart's columns (not the words' own)
-  const w = wordsBlock(a, dir, [...before.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)].flatMap(m => { try { return colsOfChart(JSON.parse(m[1])); } catch (e) { return []; } }));
+  const text = fs.readFileSync(p, 'utf8');
+  const shown = [...text.matchAll(/data-visual-file="([^"]+)"/g)].flatMap(m => { const v = visualOf(dir, unesc(m[1])); return v ? Object.values(v.header.columns).flatMap(x => [].concat(x == null ? [] : x)) : []; });
+  const w = wordsBlock(a, dir, shown);
   const say = s => s.split('{file}').join(`slides/${f}`).split('{id}').join(id);
   if (!w.html) stop(say(w.said.filter(s => /^MANUAL:/.test(s)).join(' ').replace(/^MANUAL: /, '')));
-  const text = fs.readFileSync(p, 'utf8'), had = /<div\b[^>]*\bdata-words\b/.test(text);
+  const had = /<div\b[^>]*\bdata-words\b/.test(text);
   fs.writeFileSync(p, putWords(text, w.html));
   const built = rebuild(a, dir);
   console.log(`slides/${f}: ${had ? 'its data for the words now comes' : 'its words now have data'} from ${w.src.record}. ${built}`);
   w.said.forEach(s => console.log(say(s)));
+  freshData();
   printFigures(dir, f, id);
   console.log(`\nThen: write those placeholders in place of typed figures in slides/${f}, and ${ME} build "${dir}"`);
 }
@@ -1912,169 +1652,65 @@ function cmdAdd(a) {
   let files = slideFiles(dir);
   const ids = a.pos.slice(1);
   if (ids.some(x => /^AN-\d/.test(x))) return cmdAnimate(a);   // an animation id: the animate command does it
-  if (a.opt.data && !fs.existsSync(path.resolve(a.opt.data))) stop(`data file ${path.resolve(a.opt.data)} not found`);
   const I = lib(dir, a.opt.library);
   const notes = [];
   ids.forEach(x => { if (!/^[A-Z]{2}-\d{2,}$/.test(x)) stop(`"${x}" is not a library id (two capitals, a hyphen, two digits, such as LV-05 or CT-34)`); getItem(I, x); });
   const slideId = ids.find(x => SLIDE_ID.test(x)), itemId = ids.find(x => ITEM_ID.test(x));
-  ids.filter(x => x !== slideId && x !== itemId).forEach(x => notes.push(`Ignored ${x}: add takes one slide id and one chart, table or hero card id (${getItem(I, x).h.type}s: ${/^TH-/.test(x) ? 'deck.js theme' : 'not added to slides'}).`));
-  if (!slideId && !itemId) stop('give a slide id (FR EX LV CH CP BD UN DE BK), a chart, table or hero card id (CT TB HC), or both');
+  ids.filter(x => x !== slideId && x !== itemId).forEach(x => notes.push(`Ignored ${x}: add takes one slide id and one chart, table, hero card or text box id (${getItem(I, x).h.type}s: ${/^TH-/.test(x) ? 'deck.js theme' : 'not added to slides'}).`));
+  if (!slideId && !itemId) stop('give a slide id (FR EX LV CH CP BD UN DE BK), a chart, table, hero card or text box id (CT TB HC, LY-10 to LY-15), or both');
   const after = a.opt.after === undefined ? files.length - 1 : String(a.opt.after) === '0' ? -1 : findSlide(dir, files, a.opt.after);
   const isFrame = slideId && /^FR-/.test(slideId);
   const section = isFrame && a.opt.section === undefined ? undefined : sectionNear(dir, files, after, a.opt.section);
-  if (slideId && !itemId && (a.opt.data || a.opt.from) && !(I.copyOf(getItem(I, slideId)).spots || []).some(s => /^(chart|table)/.test(s))) {   // no chart or table spot: the data is kept for its words
-    const w = wordsBlock(a, dir);
-    if (a.opt.by) w.said.push(`Ignored --by ${a.opt.by}: data for the words takes no --by.`);
-    finishAdd(I, a, dir, files, after, section, slideId, null, null, w.html ? w.src : null, notes.concat(w.said), w.html);
-    return;
+  const KINDS = /^(chart|table|hero card|layout)$/, WHAT = 'a chart, table, hero card or text box';
+  if (slideId && !itemId && (a.opt.data || a.opt.from)) {
+    const sl = I.copyOf(getItem(I, slideId));
+    if (!(sl.spots || []).some(s => /^(chart|table)/.test(s))) {   // no chart or table spot: the data is for its words
+      const w = wordsBlock(a, dir);
+      finishAdd(I, a, dir, files, after, section, slideId, null, null, notes.concat(w.said), w.html);
+      return;
+    }   // else the data goes to the slide's first box (--data <spot>=<file> for the others)
   }
-  if (slideId && !itemId && (a.opt.data || a.opt.from || a.slots.length || a.opt.by))
-    notes.push(`MANUAL: ${slideId}'s own chart holds sample values and takes no data, so the slide went in without your data (as {file}). To show the data, run
-    ${ME} add "${dir}" ${slideId} CT-34 ${a.opt.data ? `--data "${a.opt.data}"` : a.opt.from ? `--from "${a.opt.from}"` : '--data <file>'} ${a.slots.map(s => `--slot "${s}"`).join(' ') || '--slot label=<text column> --slot value=<number column>'}${a.opt.by ? ` --by ${a.opt.by}` : ''}
-  (CT-34 is plain bars; CT-35 line, CT-36 stacked bars, TB-09 table and HC-15 cards also take data; deck.js show <id> lists their slots), then delete {file}.`);
-  if (slideId && itemId) {   // a slide with no spot for the item: both go in, the item on a plain chart slide right after
+  if (slideId && itemId) {   // a slide with no spot for the item: both go in, the item on a plain slide right after
     const spots = I.copyOf(getItem(I, slideId)).spots || [];
     if (!(a.opt.spot ? spots.includes(a.opt.spot) : spotFor(itemId, spots))) {
-      const first = finishAdd(I, a, dir, files, after, section, slideId, null, null, null,
-        notes.concat([`MANUAL: ${slideId} has no ${a.opt.spot ? `spot "${a.opt.spot}"` : 'chart spot'} (its spots: ${spots.join(', ')}), so ${itemId} went on a plain chart slide right after it. Keep both, or move the item by hand.`]));
+      const v = prepareVisual(I, a, dir, itemId, KINDS, WHAT);
+      const a0 = Object.assign({}, a, { opt: Object.assign({}, a.opt, { data: undefined, from: undefined }) });   // the data is the item's
+      const first = finishAdd(I, a0, dir, files, after, section, slideId, null, null,
+        notes.concat([`MANUAL: ${slideId} has no ${a.opt.spot ? `spot "${a.opt.spot}"` : `spot for ${itemId}`} (its spots: ${spots.join(', ')}), so ${itemId} went on a plain slide right after it. Keep both, or move the item by hand.`]));
       files = slideFiles(dir);
-      const b = Object.assign({}, a, { opt: Object.assign({}, a.opt, { headline: undefined, id: undefined }) });
-      const p = prepareItem(I, b, dir, itemId, /^(chart|table|hero card)$/, 'a chart, table or hero card');
-      finishAdd(I, b, dir, files, files.indexOf(first), sectionNear(dir, files, files.indexOf(first), a.opt.section), null, itemId, p.item, p.src, p.said);
+      const b = Object.assign({}, a, { opt: Object.assign({}, a.opt, { headline: undefined, id: undefined, at: undefined }), spotData: {} });
+      finishAdd(I, b, dir, files, files.indexOf(first), sectionNear(dir, files, files.indexOf(first), a.opt.section), null, itemId, v, v.said);
       return;
     }
   }
-  const { item, src, said } = itemId ? prepareItem(I, a, dir, itemId, /^(chart|table|hero card)$/, 'a chart, table or hero card') : { item: null, src: null, said: [] };
-  finishAdd(I, a, dir, files, after, section, slideId, itemId, item, src, notes.concat(said));
+  const v = itemId ? prepareVisual(I, a, dir, itemId, KINDS, WHAT) : null;
+  finishAdd(I, a, dir, files, after, section, slideId, itemId, v, notes.concat(v ? v.said : []));
 }
 
-/* A library item copied and, with --data or --from, filled: its html carries the data record on its wrapper. */
-function prepareItem(I, a, dir, itemId, types, what) {
-  let item = null, src = null;
-  const said = [];
-  {
-    const it = getItem(I, itemId);
-    if (!types.test(it.h.type)) stop(`${itemId} is a ${it.h.type}, not ${what}`);
-    item = I.copyOf(it);
-    if (a.opt.data || a.opt.from) {
-      let rows, record, label;
-      if (a.opt.from) {
-        const [typed, an, tb] = a.opt.from.split('::').map(s => s.trim());
-        if (!an) stop('--from "<report folder>::<section>[::<table>]" (the folder alone lists its sections and tables)');
-        const folder = reportFolder(typed, dir);
-        rows = runReport(folder, an, tb);
-        record = `${rel(dir, folder)}::${an}${tb ? '::' + tb : ''}`;
-        label = `${path.basename(folder)} report, ${an.replace(/^s\d+_/, '')}${tb ? ' ' + tb : ''}`;
-      } else {
-        const f = path.resolve(a.opt.data);
-        if (!fs.existsSync(f)) stop(`data file ${f} not found`);
-        rows = readTable(f); record = rel(dir, f); label = path.basename(f);
-      }
-      if (!rows.length) said.push(`MANUAL: the data has no rows, so ${itemId} went in on placeholder data in {file}. Point it at data that has rows:
-    {refill} --data <file>`);
-      const sm = slotMap(a.slots, item.data, rows, itemId, said);
-      const map = sm.map;
-      /* raw rows (a label repeats, or --by): sum the numbers by it, days become months when there are many;
-         --by makes one column per group; tables keep their first rows (--top) */
-      const textSlot = item.data.find(s => s.kind === 'text' && (map[s.name] || []).length);
-      const by = textSlot ? map[textSlot.name][0] : null;
-      let shape = null;
-      let split = a.opt.by;
-      if (split && !by) { said.push(`Ignored --by ${split}: the label slot has no column.`); split = null; }
-      if (split && rows.length && !(split in rows[0])) { said.push(`Ignored --by ${split}: the data has no column "${split}" (columns: ${Object.keys(rows[0]).join(', ')}).`); split = null; }
-      const splitSlot = split && item.data.find(s => s.kind === 'number' && /one or more|any/.test(s.count) && (map[s.name] || []).length);
-      if (split && !splitSlot) { said.push(`Ignored --by ${split}: ${itemId} takes one value column, so it cannot show one line or bar per group (CT-34 bars, CT-35 lines and CT-36 stacked bars can).`); split = null; }
-      if (split && map[splitSlot.name].length !== 1) { said.push(`--by splits one column: used ${map[splitSlot.name][0]}.`); map[splitSlot.name] = map[splitSlot.name].slice(0, 1); }
-      if (!by && sm.missing.some(s => s.kind === 'text') && rows.length > 5) { rows = rows.slice(0, 5); said.push('The label slot has no column: placeholder labels on the first 5 rows.'); }
-      if (by && (split || new Set(rows.map(r => r[by])).size < rows.length)) {
-        const days = rows.every(r => typeof r[by] === 'string' && ISO_DAY.test(r[by]));
-        const month = days && new Set(rows.map(r => r[by])).size > 24;
-        const firstNum = item.data.filter(s => s.kind === 'number').flatMap(s => map[s.name] || [])[0];
-        const periods = month || rows.slice(0, 50).every(r => PERIOD.test(String(r[by])) || ISO_DAY.test(String(r[by])));
-        shape = { agg: a.opt.agg === 'mean' ? 'mean' : 'sum', by, month, order: periods ? 'label' : firstNum };
-        if (split) {
-          const slot = splitSlot;
-          Object.assign(shape, { split, value: map[slot.name][0], order: periods ? 'label' : undefined });
-          rows = applyShape(rows, shape);
-          if (rows.parts.length > 6) said.push(`${split} has ${rows.parts.length} groups: a slide reads 4 at most.`);
-          map[slot.name] = rows.parts;
-        } else rows = applyShape(rows, shape);
-        said.push(`Grouped: ${shape.agg} by ${by}${month ? ' month' : ''}${split ? `, one ${item.type === 'chart' ? 'series' : 'column'} per ${split} (${map[splitSlot.name].join(', ')})` : ''}, ${rows.length} rows, ${periods ? 'in order' : shape.order ? `largest ${shape.order} first` : 'in source order'}.`);
-      }
-      if (SORT_FIRST[itemId] && (map[SORT_FIRST[itemId]] || []).length && !(shape && shape.by)) {   // largest first, as the item's recipe says
-        const c = map[SORT_FIRST[itemId]][0];
-        rows = rows.slice().sort((x, y) => (toNumber(y[c]) || 0) - (toNumber(x[c]) || 0));
-        shape = Object.assign(shape || {}, { order: c });
-        said.push(`Sorted largest ${c} first (the item's recipe).`);
-      }
-      let top = a.opt.top !== undefined ? Number(a.opt.top) : item.type === 'table' ? 8 : 0;
-      if (a.opt.top !== undefined && !(top > 0)) { said.push(`Ignored --top ${a.opt.top}: give a number of rows, such as --top 8.`); top = item.type === 'table' ? 8 : 0; }
-      if (top && rows.length > top) {
-        const all = rows.length, parts = rows.parts;
-        rows = rows.slice(0, top); rows.parts = parts;
-        shape = Object.assign(shape || {}, { top });
-        said.push(`Kept the first ${top} of ${all} rows${a.opt.top === undefined ? ' (a slide reads about 8; --top N to change)' : ''}.`);
-      }
-      if (!rows.length) rows = [{}, {}, {}, {}, {}];
-      /* slots worked out from others: largest first where the item wants it, then the calculations add can do */
-      const derived = derivedSlots(item);
-      const calc = applyCalc(itemId, rows, map, said);
-      Object.entries(derived).forEach(([n, how]) => {
-        if ((map[n] || []).length && !(COMPUTE[itemId] || {})[n]) said.push(`${n} must be worked out first (${how}); check that ${map[n].join(', ')} already holds that.`);
-      });
-      const missing = item.data.filter(s => /^(one|one or more)$/.test(s.count) && !(map[s.name] || []).length);
-      placeholders(rows, missing, map);   // required slots with no column: marked placeholder data
-      missing.forEach(s => said.push(manualLine(s, s.kind === 'text' ? sm.texts : s.kind === 'number' ? sm.nums : sm.texts.concat(sm.nums), derived[s.name])));
-      const numCols = item.data.filter(s => s.kind !== 'text').flatMap(s => map[s.name] || []).filter(c => rows.length && c in rows[0]);
-      let fmt = a.opt.format || (shape && shape.split ? guessFormat(shape.value, rows.map(r => ({ [shape.value]: r[numCols[0]] }))) : numCols[0] && !/^MANUAL /.test(numCols[0]) ? guessFormat(numCols[0], rows) : 'none');
-      if (!fmtAllValid(fmt)) { said.push(`Ignored --format ${fmt}: it is one of ${FORMAT_NAMES}.`); fmt = numCols[0] ? guessFormat(numCols[0], rows) : 'none'; }
-      const pct = new Set(Object.entries(COMPUTE[itemId] || {}).filter(([, v]) => /^(runshare|rowpct)$/.test(v[0])).flatMap(([k]) => map[k] || []));   // worked-out shares read in %
-      const exact = wordsTidy(rows.map(r => Object.assign({}, r)), numCols.filter(c => !pct.has(c)), fmt);   // the data's own values, for the words
-      rows = tidy(rows, numCols.filter(c => !pct.has(c)), fmt);
-      let html = fillBlock(I, item.html, rows, map, fmt, pct);
-      html = html.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (m, x, j, y) => { const o = JSON.parse(j); addExact(o, exact); monthAxis(o); return x + JSON.stringify(o) + y; });
-      html = html.replace(/\s*<p class="lib-source"[^>]*>Sample values[^<]*<\/p>/, '');
-      const attrs = ` data-source="${escA(record)}"${shape ? ` data-shape="${escA(shapeText(shape))}"` : ''} data-format="${fmt}"` +
-        (calc ? ` data-calc="${escA(calc)}"` : '') + (missing.length ? ` data-manual="${missing.map(s => s.name).join(' ')}"` : '') +
-        (item.type === 'chart' && !item.draw ? '' : ` data-cols="${escA(colsText(map, Object.keys(rows[0] || {})))}"`);
-      html = html.replace(/^<div data-item="([^"]+)"/, `<div data-item="$1"${attrs}`);
-      item.html = html;
-      src = { label, record };
-      const labelCol = textSlot ? map[textSlot.name][0] : null;
-      said.push(`Data: ${Object.entries(map).map(([k, v]) => `${k}=${v.join(',')}`).join('; ')} from ${record}.`, formatLine(fmt, !a.opt.format, numCols[0]));
-      said.push(...factsAll(rows, labelCol, numCols.filter(c => !/^MANUAL /.test(c) && !pct.has(c)), fmt), ...factsAll(rows, labelCol, [...pct], '%'));
-    } else {
-      item.html = stripControls(item.html).replace(/^<div data-item="([^"]+)"/, '<div data-item="$1" data-sample');
-      said.push(`${itemId} holds library sample values: give --data or --from with --slot to fill it (${item.dataLine}).`);
-    }
-    if (item.js && /data-csv/.test(item.js)) item.js = '';
-    if (item.type !== 'chart') {   // the item's own wording (heading, caption, notes): every text not filled from data
-      const tree = parse(item.html);
-      prefixAll(tree, 'WORD: ', x => attr(x, 'data-slot') !== null || attr(x, 'data-rows') !== null || /^(button|script|style)$/.test(x.tag) || /\blib-source\b/.test(attr(x, 'class') || ''));
-      item.html = serialize(tree);
-    }
-  }
-  return { item, src, said };
-}
-
-function finishAdd(I, a, dir, files, after, section, slideId, itemId, item, src, said, wordsHtml) {
-  /* the slide */
-  const basis = item ? ((item.html.match(/<p class="basis">([\s\S]*?)<\/p>/) || [])[1] || '') : '';
-  const foot = `WORD: ${basis && !/^What is measured/.test(basis) ? basis.replace(/\.?\s*Sample values\.?/, '') : 'what data, the period, what was left out'}.`.replace(/\.\./g, '.');   // no file name: a slide names none
-  let text, from = [slideId, itemId].filter(Boolean).join(' ');
-  if (!slideId) {
-    const wrap = item.html.replace(/<p class="basis">[\s\S]*?<\/p>\s*/, '').replace(/^<div data-item="([^"]+)"/, '<div data-item="$1" data-spot="chart"');
-    text = plainSlide({ id: 'x', section, headline: a.opt.headline, from, footnote: foot, spot: wrap.split('\n').map(l => '      ' + l).join('\n') });
-  } else {
-    const sl = I.copyOf(getItem(I, slideId));
+/* The slide file: a library slide (its chart spot holding the visual), or a plain chart slide around the visual; then the visual
+   script beside it. v: prepareVisual's result, or null. */
+function finishAdd(I, a, dir, files, after, section, slideId, itemId, v, said, wordsHtml) {
+  const item = v ? v.copy : null;
+  const basis = item ? item.basis || ((item.html || '').match(/<p class="basis">([\s\S]*?)<\/p>/) || [])[1] || '' : '';
+  const foot = `WORD: ${basis && !/^What is (measured|counted)/.test(basis) ? basis.replace(/\.?\s*Sample values\.?/, '') : 'what data, the period, what was left out'}.`.replace(/\.\./g, '.');   // no file name: a slide names none
+  const box = spot => `<div data-item="${itemId}"${/^AN-/.test(itemId || '') ? ' data-trigger="manual"' : ''} data-visual-file="__VIS:item__" data-spot="${spot}"></div>`;
+  let text, from = [slideId, itemId].filter(Boolean).join(' '), sl = null;
+  const statics = [];   // spots of a library slide still holding a static chart or typed table
+  if (!slideId) text = TEXT_ID.test(itemId || '') ? plainTextSlide({ id: 'x', section, headline: a.opt.headline, from, footnote: foot, spot: `    ${box('text')}` })
+    : plainSlide({ id: 'x', section, headline: a.opt.headline, from, footnote: foot, spot: `      ${box('chart')}` });
+  else {
+    sl = I.copyOf(getItem(I, slideId));
+    if (typeof sl.html !== 'string') stop(`the library's item.js gives no html for ${slideId} (an item holding visual boxes: item.js ${slideId} --json should give html and visuals, chart-scripts.md 14). Nothing was written. Add the chart, table or hero card alone for a plain slide meanwhile.`);
     let block = sl.html;
     const spots = sl.spots || [];
     if (item) {
       const spot = a.opt.spot || spotFor(itemId, spots);
       if (!spot) stop(`${slideId} has no spot that can take ${itemId} (its spots: ${spots.join(' ')}). Add ${itemId} alone for a plain chart slide.`);
       if (!spots.includes(spot)) stop(`${slideId} has no spot "${spot}"; its spots: ${spots.join(' ')}`);
-      const ind = ((block.split('\n').find(l => l.includes(`data-spot="${spot}"`)) || '').match(/^\s*/) || [''])[0];
-      block = I.swap(block, Object.assign({}, item, { html: item.html.split('\n').map((l, i) => (i ? ind + '  ' : '') + l).join('\n').replace(/\n\s*<\/div>$/, `\n${ind}</div>`) }), spot).html;
+      const tree0 = parse(block);
+      let done = false;
+      walk(tree0, (n, parent) => { if (done || attr(n, 'data-spot') !== spot) return; parent.children[parent.children.indexOf(n)] = elements(parse(box(spot)))[0]; done = true; return false; });
+      block = serialize(tree0);
     }
     const tree = parse(block);
     walk(tree, (n, parent) => {
@@ -2086,11 +1722,12 @@ function finishAdd(I, a, dir, files, after, section, slideId, itemId, item, src,
       }
       const s = attr(n, 'data-spot');
       if (!s) return;
-      if (n.tag === 'div' && attr(n, 'data-item') !== null) {   // the swapped item: its spot's grid uses the deck's gap
+      if (n.tag === 'div' && attr(n, 'data-visual-file') !== null) {   // a visual: its spot's grid uses the deck's gap
+        if (attr(n, 'data-visual-file') === '') setAttr(n, 'data-visual-file', `__VIS:${s}__`);   // a box of the library slide: its own script, written below
         if (parent && /grid/.test(attr(parent, 'style') || '')) setAttr(parent, 'style', attr(parent, 'style').replace(/gap:\s*\d+px/, 'gap: var(--split-gap)'));
         return false;
       }
-      if (/^(chart|table)/.test(s)) { setAttr(n, 'data-sample', null); n.attrs.push(['data-sample', null]); if (parent && /grid/.test(attr(parent, 'style') || '')) setAttr(parent, 'style', attr(parent, 'style').replace(/gap:\s*\d+px/, 'gap: var(--split-gap)')); return false; }
+      if (/^(chart|table)/.test(s)) { statics.push(s); return false; }
       if (s === 'kicker' && section) { n.children = [esc(section)]; return false; }
       if (s === 'headline' && a.opt.headline) {   // the headline's own text; anything nested (a quote's cite) stays to word
         const i = n.children.findIndex(c => typeof c === 'string' && c.trim());
@@ -2103,31 +1740,42 @@ function finishAdd(I, a, dir, files, after, section, slideId, itemId, item, src,
       return false;
     });
     text = serialize(tree).replace(/^\s+/, '').replace(/\n[ \t]*(?=\n)/g, '').replace(/\n {6}<\/section>\s*$/, '\n</section>') + '\n';
-    if (slideId && !item && /data-sample/.test(text)) said.push(`${slideId} keeps its library sample chart or table (marked data-sample). To fill it, add ${slideId} with a chart id and --data, or edit it by hand.`);
+    if (statics.length) stop(`${slideId} in the library still holds a static chart or typed table in its ${statics.join(', ')} spot${statics.length > 1 ? 's' : ''}, not a visual box (chart-scripts.md 14.2). Nothing was written. Until the library's slide is converted: name a chart, table or hero card after ${slideId} to fill ${statics.length > 1 ? 'one spot' : 'it'} (--spot), or add the item alone for a plain slide.`);
   }
   if (wordsHtml) text = putWords(text, wordsHtml);   // data for the words of a slide with no chart or table spot
-  if (item && item.css) text += `<style>\n${item.css}\n</style>\n`;
-  (item && item.scripts || []).forEach(u => { text += `<script src="${u}"></script>\n`; });   // a freeform item's drawing library (the deck loads it once)
-  (item && item.maps || []).forEach(n => {   // a map it draws (support/maps/<name>.js): copied once into maps/; build puts it in the deck before host-runtime.js
-    const from = inLib(I.folder, path.join('maps', n + '.js')), to = path.join(dir, 'maps', n + '.js');
-    if (!fs.existsSync(from) || fs.existsSync(to)) return;
-    fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.copyFileSync(from, to);
-    const lic = from.replace(/\.js$/, '-LICENSE.txt');
-    if (fs.existsSync(lic)) fs.copyFileSync(lic, to.replace(/\.js$/, '-LICENSE.txt'));
+  /* one visual script per box, numbered in page order: the item's, and each box the library slide holds (its own script, filled with
+     --data <spot>=<file>, the first box with a bare --data when no item is given; a box given no data: file null and a MANUAL line) */
+  const boxes = [], keys = [...text.matchAll(/__VIS:([a-z0-9-]+)__/g)].map(m => m[1]);
+  const slots = slotArgs(a.slots), formats = formatArgs(a);
+  keys.forEach((k, i) => {
+    if (k === 'item') { boxes.push({ key: k, id: itemId, script: v.script, said: [], item: true }); return; }
+    const vis = (sl.visuals || []).find(x => x.spot === k);
+    if (!vis) stop(`${slideId}: the library gives no script for its ${k} box (item.js ${slideId} --json lists visuals)`);
+    const first = !item && i === 0, src = spotSource(a, dir, k) || (first && (a.opt.data || a.opt.from) ? sourceArg(a, dir) : null);
+    if (!src) { boxes.push({ key: k, id: vis.id, script: unpointed(I, vis), said: [`MANUAL: ${k}: no data given: name its rows in const file`] }); return; }
+    const r = spotScript(I, slideId, k, src, forSpot(slots, k, first), forSpot(formats, k, first));
+    boxes.push({ key: k, id: vis.id, script: r.script, said: saidOf(r, `${k}: `), record: src.record });
   });
-  if (item && item.js) text += `<script>\n${item.js}\n</script>\n`;
+  keys.forEach((k, i) => { text = text.replace(`__VIS:${k}__`, `__VISUAL${i ? '-' + (i + 1) : ''}__`); });
+  text = appendCopy(I, dir, text, item);
+  boxes.filter(b => !b.item).forEach(b => { const it = getItemOr(I, b.id); text = appendCopy(I, dir, text, it ? I.copyOf(it) : null); });   // each box's item: its own CSS and script
   const tidyId = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'slide';
-  let want = a.opt.id ? tidyId(a.opt.id) : slug(a.opt.headline || (src && item ? `${item.name} ${src.label.replace(/\.\w+$/, '')}` : (slideId ? getItem(I, slideId).h.name : item.name)));
+  let want = a.opt.id ? tidyId(a.opt.id) : slug(a.opt.headline || (v ? `${item.name} ${path.basename(v.src.record.split('::').pop()).replace(/\.\w+$/, '')}` : (slideId ? getItem(I, slideId).h.name : 'slide')));
   if (a.opt.id && want !== a.opt.id) said.unshift(`--id ${a.opt.id} became ${want} (lowercase letters, digits and hyphens).`);
-  const done = place(dir, files, after, want, text, a.opt.at, !!a.opt.id);
+  const done = place(dir, files, after, want, text, a.opt.at, !!a.opt.id, boxes.length ? boxes.map(b => b.script) : undefined);
   if (!done.fixed) build(dir, true);
-  const r = reportLines(dir, done.file);
+  freshData();
+  const r = reportLines(dir, done.file), vfile = i => done.file.replace(/\.html$/, `.visual${i ? '-' + (i + 1) : ''}.js`);
+  const vname = vfile(Math.max(0, boxes.findIndex(b => b.item)));
+  const srcs = [...new Set([v ? v.src.record : null].concat(boxes.map(b => b.record)).filter(Boolean))];
   console.log(done.fixed
-    ? `Added slides/${done.file} (${from}${src ? `, data from ${src.record}` : ''}) as slide ${done.fixed}. No other slide was renumbered and the deck was not rebuilt: run build when every slide is in.`
-    : `Added slides/${done.file} (${from}${src ? `, data from ${src.record}` : ''}), slide ${after + 2} of ${files.length + 1}.`);
-  const manual = said.filter(s => /^MANUAL:/.test(s)).map(s => fillTokens(s, dir, done.file, done.id));
-  said.filter(s => !/^MANUAL:/.test(s) && !/^Facts for the words/.test(s)).forEach(s => console.log(fillTokens(s, dir, done.file, done.id)));   // the facts: printed as placeholders below
+    ? `Added slides/${done.file} (${from}${srcs.length ? `, data from ${srcs.join(', ')}` : ''}) as slide ${done.fixed}. No other slide was renumbered and the deck was not rebuilt: run build when every slide is in.`
+    : `Added slides/${done.file} (${from}${srcs.length ? `, data from ${srcs.join(', ')}` : ''}), slide ${after + 2} of ${files.length + 1}.`);
+  boxes.forEach((b, i) => console.log(`Visual: slides/${vfile(i)} (${b.id}${b.item ? '' : `, the slide's ${b.key} box`}). Its header (the data file and columns; change them there, then build):\n${headerLines(I, b.script).map(l => '  ' + l).join('\n')}`));
+  const fill = s => s.split('{file}').join(`slides/${done.file}`).split('{id}').join(done.id);
+  const boxSaid = boxes.flatMap((b, i) => b.said.map(s => (/^MANUAL:/.test(s) ? `${s} (slides/${vfile(i)})` : s)));
+  said.concat(boxSaid).filter(s => !/^MANUAL:/.test(s)).forEach(s => console.log(fill(s)));
+  const manual = said.filter(s => /^MANUAL:/.test(s)).map(s => fill(/^MANUAL: (recipe|[a-z_]+: give)/.test(s) && v ? `${s} (slides/${vname})` : s)).concat(boxSaid.filter(s => /^MANUAL:/.test(s)));
   if (manual.length) console.log(`\n${manual.join('\n')}`);
   printFigures(dir, done.file, done.id);
   console.log(`\nWords to write: edit only these ${r.count} line${r.count === 1 ? '' : 's'} of slides/${done.file}:\n${r.hits.join('\n') || '  (none)'}`);
@@ -2135,19 +1783,38 @@ function finishAdd(I, a, dir, files, after, section, slideId, itemId, item, src,
   return done.file;
 }
 
+/* A plain slide whose chart spot holds a visual script of your own: a bar chart to start from, on --data or --from when given. */
 function cmdOwn(a) {
   const dir = deckOf(a.pos[0]);
   const files = slideFiles(dir);
   const after = a.opt.after === undefined ? files.length - 1 : String(a.opt.after) === '0' ? -1 : findSlide(dir, files, a.opt.after);
   const section = sectionNear(dir, files, after, a.opt.section);
-  const text = plainSlide({ id: 'x', section, headline: a.opt.headline, spot: BLANK_CHART, footnote: 'WORD: what data, the period, what was left out.' });
-  const done = place(dir, files, after, a.opt.id || slug(a.opt.headline || 'own-chart'), text, a.opt.at, !!a.opt.id);
+  const I = lib(dir, a.opt.library);
+  const src = a.opt.data || a.opt.from ? sourceArg(a, dir) : null, cols = src ? I.columnsOf(src.rows) : [];
+  const texts = cols.filter(c => src.rows.some(r => r && typeof r[c] === 'string')), nums = cols.filter(c => !texts.includes(c));
+  const fmt = src && nums.length ? I.guessFormat(nums.slice(0, 1), src.rows).spec : ',';
+  const script = `// own
+${src ? '' : '// MANUAL: name the rows in const file (a .csv or .json table in data/, or "reports/<report>::<section>::<table>") and the columns below, then delete this line\n'}const file   = ${JSON.stringify(src ? src.record : 'data/<table>.csv')};
+const label  = ${texts[0] ? JSON.stringify(texts[0]) : 'null'};
+const value  = [${nums.slice(0, 1).map(c => JSON.stringify(c)).join(', ')}];
+const format = ${JSON.stringify(fmt)};
+
+/* the rows are ready to show: this only draws them (support/chart-scripts.md). An ECharts option, a draw function or h.html. */
+export default (rows, h) => ({
+  grid:   { left: 8, right: 8, top: 40, bottom: 8, containLabel: true },
+  xAxis:  { type: "category", data: rows.map(r => r[label]) },
+  yAxis:  { type: "value", axisLabel: { formatter: h.fmt(format) } },
+  series: value.map(c => ({ type: "bar", name: h.title(c), data: rows.map(r => r[c]) })),
+});
+`;
+  const text = plainSlide({ id: 'x', section, headline: a.opt.headline, from: 'own', spot: '      <div data-item="own" data-visual-file="__VISUAL__" data-spot="chart"></div>', footnote: 'WORD: what data, the period, what was left out.' });
+  const done = place(dir, files, after, a.opt.id || slug(a.opt.headline || 'own-chart'), text, a.opt.at, !!a.opt.id, script);
   if (!done.fixed) build(dir, true);
   const r = reportLines(dir, done.file);
   console.log(done.fixed
-    ? `Added slides/${done.file}: a blank slide, as slide ${done.fixed}. No other slide was renumbered and the deck was not rebuilt: run build when every slide is in.`
-    : `Added slides/${done.file}: a blank slide (headline, chart spot with empty options, commentary), slide ${after + 2} of ${files.length + 1}.`);
-  console.log('Write the chart options in its <script type="application/json"> (references/make-your-own-slide.md); or put a table, cards or text in the chart spot instead.');
+    ? `Added slides/${done.file}: a slide of your own, as slide ${done.fixed}. No other slide was renumbered and the deck was not rebuilt: run build when every slide is in.`
+    : `Added slides/${done.file}: a slide of your own (headline, chart spot, commentary), slide ${after + 2} of ${files.length + 1}.`);
+  console.log(`Its visual: slides/${done.file.replace(/\.html$/, '.visual.js')}, a plain bar chart${src ? ` on ${src.record}` : ''} to make your own (references/make-your-own-slide.md).`);
   console.log(`\nWords to write: edit only these ${r.count} lines of slides/${done.file}:\n${r.hits.join('\n')}`);
   console.log(`\nThen: ${ME} build "${dir}"`);
 }
@@ -2171,11 +1838,10 @@ function figureLines(series, opt) {
   };
   const table = rows => { const w = Math.max(...rows.map(r => r[0].length)), w2 = Math.max(...rows.map(r => r[1].length)), w3 = Math.max(...rows.map(r => r[2].length)); rows.forEach(r => out.push(`  ${r[0].padEnd(w)}  ${r[1].padEnd(w2)}  ${r[3] ? r[2].padEnd(w3) + '   ' + r[3] : r[2]}`)); };
   series.forEach((s, k) => {
-    const what = [s.words ? 'data for the words' : s.kind === 'table' ? 'table or tiles' : 'chart', s.kind === 'text' ? 'text' : '', s.hidden ? 'a hidden helper series (a waterfall\'s base: the running total under each step)' : ''].filter(Boolean).join(', ');
+    const what = [s.words ? 'data for the words' : 'visual', s.kind === 'text' ? 'text' : '', s.hidden ? 'a hidden helper series (a waterfall\'s base: the running total under each step)' : ''].filter(Boolean).join(', ');
     const naming = s.key !== s.col ? `; the column "${s.col}" is named ${s.key}${/_words$/.test(s.key) && s.words ? ', as the chart shows ' + s.key.replace(/_words$/, '') : ''}` : '';
     out.push('', `Series ${k + 1}: ${s.key}  (${what}, ${s.values.length} point${s.values.length === 1 ? '' : 's'}, data format ${s.fmt}${naming}${k ? `; write it as {${s.key}.metric}` : '; the first series needs no prefix'})`);
     table(seriesMetrics(s).map(m => fig(k, m.name, m.name)).filter(Boolean));
-    if (s.kind === 'table') out.push(`  Figures print as the cell shows them, unit and all ($8.2M, 13.0%): write {${k ? s.key + '.' : ''}row[...]} with no $ or % around it. A column's own unit or decimals: give it its own format on add (--format "$short; ${s.col}=%.1"; data-format on the item, then refill). total, average, the changes and the differences are not offered: ${TABLE_ONLY}.`);
     const labs = s.labels.map(l => (l === null || l === undefined ? null : String(l).trim()));
     const named = labs.map((l, i) => (l && labs.indexOf(l) === i ? labelArg(l) : null)).filter(Boolean);
     if (!named.length) { out.push('  No row labels: row, diff and diff_pct are not offered.'); return; }
@@ -2200,7 +1866,7 @@ const FIGURE_HELP = [
   'A series is named by its column: lower case, _ for spaces and signs ("Without high-cost members" is without_high_cost_members); the first needs no name.',
   'A row by its label: {row[West]}; the difference between two rows: {diff[West,East]} (West minus East), {diff_pct[West,East]} (West against East, in %). A label holding a space, comma or bracket goes in double quotes: {row["All members"]}.',
   '"first" and "latest" follow the order of the data as it sits in the slide (first row or point to last), not a sort by date.',
-  'Formats, after a colon: $short $7.5M, short 7.5M, $0 $1,209, 0 1,209, $, $1,209.46, "," 1,209.46, % 12.3%, none. Before it: + shows the sign (+$short), abs drops it (abs% prints -1.0 as 1%; for "down 1%"). After it: .1 .2 or .3 decimals, always shown (%.1 prints 1.0%). No format: the item\'s data format (shown below), changes in % in %, count as a whole number. The chart\'s own labels and axes follow its data-format, not a placeholder.',
+  'Formats, after a colon: $short $7.5M, short 7.5M, $0 $1,209, 0 1,209, $, $1,209.46, "," 1,209.46, % 12.3%, none. Before it: + shows the sign (+$short), abs drops it (abs% prints -1.0 as 1%; for "down 1%"). After it: .1 .2 or .3 decimals, always shown (%.1 prints 1.0%). No format: the visual\'s format (shown below), changes in % in %, count as a whole number. A visual\'s own labels and axes follow its format const, not a placeholder.',
   `A label or text figure (a month, a period) takes ${LABEL_FORMATS}: "{first_label:month_long} to {latest_label:month_long}" prints "October 2024 to September 2026"; {count} is how many rows (months) there are.`,
 ];
 /* deck.js show <deck> <slide>: every metric the slide's data offers, with its value now and the placeholder that writes it. */
@@ -2221,8 +1887,7 @@ function printFigures(dir, file, id) {
 }
 
 /* ---------------------------------------------------------------- show */
-/* One library item's parts, never its code: what it is, its spots or data slots, and with data the columns that fit
-   each slot and a ready add command. */
+/* One library item's parts, never its code: what it is, its spots or data slots, and with data its columns and a ready add command. */
 function cmdShow(a) {
   const id = a.pos.find(x => /^[A-Z]{2}-\d{2,}$/.test(x));
   if (!id && a.pos.length === 2) return showFigures(a);   // a slide of a deck: the figures its words can use
@@ -2239,235 +1904,305 @@ function cmdShow(a) {
     (c.spots || []).forEach(s => { const k = s.replace(/-\d+$/, ''); counts[k] = (counts[k] || 0) + 1; });
     out.push(`Spots (the parts you word or fill): ${Object.entries(counts).map(([k, n]) => (n > 1 ? `${k} x${n}` : k)).join(', ')}`);
     const sp = c.spots || [], holder = sp.find(s => /^chart/.test(s)) || sp.find(s => /^table/.test(s)) || sp.find(s => /^figure/.test(s));   // a chart spot first, wherever it sits
-    if (/^chart/.test(holder || '')) out.push(`Its own chart shows sample values and takes no data. To show your data, add a chart, table or hero card id after this slide's id; it goes into the ${holder} spot.`);
-    else if (/^table/.test(holder || '')) out.push(`Its own table shows sample values and takes no data. A table or hero card id given with it goes into the ${holder} spot; a chart id goes on a plain chart slide after it.`);
-    else if (holder) out.push(`No chart spot. A hero card id given with it goes into its ${holder} spot; a chart or table id goes on a plain chart slide after it. --data or --from with no item id keeps the data for its words: placeholders in its text and ${holder} spots follow it.`);
-    else out.push('No chart spot: a chart id given with it goes on a plain chart slide after it. --data or --from with no item id keeps the data for its words: placeholders in its text spots follow it.');
+    const vis = c.visuals || [];
+    if (vis.length) {   // boxes (chart-scripts.md 14.2): each a library visual's script, pointed at data by add
+      out.push(`Boxes (each written as a visual script by add; ${vis.length > 1 ? `--data <spot>=<file> and --slot <spot>.<slot>=<column> per box, a bare --data and --slot for the first` : '--data <file> and --slot <slot>=<column>'}):`);
+      vis.forEach(x => { const note = typeof x.data === 'string' ? x.data : Array.isArray(x.data) ? x.data.filter(s => s.name).map(s => `${s.name} (${s.kind}, ${s.count})`).join('; ') : ''; out.push(`  ${x.spot}  ${x.id}${note ? `  data: ${note}` : ''}`); });
+      out.push(`No data for a box: its script names no file (a MANUAL line) and the box stays empty. A chart, table or hero card id after the slide's id takes the ${holder || 'first'} spot instead; deck.js swap changes a box's item later.`);
+    } else if (/^chart/.test(holder || '')) out.push(`Its chart is still a static picture in the library (not yet a visual box): add a chart, table or hero card id after this slide's id; it goes into the ${holder} spot.`);
+    else if (/^table/.test(holder || '')) out.push(`Its table is still typed in the library (not yet a visual box): a table or hero card id given with it goes into the ${holder} spot; a chart id goes on a plain chart slide after it.`);
+    else if (holder) out.push(`No chart spot. A hero card id given with it goes into its ${holder} spot; a chart or table id goes on a plain chart slide after it. --data or --from with no item id names data for its words: placeholders in its text and ${holder} spots follow it.`);
+    else out.push('No chart spot: a chart id given with it goes on a plain chart slide after it. --data or --from with no item id names data for its words: placeholders in its text spots follow it.');
   } else if (c.type === 'theme') out.push(`A theme: deck.js theme ${deck} ${id}`);
   else {
     if (c.type === 'animation') out.push(`Moves: ${c.attaches || '-'}.  Fits: ${c.fits || '-'}.`);
-    if (!c.data.length) out.push(c.type === 'animation' ? 'No data slots: its data is in its own script, edited by hand.' : 'No data slots.');
+    out.push(c.script !== undefined ? 'A visual script: add writes it beside the slide with your data file and columns in its header.' : 'Not a visual script: a deck cannot add it.');
+    if (!c.data.length) out.push('No data slots.');
     else {
-      out.push('Data slots (fill each with --slot <name>=<column>):');
-      const w = Math.max(...c.data.map(s => s.name.length));
-      const kind = s => (s.kind === 'figure' ? 'one value (a column\'s first value, or typed as is)' : `${s.kind} column${/one or more|any/.test(s.count) ? 's' : ''}`);
-      const need = s => ({ one: 'required, one', 'one or more': 'required, one or more', optional: 'optional, one', any: 'optional, any number' }[s.count]);
-      const der = derivedSlots(c), comp = COMPUTE[id] || {};
-      c.data.forEach(s => {
-        out.push(`  ${s.name.padEnd(w)}  ${kind(s)}, ${need(s)}`);
-        if (der[s.name] || comp[s.name]) out.push(`  ${''.padEnd(w)}  worked out first: ${der[s.name] || 'from ' + comp[s.name].slice(1).join(' and ')}${comp[s.name] ? ` - add does this from ${comp[s.name][0] === 'rowpct' ? 'the columns you give it' : comp[s.name].slice(1).join(' and ')}` : ' - add cannot: make it a column in your data first, or type it in by hand after adding'}`);
-      });
-      calcInputs(id).filter(n => !c.data.some(s => s.name === n)).forEach(n => out.push(`  ${n.padEnd(w)}  number column, needed so add can work out ${Object.entries(comp).filter(([, v]) => v.includes(n)).map(([k]) => k).join(', ')}`));
+      out.push('Data slots (each one header const; fill with --slot <slot>=<column>):');
+      const w = Math.max(...c.data.filter(s => s.name).map(s => s.name.length));
+      const need = s => ({ one: 'required, one column', 'one or more': 'required, one or more columns', optional: 'optional, one column', any: 'optional, any number of columns' }[s.count]);
+      c.data.filter(s => s.name).forEach(s => out.push(`  ${s.name.padEnd(w)}  ${s.kind === 'figure' ? 'a figure (the first value of a column)' : s.kind + ' column'}, ${need(s)}`));
     }
   }
-  if (c.recipe) out.push(`Recipe (shape the data first): ${c.recipe}`);
+  if (c.recipe) out.push(`Recipe (work it out in the Python script that writes the data): ${c.recipe}`);
   if ((a.opt.data || a.opt.from) && c.type !== 'theme') {
+    const dir = deckArg ? resolveDeck(deckArg) : null;
     let rows, flag;
-    if (a.opt.from) { const [t, an, tb] = a.opt.from.split('::').map(s => s.trim()); if (!an) stop('--from "<report folder>::<section>[::<table>]"'); const folder = reportFolder(t, base); rows = runReport(folder, an, tb); flag = `--from "${a.opt.from}"`; }
-    else { const f = path.resolve(a.opt.data); if (!fs.existsSync(f)) stop(`data file ${f} not found`); rows = readTable(f); flag = `--data "${a.opt.data}"`; }
-    const cols = Object.keys(rows[0] || {}), isText = col => rows.slice(0, 200).some(r => typeof r[col] === 'string' && r[col] !== '');
+    if (dir) { const s = sourceArg(a, dir); rows = s.rows; flag = a.opt.from ? `--from "${a.opt.from}"` : `--data "${a.opt.data}"`; }
+    else if (a.opt.from) { const [t, an, tb] = a.opt.from.split('::').map(s => s.trim()); if (!an) stop('--from "<report folder>::<section>::<table>"'); const r = runReport(reportFolder(t, base), an, tb); if (r.error) stop(r.error); rows = r.rows; flag = `--from "${a.opt.from}"`; }
+    else { const f = path.resolve(a.opt.data); if (!/\.(csv|json)$/i.test(f)) stop(CSV_ONLY(a.opt.data)); if (!fs.existsSync(f)) stop(`data file ${f} not found`); rows = I.loadRows(f, a.opt.data); flag = `--data "${a.opt.data}"`; }
+    const cols = I.columnsOf(rows), isText = col => rows.slice(0, 200).some(r => r && typeof r[col] === 'string' && r[col] !== '');
     const texts = cols.filter(isText), nums = cols.filter(x => !isText(x));
-    const slots = c.type === 'slide' ? null : c.data;
     out.push(`Your data: ${rows.length} rows; text columns: ${texts.join(', ') || 'none'}; number columns: ${nums.join(', ') || 'none'}.`);
-    const chartId = c.type === 'slide' ? ((c.spots || []).some(s => /^chart/.test(s)) ? 'CT-34' : (c.spots || []).some(s => /^table/.test(s)) ? 'TB-09' : null) : null;   // no chart or table spot: the data is kept for its words
-    /* the ready command never maps a raw column onto a slot that is worked out first; it gives the inputs add needs */
-    const useId = slots ? id : chartId, useItem = useId ? I.copyOf(getItem(I, useId)) : null;
-    const der = useItem ? derivedSlots(useItem) : {}, comp = COMPUTE[useId] || {};
-    const use = (useItem ? useItem.data : []).filter(s => !der[s.name] && !(comp[s.name] && comp[s.name][0] !== 'rowpct'))
-      .concat(calcInputs(useId).filter(n => !(useItem ? useItem.data : []).some(s => s.name === n)).map(n => ({ name: n, kind: 'number', count: 'one' })));
-    const distinct = col => new Set(rows.map(r => r[col])).size;
-    const tp = texts.filter(x => distinct(x) > 1).sort((x, y) => distinct(x) - distinct(y)), np = nums.slice(), pick = {};   // labels: the column with fewest groups first
-    use.forEach(s => {
-      const fit = s.kind === 'text' ? texts : s.kind === 'number' ? nums : cols;
-      if (slots) out.push(`  ${s.name}: ${fit.join(', ') || 'no column fits'}`);
-      if (/^one/.test(s.count)) { const pool = s.kind === 'text' ? tp : np; const v = pool.find(x => fit.includes(x)); if (v) { pick[s.name] = v; pool.splice(pool.indexOf(v), 1); } }
-    });
-    const slotArgs = Object.entries(pick).map(([k, v]) => `--slot ${k}=${v}`).join(' ');
-    const cmd = c.type === 'animation' ? `animate ${deck} ${id}` : c.type === 'slide' ? (chartId ? `add ${deck} ${id} ${chartId}` : `add ${deck} ${id}`) : `add ${deck} ${id}`;
-    if (c.type === 'slide' && !chartId) out.push('Ready to copy (no chart: the data is kept for its words; label: the column that names each row; every other column is kept, text ones too, unless --slot value=<columns> names them):', `  ${ME} ${cmd} ${flag}${tp[0] || texts[0] ? ` --slot label=${tp[0] || texts[0]}` : ''}`);
-    else out.push(`Ready to copy${chartId ? ` (with ${chartId === 'CT-34' ? 'CT-34 plain bars in its chart spot; any chart id works' : 'TB-09 table in its table spot; any table or hero card id works'})` : ''}:`, `  ${ME} ${cmd} ${flag} ${slotArgs}`.replace(/\s+$/, ''));
-    const lab = Object.entries(pick).find(([k]) => (use.find(s => s.name === k) || {}).kind === 'text');
-    if (lab && distinct(lab[1]) < rows.length) out.push(`Raw rows: ${lab[1]} repeats, so the numbers are summed by it (dates by month when there are many).`);
-  } else if (c.type !== 'slide' && c.type !== 'theme' && c.data.length) out.push(`With --data <file> or --from "<report>::<section>::<table>", show lists the columns that fit each slot and a ready add command.`);
+    const boxId = c.type === 'slide' && (c.visuals || []).length ? c.visuals[0].id : null;   // a slide with boxes: the data goes to its first box
+    const useId = boxId || (c.type === 'slide' ? ((c.spots || []).some(s => /^chart/.test(s)) ? 'CT-34' : (c.spots || []).some(s => /^table/.test(s)) ? 'TB-09' : null) : id);
+    const use = useId ? I.copyOf(getItem(I, useId)).data.filter(s => s.name) : [];
+    const pick = {}, tp = texts.slice(), np = nums.slice();
+    use.forEach(s => { if (!/^one/.test(s.count)) return; const pool = s.kind === 'text' ? tp : s.kind === 'number' ? np : []; if (pool.length) pick[s.name] = pool.shift(); });
+    const cmd = c.type === 'animation' ? `animate ${deck} ${id}` : c.type === 'slide' ? (useId && !boxId ? `add ${deck} ${id} ${useId}` : `add ${deck} ${id}`) : `add ${deck} ${id}`;
+    if (c.type === 'slide' && !useId) out.push('Ready to copy (no chart: the data is for its words; label: the column that names each row):', `  ${ME} ${cmd} ${flag}${texts[0] ? ` --slot label=${texts[0]}` : ''}`);
+    else out.push(`Ready to copy${boxId ? ` (the data goes to its ${c.visuals[0].spot} box, ${boxId})` : useId && useId !== id ? ` (with ${useId} in its ${useId === 'CT-34' ? 'chart' : 'table'} spot; any chart, table or hero card id works)` : ''}:`, `  ${ME} ${cmd} ${flag} ${Object.entries(pick).map(([k, v]) => `--slot ${k}=${v}`).join(' ')}`.replace(/\s+$/, ''));
+    out.push('The data is read as it is: one row per bar or point, already summed and sorted in Python.');
+  } else if (c.type !== 'slide' && c.type !== 'theme' && c.data.length) out.push('With --data <file> or --from "<report>::<section>::<table>", show lists its columns and a ready add command.');
   console.log(out.join('\n'));
 }
 
 /* ---------------------------------------------------------------- animate */
-/* An animation (AN id) as a slide of its own, or into a spot of an existing slide (a figure, a chart, a table),
-   chosen by what it moves (its attaches line). It plays each time its slide shows. */
+/* An animation (AN id) as a slide of its own, or into a spot of an existing slide (a figure, a chart, a table), chosen by what it
+   moves (its attaches line). It plays each time its slide shows. Only an animation that is a visual script in the library. */
 function cmdAnimate(a) {
   const dir = deckOf(a.pos[0]);
   const files = slideFiles(dir);
   const rest = a.pos.slice(1), anId = rest.find(x => /^AN-\d{2,}$/.test(x)), key = rest.find(x => x !== anId);
   if (!anId) return cmdAdd(a);   // no animation id: an ordinary add
-  if (a.opt.data && !fs.existsSync(path.resolve(a.opt.data))) stop(`data file ${path.resolve(a.opt.data)} not found`);
   const I = lib(dir, a.opt.library);
   const it = getItem(I, anId);
   const fits = it.h.fits || '';
   if (!/\bdeck\b/.test(fits) || /^none/.test(fits)) stop(`${anId} does not fit a deck (${fits}).`);
-  const { item, src, said } = prepareItem(I, a, dir, anId, /^animation$/, 'an animation');
-  item.html = item.html.replace(/^<div data-item="([^"]+)"/, '<div data-item="$1" data-trigger="manual"');
-  said.push(`${anId} moves: ${item.attaches || '-'}. It plays each time its slide shows, has a Replay button, and shows its end state in screenshots, print and PDF.`);
-  const own = (after, extra) => finishAdd(I, a, dir, files, after, sectionNear(dir, files, after, a.opt.section), null, anId, item, src, said.concat(extra || []));
-  if (key === undefined) return own(a.opt.after === undefined ? files.length - 1 : String(a.opt.after) === '0' ? -1 : findSlide(dir, files, a.opt.after));
+  const v = prepareVisual(I, a, dir, anId, /^animation$/, 'an animation');
+  v.said.push(`${anId} moves: ${v.copy.attaches || '-'}. It plays each time its slide shows, has a Replay button, and shows its end state in screenshots, print and PDF.`);
+  if (key === undefined) return finishAdd(I, a, dir, files, a.opt.after === undefined ? files.length - 1 : String(a.opt.after) === '0' ? -1 : findSlide(dir, files, a.opt.after), sectionNear(dir, files, files.length - 1, a.opt.section), null, anId, v, v.said);
   /* into an existing slide: the spot that holds what it moves */
   const at = findSlide(dir, files, key), f = files[at], p = path.join(dir, 'slides', f);
   const tree = parse(fs.readFileSync(p, 'utf8'));
   const spots = [];
   walk(tree, (n, parent) => { const s = attr(n, 'data-spot'); if (s) { spots.push({ s, n, parent }); return false; } });
   const holds = (x, kind) => kind === 'figure' ? /^figure/.test(x.s) || /^HC-/.test(attr(x.n, 'data-item') || '') : kind === 'table' ? /^table/.test(x.s) || /^TB-/.test(attr(x.n, 'data-item') || '') : /^chart/.test(x.s);
-  const kinds = (item.attaches || '').split(/,\s*/).map(k => (k === 'blocks' || k === 'steps' ? 'chart' : k)).concat(['chart', 'table', 'figure']);
+  const kinds = (v.copy.attaches || '').split(/,\s*/).map(k => (k === 'blocks' || k === 'steps' ? 'chart' : k)).concat(['chart', 'table', 'figure']);
   let hit = a.opt.spot ? spots.find(x => x.s === a.opt.spot) : null;
   for (const k of kinds) { if (hit) break; hit = spots.find(x => holds(x, k)); }
-  if (!hit) {   // nowhere to put it: a slide of its own right after, and say so
-    return own(at, [`MANUAL: slides/${f} has no ${a.opt.spot ? `spot "${a.opt.spot}"` : 'chart, table or figure spot'} for ${anId} (its spots: ${spots.map(x => x.s).join(', ')}), so it went on a slide of its own right after it. Keep both, or move it by hand.`]);
-  }
-  const ind = '      ';
-  const wrap = elements(parse(item.html.replace(/<p class="basis">[\s\S]*?<\/p>\s*/, '').split('\n').map((l, i) => (i ? ind + '  ' : '') + l).join('\n')))[0];
-  setAttr(wrap, 'data-spot', hit.s);
+  if (!hit) return finishAdd(I, a, dir, files, at, sectionNear(dir, files, at, a.opt.section), null, anId, v,
+    v.said.concat([`MANUAL: slides/${f} has no ${a.opt.spot ? `spot "${a.opt.spot}"` : 'chart, table or figure spot'} for ${anId} (its spots: ${spots.map(x => x.s).join(', ')}), so it went on a slide of its own right after it. Keep both, or move it by hand.`]));
+  const stem = f.replace(/\.html$/, ''), taken = fs.readdirSync(path.join(dir, 'slides')).filter(x => new RegExp(`^${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.visual(-\\d+)?\\.js$`).test(x));
+  const replaced = attr(hit.n, 'data-visual-file');   // a visual it replaces stays on disk until deleted: build names it
+  let k = taken.length + 1, name = `${stem}.visual${k > 1 ? '-' + k : ''}.js`;
+  while (fs.existsSync(path.join(dir, 'slides', name))) name = `${stem}.visual-${++k}.js`;
+  if (replaced) v.said.push(`note: slides/${unesc(replaced)} is no longer on the slide: delete it once its visual is not needed`);
+  const wrap = elements(parse(`<div data-item="${anId}" data-trigger="manual" data-visual-file="${escA(name)}" data-spot="${hit.s}"></div>`))[0];
   hit.parent.children[hit.parent.children.indexOf(hit.n)] = wrap;
   let text = serialize(tree).replace(/\n*$/, '\n');
-  if (item.css && !text.includes(item.css)) text += `<style>\n${item.css}\n</style>\n`;
-  if (item.js && !text.includes(item.js)) text += `<script>\n${item.js}\n</script>\n`;
-  fs.writeFileSync(p, prettyScripts(text));
+  if (v.copy.css && !text.includes(v.copy.css)) text += `<style>\n${v.copy.css}\n</style>\n`;
+  if (v.copy.js && !text.includes(v.copy.js)) text += `<script>\n${v.copy.js}\n</script>\n`;
+  fs.writeFileSync(p, text);
+  fs.writeFileSync(path.join(dir, 'slides', name), v.script);
   const built = rebuild(a, dir);
-  const r = reportLines(dir, f);
-  console.log(`slides/${f}: ${anId} is in its ${hit.s} spot (it replaced ${attr(hit.n, 'data-item') || hit.n.tag}). ${built}`);
-  const sid = readSlide(dir, f).id;
-  said.filter(s => !/^MANUAL:/.test(s)).forEach(s => console.log(fillTokens(s, dir, f, sid)));
-  const manual = said.filter(s => /^MANUAL:/.test(s));
-  if (manual.length) console.log(`\n${manual.map(s => fillTokens(s, dir, f, sid)).join('\n')}`);
+  const r = reportLines(dir, f), sid = readSlide(dir, f).id;
+  console.log(`slides/${f}: ${anId} is in its ${hit.s} spot (it replaced ${attr(hit.n, 'data-item') || hit.n.tag}), its visual slides/${name}. ${built}`);
+  console.log(`Its header:\n${headerLines(I, v.script).map(l => '  ' + l).join('\n')}`);
+  const fill = s => s.split('{file}').join(`slides/${f}`).split('{id}').join(sid);
+  v.said.filter(s => !/^MANUAL:/.test(s)).forEach(s => console.log(fill(s)));
+  const manual = v.said.filter(s => /^MANUAL:/.test(s));
+  if (manual.length) console.log(`\n${manual.map(fill).join('\n')}`);
   console.log(`\nWords to write: edit only these ${r.count} line${r.count === 1 ? '' : 's'} of slides/${f}:\n${r.hits.join('\n') || '  (none)'}`);
   console.log(`\nThen: ${ME} build "${dir}"`);
 }
 
-/* ---------------------------------------------------------------- refill */
+/* ---------------------------------------------------------------- swap */
+/* deck.js swap <deck> <slide> [<spot>] <id>: another library visual (chart, table, hero card, text box) in a slide's spot, through
+   item.js script <id> --from <old.visual.js> (chart-scripts.md 14.2). It keeps file and every *_file, carries each slot (and its
+   _format) the new item also has, and asks only for the others: --slot, else a MANUAL line. The old script stays as .visual.old.txt. */
+function cmdSwap(a) {
+  const dir = deckOf(a.pos[0]), files = slideFiles(dir), rest = a.pos.slice(1);
+  const newId = rest.find(x => /^[A-Z]{2}-\d{2,}$/.test(x)), key = rest.find(x => x !== newId), spot = rest.filter(x => x !== newId && x !== key)[0];
+  if (!newId || key === undefined) stop(`${ME} swap <deck> <slide> [<spot>] <item id> [--slot <slot>=<column>] ...`);
+  const I = lib(dir, a.opt.library), it = getItem(I, newId), copy = I.copyOf(it);
+  if (!/^(chart|table|hero card|layout)$/.test(it.h.type) || (it.h.type === 'layout' && !TEXT_ID.test(newId))) stop(`${newId} is a ${it.h.type}: swap takes a chart, table, hero card or text box (LY-10 to LY-15)`);
+  if (copy.script === undefined && !noteBox(copy)) stop(`${newId} is not a visual script in the library (support/chart-scripts.md), so it cannot go in a spot`);
+  const f = files[findSlide(dir, files, key)], p = path.join(dir, 'slides', f);
+  let text = fs.readFileSync(p, 'utf8');
+  const boxes = [...text.matchAll(/<div\b[^>]*\bdata-visual-file="([^"]+)"[^>]*>/g)].map(m => ({ m, name: unesc(m[1]), spot: attrOf(m[0], 'data-spot') || '', item: attrOf(m[0], 'data-item') || '' }));
+  if (!boxes.length) stop(`slides/${f} holds no visual to swap. Put one in with ${ME} add (references/add-a-slide.md)`);
+  const box = spot ? boxes.find(b => b.spot === spot) : boxes[0];
+  if (!box) stop(`slides/${f} has no visual in a spot "${spot}"; its visuals: ${boxes.map(b => `${b.spot || '(no spot)'} ${b.item}`).join(', ')}`);
+  const oldPath = path.join(dir, 'slides', box.name);
+  if (!fs.existsSync(oldPath)) stop(`slides/${box.name} is missing: the spot names it, but there is no such file`);
+  const oldText = fs.readFileSync(oldPath, 'utf8'), hd = I.CORE.header(oldText);
+  const src = hd.file ? sourceRows(dir, hd.file) : null, tmp = src && src.rows ? rowsFile(src.rows) : null;   // the kept file's rows: item.js checks the columns against them
+  const cols = forSpot(slotArgs(a.slots), box.spot, true), pre = [], formats = textFormats(I, newId, cols, forSpot(formatArgs(a), box.spot, true), src && src.rows, pre);
+  const note = copy.script === undefined ? noteBox(copy) : null;   // LY-15: its note box
+  const r = itemCli(I, ['script', newId, ...(note ? ['--spot', note.spot] : []), '--from', oldPath, ...(tmp ? ['--data', tmp] : []), ...cliPairs('--col', cols), ...cliPairs('--format', formats)]);
+  if (tmp) try { fs.unlinkSync(tmp); } catch (e) { /* gone */ }
+  if (r.error) stop(`item.js script ${newId} --from slides/${box.name}: ${r.error}${/--file/.test(r.error) ? ' (this library\'s item.js does not take --from yet: chart-scripts.md 14.2)' : ''}`);
+  const old = box.name.replace(/\.js$/, '.old.txt'), keptOld = fs.existsSync(path.join(dir, 'slides', old));
+  if (!keptOld) fs.writeFileSync(path.join(dir, 'slides', old), oldText);   // a second swap keeps the first backup: the script before any swap
+  fs.writeFileSync(oldPath, r.script.replace(/\n?$/, '\n'));
+  /* the spot names the new item; the slide's data-from follows; the new item's own CSS and script come in once */
+  const tag = box.m[0], newTag = /\bdata-item="/.test(tag) ? tag.replace(/\bdata-item="[^"]*"/, `data-item="${newId}"`) : tag.replace(/^<div\b/, `<div data-item="${newId}"`);
+  text = text.slice(0, box.m.index) + newTag + text.slice(box.m.index + tag.length);
+  text = text.replace(/(<section\b[^>]*\bdata-from=")([^"]*)(")/, (all, x, v, y) => { const ws = v.split(/\s+/).filter(Boolean), i = ws.indexOf(box.item); if (i === -1) ws.push(newId); else ws[i] = newId; return x + [...new Set(ws)].join(' ') + y; });
+  text = appendCopy(I, dir, text.replace(/\n*$/, '\n'), copy);
+  fs.writeFileSync(p, text);
+  const built = rebuild(a, dir);
+  console.log(`slides/${f}: its ${box.spot || 'visual'} spot now holds ${newId} (was ${box.item || 'a visual'}); data still from ${hd.file || 'nothing yet'}. ${built}`);
+  console.log(`Visual: slides/${box.name}. Its header:\n${headerLines(I, r.script).map(l => '  ' + l).join('\n')}`);
+  saidOf(r, '').filter(s => !/^MANUAL:/.test(s) && !(pre.length && /^info: format: /.test(s))).concat(pre).forEach(s => console.log(s));
+  const manual = saidOf(r, '').filter(s => /^MANUAL:/.test(s)).map(s => `${s} (slides/${box.name})`);
+  if (manual.length) console.log(`\n${manual.join('\n')}\nGive those with ${ME} swap again and --slot <slot>=<column>, or write them in the header.`);
+  console.log(`\nThe old script is slides/${old}${keptOld ? ' (from the earlier swap; kept as it was)' : ''}: redo any hand edits from it in slides/${box.name}, then delete it. Placeholders in the words read the new visual's columns.`);
+}
+
+/* ---------------------------------------------------------------- convert */
+/* deck.js convert <deck>: every chart, table, hero card or animation whose data was copied into its slide (data-source, chart JSON
+   with "col", data-cols) becomes a visual script, re-added from the library by its id with the columns and format the slide
+   recorded (chart-scripts.md, section 13). The old block goes to <name>.visual.old.txt beside it, which no build reads. One with no
+   library id, or one the library cannot fill, gets a stub with a MANUAL line. Data for the words keeps only its file and columns. */
+function cmdConvert(a) {
+  const dir = deckOf(a.pos[0]), files = slideFiles(dir), I = lib(dir, a.opt.library), root = projectRoot(dir), said = [];
+  let n = 0;
+  files.forEach(f => {
+    const p = path.join(dir, 'slides', f);
+    let text = fs.readFileSync(p, 'utf8');
+    if (!oldForm(splitSlide(text, f).section)) return;
+    const stem = f.replace(/\.html$/, ''), found = [], a0 = text.indexOf('<section'), b0 = text.lastIndexOf('</section>');
+    let k = fs.readdirSync(path.join(dir, 'slides')).filter(x => x.startsWith(stem + '.visual') && /\.js$/.test(x)).length;
+    for (const m of text.matchAll(/<(div|table)\b[^>]*>/g)) {
+      if (m.index < a0 || m.index > b0 || found.some(x => m.index > x.start && m.index < x.end)) continue;
+      const still = STATIC_TAG(m[1], m[0]);   // a static chart or typed table in a spot (chart-scripts.md 14.2)
+      if (!still && (m[1] !== 'div' || !OLD_TAG(m[0]))) continue;
+      const end = m[1] === 'div' ? elementEnd(text, m.index) : ((closeOf(text, 'table', m.index + m[0].length) || {}).after || -1);
+      if (end === -1) { said.push(`slides/${f}: an old-form <${m[1]}> has no closing </${m[1]}>: convert it by hand`); continue; }
+      const words = !still && /\bdata-words\b/.test(m[0]);
+      found.push({ start: m.index, end, words, still, name: words ? null : `${stem}.visual${++k > 1 ? '-' + k : ''}.js` });
+    }
+    for (const x of found.slice().reverse()) {
+      const block = text.slice(x.start, x.end);
+      const rename = x.words && !/\bdata-source="/.test(block.match(/^<div\b[^>]*>/)[0]);   // data for the words of the first rewrite: data-cols is now data-columns
+      if (rename) said.push(`slides/${f}: data for the words: data-cols is now data-columns`);
+      const rep = x.still ? convertStatic(I, dir, f, text, x.name, block, said)
+        : rename ? block.replace(/^(<div\b[^>]*?)\bdata-cols=/, '$1data-columns=') : x.words ? convertWords(dir, root, f, block, said) : convertItem(I, dir, root, f, x.name, block, said);
+      text = text.slice(0, x.start) + rep + text.slice(x.end);
+    }
+    fs.writeFileSync(p, text);
+    n++;
+  });
+  if (!n) { console.log(`Nothing to convert: no slide in ${dir} holds copied data, a static chart or a typed table.`); return; }
+  console.log(`Converted ${n} slide${n === 1 ? '' : 's'}:\n${said.map(s => '  ' + s).join('\n')}`);
+  console.log('\nEach old block is kept beside its visual as .visual.old.txt: redo any hand edits from it in the new script, then delete it.\n');
+  build(dir);
+}
+/* The old form, which build stops on and convert turns into visual scripts: data copied into a slide (data-source, data-cols,
+   chart JSON with "col"), and data for the words still naming its columns in data-cols (now data-columns). */
+const OLD_TAG = tag => /\bdata-source="/.test(tag) || /\bdata-cols="/.test(tag);
+/* A library slide from before visual boxes: a static chart (data-echart) or a typed table (a <table> as a table or chart spot). */
+const STATIC_TAG = (tag, open) => (tag === 'div' && /\bdata-echart\b/.test(open)) || (tag === 'table' && /\bdata-spot="(table|chart)[^"]*"/.test(open));
+const staticSpots = t => [...String(t).matchAll(/<(div|table)\b[^>]*>/g)].filter(m => STATIC_TAG(m[1], m[0])).map(m => attrOf(m[0], 'data-spot') || 'chart');
+const oldForm = t => /\bdata-(source|shape|calc|manual|typed)="/.test(t) || [...t.matchAll(/<div\b[^>]*>/g)].some(m => OLD_TAG(m[0])) || /<script type="application\/json"[^>]*>[^<]*"col"\s*:/.test(t) || staticSpots(t).length > 0;
+/* A static chart or typed table in a slide's spot: the library slide's current box for that spot (its id and script), with file null
+   and a MANUAL line (chart-scripts.md 14.2). No such box in the library: a stub with a MANUAL line. The old block goes to .old.txt. */
+function convertStatic(I, dir, f, text, name, block, said) {
+  const open = block.match(/^<(div|table)\b[^>]*>/)[0], spot = attrOf(open, 'data-spot') || 'chart', style = attrOf(open, 'style'), old = name.replace(/\.js$/, '.old.txt');
+  fs.writeFileSync(path.join(dir, 'slides', old), block + '\n');
+  const from = (attrOf((text.match(/<section\b[^>]*>/) || [''])[0], 'data-from') || '').split(/\s+/).find(x => SLIDE_ID.test(x));
+  const it = from ? getItemOr(I, from) : null, vis = it ? (I.copyOf(it).visuals || []).find(v => v.spot === spot) : null;
+  let script, id;
+  if (vis) { script = unpointed(I, vis); id = vis.id; said.push(`slides/${name}: ${from}'s ${spot} box (${id}) from the library; file null with a MANUAL line`); }
+  else {
+    id = 'own';
+    script = [`// own: a static ${/^<table/.test(open) ? 'table' : 'chart'}, converted by deck.js convert. Edit freely.`,
+      `// MANUAL: ${from ? `the library's ${from} has no visual box for its ${spot} spot` : 'no library slide recorded (data-from)'}: name the rows in const file and draw them, from ${old}; or deck.js swap this spot to a library item; then delete this line`,
+      'const file = null;', '', 'export default (rows, h) => null;', ''].join('\n');
+    said.push(`slides/${name}: a stub to finish by hand (no library box for ${from || 'this slide'} ${spot})`);
+  }
+  fs.writeFileSync(path.join(dir, 'slides', name), script);
+  const cls = /^<div/.test(open) ? attrOf(open, 'class') : null;   // a chart's own class (its size in the slide's grid) stays, as add writes it
+  return `<div${cls ? ` class="${escA(cls)}"` : ''} data-item="${id}" data-visual-file="${escA(name)}" data-spot="${escA(spot)}"${style ? ` style="${escA(style)}"` : ''}></div>`;
+}
+const attrOf = (open, k) => { const m = open.match(new RegExp(`\\b${k}="([^"]*)"`)); return m ? unesc(m[1]) : null; };
+/* an old data-source, read from the deck folder, as a header names it: from the project folder */
+function newRecord(dir, root, old) {
+  if (!old) return null;
+  const parts = old.split('::');
+  return [rel(root, path.resolve(dir, parts[0].trim())), ...parts.slice(1).map(s => s.trim())].join('::');
+}
+/* the columns an old block recorded, by slot: data-cols, else the "col" on each object its chart marks with "slot" */
+function oldMap(I, block, colsAttr, notes) {
+  const map = {}, put = (s, c) => { if (!c || /^MANUAL /.test(c)) return; (map[s] = map[s] || []).includes(c) || map[s].push(c); };
+  if (colsAttr) {
+    colsAttr.split(';').map(x => x.trim()).filter(Boolean).forEach(x => {
+      const at = x.indexOf('='), s = x.slice(0, at).trim();
+      x.slice(at + 1).split(',').map(v => v.trim()).forEach(v => { if (/^".*"$/.test(v)) notes.push(`${s}: the figure typed as is (${decodeURIComponent(v)}) was left out: put it in a column of the data`); else put(s, decodeURIComponent(v)); });
+    });
+    return map;
+  }
+  const j = (block.match(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/) || [])[1];
+  let o = null; try { o = JSON.parse(j); } catch (e) { return map; }
+  I.marks(o).forEach(m => {
+    const names = I.slotNames(String(m.obj.slot)), col = m.obj.col;
+    if (typeof col !== 'string') return;
+    if (String(m.obj.slot).includes(':')) put(names[0], col);
+    else if (names.length > 1) col.split(',').forEach((c, i) => names[i] && put(names[i], c.trim()));
+    else put(names[0], col);
+  });
+  return map;
+}
+/* do the old block's data-shape and data-calc change the rows? (then the Python script that writes the data must) */
+function shapeLines(open, rows, map, record) {
+  const out = [], shape = attrOf(open, 'data-shape'), calc = attrOf(open, 'data-calc');
+  if (shape && rows) {
+    const sh = parseShape(shape), cols = [...new Set(Object.values(map).flat())];
+    const shaped = sh ? applyShape(rows.map(r => Object.assign({}, r)), sh) : rows;
+    const same = shaped.length === rows.length && shaped.every((r, i) => cols.every(c => c in r && (r[c] === rows[i][c] || (typeof r[c] === 'number' && Math.abs(r[c] - rows[i][c]) < 1e-9))));
+    if (!same) out.push(`the old slide reshaped the rows in Node (${shape}): do that in the Python script that writes ${record}, then delete this line`);
+  }
+  if (calc) out.push(`the old slide worked out ${calc} in Node: add those columns in the Python script that writes ${record}, name them in the header, then delete this line`);
+  return out;
+}
+function convertItem(I, dir, root, f, name, block, said) {
+  const open = block.match(/^<div\b[^>]*>/)[0], id = attrOf(open, 'data-item') || '', record = newRecord(dir, root, attrOf(open, 'data-source'));
+  const notes = [], map = oldMap(I, block, attrOf(open, 'data-cols'), notes), old = name.replace(/\.js$/, '.old.txt');
+  fs.writeFileSync(path.join(dir, 'slides', old), block + '\n');
+  const src = record ? readSource(dir, record) : { error: 'the old block names no data-source' }, rows = src.rows || null;
+  const fmts = String(attrOf(open, 'data-format') || '').split(';').map(x => x.trim()).filter(Boolean), formats = {};
+  fmts.forEach(x => {
+    const at = x.indexOf('='), spec = visualFormat(at === -1 ? x : x.slice(at + 1).trim());
+    if (!spec) return;
+    if (at === -1) formats.value = spec;
+    else { const col = x.slice(0, at).trim(), slot = Object.keys(map).find(s => map[s].includes(col)); if (slot && slot !== 'value') formats[slot] = spec; }
+  });
+  const extra = shapeLines(open, rows, map, record || 'the data');
+  let script, how;
+  try {
+    if (!record) throw new Error(src.error);
+    const it = getItemOr(I, id), copy = it && I.copyOf(it);
+    if (copy && copy.script !== undefined) {
+      script = I.scriptOf(it, { file: record, rows, cols: map, formats }).script;
+      how = `re-added ${id} from the library`;
+    } else throw new Error(`${id || 'this visual'} is not a visual script in the library`);
+  } catch (e) {
+    const lit = v => (v.length === 1 ? JSON.stringify(v[0]) : `[${v.map(x => JSON.stringify(x)).join(', ')}]`);
+    script = [`// own: ${id || 'a visual'}, converted by deck.js convert. Edit freely.`, `// MANUAL: ${e.message}; write this visual from ${old}, then delete this line`,
+      `const file = ${JSON.stringify(record || 'data/<table>.csv')};`, ...Object.entries(map).map(([s, v]) => `const ${s.replace(/-/g, '_')} = ${lit(v)};`),
+      `const format = ${JSON.stringify(formats.value || ',')};`, '', 'export default (rows, h) => null;', ''].join('\n');
+    how = `a stub to finish by hand (${e.message})`;
+  }
+  if (extra.length) { const lines = script.split('\n'), at = I.CORE.header(script).lines; let i = 0; while (i < at && /^\s*\/\//.test(lines[i])) i++; lines.splice(i, 0, ...extra.map(x => `// MANUAL: ${x}`)); script = lines.join('\n'); }
+  fs.writeFileSync(path.join(dir, 'slides', name), script);
+  said.push(`slides/${name}: ${how}; data ${record || 'none'}${notes.length ? '; ' + notes.join('; ') : ''}${extra.length ? `; ${extra.length} MANUAL line${extra.length === 1 ? '' : 's'}` : ''}`);
+  const keep = [];
+  for (const m of open.replace(/^<div\b/, '').replace(/\/?>$/, '').matchAll(/([^\s=]+)(?:\s*=\s*"([^"]*)")?/g)) { if (/^data-(source|shape|format|calc|manual|typed|cols|sample|visual-file)$/.test(m[1])) continue; keep.push(m[2] === undefined ? m[1] : `${m[1]}="${m[2]}"`); }
+  const spot = keep.findIndex(x => /^data-spot=/.test(x));
+  keep.splice(spot === -1 ? keep.length : spot, 0, `data-visual-file="${escA(name)}"`);
+  return `<div ${keep.join(' ')}></div>`;
+}
+function getItemOr(I, id) { try { return I.get(id); } catch (e) { return null; } }
+function convertWords(dir, root, f, block, said) {
+  const open = block.match(/^<div\b[^>]*>/)[0], record = newRecord(dir, root, attrOf(open, 'data-source'));
+  const j = (block.match(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/) || [])[1];
+  let o = {}; try { o = JSON.parse(j); } catch (e) { /* no data */ }
+  const axis = [].concat(o.xAxis || [], o.yAxis || []).find(x => x && typeof x.col === 'string'), label = axis ? axis.col : null;
+  const value = [].concat(o.series || []).map(s => s && s.col).filter(c => typeof c === 'string');
+  const r = record ? readSource(dir, record) : { error: 'no data-source' };
+  const extra = shapeLines(open, r.rows || null, { label: label ? [label] : [], value }, record || 'the data');
+  said.push(`slides/${f}: data for the words now names ${record} (label=${label || 'none'}; value=${value.join(',')})${extra.length ? '; MANUAL: ' + extra.join('; ') : ''}`);
+  return `<div data-words data-file="${escA(record || '')}" data-columns="${escA(`${label ? `label=${label}; ` : ''}value=${value.join(',')}`)}" hidden></div>${extra.map(x => `\n<!-- MANUAL: data for the words: ${x} -->`).join('')}`;
+}
+
+/* ---------------------------------------------------------------- slide markup */
 function elementEnd(text, start) {   // the index after the </div> closing the <div> that opens at start
   const re = /<(\/?)div\b[^>]*>/g; re.lastIndex = start; let depth = 0, m;
   while ((m = re.exec(text))) { depth += m[1] ? -1 : 1; if (!depth) return re.lastIndex; }
   return -1;
-}
-function cmdRefill(a) {
-  const dir = deckOf(a.pos[0]);
-  const files = slideFiles(dir);
-  const one = a.pos[1] !== undefined;
-  if (a.opt.by && !one) stop('--by changes one slide: refill <deck> <slide> --by <column>');
-  if (a.opt.data && a.opt.from) stop('give --data or --from, not both');
-  /* a new source: --data replaces every file source (a report source with --from), or every source of the one slide named */
-  let newSrc = null;
-  if (a.opt.data) { const f = path.resolve(a.opt.data); if (!fs.existsSync(f)) stop(`${f} not found`); newSrc = { report: false, record: rel(dir, f) }; }
-  if (a.opt.from) {
-    const [typed, an, tb] = a.opt.from.split('::').map(s => s.trim());
-    if (!an) stop('--from "<report folder>::<section>[::<table>]"');
-    newSrc = { report: true, record: `${rel(dir, reportFolder(typed, dir))}::${an}${tb ? '::' + tb : ''}` };
-  }
-  const which = one ? [files[findSlide(dir, files, a.pos[1])]] : files;
-  const cache = {}, stale = [], moved = [];
-  let n = 0, filled = 0;
-  which.forEach(f => {
-    const p = path.join(dir, 'slides', f);
-    let text = fs.readFileSync(p, 'utf8');
-    const before = text;
-    const re = /<div\b[^>]*\bdata-source="([^"]+)"[^>]*>/g;
-    let m, changed = false;
-    const edits = [];
-    while ((m = re.exec(text))) {
-      let open = m[0];
-      const start = m.index, end = elementEnd(text, start);
-      if (end === -1) { console.log(`slides/${f}: the element with data-source has no closing </div>; skipped`); continue; }
-      let srcText = unesc(m[1]);
-      if (newSrc && (one || newSrc.report === srcText.includes('::'))) srcText = newSrc.record;
-      const src = cache[srcText] || (cache[srcText] = loadSource(srcText, dir));
-      let sh = parseShape(unesc((open.match(/data-shape="([^"]*)"/) || [])[1] || ''));
-      const fmt = unesc((open.match(/data-format="([^"]*)"/) || [])[1] || 'none');
-      const itemId = (open.match(/data-item="([^"]*)"/) || [])[1] || (/\bdata-words\b/.test(open) ? 'data for the words' : 'chart');
-      let inner = text.slice(start + open.length, end - 6);
-      if (a.opt.by) {   // re-point: one series per group of a column of the raw rows
-        const j = inner.match(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/);
-        if (!j) stop(`--by works on charts; slides/${f} holds ${itemId}`);
-        const o = JSON.parse(j[1]);
-        const cat = [].concat(o.xAxis || [], o.yAxis || []).find(x => x && x.type === 'category' && typeof x.col === 'string');
-        const val = (sh && sh.value) || ([].concat(o.series || []).find(s => s && typeof s.col === 'string' && !s.col.includes(',') && typeof s.figure !== 'string') || {}).col;
-        if (!cat || !val) stop(`slides/${f}: the chart has no category axis and value series marked "col" to split`);
-        const raw = src.rows;
-        if (raw.length && !(a.opt.by in raw[0])) stop(`${srcText} has no column "${a.opt.by}" (columns: ${Object.keys(raw[0]).join(', ')}). --by needs the raw rows: add --data <raw file>`);
-        if (raw.length && !(val in raw[0])) stop(`${srcText} has no column "${val}" to sum; columns: ${Object.keys(raw[0]).join(', ')}`);
-        const days = raw.every(r => typeof r[cat.col] === 'string' && ISO_DAY.test(r[cat.col]));
-        const periods = days || raw.slice(0, 50).every(r => PERIOD.test(String(r[cat.col])));
-        sh = { agg: (sh && sh.agg) || 'sum', by: cat.col, month: (sh && sh.month) || (days && new Set(raw.map(r => r[cat.col])).size > 24), split: a.opt.by, value: val, order: periods ? 'label' : undefined, top: sh && sh.top };
-        const parts = applyShape(raw.map(r => Object.assign({}, r)), sh).parts;
-        splitSeries(o, parts, val);
-        inner = inner.replace(j[0], () => j[0].replace(j[1], JSON.stringify(o)));
-      }
-      let rows = applyShape(src.rows.map(r => Object.assign({}, r)), sh);
-      reapplyCalc(rows, unesc((open.match(/data-calc="([^"]*)"/) || [])[1] || ''));   // slots worked out from others
-      const still = [...new Set([...(open + inner).matchAll(/MANUAL ([a-z][a-z0-9-]*)/g)].map(m => m[1]))];
-      if (still.length) placeholders(rows, still.map(n => ({ name: n, kind: rows.some(r => typeof r[n] === 'string') ? 'text' : 'number' })), {});   // slots not yet given a column keep their placeholder
-      const colsAttr = (open.match(/data-cols="([^"]*)"/) || [])[1];
-      const map = colsAttr ? parseCols(unesc(colsAttr)) : {};
-      const typed = map.typed || new Set();
-      const numCols = colsAttr ? [...new Set(Object.values(map).flat())].filter(c => rows.length && rows.some(r => typeof r[c] === 'number')) : [];
-      let missing = [];
-      const jsonCols = [];
-      inner = inner.replace(/(<script type="application\/json"[^>]*>)([\s\S]*?)(<\/script>)/g, (all, x, j, y) => {
-        let o; try { o = JSON.parse(j); } catch (e) { stop(`slides/${f}: chart JSON is not valid (${e.message}); fix it, then refill`); }
-        const cs = colsOfChart(o); if (!cs.length) return all;
-        jsonCols.push(...cs);
-        const numsHere = [...new Set(cs)].filter(c => rows.some(r => typeof r[c] === 'number'));
-        const exact = wordsTidy(rows.map(r => Object.assign({}, r)), numsHere, fmt);   // the data's own values, for the words
-        rows = (/\bdata-words\b/.test(open) ? wordsTidy : tidy)(rows, numsHere, fmt);   // the words' data keeps its decimals
-        missing.push(...refillChart(o, rows, fmt));
-        addExact(o, exact);
-        if (!/\bdata-words\b/.test(open)) monthAxis(o);   // months on a chart's axis in words; the words' own data keeps its codes
-        return x + JSON.stringify(o) + y;
-      });
-      if (colsAttr && /application\/draw\+json/.test(inner)) {   // a freeform item: its data, keyed by slot name
-        const I = lib(dir, a.opt.library);
-        const cols = Object.keys(rows[0] || {});
-        Object.values(map).flat().forEach(c => { if (!cols.includes(c) && !typed.has(c) && c !== 'count') missing.push(c); });
-        if (!missing.length && I.fillDraw) inner = fillDrawing(I, inner, tidy(rows, numCols, fmt), map);
-      }
-      if (colsAttr && /data-rows|data-slot/.test(inner)) {
-        const I = lib(dir, a.opt.library);
-        const cols = Object.keys(rows[0] || {});
-        Object.values(map).flat().forEach(c => { if (!cols.includes(c) && !typed.has(c) && c !== 'count') missing.push(c); });
-        if (!missing.length) inner = refillHtmlItem(I, inner, tidy(rows, numCols, fmt), map, fmt);
-      }
-      if (missing.length) { console.log(`slides/${f}: ${itemId} not refilled: ${srcText} has no column ${[...new Set(missing)].join(', ')} (columns: ${Object.keys(rows[0] || {}).join(', ')})`); continue; }
-      if (rows.parts) { const shown = new Set(jsonCols); const extra = rows.parts.filter(p => !shown.has(p)); if (extra.length) console.log(`slides/${f}: new groups not on the chart: ${extra.join(', ')} (copy a series line, set its "name" and "col", refill again)`); }
-      open = open.replace(/data-source="[^"]*"/, `data-source="${escA(srcText)}"`);
-      const manualNow = ((open.match(/data-manual="([^"]*)"/) || [])[1] || '').split(/\s+/).filter(Boolean);
-      if (manualNow.length) {   // a slot counts as filled once its placeholder is gone and this refill filled it from the data
-        const left = manualNow.filter(s => (open + inner).includes(`MANUAL ${s}`));
-        manualNow.filter(s => !left.includes(s)).forEach(s => console.log(`slides/${f}: ${s} is now filled from ${srcText}.`));
-        open = left.length ? open.replace(/data-manual="[^"]*"/, `data-manual="${left.join(' ')}"`) : open.replace(/\s*data-manual="[^"]*"/, '');
-      }
-      if (sh) open = /data-shape="/.test(open) ? open.replace(/data-shape="[^"]*"/, `data-shape="${escA(shapeText(sh))}"`) : open.replace(/>$/, ` data-shape="${escA(shapeText(sh))}">`);
-      edits.push({ start, end: end - 6, inner: open + inner });
-      const allCols = [...new Set([...jsonCols, ...Object.values(map).flat()])].filter(c => !typed.has(c));
-      const label = allCols.find(c => rows.some(r => typeof r[c] === 'string'));
-      const values = allCols.filter(c => rows.length && rows.every(r => typeof r[c] === 'number'));
-      console.log(`slides/${f}: ${itemId} refilled from ${srcText} (${rows.length} rows).`);
-      factsAll(rows, label, values, fmt).forEach(x => console.log(`  ${x}`));
-      changed = true; n++;
-    }
-    if (changed) {
-      edits.reverse().forEach(e => { text = text.slice(0, e.start) + e.inner + text.slice(e.end); });
-      text = prettyScripts(text);
-      fs.writeFileSync(p, text);
-      staleFigures(before, text).forEach(s => stale.push(`slides/${f} ${s}`));
-    }
-    const was = fillText(before).figs, now = fillText(text).figs;   // the figures the placeholders fill, before and after
-    filled += now.length;
-    now.forEach((g, i) => { const o = was[i]; if (o && o.ph === g.ph && o.value !== g.value) moved.push(`slides/${f}:${g.line} ${g.spot} ${g.ph}: ${o.value} -> ${g.value}`); });
-  });
-  if (!n) { console.log('Nothing to refill: no item with data-source in ' + (one ? 'that slide' : 'the deck') + '.'); return; }
-  const built = rebuild(a, dir);
-  console.log(`\nCharts and tables hold the new figures; names, styles and axis settings are as you left them. ${built}`);
-  if (stale.length) { console.log(`\nFigures in the words that matched the old data and no longer do (reword them from the facts above):\n${stale.map(s => '  ' + s).join('\n')}`); process.exitCode = 1; }
-  else console.log('No typed figure that matched the old data is out of date; figures worked out by hand (ratios, differences) are not checked.');
-  if (moved.length) console.log(`\nFigures filled from the data that changed (they follow the data; the sentences around them may need a look):\n${moved.map(s => '  ' + s).join('\n')}`);
-  else if (filled) console.log(`\nFigures filled from the data: ${filled}, none changed.`);
 }
 
 /* ---------------------------------------------------------------- dev mode */
@@ -2510,8 +2245,9 @@ function spotsOf(text) {
     const c = /^(br|img|input|hr)$/.test(tag) ? null : closeOf(text, tag, m.index + m[0].length);
     if (c) {
       s.innerStart = m.index + m[0].length; s.innerEnd = c.end;
-      const inner = text.slice(s.innerStart, s.innerEnd);
-      if (TEXT_SPOT.test(name) && !(name === 'kicker' && section !== undefined && inner.trim() === section)) {
+      const inner = text.slice(s.innerStart, s.innerEnd), vf = m[0].match(/\bdata-visual-file="([^"]*)"/);
+      if (vf) { s.kind = 'visual'; s.reason = `a visual: its words and figures are in slides/${unesc(vf[1])}; edit them there`; }   // a text box in a text spot (14.1)
+      else if (TEXT_SPOT.test(name) && !(name === 'kicker' && section !== undefined && inner.trim() === section)) {
         if (/^(ul|ol)$/.test(tag)) {
           s.kind = 'list'; s.items = listItems(text, s.innerStart, s.innerEnd);
           s.editable = !!s.items && s.items.every(i => keepable(text.slice(i.innerStart, i.innerEnd)));
@@ -2574,17 +2310,23 @@ function resultsRows(dir) {
   return { proj, rows, period: latest || '' };   // period: the versions/<period> folder name, '' for a log beside the plan
 }
 const hasWord = (cell, w) => new RegExp(`(^|[^\\w/.-])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(cell);
-const sourcesOf = text => [...new Set([...text.matchAll(/data-source="([^"]+)"/g)].map(m => unesc(m[1])))];
-/* The results rows tied to each slide, and each slide's findings stamp. A row is tied to a slide when its Source cell names the
-   slide's data-source file (or the report and section it was filled from), or names the deck's folder (decks/<name>) and the slide's
+/* The sources a slide reads, as the headers and data-words name them (from the project folder): its visuals' files, then its words'. */
+function sourcesOf(dir, text) {
+  const out = [];
+  for (const m of text.matchAll(/data-visual-file="([^"]+)"/g)) { const v = visualOf(dir, unesc(m[1])); if (v) out.push(...v.header.files); }
+  for (const m of text.matchAll(/<div\b[^>]*\bdata-words\b[^>]*>/g)) { const file = attrOf(m[0], 'data-file'); if (file) out.push(file); }
+  return [...new Set(out)];
+}
+/* The results rows tied to each slide, and each slide's findings stamp. A row is tied to a slide when its Source cell names a file
+   the slide's visuals or words read (or the report and section), or names the deck's folder (decks/<name>) and the slide's
    id. A row naming the deck's folder and no slide id is the whole deck's. A row whose Finding begins "Checks finding N" is also tied
    to everything row N is. The stamp: a short hash over the log's period and, in row order, the number and Finding words of each row
-   tied to the slide (a slide with no data-source also takes the whole deck's rows); '' when no row is. Never matched on wording. */
+   tied to the slide (a slide with no data also takes the whole deck's rows); '' when no row is. Never matched on wording. */
 function slideTies(dir, proj, rows, period, files) {
-  const deck = path.relative(proj || dir, dir).split(path.sep).join('/'), rel2 = p => path.relative(proj || dir, p).split(path.sep).join('/');
-  const info = files.map(f => ({ f, id: readSlide(dir, f).id, srcs: sourcesOf(fs.readFileSync(path.join(dir, 'slides', f), 'utf8')) }));
+  const deck = path.relative(proj || dir, dir).split(path.sep).join('/'), rel2 = p => path.relative(proj || dir, p).split(path.sep).join('/'), root = projectRoot(dir);
+  const info = files.map(f => ({ f, id: readSlide(dir, f).id, srcs: sourcesOf(dir, fs.readFileSync(path.join(dir, 'slides', f), 'utf8')) }));
   const named = r => !!deck && hasWord(r.source, deck);
-  const hits = (r, s) => s.srcs.some(src => { const parts = src.split('::'), file = rel2(path.resolve(dir, parts[0])); return parts.length > 1 ? hasWord(r.source, file.replace(/\/$/, '')) && parts.slice(1).some(x => x && hasWord(r.source, x)) : hasWord(r.source, file) || hasWord(r.source, path.basename(file)); })
+  const hits = (r, s) => s.srcs.some(src => { const parts = src.split('::'), file = rel2(path.resolve(root, parts[0])); return parts.length > 1 ? hasWord(r.source, file.replace(/\/$/, '')) && parts.slice(1).some(x => x && hasWord(r.source, x)) : hasWord(r.source, file) || hasWord(r.source, path.basename(file)); })
     || (named(r) && !!s.id && hasWord(r.source, s.id));
   const tie = {};
   rows.forEach(r => {
@@ -2603,25 +2345,36 @@ function slideTies(dir, proj, rows, period, files) {
 }
 /* A date and time in this machine's local time: YYYY-MM-DD HH:MM. */
 const localStamp = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+/* A slide's visuals for dev mode: per visual file, the source it reads, its columns and its format (from its header). */
+function visualsMeta(dir, text) {
+  const out = {};
+  for (const m of text.matchAll(/data-visual-file="([^"]+)"/g)) {
+    const name = unesc(m[1]), v = visualOf(dir, name);
+    if (!v) continue;
+    const hd = v.header;
+    out[name] = { source: hd.file || '', format: hd.formats.format || '', from: hd.from || '',
+      columns: Object.entries(hd.columns).filter(([, x]) => x != null && !(Array.isArray(x) && !x.length)).map(([k, x]) => `${k} ${[].concat(x).join(', ')}`).join('; '), checks: v.problems.concat(v.checks) };
+  }
+  return out;
+}
 /* The source card: the hover lines (Data, Findings) and the Details a pinned card opens to. */
 function slideCard(dir, proj, f, text, built, tie) {
   const details = [];
   details.push(['File', `slides/${f}`]);
   const from = (text.match(/data-from="([^"]*)"/) || [])[1];
   if (from) details.push(['Library item', from]);
-  const srcs = sourcesOf(text);
-  const data = !srcs.length ? 'no data' : srcs.map(s => {   // a file: its name and local last-changed date; a report section: the report, section and table (no date: the tool has no real one for it)
-    const parts = s.split('::').map(x => x.trim()), p = path.resolve(dir, parts[0]), name = path.basename(parts[0].replace(/[\\/]+$/, ''));
+  const root = projectRoot(dir), srcs = sourcesOf(dir, text);
+  const data = !srcs.length ? 'no data' : srcs.map(s => {   // a file: its name and local last-changed date; a report table: the report, section and table (no date: the tool has no real one for it)
+    const parts = s.split('::').map(x => x.trim()), p = path.resolve(root, parts[0]), name = path.basename(parts[0].replace(/[\\/]+$/, ''));
     if (parts.length > 1) return `report ${name}${parts[1] ? `, section ${parts[1].replace(/^s\d+_/, '')}` : ''}${parts[2] ? `, table ${parts[2]}` : ''}${fs.existsSync(p) ? '' : ' (not found)'}`;
     return `${name} (${fs.existsSync(p) ? localStamp(fs.statSync(p).mtime).slice(0, 10) : 'not found'})`;
   }).join('; ');
+  Object.entries(visualsMeta(dir, text)).forEach(([name, v]) => details.push(['Visual', `slides/${name}: ${v.from ? v.from + ', ' : ''}reads ${v.source}; ${v.columns}${v.format ? `; format ${v.format}` : ''}${v.checks.length ? `; ${v.checks.length} check${v.checks.length === 1 ? '' : 's'}: ${v.checks.join(' | ')}` : ''}`]));
   const filled = /\{/.test(text) ? fillText(text).text : text;   // a footnote's placeholders as the slide shows them
   const fs1 = spotsOf(filled).find(s => s.name === 'footnote' && s.innerStart !== undefined), foot = fs1 && filled.slice(fs1.innerStart, fs1.innerEnd);
   if (foot && foot.replace(/<[^>]+>/g, '').trim()) details.push(['Source line', normText(foot.replace(/<[^>]+>/g, ' '))]);
-  const figs = fillText(text).figs;   // calculated figures in the words, and the hero numbers the tool filled from data
-  const hero = slideSeries(splitSlide(text, f).section).filter(x => /^HC-/.test(x.item) && x.shown);
-  const shown = [...figs.map(g => `${g.spot} ${g.ph}: metric ${g.metric}, format ${g.fmt || 'none (text)'}, now ${g.value}`), ...hero.map(x => `hero ${x.key}: format ${x.fmt}, now ${x.shown.join(', ')}`)];
-  if (shown.length) details.push(['Figures', shown.join('; ')]);
+  const figs = fillText(text).figs;   // calculated figures in the words
+  if (figs.length) details.push(['Figures', figs.map(g => `${g.spot} ${g.ph}: metric ${g.metric}, format ${g.fmt || 'none (text)'}, now ${g.value}`).join('; ')]);
   details.push(['Built', built]);
   const findings = [...(tie ? tie.tied : []).map(r => ({ n: r.n, text: r.finding, wide: false })), ...(tie ? tie.wide : []).map(r => ({ n: r.n, text: r.finding, wide: true }))];
   return { data, findings, details };
@@ -2665,7 +2418,8 @@ function devPage(dir, opt) {
     const text = fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), id = readSlide(dir, f).id;
     return { id, file: f, version: fileVersion(text), label: slideLabel(i, id, f), deck: path.basename(dir), path: path.relative(proj || path.dirname(dir), path.join(dir, 'slides', f)).split(path.sep).join('/'), card: slideCard(dir, proj, f, text, built, ties[f]),
       spots: spotsOf(text).map(s => ({ name: s.name, nth: s.nth, kind: s.kind, editable: s.editable, reason: s.reason })),
-      warnings: problems.filter(p => p.startsWith(`slides/${f}`)) };
+      visuals: visualsMeta(dir, text),   // per visual file: the source and format its header names
+      warnings: problems.filter(p => p.startsWith(`slides/${f.replace(/\.html$/, '')}.`)) };
   });
   const meta = JSON.stringify({ slides, server: !!opt.server, checked: shownChecked(readChecked(dir), ties) }).replace(/</g, '\\u003c');
   // each slide says which file it came from (ids can be missing or repeated)
@@ -2739,7 +2493,7 @@ function cmdDev(a) {
             if (r.error) return send(res, 400, JSON.stringify({ error: r.error }), 'application/json');
             fs.writeFileSync(file, r.text);
             const problems = build(dir, true);
-            send(res, 200, JSON.stringify({ ok: true, warnings: problems.filter(p => p.startsWith(`slides/${f}`)) }), 'application/json');
+            send(res, 200, JSON.stringify({ ok: true, warnings: problems.filter(p => p.startsWith(`slides/${f.replace(/\.html$/, '')}.`)) }), 'application/json');
           } catch (e) { send(res, 400, JSON.stringify({ error: String(e.message || e) }), 'application/json'); }
         });
         return;
@@ -2783,7 +2537,7 @@ function cmdList(a) {
     const h = (t.match(/data-spot="headline"[^>]*>([\s\S]*?)<\/(h[12]|blockquote|p)>/) || t.match(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/) || [])[1] || '(no headline)';
     const from = (t.match(/data-from="([^"]*)"/) || [])[1];
     const where = chartPlace(t);
-    const flags = [/WORD/.test(t) ? 'to word' : '', /data-sample/.test(t) ? 'sample values' : '', /data-source=/.test(t) ? 'has data' : '', /data-manual=/.test(t) ? 'MANUAL slot' : '', hasFigures(t) ? 'figures from data' : '', where ? `chart ${where}` : ''].filter(Boolean);
+    const flags = [/WORD/.test(t) ? 'to word' : '', /data-sample/.test(t) ? 'sample values' : '', /data-visual-file=|data-words/.test(t) ? 'has data' : '', /MANUAL:/.test(t) ? 'MANUAL line' : '',hasFigures(t) ? 'figures from data' : '', where ? `chart ${where}` : ''].filter(Boolean);
     console.log(`${String(i + 1).padStart(2)}  slides/${f}  ${slideLabel(i, readSlide(dir, f).id, f)}${from ? `  [${from}]` : ''}${flags.length ? `  (${flags.join(', ')})` : ''}\n    ${h.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 120)}`);
   });
 }
@@ -2896,9 +2650,16 @@ const CHECKER = `<script id="deck-check-run">
       var lines = tops.length ? 1 : 0; for (var q = 1; q < tops.length; q++) if (tops[q] - tops[q - 1] > 12) lines++;
       if (lines > 2) say('headline over two lines');
     }
-    Array.prototype.forEach.call(s.querySelectorAll('.chart[data-echart]'), function (box) {
-      var b = rel(box), svg = box.querySelector('svg'), id = box.closest('[data-item]') ? box.closest('[data-item]').getAttribute('data-item') : 'chart';
-      if (!svg && box.querySelector('canvas')) return;   /* drawn on a canvas (an old deck shown live): nothing to measure */
+    /* a visual script's box: its run checks (data-checks, written by the runtime) and a failed draw */
+    Array.prototype.forEach.call(s.querySelectorAll('[data-visual]'), function (box) {
+      var f = box.getAttribute('data-visual-file') || 'visual', bad = box.querySelector('.visual-failed');
+      if (bad) say(f + ': ' + bad.textContent.trim().slice(0, 160));
+      (box.getAttribute('data-checks') || '').split('\\n').filter(Boolean).forEach(function (c) { out.push({ slide: s.id, page: f, msg: c }); });
+    });
+    Array.prototype.forEach.call(s.querySelectorAll('.chart[data-echart], .chart[data-visual]'), function (box) {
+      var b = rel(box), svg = box.querySelector('svg'), id = box.getAttribute('data-visual-file') || (box.closest('[data-item]') ? box.closest('[data-item]').getAttribute('data-item') : 'chart');
+      if (box.querySelector('.visual-failed')) return;   /* said above */
+      if (!svg && box.querySelector('canvas')) return;   /* drawn on a canvas (Chart.js, or an old deck shown live): nothing to measure */
       if (!svg || svg.querySelectorAll('path,rect,text').length < 4) { say(id + ': chart not drawn' + (svg ? '' : ' (no drawing in its box: check its JSON and that its slide shows)')); return; }
       if (b.h < 150) say(id + ': chart squeezed to ' + Math.round(b.h) + 'px high');
       var texts = Array.prototype.filter.call(svg.querySelectorAll('text'), function (t) { return t.textContent.trim() && getComputedStyle(t).opacity !== '0'; }).map(function (t) { return { t: t.textContent.trim(), r: rel(t) }; });
@@ -2980,7 +2741,8 @@ const CHECKER = `<script id="deck-check-run">
     })();
   }
   var t0 = Date.now(), wait = setInterval(function () {   /* decks from the old scripts draw a chart only when its slide shows */
-    var drawn = document.querySelectorAll('.chart[data-echart] svg').length >= document.querySelectorAll('.chart[data-echart]').length;
+    var drawn = document.querySelectorAll('.chart[data-echart] svg').length >= document.querySelectorAll('.chart[data-echart]').length &&
+      document.querySelectorAll('[data-visual] > .visual-out').length >= document.querySelectorAll('[data-visual] script[type="text/x-visual"]').length;
     if (window.Reveal && Reveal.isReady && Reveal.isReady() && (drawn || Date.now() - t0 > 3000)) {
       clearInterval(wait);
       try { Reveal.configure({ hash: false, history: false }); } catch (e) { /* older reveal */ }
@@ -3016,11 +2778,14 @@ function findBrowser(given) {
 function cmdCheck(a) {
   const dir = deckOf(a.pos[0]);
   const deck = path.join(dir, 'presentation.html');
-  let staticCount = 0;
+  let staticCount = 0, nodeProbs = [];
   if (fs.existsSync(path.join(dir, 'slides'))) {
-    const probs = build(dir, true).concat(commentaryProblems(dir, slideFiles(dir), findLibrary(dir, null, true)));
+    const probs = (nodeProbs = build(dir, true)).concat(commentaryProblems(dir, slideFiles(dir), findLibrary(dir, null, true)));
     staticCount = probs.length;
     if (probs.length) console.log(`Static checks (deck.js build): ${probs.length} to fix:\n${probs.map(p => '  ' + p).join('\n')}\n`);
+    const vw = visWarnings();
+    if (vw) console.log(`${vw.replace(/^\n/, '')}\n`);
+    nodeProbs = nodeProbs.concat(VIS_WARN);   // the page's own copy of a warning is not listed again
     const typed = typedWarning(dir, slideFiles(dir));   // a warning: never counted, never an exit code
     if (typed) console.log(`${typed.replace(/^\n/, '')}\n`);
   } else if (!fs.existsSync(deck)) stop(`no presentation.html in ${dir}`);
@@ -3046,9 +2811,14 @@ function cmdCheck(a) {
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* the profile may still be locked */ }
   const m = (r.stdout || '').match(/<pre id="deck-check">([\s\S]*?)<\/pre>/);
   if (!m) stop('the browser check did not finish (no network for reveal.js and ECharts, or the deck has a script error). Open presentation.html to see.');
-  const all = JSON.parse(unesc(m[1])), found = all.filter(x => !x.space), measured = all.filter(x => x.space);
+  const all = JSON.parse(unesc(m[1])), measured = all.filter(x => x.space);
   const files = fs.existsSync(path.join(dir, 'slides')) ? slideFiles(dir) : [];
   const fileOf = id => { const f = files.find(x => readSlide(dir, x).id === id); return f ? `slides/${f}` : `slide ${id}`; };
+  /* a visual's checks as the page ran them: those the build's own run in Node did not list already (the page's ECharts, a draw that failed) */
+  const nodeSaid = new Set(nodeProbs);
+  const pageSaid = all.filter(x => !x.space && !(x.page && nodeSaid.has(`slides/${x.page} check: ${x.msg}`))).map(x => (x.page ? Object.assign({}, x, { msg: `${x.page}: check: ${x.msg}` }) : x));
+  const found = pageSaid.filter(x => !/check: warning: /.test(x.msg)), pageWarn = pageSaid.filter(x => /check: warning: /.test(x.msg));   // a warning: information, never counted
+  if (pageWarn.length) console.log(`${pageWarn.length} visual warning${pageWarn.length === 1 ? '' : 's'} from the page (information, not counted):\n${pageWarn.map(x => `  ${fileOf(x.slide)}: ${x.msg}`).join('\n')}\n`);
   if (!found.length) console.log(`Drawn and measured ${n} slides: nothing overflows, every chart drew, no chart text cut off or overlapping.`);
   else console.log(`Drawn and measured ${n} slides; ${found.length} to fix:\n${found.map(x => `  ${fileOf(x.slide)}: ${x.msg}`).join('\n')}`);
   try {   // white space: a warning in its own list, never counted, never an exit code
@@ -3063,11 +2833,13 @@ function cmdCheck(a) {
 function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const a = parseArgs(rest);
-  const run = { new: cmdNew, show: cmdShow, add: cmdAdd, data: cmdData, animate: cmdAnimate, own: cmdOwn, list: cmdList, dev: cmdDev, refill: cmdRefill, theme: cmdTheme, place: cmdPlace, check: cmdCheck, build: x => {
-    const d = deckOf(x.pos[0]), p = path.join(d, 'presentation.html');
-    if (x.opt.title && fs.existsSync(p)) fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(x.opt.title)}</title>`));   // a new title for the bottom bar
-    build(d);
-  } }[cmd];
+  const run = { new: cmdNew, show: cmdShow, add: cmdAdd, swap: cmdSwap, data: cmdData, animate: cmdAnimate, own: cmdOwn, list: cmdList, dev: cmdDev, theme: cmdTheme, place: cmdPlace, check: cmdCheck, convert: cmdConvert,
+    refill: () => stop(`refill is gone: nothing in a slide holds data now. Rerun the script that writes the data, then ${ME} build <deck> (references/refresh-the-data.md)`),
+    build: x => {
+      const d = deckOf(x.pos[0]), p = path.join(d, 'presentation.html');
+      if (x.opt.title && fs.existsSync(p)) fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(x.opt.title)}</title>`));   // a new title for the bottom bar
+      build(d);
+    } }[cmd];
   if (!run) { console.log(fs.readFileSync(__filename, 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim()); process.exit(cmd ? 1 : 0); }
   run(a);
 }

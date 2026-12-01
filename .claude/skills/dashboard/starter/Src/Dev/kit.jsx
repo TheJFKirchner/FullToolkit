@@ -3,7 +3,6 @@
 // Nothing here is imported by the served or offline page: it sits behind `import.meta.env.DEV` in Src/main.jsx.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import config from '../../dashboard.config.json';
 import { filterLabel, sectionLabel, shortLabel } from '../Lib/labels.js';
 import { parseBlocks, parseRefs, renderTemplate } from '../Lib/format.js';
 import Commentary from '../Components/Commentary.jsx';
@@ -134,7 +133,7 @@ function Card() {
       {c.pinned && c.parts?.length > 0 && (
         <div className="dv-card-row dv-parts"><b>Parts:</b>
           {c.parts.map((p) => (
-            <button type="button" key={p} className="dv-part" onClick={(e) => { e.stopPropagation(); copy(refLine(partHead(c.label, p), c.file)); setDone(p); }}>{done === p ? 'copied' : p}</button>
+            <button type="button" key={p} className="dv-part" onClick={(e) => { e.stopPropagation(); copy(refLine(partHead(c.label, p), ['chart', 'table', 'tiles'].includes(p) && card.visual ? card.visual : c.file)); setDone(p); }}>{done === p ? 'copied' : p}</button>
           ))}
         </div>
       )}
@@ -285,7 +284,7 @@ async function sectionLines({ meta, metrics, values, noteText, headline, note, f
   const set = [...setNow.filter(([k]) => reach(k)).map(([k, v]) => `${label(k)} = ${v}`),
     ...setNow.filter(([k]) => !reach(k)).map(([k]) => `${label(k)} is set but does not apply here`)];
   const asOf = tables.map((t) => info.tables?.[t]?.as_of).filter(Boolean).sort().at(-1);
-  const period = [config.period ? String(config.period).replace('{asOf}', asOf ?? 'the latest data') : null, set.length ? `filters now: ${set.join(', ')}` : null].filter(Boolean).join('; ');
+  const period = [asOf ? `data through ${asOf}` : null, set.length ? `filters now: ${set.join(', ')}` : null].filter(Boolean).join('; ');
   if (period) lines.push(['Period', period]);
   const basis = document.getElementById(meta.id)?.querySelector('.basis')?.textContent;
   if (basis) lines.push(['Source line', basis]);
@@ -309,8 +308,12 @@ async function sectionLines({ meta, metrics, values, noteText, headline, note, f
   }
   if (figs.length) lines.push(['Figures', `${made ? '(title or note made by code: every metric) ' : ''}${figs.join('; ')}`]);
   if (info.loaded) lines.push(['Built', localTime(info.loaded)]);   // when the data was last loaded
+  // the section's visual script: its file and the columns its header names; its checks as the runtime found them
+  if (info.visual) lines.push(['Visual', `${info.visual}${info.columns ? ` (columns: ${info.columns})` : ''}`]);
+  const vchecks = document.getElementById(meta.id)?.querySelector('[data-visual]')?.dataset.checks;
+  if (vchecks) lines.push(['Checks', vchecks.split('\n').join('; ')]);
   // rows that name no section are the whole dashboard's: on every section's card
-  return { lines: short, findings: { piece: info.findings ?? [], whole: info.dashboardFindings ?? [] }, details: lines };
+  return { lines: short, findings: { piece: info.findings ?? [], whole: info.dashboardFindings ?? [] }, details: lines, visual: info.visual ?? null };
 }
 
 // ---- checked marks: dev-checked.json, kept through the dev server. The server sends its entries
@@ -375,7 +378,9 @@ function tagParts() {
     if (h2 && !h2.hasAttribute('data-dev-part')) set(h2, 'title');
     set(s.querySelector('[data-spot^="headline"]'), 'title');
     set(s.querySelector('.note'), 'note');
-    set(s.querySelector('.chart[data-echart], .chart[data-draw]'), 'chart');
+    set(s.querySelector('.chart[data-visual], .chart[data-echart]'), 'chart');
+    const box = s.querySelector('[data-visual]:not(.chart)');   // a visual that returned HTML: a table or tiles
+    if (box) set(box, box.querySelector('table') ? 'table' : 'tiles');
     const html = s.querySelector('.item-html');
     if (html) {
       const kind = html.querySelector('table') ? 'table' : /^LY-/.test(html.closest('[data-item]')?.getAttribute('data-item') ?? '') ? 'text' : 'tiles';
@@ -650,7 +655,7 @@ export default {
   /** a filter's control with its label */
   Filter: ({ name, spec, children }) => (!filterOrder.includes(name) ? children : (
     <span className="dv-host">
-      <Pill label={filterLabel(name, filterOrder)} file="dashboard.config.json" lines={async () => [['Filter', name], ['Column', spec?.column ?? name], ['Shown as', spec?.label ?? name], ['Type', spec?.type ?? 'choice'],
+      <Pill label={filterLabel(name, filterOrder)} file={`Src/Filters/${name}.filter.jsx`} lines={async () => [['Filter', name], ['Column', spec?.column ?? name], ['Shown as', spec?.label ?? name], ['Type', spec?.type ?? 'choice'],
         ...((spec?.options?.length ?? 0) ? [['Values', `${spec.options.length}`]] : [])]} />
       {children}
     </span>

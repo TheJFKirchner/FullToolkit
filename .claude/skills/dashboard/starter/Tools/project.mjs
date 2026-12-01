@@ -8,9 +8,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as format from '../Src/Lib/format.js';
-import { SAMPLE_WORDS, goodFormat, pretty } from '../Src/Lib/fill.js';
+import { SAMPLE_WORDS } from '../Src/Lib/fill.js';
+import { metaRow } from '../Src/Lib/dates.js';
 import { ROOT, pythonCommand, readJsonFile } from './py.mjs';
+import { itemModule, libraryOrNull, runtimeCore, themeTokens as visualTheme } from './library.mjs';
 import { TYPES, TYPE_CONTROLS, controlOf, typeOf, validValue, startValue } from '../Src/Filters/kinds.js';
+import { PLACES, frameText, readFilters, readTheme, spotText } from './headers.mjs';
 
 export { ROOT };
 export const PYTHON = pythonCommand();
@@ -64,7 +67,7 @@ export function readCommentary() {
  * Everything check/status/export need:
  * { registry, tabs, format, commentaryItems, config, themes, analysis, manifest, cards, parameters, FILTERS, ALL, filterOptions(name) }
  *   analysis = check.py output; cards = analysis.cards ({id: {filters, tables, metrics, error}});
- *   FILTERS = dashboard.config.json fast filters ({name: {label, column, options}}, options from the data).
+ *   FILTERS = the fast filters, one per Src/Filters/<name>.filter.jsx ({name: {label, column, place, options}}, options from the data).
  */
 export async function loadProject({ analysis: runAnalysis = true, describe = false } = {}) {
   const analysis = runAnalysis ? analysisCheck(null, { describe }) : { cards: {}, modules: {}, filters: {}, parameters: {}, manifest: null };
@@ -83,14 +86,15 @@ export async function loadProject({ analysis: runAnalysis = true, describe = fal
   if (registryModule.error) throw new Error(registryModule.error);
   registryModule.default = registryModule.sections;
   const config = readJson('dashboard.config.json');
-  const themes = fs.readdirSync(path.join(ROOT, 'Themes')).filter((t) => fs.existsSync(path.join(ROOT, 'Themes', t, 'tokens.json')));
+  const theme = readTheme(ROOT);
+  const themes = theme?.id ? [theme.id] : [];
   const manifestFile = path.join(ROOT, 'Data', 'Current', 'manifest.json');
   const manifest = analysis.manifest ?? (fs.existsSync(manifestFile) ? readJsonFile(manifestFile) : null);
+  const files = readFilters(ROOT);   // Src/Filters/<name>.filter.jsx: the filters that exist are the files present
   const FILTERS = Object.fromEntries(
-    Object.entries(config.filters ?? {})
-      .filter(([k]) => !k.startsWith('_'))
-      .map(([k, s]) => [k, { label: s.label ?? k, column: s.column ?? k, tab: s.tab ?? null, section: s.section ?? null, options: analysis.filters?.[k] ?? [ALL],
-        type: typeOf(s), control: controlOf(s), spec: s, range: analysis.ranges?.[k] ?? null }]),
+    Object.entries(files).map(([k, f]) => [k, { label: f.spec.label ?? k, column: f.spec.column ?? k, tab: f.spec.tab ?? null, section: f.spec.section ?? null,
+      options: analysis.filters?.[k] ?? [ALL], type: typeOf(f.spec), control: controlOf(f.spec), spec: f.spec, place: f.place, file: f.file,
+      problems: f.problems, range: analysis.ranges?.[k] ?? null }]),
   );
   return {
     registry: registryModule.default,
@@ -98,6 +102,7 @@ export async function loadProject({ analysis: runAnalysis = true, describe = fal
     format,
     commentaryItems: readCommentary(),
     config,
+    theme,
     themes,
     analysis,
     manifest,
@@ -112,8 +117,6 @@ export async function loadProject({ analysis: runAnalysis = true, describe = fal
 export const sectionPath = (id, ext = 'jsx') => path.join(ROOT, 'Src', 'Sections', `${id}.${ext}`);
 /** A section's note: its `export const note` (trimmed), or null. */
 export const sectionNote = (mod) => (typeof mod?.note === 'string' && mod.note.trim() ? mod.note.trim() : null);
-const themeTokens = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, 'Themes', name, 'tokens.json'), 'utf8'));
-const tokenAt = (tokens, p) => p.split('.').reduce((node, k) => (node !== null && typeof node === 'object' ? node[k] : undefined), tokens);
 const isNull = (v) => v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v));
 
 /** Text and axis limits each library item shows as sample, so a copy still holding them can be flagged:
@@ -174,38 +177,71 @@ function librarySamples(ids, config) {
   return out;
 }
 
-/** The page's frame: the masthead and shell copies (Src/Shell/), and each filter's type and control copy. */
+/** Old forms (chart-scripts.md 14.8): each stops check, naming npm run convert. */
+const OLD_CONFIG = ['title', 'description', 'preparedBy', 'date', 'period', 'logo', 'masthead', 'shell', 'theme', 'filters'];
+export function oldForms(config, root = ROOT) {
+  const out = [];
+  const keys = OLD_CONFIG.filter((k) => k in (config ?? {}));
+  if (keys.length) out.push(`dashboard.config.json still has ${keys.map((k) => `"${k}"`).join(', ')} (the masthead's text is typed in Src/Shell/frame.html, the theme is Src/theme.css, each filter is Src/Filters/<name>.filter.jsx): npm run convert`);
+  for (const f of ['masthead.jsx', 'shell.jsx']) if (fs.existsSync(path.join(root, 'Src', 'Shell', f))) out.push(`Src/Shell/${f} is the old styling-only copy (the frame is now Src/Shell/frame.html): npm run convert`);
+  if (fs.existsSync(path.join(root, 'Src', 'Components', 'Masthead.jsx'))) out.push('Src/Components/Masthead.jsx is the old masthead fill (the masthead text is typed in Src/Shell/frame.html): npm run convert');
+  const themes = path.join(root, 'Themes');
+  if (fs.existsSync(themes) && fs.readdirSync(themes).some((t) => fs.existsSync(path.join(themes, t, 'tokens.json')))) out.push('Themes/<id>/tokens.json is the old theme form (the theme is the :root block in Src/theme.css): npm run convert');
+  return out;
+}
+
+/** The page's frame (Src/Shell/frame.html and its period box), the theme (Src/theme.css) and the filter files. */
 function frameChecks(p, errors, warnings) {
-  // a dashboard made before the library frame (no Src/Components/Shell.jsx) keeps its own header, tabs and lists
-  if (!fs.existsSync(path.join(ROOT, 'Src', 'Components', 'Shell.jsx'))) return;
-  const shellDir = path.join(ROOT, 'Src', 'Shell');
-  const useOf = (file) => {
-    const f = path.join(shellDir, file);
-    return fs.existsSync(f) ? /export const use = '([A-Z]{2}-\d\d)'/.exec(fs.readFileSync(f, 'utf8'))?.[1] ?? '?' : null;
-  };
-  for (const [file, key, cmd, kind] of [['masthead.jsx', 'masthead', 'masthead', 'MH'], ['shell.jsx', 'shell', 'shell', 'SH']]) {
-    const used = useOf(file);
-    if (!used) errors.push(`Src/Shell/${file} not found: npm run ${cmd} -- ${kind === 'MH' ? 'MH-04' : 'SH-03'} copies one from the design library`);
-    else if (p.config[key] && p.config[key] !== used) warnings.push(`dashboard.config.json "${key}" says ${p.config[key]} but Src/Shell/${file} is a copy of ${used}; npm run ${cmd} -- ${p.config[key]} to change it`);
+  const html = frameText(ROOT);
+  if (!html) errors.push('Src/Shell/frame.html not found: npm run shell -- SH-03 writes one from the design library (npm run convert, for a dashboard of the old form)');
+  else {
+    if (!/data-shell="/.test(html)) errors.push('Src/Shell/frame.html: no element with data-shell (the shell block); npm run shell -- SH-03 writes it again');
+    for (const spot of ['masthead', 'sections']) if (!new RegExp(`data-spot="${spot}"`).test(html)) errors.push(`Src/Shell/frame.html: no ${spot} spot (data-spot="${spot}"); the page puts ${spot === 'sections' ? 'the tabs' : 'the filters under it'} there`);
+    if (!spotText(html, 'title')) errors.push('Src/Shell/frame.html: the title spot is empty; type the dashboard\'s title in it');
+    if (/\{(asOf|asOfMonth|updated|today|title|description)\}/.test(html)) warnings.push('Src/Shell/frame.html holds a {placeholder}; type the words, or show the data\'s date with the period box (masthead.visual.js)');
+    for (const m of html.matchAll(/data-visual-file="([^"]*)"/g)) {
+      const vf = m[1];
+      const file = path.join(ROOT, 'Src', 'Shell', vf);
+      if (!vf || !fs.existsSync(file)) { errors.push(`Src/Shell/frame.html: its box names ${vf ? `Src/Shell/${vf}, which is not there` : 'no file'} (npm run masthead -- <MH id> writes it)`); continue; }
+      const t = visualTools(p.config);
+      if (t.error) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      const hd = t.core.header(text);
+      if (hd.file !== 'meta') errors.push(`check: Shell/${vf}: const file is "${hd.file}"; a frame box reads the data's dates: const file = "meta";`);
+      const asOf = Object.values(p.manifest?.tables ?? {}).map((x) => x.as_of).filter(Boolean).sort().at(-1) ?? null;
+      const row = metaRow(asOf, p.manifest?.generated_at);
+      const res = t.core.run(text, { meta: [row] }, t.theme, { words: t.words });
+      for (const c of res.checks) (/^column ".*" is not in |^the script failed: /.test(c) ? errors : warnings).push(`check: Shell/${vf}: ${c}`);
+    }
   }
-  if (!p.config.title) errors.push('dashboard.config.json: "title" is empty; the masthead needs it');
+  if (!p.theme) errors.push('Src/theme.css not found: npm run theme -- TH-01 writes it from the design library');
+  else if (!Object.keys(p.theme.vars).length) errors.push('Src/theme.css has no :root { ... } block of tokens: npm run theme -- TH-01 writes it again');
   const lib = path.join(ROOT, 'Src', 'Controls', 'Library');
   for (const [name, f] of Object.entries(p.FILTERS)) {
-    const where = `dashboard.config.json filter "${name}"`;
+    const where = `${f.file}`;
     const s = f.spec ?? {};
+    for (const prob of f.problems ?? []) errors.push(`${where}: ${prob}`);
     if (s.type !== undefined && !TYPES.includes(String(s.type).toLowerCase())) errors.push(`${where}: type "${s.type}" is not one of ${TYPES.join(', ')}`);
-    if (s.control !== undefined && !TYPE_CONTROLS[f.type].includes(String(s.control).toUpperCase())) {
-      warnings.push(`${where}: control "${s.control}" does not suit a ${f.type} filter (${TYPE_CONTROLS[f.type].join(' or ')}), so ${f.control} is used`);
+    if (s.control !== undefined && !TYPE_CONTROLS[f.type].includes(String(s.control).toUpperCase())) warnings.push(`${where}: a copy of ${s.control}, which does not draw a ${f.type} filter (${TYPE_CONTROLS[f.type].join(' or ')})`);
+    if (typeof f.place !== 'string' || !PLACES.test(f.place)) errors.push(`${where}: place "${f.place}" is not "dashboard", "tab:<tab id>" or "section:<section id>"`);
+    if (f.type !== 'period' && !s.measure && p.manifest?.tables && !p.analysis?.error && !Object.values(p.manifest.tables).some((t) => t.columns?.[f.column])) {
+      warnings.push(`check: ${where}: its column "${f.column}" is in no loaded table, so it narrows nothing`);
     }
-    if (!fs.existsSync(path.join(lib, `${f.control}.jsx`))) errors.push(`${where}: its control ${f.control} has no copy in Src/Controls/Library; npm run controls copies it from the design library`);
     if (f.type === 'range' && p.manifest?.tables && !p.analysis?.error) {   // a number range: its column (or measure) must give numbers
       const kinds = Object.values(p.manifest.tables).map((t) => t.columns?.[f.column]).filter(Boolean);
-      if (!s.measure && !kinds.length) errors.push(`${where}: a range on column "${f.column}", which no table has; set "column" to a number column, or "measure" to a sum over a row's columns ("paid / members")`);
-      else if (!s.measure && !kinds.includes('number')) errors.push(`${where}: a range on column "${f.column}", which holds ${kinds[0]}, not numbers; a range needs a number column (or a "measure")`);
-      else if (!f.range || f.range[0] === null || f.range[0] === undefined) warnings.push(`${where}: its ${s.measure ? `measure "${s.measure}"` : `column "${f.column}"`} gives no numbers in the data, so the sliders have no ends`);
+      if (!s.measure && kinds.length && !kinds.includes('number')) errors.push(`${where}: a range on column "${f.column}", which holds ${kinds[0]}, not numbers; a range needs a number column (or a measure)`);
+      else if (kinds.length && (!f.range || f.range[0] === null || f.range[0] === undefined)) warnings.push(`${where}: its ${s.measure ? `measure "${s.measure}"` : `column "${f.column}"`} gives no numbers in the data, so the sliders have no ends`);
     }
   }
+  const seen = {};
+  for (const [name, f] of Object.entries(p.FILTERS)) {
+    if (f.type === 'period') continue;
+    const k = `${f.column}@${f.place}`;
+    if (seen[k]) warnings.push(`check: Src/Filters/${seen[k]}.filter.jsx and Src/Filters/${name}.filter.jsx both filter "${f.column}" at ${f.place}; delete one`);
+    else seen[k] = name;
+  }
   if (!fs.existsSync(path.join(lib, 'CL-01.jsx'))) warnings.push('Src/Controls/Library/CL-01.jsx not found, so the page shows no chips for the filters in force; npm run controls copies it');
+  if (Object.keys(p.parameters ?? {}).length && !fs.existsSync(path.join(lib, 'CL-05.jsx'))) warnings.push('Src/Controls/Library/CL-05.jsx not found, so slow filters show as plain lists; npm run controls copies it');
 }
 
 /**
@@ -227,33 +263,83 @@ const isVisual = (meta) => Boolean(meta?.use) && !/^LY-/.test(meta.use);
 const visualWord = (meta) => (/^TB-|own-html/.test(meta.use) ? 'table' : /^HC-/.test(meta.use) ? 'set of cards' : 'chart');
 /** The bullets in a note's markdown ("- ", "* " or "1. " lines). */
 export const bulletCount = (md) => String(md ?? '').split('\n').filter((l) => /^\s*([-*]|\d+\.)\s+\S/.test(l)).length;
-/** How many bars and lines a section's chart draws with nothing chosen: its rows times the columns its bar and line
- *  series take (a slot given several columns, or '*', draws one series per column). Read from the section file. */
-export function drawnCount(src, slots, card) {
+/** How many bars and lines a chart option draws: every point of its bar series, one per line series. */
+export function drawnCount(option) {
   const out = { bars: 0, lines: 0, why: '' };
-  const rows = card?.rows;
-  if (!rows || !src || !slots) return out;
-  const cols = card.columns ?? [];
-  const numeric = new Set(Object.keys(card.ranges ?? {}));
-  const named = new Set(Object.values(slots).flatMap((v) => [].concat(v)).filter((c) => typeof c === 'string' && c !== '*'));
-  const width = (slot) => {
-    const v = [].concat(slots[slot] ?? []);
-    return v.flatMap((c) => (c === '*' ? cols.filter((x) => !named.has(x) && numeric.has(x)) : [c])).filter((c) => numeric.has(c)).length;
-  };
-  // series written as { slot: 'value', type: 'bar' ... } (either order), in the chart the section draws
-  const series = [...src.matchAll(/\{[^{}]*?\bslot:\s*['"]([\w-]+)['"][^{}]*?\btype:\s*['"](bar|line|pictorialBar)['"]|\{[^{}]*?\btype:\s*['"](bar|line|pictorialBar)['"][^{}]*?\bslot:\s*['"]([\w-]+)['"]/g)]
-    .map((m) => ({ slot: m[1] ?? m[4], type: (m[2] ?? m[3]) === 'line' ? 'line' : 'bar' }));
-  const seen = new Set();
+  const series = [].concat(option?.series ?? []).filter((s) => s && typeof s === 'object' && s.silent !== true && !/^_/.test(s.name ?? '') && !(s.itemStyle?.opacity === 0));
   for (const s of series) {
-    if (seen.has(`${s.slot}|${s.type}`)) continue;   // two series on one slot (a lollipop's stem and dot) draw one set
-    seen.add(`${s.slot}|${s.type}`);
-    const n = Math.max(1, width(s.slot));
-    if (s.type === 'bar') out.bars += rows * n;
-    else out.lines += n;
+    if (s.type === 'bar' || s.type === 'pictorialBar') out.bars += Array.isArray(s.data) ? s.data.length : 0;
+    else if (s.type === 'line') out.lines += 1;
   }
-  const k = series.length ? Math.max(1, ...series.map((s) => width(s.slot))) : 0;
-  out.why = `${rows} row${rows === 1 ? '' : 's'}${k > 1 ? ` x ${k} columns` : ''}`;
+  const bars = series.filter((s) => s.type === 'bar' || s.type === 'pictorialBar');
+  out.why = bars.length > 1 ? `${bars.length} bar series` : 'its rows';
   return out;
+}
+
+// ---- visual scripts (design-library/support/chart-scripts.md): the section's .visual.js, run on its rows at All
+/** The visual script a section file imports (import visual from './sN_<name>.visual.js?raw'), or null. */
+export const visualOf = (src) => /from\s+['"]\.\/([\w-]+\.visual(?:-\d+)?\.js)\?raw['"]/.exec(src ?? '')?.[1] ?? null;
+/** An old-form text section: its words a JS template (export const html) filled with words.js helpers. */
+export const oldText = (src) => /^\s*export\s+const\s+html\s*=/m.test(src ?? '') && /<Item\b[^>]*\bhtml=\{html\}/.test(src ?? '');
+/** An old-form section: a chart object, an HTML block or slot wiring in the section file. */
+export const oldForm = (src) => /^\s*(export\s+)?const\s+(chart|slots|template)\s*=|^\s*export\s+const\s+(slots|names|format)\s*=|^\s*const\s+html\s*=\s*`|<Item\b[^>]*\b(chart|draw)=\{|<Item\b[^>]*\bslots=\{(?!\{\})/m.test(src ?? '');
+let tools = null;
+function visualTools(config) {
+  if (tools) return tools;
+  let core = null;
+  let item = null;
+  try { core = runtimeCore(ROOT); } catch (e) { tools = { error: e.message }; return tools; }
+  const lib = libraryOrNull(null) ?? (config.library ? path.resolve(ROOT, config.library) : null);
+  try { if (lib && fs.existsSync(path.join(lib, 'support', 'item.js'))) item = itemModule(lib); } catch { item = null; }
+  let words = SAMPLE_WORDS;
+  try { if (item) words = item.sampleWords(); } catch { /* the built-in list */ }
+  tools = { core, item, words, theme: visualTheme(core, ROOT) };
+  return tools;
+}
+/** The checks on one section's visual: errors (stop check) and warnings. Returns { option } when it ran to an option. */
+function visualChecks(p, mod, meta, src, card, err, warn) {
+  const vf = visualOf(src);
+  if (oldText(src)) {
+    err('old form (its words a JS template with words.js helpers); npm run convert turns it into a visual script reading one row of figures');
+    return {};
+  }
+  if (oldForm(src)) {
+    err(`old form (a chart, html or slots in the section file); npm run convert turns it into a visual script`);
+    return {};
+  }
+  for (const f of fs.readdirSync(path.join(ROOT, 'Src', 'Sections')).filter((x) => x.startsWith(`${meta.id}.visual`) && x.endsWith('.old.txt'))) {
+    warn(`check: ${f}: the visual before conversion; redo any hand edits in ${f.replace(/\.old\.txt$/, '.js')}, then delete it`);
+  }
+  if (!vf) return {};
+  const file = path.join(ROOT, 'Src', 'Sections', vf);
+  if (!fs.existsSync(file)) {
+    err(`imports ./${vf}, which is not there`);
+    return {};
+  }
+  const t = visualTools(p.config);
+  if (t.error) {
+    err(t.error);
+    return {};
+  }
+  const text = fs.readFileSync(file, 'utf8');
+  const hd = t.core.header(text);
+  if (hd.file !== meta.id) err(`check: ${vf}: const file is "${hd.file}"; a dashboard visual reads its section's rows: const file = "${meta.id}";`);
+  const others = hd.files.filter((x) => x !== hd.file);
+  if (others.length) err(`check: ${vf}: names a second source (${others.join(', ')}); a dashboard visual reads only its section's rows: add those columns to the section's rows in Python`);
+  if (!card || card.error) return {};
+  if (typeof card.rows === 'number' && card.rows > 10000) {
+    err(`check: ${vf}: ${meta.id} has ${card.rows.toLocaleString('en-US')} rows; a visual reads a prepared table: aggregate it in Python`);
+    return {};
+  }
+  let samples = [];
+  try { if (t.item && /^[A-Z]{2}-\d{2,} /.test(hd.from ?? '')) samples = t.item.sampleTexts(t.item.get(hd.from.split(' ')[0])); } catch { samples = []; }
+  const basis = typeof mod.basis === 'string' ? mod.basis : null;
+  const r = t.core.run(text, { [hd.file]: card.rowsData ?? [] }, t.theme, { words: t.words, samples, basis });
+  for (const c of r.checks) {
+    const stop = /^column ".*" is not in |^the script failed: /.test(c);
+    (stop ? err : warn)(/^warning: /.test(c) ? `warning: ${vf}: ${c.slice(9)}` : `check: ${vf}: ${c}`);   // a warning (too many series or points): information
+  }
+  return { option: !r.error && t.core.kindOf(r.out) === 'option' ? r.out : null };
 }
 
 /** Validate registry, section files, analytics, notes, commentary ids, config. -> { errors, warnings, cardErrors: {id: [msg]} } */
@@ -270,7 +356,7 @@ export function validateProject(p) {
   const a = p.analysis;
   const samples = librarySamples((p.registry ?? []).map((m) => m?.meta?.use), p.config);
 
-  if (!p.themes.includes(p.config.theme)) errors.push(`dashboard.config.json: theme "${p.config.theme}" not found in Themes/`);
+  for (const o of oldForms(p.config)) errors.push(o);
   frameChecks(p, errors, warnings);
   const noCardsYet = Array.isArray(p.registry) && !p.registry.length;
   if (a.error) (noCardsYet && /^No data yet/.test(a.error) ? warnings : errors).push(`Analysis: ${a.error}`);
@@ -298,7 +384,7 @@ export function validateProject(p) {
   for (const [id, c] of Object.entries(p.cards)) for (const s of c.slices ?? []) warnings.push(`section ${id} fails on a single filter value: ${s}`);
   const knownColumns = new Set(Object.values(p.FILTERS).map((f) => f.column));
   if (Array.isArray(items)) for (const it of items) for (const col of Object.keys(it?.filters ?? {})) {
-    if (!knownColumns.has(col)) warnings.push(`commentary.json ${it.id}: filter column "${col}" is not a fast filter's column in dashboard.config.json, so this item only shows when that is "All"`);
+    if (!knownColumns.has(col)) warnings.push(`commentary.json ${it.id}: filter column "${col}" is no filter's column (Src/Filters), so this item only shows when that is "All"`);
   }
   if (!Array.isArray(p.registry)) errors.push('Src/Sections/index.js must default-export an array of section modules');
   const tabIds = new Set();
@@ -345,62 +431,29 @@ export function validateProject(p) {
     const found = [...new Set([...SAMPLE_WORDS.filter((w) => src.includes(w)), ...(sample?.texts ?? []).filter((t) => src.includes(t) || src.includes(JSON.stringify(t).slice(1, -1)))])];
     const left = found.filter((t) => !found.some((o) => o !== t && o.includes(t)));
     const sampleList = `"${left.slice(0, 3).map((t) => t.slice(0, 50)).join('", "')}"${left.length > 3 ? ` and ${left.length - 3} more` : ''}`;
-    if (left.length && /^LY-/.test(meta.use ?? '')) warnings.push(`${where}: MANUAL: its text still has the library's sample wording (${sampleList}); write each sentence from its metrics with Src/Lib/words.js in Src/Sections/${meta.id}.jsx`);
-    else if (left.length) warnings.push(`${where}: still has the library sample's words (${sampleList}); write the real ones`);
-    for (const [lo, hi] of sample?.limits ?? []) if (new RegExp(`\\bmin:\\s*${lo}\\b`).test(src) && new RegExp(`\\bmax:\\s*${hi}\\b`).test(src)) warnings.push(`${where}: an axis still has the sample's range (min ${lo}, max ${hi}); delete them so it fits the data`);
-    for (const [c, n] of Object.entries(mod.names ?? {})) if (!['base', 'rise', 'fall', 'total', 'key', 'share', 'label', 'value'].includes(c) && typeof n === 'string' && (n === pretty(c) || n === c)) warnings.push(`${where}: names.${c} is "${n}", the column's own words; write what readers call it`);
-    for (const [c, spec] of Object.entries(mod.format ?? {})) if (!goodFormat(spec)) warnings.push(`${where}: format ${c}: "${spec}" is not a known format ($short, short, comma, $comma, $cents, pct, .1%, month, or a pattern like '{value} days')`);
-
-    if (a.error) continue; // Analysis didn't run (e.g. no data yet): its error above says why; section checks would only mislead
+    if (left.length && !visualOf(src)) warnings.push(`${where}: still has the library sample's words (${sampleList}); write the real ones`);   // a visual's: its own check
+    if (a.error) {   // Analysis didn't run (e.g. no data yet): its error above says why; section checks would only mislead
+      visualChecks(p, mod, meta, src, null, err, (w) => warnings.push(w));
+      continue;
+    }
     const card = p.cards[meta.id];
     if (!card || card.module === null) {
       err(`no analytic: add @section("${meta.id}", tables=[...]) in Analysis/<tab>.py`);
       continue;
     }
     for (const t of card.tables ?? []) if (p.manifest?.tables && !p.manifest.tables[t]) err(`Analysis table "${t}" is not in Data/Current (pipeline table or .parquet/.csv file)`);
-    for (const f of card.filters ?? []) if (!p.FILTERS[f]) err(`Analysis filter "${f}" is not defined in dashboard.config.json "filters"`);
+    for (const f of card.filters ?? []) if (!p.FILTERS[f]) err(`Analysis filter "${f}" has no file (Src/Filters/${f}.filter.jsx)`);
     if (card.error) {
       err(`Analysis failed with every filter at All: ${card.error}`);
       continue;
     }
-    for (const [slot, v] of Object.entries(mod.slots ?? {})) if (v === null) warnings.push(`${where}: MANUAL: slot ${slot} not filled yet (it shows the item's sample data); set it in Src/Sections/${meta.id}.jsx`);
-    for (const [c, spec] of Object.entries(mod.format ?? {})) {
-      const top = card.ranges?.[c];
-      if (top === undefined || top === null) continue;
-      if (spec === 'pct' && top > 1000) warnings.push(`${where}: format ${c} is "pct" (12%) but its values reach ${Math.round(top).toLocaleString('en-US')}: a percent label on amounts; use $short, short or comma`);
-      if (/^\$?\.\d%$/.test(spec) && top > 10) warnings.push(`${where}: format ${c} is "${spec}" (a fraction shown as %) but its values reach ${Math.round(top).toLocaleString('en-US')}; use pct for values already in %, or $short for amounts`);
-      if (/^\$/.test(spec) && top <= 1.5 && top > 0) warnings.push(`${where}: format ${c} is "${spec}" (dollars) but its values stay under 1.5, like fractions; use .1% or comma`);
-    }
-    if (mod.slots && card.columns) {
-      const isColumn = (c) => typeof c === 'string' && c !== '*' && !/^-?\d+(\.\d+)?([\s;,|]+-?\d+(\.\d+)?)*$/.test(c);   // a figure (85, or breaks '3 6 9') is no column
-      const fromFunction = card.module && card.module !== '(meta)';   // rows written by hand in Analysis/<tab>.py
-      const expected = [...new Set(Object.values(mod.slots).flatMap((v) => [].concat(v)).filter(isColumn))];
-      const missing = expected.filter((c) => !card.columns.includes(c));
-      if (fromFunction && missing.length) {
-        const wrong = Object.entries(mod.slots).filter(([, v]) => [].concat(v).some((c) => missing.includes(c))).map(([k]) => k);
-        err(`the keys of its rows do not match its slots. slots expects the row keys: ${expected.join(', ')}. ${card.function}() in Analysis/${card.module}.py returned rows with the keys: ${card.columns.join(', ')}. Not in the rows: ${missing.join(', ')}. Fix one side: in Analysis/${card.module}.py name the row keys ${expected.join(', ')}; or in Src/Sections/${meta.id}.jsx point slots at the keys the rows have (${wrong.map((k) => `${k}: '<one of ${card.columns.join(', ')}>'`).join(', ')}) and delete from slots a part the rows do not carry`);
-      } else {
-        for (const [slot, v] of Object.entries(mod.slots)) {
-          for (const c of [].concat(v)) {
-            if (isColumn(c) && !card.columns.includes(c)) err(`slots.${slot}: "${c}" is not a column of its data (columns: ${card.columns.join(', ')}). Fix: in Src/Sections/${meta.id}.jsx put one of those columns in slots.${slot}, or write ${slot}: null to show the item's sample data until it is wired`);
-          }
-        }
-      }
-      // names and format are looked up by row key, or by a text value in the rows (a tile's label)
-      if (fromFunction && card.texts) {
-        const known = new Set([...card.columns, ...card.texts]);
-        for (const [what, o] of [['format', mod.format], ['names', mod.names]]) {
-          const stray = Object.keys(o ?? {}).filter((k) => k !== '*' && !known.has(k));
-          if (stray.length) warnings.push(`${where}: ${what} has the key${stray.length > 1 ? 's' : ''} ${stray.join(', ')}, not found in its rows, so ${what === 'format' ? 'that format is never applied' : 'those words never show'}. The rows from ${card.function}() have the keys: ${card.columns.join(', ')}${card.texts.length ? `; and the text values: ${card.texts.slice(0, 12).join(', ')}${card.texts.length > 12 ? ' ...' : ''}` : ''}. Fix: in Src/Sections/${meta.id}.jsx rename the ${what} key to one of those`);
-        }
-      }
-    }
+    const visual = visualChecks(p, mod, meta, src, card, err, (w) => warnings.push(w));
     const metrics = card.metrics ?? {};
     const md = sectionNote(mod);
     const refs = md ? new Set(p.format.parseRefs(md).map((r) => r.metric)) : new Set();
     if (md) for (const prob of p.format.renderNote(md, metrics).problems) err(`note ${prob}`);
     if (md) for (const w of p.format.ratioProblems(md, metrics)) warnings.push(`${where}: note ${w}`);
-    for (const c of card.textNumbers ?? []) warnings.push(`${where}: column "${c}" holds numbers typed as text, so its format is not applied (no $ or %): return plain numbers from Python and set format: { ... } in Src/Sections/${meta.id}.jsx`);
+    for (const c of card.textNumbers ?? []) warnings.push(`${where}: column "${c}" holds numbers typed as text, so its format is not applied (no $ or %): return plain numbers from Python`);
     for (const [k, v] of Object.entries(metrics)) {
       if (isNull(v)) warnings.push(`${where}: metric "${k}" is null on unfiltered data${refs.has(k) ? ' (shows "n/a" in the note)' : ''}`);
     }
@@ -409,7 +462,7 @@ export function validateProject(p) {
     if (isVisual(meta) && (!mod.noteFunction || mod.words) && !bulletCount(mod.words?.note ?? mod.note)) {
       warnings.push(`${where}: has a ${visualWord(meta)} and no bullet beyond its title. Add one or two in export const note, each saying what else to read from it, with a figure from its metrics`);
     }
-    const drawn = drawnCount(src, mod.slots, card);
+    const drawn = drawnCount(visual.option);
     if (drawn.bars > MAX_BARS) warnings.push(`${where}: draws ${drawn.bars} bars with nothing chosen (${drawn.why}); more than ${MAX_BARS} is hard to read. Show the top and bottom few (meta top: 10, or cut in its analytic) and put every row in a table section beside it (a TB item)`);
     if (drawn.lines > MAX_LINES) warnings.push(`${where}: draws ${drawn.lines} lines with nothing chosen (${drawn.why}); more than ${MAX_LINES} cannot be told apart. Show the top and bottom few and the rest in a table section beside it (a TB item), or one line per chosen value of a filter`);
   }
@@ -422,28 +475,27 @@ export function validateProject(p) {
     warnings.push(`${label} does not open with a summary: its first section is ${first.id} (${first.use ?? 'no library item'}). Add one at the top: npm run new-section -- summary --use LY-12 ${tab ? `--page ${tab} ` : ''}--top --tables <table> (LY-10, LY-11 or LY-12)`);
   }
 
-  // where each filter lives: the whole dashboard (no tab/section), one tab, or one section
+  // where each filter lives (its file's place): the whole dashboard, one tab, or one section
   const tabOf = Object.fromEntries((p.registry ?? []).map((m) => [m?.meta?.id, m?.meta?.tab]));
   const levelText = (f) => (f.section ? `section ${f.section}` : f.tab ? `tab ${f.tab}` : 'the whole dashboard');
   for (const [name, f] of Object.entries(p.FILTERS)) {
-    const where = `dashboard.config.json filter "${name}"`;
-    if (f.tab && f.section) errors.push(`${where}: give it "tab" or "section", not both`);
-    else if (f.tab && !tabIds.has(f.tab)) errors.push(`${where}: tab "${f.tab}" doesn't exist (tabs: ${[...tabIds].join(', ') || 'none, this dashboard has one page'})`);
+    const where = f.file;
+    if (f.tab && !tabIds.has(f.tab)) errors.push(`${where}: tab "${f.tab}" doesn't exist (tabs: ${[...tabIds].join(', ') || 'none, this dashboard has one page'})`);
     else if (f.section && !ids.has(f.section)) errors.push(`${where}: section "${f.section}" doesn't exist`);
     else if (!a.error && ids.size && !Object.values(p.cards).some((c) => c.filters?.includes(name))) {
       const ignoring = Object.entries(p.cards).filter(([, c]) => c.ignore?.includes(name)).map(([cid]) => cid);
-      warnings.push(`${where} (${levelText(f)}) narrows no section: ${ignoring.length ? `${ignoring.join(', ')} ${ignoring.length > 1 ? 'list' : 'lists'} it under ignore in meta (they compare its values)` : `no section it reaches reads a table with column "${f.column}"`}. Fine if meant; to let a section follow it, delete "${name}" from that section's meta ignore, or delete the filter`);
+      warnings.push(`${where} (${levelText(f)}) narrows no section: ${ignoring.length ? `${ignoring.join(', ')} ${ignoring.length > 1 ? 'list' : 'lists'} it under ignore in meta (they compare its values)` : `no section it reaches reads a table with column "${f.column}"`}. Fine if meant; to let a section follow it, delete "${name}" from that section's meta ignore, or delete the file`);
     }
   }
   for (const [name, why] of Object.entries(dependentFilters(p).problems)) {
-    warnings.push(`dashboard.config.json filter "${name}": "within": "${p.FILTERS[name].spec.within}" is ignored: ${why}`);
+    warnings.push(`${p.FILTERS[name].file}: within "${p.FILTERS[name].spec.within}" is ignored: ${why}`);
   }
   for (const [id, c] of Object.entries(p.cards)) {
     if (!c.declared) continue;
     for (const n of c.filters ?? []) {
       const f = p.FILTERS[n];
       if (f && ((f.section && f.section !== id) || (f.tab && f.tab !== tabOf[id]))) {
-        warnings.push(`section ${id}: its @section line lists filter "${n}", which lives on ${levelText(f)}; remove filters=[...] from that line so the config decides`);
+        warnings.push(`section ${id}: its @section line lists filter "${n}", which lives on ${levelText(f)}; remove filters=[...] from that line so the filter's place decides`);
       }
     }
   }
@@ -483,7 +535,7 @@ export function reportPlan(report, p) {
   const rf = report.filters && typeof report.filters === 'object' && !Array.isArray(report.filters) ? report.filters : {};
   if (report.filters !== undefined && rf !== report.filters) problems.push('"filters" must be an object {name: {value, locked | options}}');
   for (const [f, spec] of Object.entries(rf)) {
-    if (!p.FILTERS[f]) problems.push(`filter "${f}" not defined in dashboard.config.json "filters" (${Object.keys(p.FILTERS).join(', ')})`);
+    if (!p.FILTERS[f]) problems.push(`filter "${f}" has no file in Src/Filters (filters: ${Object.keys(p.FILTERS).join(', ')})`);
     else if (!p.analysis?.error && !used.includes(f)) notes.push(`filter "${f}" is not used by any included section; ignored`);
     if (spec === null || typeof spec !== 'object' || Array.isArray(spec)) problems.push(`filter "${f}" must be {"value": ..., "locked": true} or {"value": ..., "options": [...]}`);
     else for (const k of Object.keys(spec)) if (!['value', 'locked', 'options'].includes(k)) problems.push(`filter "${f}": unknown key "${k}" (value, locked, options)`);
@@ -598,24 +650,16 @@ export function validateReport(name, report, p) {
   }
   if (report.notice !== undefined && report.notice !== null && (typeof report.notice !== 'string' || report.notice.length > 300 || /<[a-zA-Z/!]/.test(report.notice))) E('"notice" must be plain text up to 300 characters');
   if (report.hide !== undefined && (!Array.isArray(report.hide) || report.hide.some((h) => !REPORT_PARTS.includes(h)))) E(`"hide" may list only ${REPORT_PARTS.join(', ')}`);
-  if (report.themeOverrides !== undefined) {
-    const theme = report.theme || p.config.theme;
-    const tokens = p.themes.includes(theme) ? themeTokens(theme) : null;
-    if (!tokens || !report.themeOverrides || typeof report.themeOverrides !== 'object' || Array.isArray(report.themeOverrides)) E('"themeOverrides" must map theme paths to values');
-    for (const [key, v] of Object.entries(tokens && report.themeOverrides && typeof report.themeOverrides === 'object' ? report.themeOverrides : {})) {
-      const bad = (why) => E(`themeOverrides "${key}": ${why}`);
-      if (/^colors\.named\.[A-Za-z0-9][A-Za-z0-9 &/+'()_-]{0,39}$/.test(key)) {   // a category color (f.colorOf), may be new
-        if (!HEX.test(String(v))) bad('must be a color like "#C62828"');
-        continue;
-      }
-      const cur = tokenAt(tokens, key);
-      if (key.split('.')[0] === 'name' || cur === undefined || (cur !== null && typeof cur === 'object')) bad('not a theme value (use a path like colors.accent or colors.series.0)');
-      else if (typeof cur === 'boolean') typeof v !== 'boolean' && bad('must be true or false');
-      else if (typeof cur === 'number') (typeof v !== 'number' || (key === 'font.size' && (v < 10 || v > 20))) && bad(key === 'font.size' ? 'must be a number 10-20' : 'must be a number');
-      else if (HEX.test(cur)) !HEX.test(String(v)) && bad('must be a color like "#C62828"');
-      else if (typeof v !== 'string' || !FONT.test(v)) bad('must be a plain font list');
+  if (report.themeOverrides !== undefined) {   // custom properties written over Src/theme.css's block
+    const o = report.themeOverrides;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) E('"themeOverrides" must map tokens to values: {"--blue": "#C62828"}');
+    else for (const [key, v] of Object.entries(o)) {
+      if (!/^--[\w-]+$/.test(key)) E(`themeOverrides "${key}": a token of Src/theme.css, written like "--blue"`);
+      else if (p.theme && !(key in p.theme.vars)) W(`themeOverrides "${key}" is not a token in Src/theme.css`);
+      if (typeof v !== 'string' || !(HEX.test(v) || FONT.test(v))) E(`themeOverrides "${key}": a colour like "#C62828" or a plain font list`);
     }
   }
+  if (report.theme !== undefined) W('"theme" is no longer used: the theme is Src/theme.css; give a report its own colours with "themeOverrides" ({"--blue": "#C62828"})');
   // a locked filter that doesn't narrow a section (e.g. a region comparison under a West report) reads oddly
   for (const [f, spec] of Object.entries(report.filters && typeof report.filters === 'object' ? report.filters : {})) {
     if (!spec?.locked || spec.value === undefined || String(spec.value) === ALL) continue;
@@ -632,7 +676,6 @@ export function validateReport(name, report, p) {
     else if (!p.analysis?.error && (!p.cards[id] || p.cards[id].module === null)) E(`section "${id}" has no analytic, so it can't be precomputed`);
   }
   if (report.inspect !== undefined && typeof report.inspect !== 'boolean') E('"inspect" must be true or false');
-  if (report.theme !== undefined && !p.themes.includes(report.theme)) E(`theme "${report.theme}" not found in Themes/ (${p.themes.join(', ')})`);
 
   // slow parameters: pinned values must be allowed options (export re-runs the pipeline with them)
   if (report.parameters !== undefined) {

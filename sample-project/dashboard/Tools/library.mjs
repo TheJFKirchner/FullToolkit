@@ -4,12 +4,35 @@
 // Toolkit Update/design-library. A folder found any other way than the config is saved there for next time.
 //   npm run library -- refresh [--library <folder>]   copies the library's current page files into this dashboard:
 //   support/host.css -> Src/host.css, support/host-runtime.js -> Src/Lib/host-runtime.js, and every map it already
-//   draws (support/maps/<name>.js -> Src/Lib/maps/). npm run theme does the same when it changes the theme.
+//   draws (support/maps/<name>.js -> Src/Lib/maps/). dev, build, export, check and theme do the same.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, readJsonFile } from './py.mjs';
+import { THEME_FILE, readTheme, themeCss } from './headers.mjs';
+
+/** The library's support/item.js as a module (scriptOf, runOne, loadRows, get, CORE, sampleWords, sampleTexts ...). */
+export const itemModule = (lib) => createRequire(import.meta.url)(path.join(lib, 'support', 'item.js'));
+
+/** The runtime's core (header, run, lint, checks, format, tokens ...) from this dashboard's own copy, Src/Lib/host-runtime.js. */
+export function runtimeCore(root = ROOT) {
+  const m = { exports: {} };
+  new Function('module', 'exports', fs.readFileSync(path.join(root, 'Src', 'Lib', 'host-runtime.js'), 'utf8'))(m, m.exports);   // eslint-disable-line no-new-func
+  if (typeof m.exports.run !== 'function') throw new Error('Src/Lib/host-runtime.js has no visual-script core: npm run library -- refresh');
+  return m.exports;
+}
+
+/** h.theme for Node, from this dashboard's theme (the :root block in Src/theme.css). */
+export function themeTokens(core, root = ROOT) {
+  try {
+    const th = readTheme(root);
+    return core.tokens({ css: th.vars, series: th.series });
+  } catch {
+    return { series: [] };
+  }
+}
 
 const CONFIG = path.join(ROOT, 'dashboard.config.json');
 // A library folder holds items/<type folder>/ and support/ (item.js, the host files, the index).
@@ -29,6 +52,12 @@ function* candidates(given) {
     yield ['Toolkit Update', path.join(d, 'Toolkit Update', 'design-library')];
     if (path.dirname(d) === d) break;
   }
+}
+
+/** The library folder, or null (nothing printed, nothing saved). */
+export function libraryOrNull(given) {
+  for (const [, dir] of candidates(given)) if (isLibrary(dir)) return dir;
+  return null;
 }
 
 /** The library folder, or exit with what was tried. */
@@ -65,52 +94,26 @@ export function itemJs(lib, args) {
   return args.includes('--json') ? JSON.parse(r.stdout) : r.stdout;
 }
 
-/** A library theme (support/item.js theme <id> --json) as this dashboard's Themes/<id>/tokens.json. */
-export function tokensOf(th) {
-  const v = th.css;
-  const c = (k) => v[`--${k}`];
-  const colors = {
-    blue: c('blue'), navy: c('navy'), green: c('green'), teal: c('teal'), orange: c('orange'), ink: c('ink'),
-    muted: c('muted'), rule: c('rule'), wash: c('wash'), paper: c('paper'), chartMuted: c('chart-muted'),
-    chartGrid: c('chart-grid'), good: c('good'), bad: c('bad'), neutral: c('neutral'), track: c('track'), tint: c('tint'),
-    shadow: c('shadow'), band: c('band'), onBand: c('on-band'), menu: c('menu'), onMenu: c('on-menu'),
-    text: c('ink'), textMuted: c('muted'), background: c('paper'), surface: c('wash'), border: c('rule'),
-    accent: c('blue'), heading: c('navy'), warning: c('orange'),
-    series: th.series.map((n) => v[n]).filter(Boolean),
-    sequential: [c('wash'), c('blue'), c('navy')],
-    diverging: [c('blue'), c('wash'), c('orange')],
-  };
-  return {
-    name: th.id,
-    library: `${th.id} ${th.name}`,
-    colors: Object.fromEntries(Object.entries(colors).filter(([, x]) => x !== undefined)),
-    font: { family: c('body-font'), heading: c('heading-font'), size: 13 },
-    effects: { glow: false, gradients: false, grid: false, animation: false },
-    vars: { ...v, '--series': th.series.join(' ') },
-  };
-}
-
-/** Writes Themes/<id>/ (tokens.json, and fonts.css with its licence for a theme that embeds a font). */
+/** Writes Src/theme.css: line 1 names the theme, then the :root block exactly as item.js theme <id> prints it (a theme
+ *  with an embedded font: its @font-face after the block, its licence file beside it). Returns the theme's JSON. */
 export function writeTheme(lib, id, root = ROOT) {
   const th = itemJs(lib, ['theme', id, '--json', '--fonts']);
-  const dir = path.join(root, 'Themes', th.id);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'tokens.json'), `${JSON.stringify(tokensOf(th), null, 2)}\n`);
-  if (th.hasFonts && th.fonts) {
-    fs.writeFileSync(path.join(dir, 'fonts.css'), `${th.fonts.trim()}\n`);
-    if (th.licence && fs.existsSync(path.join(lib, th.licence))) fs.copyFileSync(path.join(lib, th.licence), path.join(dir, path.basename(th.licence)));
-  }
+  const printed = itemJs(lib, ['theme', th.id]);
+  fs.writeFileSync(THEME_FILE(root), themeCss(printed, th.id, th.name, th.hasFonts ? th.fonts : ''));
+  if (th.hasFonts && th.licence && fs.existsSync(path.join(lib, th.licence))) fs.copyFileSync(path.join(lib, th.licence), path.join(root, 'Src', path.basename(th.licence)));
   return th;
 }
 
-/** The library's current page files, copied over this dashboard's (the page draws every item with them). Returns the
- *  files copied, as paths in the dashboard. */
-export const HOST_FILES = { 'host.css': 'Src/host.css', 'host-runtime.js': 'Src/Lib/host-runtime.js' };
+/** The library's current page files, copied over this dashboard's (the page draws every visual with them; the copies
+ *  are never edited by hand). host-motion.js only where the dashboard already has one (it draws no animation itself).
+ *  Returns the files copied, as paths in the dashboard. */
+export const HOST_FILES = { 'host.css': 'Src/host.css', 'host-runtime.js': 'Src/Lib/host-runtime.js', 'host-motion.js': 'Src/Lib/host-motion.js' };
 export function refreshHost(lib, root = ROOT) {
   const done = [];
   for (const [from, to] of Object.entries(HOST_FILES)) {
     const src = path.join(lib, 'support', from);
     if (!fs.existsSync(src)) continue;
+    if (from === 'host-motion.js' && !fs.existsSync(path.join(root, to))) continue;
     const dest = path.join(root, to);
     const before = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null;
     const now = fs.readFileSync(src, 'utf8');
@@ -129,6 +132,19 @@ export function refreshHost(lib, root = ROOT) {
     }
   }
   return done;
+}
+
+/** The one copy rule (dev, build, export, check): the library's current host files copied in when the library is found;
+ *  else the dashboard's own copies are used, said in one line. Returns the library folder or null. */
+export function refreshFromLibrary(tool, root = ROOT) {
+  const lib = libraryOrNull(null);
+  if (!lib) {
+    console.log(`${tool}: no design library found, so the page files the dashboard has are used (Src/Lib/host-runtime.js, Src/host.css)`);
+    return null;
+  }
+  const done = refreshHost(lib, root);
+  if (done.length) console.log(`${tool}: refreshed ${done.join(', ')} from the design library`);
+  return lib;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

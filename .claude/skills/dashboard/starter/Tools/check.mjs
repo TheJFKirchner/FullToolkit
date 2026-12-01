@@ -1,6 +1,9 @@
 // npm run check (also runs first in npm run build). No server needed.
+// First copies the library's current host-runtime.js and host.css in (Tools/library.mjs).
 // Fails on: bad section meta, sections without an analytic, analytics that
-// fail with every filter at "All", note refs that render as [missing: ...], sections that load data.
+// fail with every filter at "All", note refs that render as [missing: ...], sections that load data; an old-form
+// section (npm run convert); a visual script whose file is not its section id, that names a second source, names a
+// column its rows lack, or fails. Warns on every other check of the visual (run in Node on the rows at All).
 // Warns on: analytics without a section, metrics null on unfiltered data, commentary ids not in commentary.json; a
 // section with a chart, table or cards and no bullet beyond its title; a tab that does not open with a summary
 // (LY-10, LY-11, LY-12); a chart drawing more than 20 bars or 8 lines with nothing chosen; and every offence
@@ -11,7 +14,9 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, loadProject, printResults, readJson, validateProject, validateReport } from './project.mjs';
+import { refreshFromLibrary } from './library.mjs';
 
+refreshFromLibrary('check');   // the library's current host-runtime.js and host.css (one copy rule)
 let p;
 try {
   p = await loadProject();

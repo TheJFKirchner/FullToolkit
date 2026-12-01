@@ -1,8 +1,9 @@
 <!-- Control "view": a copy of CL-05 dropdown from the design library; edit it freely. It shows under the masthead
-     (report.py CONTROLS). Blocks marked data-when="view=<value>" show only while it has that value:
-     the reports skill, references/add-a-control.md. -->
+     (report.py CONTROLS). Its data-shows list says what each value shows; a section or text
+     listed nowhere is always shown. The reports skill, references/add-a-control.md. -->
 <div data-item="CL-05">
 <div class="cl-select" data-control="select" data-name="view">
+<script type="application/json" data-shows>{"type": ["s2_paid_by_type"], "all": ["s2_paid_by_type", "s1_paid_by_month"], "month": ["s1_paid_by_month"]}</script>
 <span class="cl-label">Show</span>
 <button type="button" class="cl-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="cl-value">All sections</span><svg class="cl-chev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg></button>
 <ul class="cl-pop cl-list" role="listbox" hidden>
@@ -113,5 +114,84 @@
       if (b) b.textContent = shown.textContent;
     });
   });
+})();
+</script>
+<script>
+/* data-shows (added by the reports tool): applies each control's own list. Its keys are the control's values, each listing
+   the section ids and text names shown only while that value is chosen; a list control (chips, multi-select) shows a target
+   when any chosen value lists it, or nothing is chosen; a toggle's keys are "true" and "false". "rows" lists sections whose
+   table rows (tbody tr) are matched by each row's data-value (a choice, a list, a range, dates) or its text (search).
+   A target listed nowhere is always shown. Applying sets hidden (and data-off) and fires item:layout. */
+(function () {
+  var arr = function (x) { return Array.prototype.slice.call(x); };
+  function valueOf(c) {
+    var k = c.getAttribute('data-control'), b;
+    if (k === 'chips') return arr(c.querySelectorAll('.lib-chip')).map(function (x) { return (x.firstChild ? x.firstChild.textContent : '').trim(); });
+    if (k === 'segmented') { b = c.querySelector('[aria-pressed="true"]'); return b ? b.getAttribute('data-value') || b.getAttribute('data-k') : null; }
+    if (k === 'range') { var r = arr(c.querySelectorAll('input[type="range"]')).map(function (i) { return +i.value; }); return r.length ? { low: Math.min.apply(null, r), high: Math.max.apply(null, r) } : null; }
+    if (k === 'buttons') { b = c.querySelector('[data-value][aria-pressed="true"]'); return b ? b.getAttribute('data-value') : null; }
+    if (k === 'select') { b = c.querySelector('[role="option"][aria-selected="true"]'); return b ? b.getAttribute('data-value') : null; }
+    if (k === 'multiselect') return arr(c.querySelectorAll('input[type="checkbox"]:checked')).map(function (i) { return i.value; });
+    if (k === 'daterange') { var f = c.querySelector('.cl-from'), t = c.querySelector('.cl-to'); return f && t && f.value && t.value ? { from: f.value, to: t.value } : null; }
+    if (k === 'toggle') return c.getAttribute('aria-checked') === 'true';
+    if (k === 'search') { b = c.querySelector('input'); return b ? b.value.trim() : ''; }
+    return null;
+  }
+  function listOf(c) { var t = c.querySelector('script[data-shows]'); try { return JSON.parse(t.textContent) || {}; } catch (e) { return {}; } }
+  function mark(el, name, off) {
+    var a = 'data-off-' + name, was = el.hasAttribute('data-off');
+    if (off) el.setAttribute(a, ''); else el.removeAttribute(a);
+    var any = arr(el.attributes).some(function (x) { return x.name.indexOf('data-off-') === 0; });
+    if (any) { el.setAttribute('data-off', ''); el.hidden = true; } else if (was) { el.removeAttribute('data-off'); el.hidden = false; }
+    return any !== was;
+  }
+  function rowShows(tr, v, kind) {
+    var d = tr.getAttribute('data-value');
+    if (v === null || v === undefined) return true;
+    if (kind === 'search') { v = String(v); return !v || ((tr.getAttribute('data-search') || '') + ' ' + tr.textContent).toLowerCase().indexOf(v.toLowerCase()) !== -1; }
+    if (d === null || d === '') return true;
+    if (Array.isArray(v)) return !v.length || v.map(String).indexOf(d) !== -1;
+    if (typeof v === 'object') {
+      if ('low' in v) { var n = parseFloat(d); return isNaN(n) || (n >= v.low && n <= v.high); }
+      if ('from' in v) return d >= String(v.from).slice(0, d.length) && d <= String(v.to).slice(0, d.length);
+      return true;
+    }
+    return String(v) === '' || String(v) === d;
+  }
+  function apply(c, v, quiet) {
+    var name = c.getAttribute('data-name') || c.getAttribute('data-control'), kind = c.getAttribute('data-control');
+    var shows = listOf(c), listed = {}, changed = false;
+    Object.keys(shows).forEach(function (k) { if (k !== 'rows') (shows[k] || []).forEach(function (id) { listed[id] = 1; }); });
+    var chosen = (v === null || v === undefined || (typeof v === 'object' && !Array.isArray(v)) || (kind === 'search')) ? null
+      : Array.isArray(v) ? v.map(String) : [String(v)];
+    Object.keys(listed).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var show = !chosen || !chosen.length || chosen.some(function (x) { return (shows[x] || []).indexOf(id) !== -1; });
+      if (mark(el, name, !show)) changed = true;
+    });
+    (shows.rows || []).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) arr(el.querySelectorAll('tbody tr')).forEach(function (tr) { mark(tr, name, !rowShows(tr, v, kind)); });
+    });
+    if (!quiet) window.dispatchEvent(new CustomEvent('item:layout'));
+    return changed;
+  }
+  var bound = [];
+  arr(document.querySelectorAll('[data-control]')).forEach(function (c) {
+    if (c.hasAttribute('data-shows-ready') || !c.querySelector('script[data-shows]')) return;
+    c.setAttribute('data-shows-ready', '');
+    bound.push(c);
+    c.addEventListener('item:change', function (e) {
+      var d = e.detail || {};
+      c._shown = d.value;
+      if (c.getAttribute('data-control') === 'buttons') arr(c.querySelectorAll('[data-value]')).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-value') === d.value)); });
+      if (apply(c, d.value) && window.ItemHost) window.ItemHost.draw();   /* charts that were hidden draw at their size */
+    });
+    c._shown = valueOf(c);
+    apply(c, c._shown);
+  });
+  /* a table's rows are drawn by the runtime, again on every redraw: matched again, no redraw */
+  window.addEventListener('item:draw', function () { bound.forEach(function (c) { if ((listOf(c).rows || []).length) apply(c, c._shown, true); }); });
 })();
 </script>

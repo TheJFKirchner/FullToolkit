@@ -1,8 +1,12 @@
-/* Layout and the plain readout look. Colors and fonts come from the theme's tokens.json as CSS variables
-   (Src/Lib/theme.js): --blue --navy --green --teal --orange --ink --muted --rule --wash --paper, plus the
-   semantic ones (--text, --text-muted, --background, --surface, --border, --accent, --heading, --good, --bad).
-   Everything here sits in the "base" cascade layer, so Src/custom.css (unlayered) always wins. */
+/* Layout and the plain readout look. Colors and fonts come from the theme, Src/theme.css (the library's tokens:
+   --blue --navy --green --teal --orange --ink --muted --rule --wash --paper ...); the page's own names for some of them
+   are set just below. Everything here sits in the "base" cascade layer, so Src/custom.css (unlayered) always wins. */
 @layer base {
+:root {
+  --text: var(--ink); --text-muted: var(--muted); --background: var(--paper); --surface: var(--wash); --border: var(--rule);
+  --accent: var(--blue); --heading: var(--navy); --warning: var(--orange); --accent-soft: color-mix(in srgb, var(--blue) 18%, transparent);
+  --font-family: var(--body-font); --font-heading: var(--heading-font); --font-size: 13px;
+}
 *, *::before, *::after { box-sizing: border-box; }
 
 body {

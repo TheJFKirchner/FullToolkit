@@ -6,7 +6,8 @@
 .item-replay { position: absolute; top: 6px; right: 6px; z-index: 2; font: 600 12px var(--body-font); padding: 4px 10px; cursor: pointer; color: var(--navy); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); }
 html.is-export .item-replay { display: none; } @media print { .item-replay { display: none; } }
 [data-item] .chart[data-echart] { position: relative; flex: 1 1 auto; height: var(--chart-height, 340px); min-height: 0; min-width: 0; }
-[data-item] .chart[data-draw] { position: relative; flex: 1 1 auto; height: var(--chart-height, 340px); min-height: var(--chart-min, 220px); min-width: 0; }   /* a freeform item: its draw function fills the box */
+[data-item] .chart[data-visual] { position: relative; flex: 1 1 auto; height: var(--chart-height, 340px); min-height: var(--chart-min, 220px); min-width: 0; }   /* a visual script's chart or drawing fills the box; a table or hero card box (no chart class) takes its own height */
+[data-visual] > .visual-failed { padding: 12px; font-size: 14px; color: var(--bad); border: 1.5px dashed var(--bad); border-radius: var(--radius); }
 [data-item] > p.basis { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
 [data-item] > .key { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 13px; color: var(--muted); }
 [data-item] > .key span { display: inline-flex; align-items: center; gap: 7px; }

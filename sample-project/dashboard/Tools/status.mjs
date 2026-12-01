@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { filterLabel, sectionLabel } from '../Src/Lib/labels.js';   // the labels the dev page shows
 import { ROOT, dependentFilters, loadProject, readJson, reportSectionIds, validateProject } from './project.mjs';
+import { dashboardTitle, readTheme } from './headers.mjs';
 
 const asJson = process.argv.includes('--json');
 const problems = [];
@@ -64,13 +65,13 @@ const changed = before ? Object.entries(said).filter(([id, s]) => before[id] !==
 if (Object.keys(said).length && fs.existsSync(path.join(ROOT, 'Data'))) fs.writeFileSync(saidFile, `${JSON.stringify(said, null, 1)}\n`);
 
 if (asJson) {
-  console.log(JSON.stringify({ title: config.title, tabs: p?.tabs ?? [], sections, tables: described, filters: p?.FILTERS ?? {},
+  console.log(JSON.stringify({ title: dashboardTitle(), tabs: p?.tabs ?? [], sections, tables: described, filters: p?.FILTERS ?? {},
     dependentFilters: p ? dependentFilters(p) : null, reports, changed, check: result, problems }, null, 2));
   process.exit(0);
 }
 
 const line = (s = '') => console.log(s);
-line(`${config.title ?? '(untitled)'}   (theme ${config.theme}; analysis server port ${config.server?.port ?? 8765})`);
+line(`${dashboardTitle()}   (theme ${readTheme()?.id ?? 'none: Src/theme.css missing'}; analysis server port ${config.server?.port ?? 8765})`);
 line(`Check: ${result.errors.length ? `${result.errors.length} error(s)` : 'OK'}, ${result.warnings.length} warning(s)`);
 for (const e of result.errors) line(`  ERROR ${e}`);
 for (const w of result.warnings.slice(0, 3)) line(`  warn  ${w}`);

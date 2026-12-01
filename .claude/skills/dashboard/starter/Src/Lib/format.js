@@ -39,10 +39,10 @@ export const FORMATS = {
   compact: (v) => (isNum(v) ? `${v < 0 ? '-' : ''}$${abbreviate(v)}` : NA),
   // short plain number (no currency): 913.2M, 1.4B, 45.3K
   short: (v) => (isNum(v) ? `${v < 0 ? '-' : ''}${abbreviate(v)}` : NA),
-  // "2026-06" or "2026-06-01" -> "Jun 26" (chart axes and tables)
+  // "2026-06" or "2026-06-01" -> "Jun 2026" (the year in full: "Jun 26" reads like a day of the month)
   month: (v) => {
     const m = /^(\d{4})-(\d{2})/.exec(String(v ?? ''));
-    if (m) return `${MONTHS[Number(m[2]) - 1]} ${m[1].slice(2)}`;
+    if (m) return `${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
     return v === null || v === undefined ? NA : String(v);
   },
   int: (v) => (isNum(v) ? Math.round(v).toLocaleString('en-US') : NA),

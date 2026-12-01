@@ -4,9 +4,9 @@
 //   report mode (.export/entry.jsx): chosen sections, results precomputed for the report's filter combinations,
 //     header + footer stamp, plus the report's own settings: theme overrides, hidden parts, a notice line, text tabs
 // Tabs: sections with meta.tab are grouped under the tabs defined in Src/Sections/index.js: the shell's pages.
-// The page's frame comes from the design library: the masthead (Src/Shell/masthead.jsx, fields from the config), the
-// shell (Src/Shell/shell.jsx: tabs, readout or side menu) and each filter's control (Src/Controls/Library/).
-// Filters sit at one of three levels: the whole dashboard, one tab, or one section (dashboard.config.json).
+// The page's frame is the dashboard's own copy, Src/Shell/frame.html (a library shell with a library masthead, its words
+// typed in), put in by Src/Components/Shell.jsx. The theme is Src/theme.css (imported by main.jsx). Each filter is its
+// own file, Src/Filters/<name>.filter.jsx, and sits at its place: the whole dashboard, one tab, or one section.
 // The current tab and the reader's fast filter choices live in the URL hash (#tab=<id>&region=East), so links
 // and reloads keep them, in exports too (Src/Lib/hash.js).
 // Text above a section: its note (live numbers) and its commentary (commentary.json, by meta.commentary id).
@@ -14,21 +14,20 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import config from '../dashboard.config.json';
 import { getFilterState, getMeta, getStatus, runPipeline } from './Lib/source.js';
-import { applyTheme, setReportThemeOverrides } from './Lib/theme.js';
+import { setThemeOverrides } from './Lib/theme.js';
 import { dataAsOf, daysBetween, todayIso } from './Lib/dates.js';
 import { ALL, FilterProvider, useFilters } from './Filters/FilterContext.jsx';
 import { readHash, writeHash } from './Lib/hash.js';
-import { formatDate } from './Lib/dates.js';
+import { formatDate, metaRow as makeMetaRow } from './Lib/dates.js';
 import { startValue, validValue } from './Filters/kinds.js';
 import FilterBar, { ActiveChips, FilterNotice } from './Controls/FilterBar.jsx';
 import SectionFrame from './Components/SectionFrame.jsx';
 import { devKit } from './Lib/devkit.js';   // the author's dev page only
-import Masthead, { hasChipsPlace } from './Components/Masthead.jsx';
-import Shell, { shellKind } from './Components/Shell.jsx';
+import Shell, { frameTitle, hasChipsPlace, shellKind } from './Components/Shell.jsx';
 import './styles.css';
 import './host.css'; // the design library's page styles for copied items (copied verbatim; never edited)
 import './Lib/host-runtime.js'; // the design library's drawing rules for copied items (copied verbatim)
-import './frame.css'; // how the masthead, shell and controls sit together on a dashboard page (machinery)
+import './frame.css'; // how the frame, the filters and the sections sit together on a dashboard page (machinery)
 import './custom.css'; // looks-only overrides and page settings, hand-written; wins over styles.css
 
 export function mount(props) {
@@ -162,23 +161,13 @@ function App({ sections, tabs = [], notes, report = null }) {
 
   const { meta } = state;
   const { manifest } = meta;
-  const themeName = report?.theme ?? config.theme;
-  if (report?.themeOverrides) setReportThemeOverrides(themeName, report.themeOverrides);
-  applyTheme(themeName);
+  if (report?.themeOverrides) setThemeOverrides(report.themeOverrides);   // a report's colours over Src/theme.css
   const hidden = new Set(report?.hide ?? []);
   const cardInfo = (id) => meta.cards[id]; // the section's analytic: { filters, tables }
 
   const tabList = tabs.filter((t) => t.text || sections.some((s) => s.meta.tab === t.id));
   const activeTab = tabList.some((t) => t.id === tab) ? tab : tabList[0]?.id;
-  const selectTab = (id) => {
-    setTab(id); // HashSync writes it to the URL
-    const main = document.querySelector('[data-shell] .sh-main');   // a page further down: back to its top, under the tabs
-    const bar = document.querySelector('[data-shell] .sh-tabbar');
-    if (main) {
-      const top = main.getBoundingClientRect().top + window.scrollY - (bar?.offsetHeight ?? 0);
-      if (window.scrollY > top) window.scrollTo({ top });
-    }
-  };
+  const followTab = (id) => setTab((t) => (t === id ? t : id));   // the frame shows a tab: HashSync writes it to the URL
 
   // filter state covers every section; the bar shows only filters used on the current tab
   const filtersOf = (s) => cardInfo(s.meta.id)?.filters ?? [];
@@ -197,8 +186,8 @@ function App({ sections, tabs = [], notes, report = null }) {
   // value it leaves with no data, a "within" child sets its parent; checked before a change reaches the sections
   const dependent = (meta.cascade?.names ?? []).filter((n) => changeable.includes(n));
   const cascade = dependent.length ? { names: dependent, check: getFilterState } : null;
-  // Where a filter lives (dashboard.config.json "filters"): no "tab"/"section" = the whole dashboard (bar above the
-  // tabs), "tab" = a bar under the tab names, shown on that tab, "section" = in that section's header.
+  // Where a filter lives (its file's place): "dashboard" = the bar under the masthead, "tab:<id>" = a bar at the top of
+  // that tab, "section:<id>" = in that section's header.
   const showable = (n) => !hidden.has('filters') && !reportFilters[n]?.locked;
   const levelOf = (n) => (meta.filters[n].section ? 'section' : meta.filters[n].tab ? 'tab' : 'dashboard');
   const dashFilters = usedFilters.filter((n) => levelOf(n) === 'dashboard' && showable(n));
@@ -261,26 +250,20 @@ function App({ sections, tabs = [], notes, report = null }) {
       </div>
     );
   };
-  // the shell's pages: one per tab (or one page), each with its own filters (config "tab") and its sections
+  // the frame's pages: one per tab (or one page), each with its own filters (place "tab:<id>") and its sections
   const pageOf = (id, label, list, text) => ({
     id, label, text,
-    sections: list.map((m) => ({ id: m.meta.id, title: m.meta.title })),
     bar: <FilterBar names={id === '_page' ? [] : tabFilters(id)} meta={meta} className="tab-level" />,
     render: () => drawSections(list, text),
   });
   const pages = only
-    ? [pageOf('_page', report?.title ?? config.title, sections.filter((s) => s.meta.id === only))]
+    ? [pageOf('_page', report?.title ?? frameTitle, sections.filter((s) => s.meta.id === only))]
     : tabList.length
       ? tabList.map((t) => pageOf(t.id, t.label, sections.filter((s) => s.meta.tab === t.id), t.text))
-      : [pageOf('_page', report?.title ?? config.title, sections)];
+      : [pageOf('_page', report?.title ?? frameTitle, sections)];
 
-  document.title = report?.title ?? config.title;
-  const fields = {
-    title: report?.title ?? config.title,
-    description: [config.description, report?.audience && `Prepared for ${report.audience}`].filter(Boolean).join(' · '),
-    preparedBy: config.preparedBy, date: config.date, period: config.period, logo: config.logo, logoAlt: config.logoAlt,
-  };
-  const dates = { asOf, updated: manifest.generated_at ? String(manifest.generated_at).slice(0, 10) : null };
+  // the period box's row (Src/Shell/masthead.visual.js, file "meta"): the data's latest date and the day it was pulled
+  const metaRow = makeMetaRow(asOf, manifest.generated_at);
   const chipNames = usedFilters.filter(showable);
   const staleDays = !report && pulled !== null && pulled > (config.staleDays ?? 7) ? pulled : null;
   const top = (
@@ -320,12 +303,15 @@ function App({ sections, tabs = [], notes, report = null }) {
     <FilterProvider initial={initial} cascade={cascade}>
       <HashSync tab={shellKind === 'tabs' && tabList.length > 1 ? activeTab : null} names={changeable} valid={validChoice} onTab={setTab} starts={starts} />
       <Shell
-        masthead={<Masthead fields={fields} dates={dates} chips={hasChipsPlace ? <ActiveChips names={chipNames} meta={meta} onBand /> : null} />}
         top={top}
         pages={pages}
         active={pages.some((p) => p.id === activeTab) ? activeTab : pages[0].id}
-        onSelect={selectTab}
+        onActive={followTab}
         footer={footer}
+        chips={hasChipsPlace ? <ActiveChips names={chipNames} meta={meta} onBand /> : null}
+        meta={metaRow}
+        title={report?.title}
+        description={report ? (report.audience ? `Prepared for ${report.audience}` : undefined) : undefined}
       />
     </FilterProvider>
   );

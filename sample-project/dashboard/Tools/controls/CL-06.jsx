@@ -1,10 +1,17 @@
-// CL-06 multi-select, copied from the design library: several values of one filter. The markup, classes, ARIA and
+// CL-06 multi-select, copied from the design library. Edit freely.
+const column = "COLUMN";           // the table column it filters
+const label  = "LABEL";            // the words above it
+const type   = "multi";            // what it does (do not change)
+const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
+const within = null;               // a parent filter's name: picking a value here sets the parent
+
+// What it is: several values of one filter. The markup, classes, ARIA and
 // keys are the library item's (a button opens a group of checkboxes; Down arrow opens it at the first option; arrows,
 // Home and End move, Space ticks; Esc closes and returns to the button; a click outside or tabbing away closes it; the
 // button sums up the choice, none chosen meaning every value), drawn by React and wired to the dashboard's filter
 // state ("East|West"; "All" for none). Change anything in this file; the CSS below is the item's own.
 import { useEffect, useId, useRef, useState } from 'react';
-import { ALL, multiOf, multiValue } from '../../Filters/kinds.js';
+import { ALL, multiOf, multiValue } from './kinds.js';
 
 export const use = 'CL-06';
 export const css = /* LIBRARY-CSS */ ``;

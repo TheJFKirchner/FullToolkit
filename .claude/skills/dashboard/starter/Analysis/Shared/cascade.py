@@ -37,7 +37,8 @@ def _version() -> tuple:
     """Changes with the data or the analysis code (engine.clear_cache() bumps its version) and with the config."""
     from . import engine
     cfg = tables.ROOT / "dashboard.config.json"
-    return engine.state["version"], cfg.stat().st_mtime if cfg.exists() else 0, str(tables.CURRENT)
+    files = tuple(sorted((f.name, f.stat().st_mtime) for f in tables.FILTERS.glob("*.filter.jsx"))) if tables.FILTERS.exists() else ()
+    return engine.state["version"], cfg.stat().st_mtime if cfg.exists() else 0, files, str(tables.CURRENT)
 
 
 def _cached(key: tuple, make):
@@ -130,7 +131,7 @@ def within_problems(m: dict | None = None) -> dict:
         if tables.filter_type(fs) not in LISTED:
             out[f] = f'it is a {tables.filter_type(fs)} filter; "within" works on choice and multi filters'
         elif p not in every:
-            out[f] = f'"{p}" is not a filter in dashboard.config.json'
+            out[f] = f'"{p}" is not a filter (no Src/Filters/{p}.filter.jsx)'
         elif p == f:
             out[f] = "it names itself"
         elif tables.filter_type(every[p]) not in LISTED:

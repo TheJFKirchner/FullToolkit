@@ -1,10 +1,19 @@
-// CL-02 period switch, copied from the design library: a segmented switch between a few views, here the time grain of
+// CL-02 period switch, copied from the design library. Edit freely.
+const column = null;               // the table column it filters; null for a period switch
+const label  = "LABEL";            // the words above it
+const type   = "period";           // "period" (the time grain) or "choice" (a short list of the column's values)
+const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
+const options = ["m", "q", "y"];    // a period switch: the grains offered (m, q, y); a choice: null (the column's values)
+const labels = null;               // the words for each grain: {"m": "Month"}; null: Month, Quarter, Year
+const start  = null;               // the value it starts at; null: the first option
+
+// What it is: a segmented switch between a few views, here the time grain of
 // the sections grouped by a date (Month, Quarter, Year), or the values of a short choice filter. The markup, classes and
 // ARIA are the library item's switch (buttons in a group, the chosen one aria-pressed), drawn by React and wired to the
 // dashboard's filter state; the library sample's chart is not copied (the sections are the charts). Arrow keys move
 // between the buttons as well. Change anything in this file; the CSS below is the item's own plus the kit's .lib-seg.
 import { useId, useRef } from 'react';
-import { ALL, PERIOD_LABELS } from '../../Filters/kinds.js';
+import { ALL, PERIOD_LABELS } from './kinds.js';
 
 export const use = 'CL-02';
 export const css = /* LIBRARY-CSS */ ``;

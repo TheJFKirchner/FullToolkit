@@ -9,6 +9,19 @@ Asked to run something and report the figures (a count, a range, what a column h
 - Run it inline. Save nothing: no script, no output file.
 - Reply with the figures and the exact command or query that produced them.
 
+## A profile
+
+Asked to profile the files in a folder: list the folder, then for each data file report, in at most 30 lines in all:
+
+- Rows, and each column's type, blanks and distinct count.
+- For every column with 12 or fewer distinct values: each value and its row count.
+- First and last date of every date column.
+- The grain: which columns make a row unique, and what repeats (a claim id per version).
+- Two files that share a key: how many keys of each are in the other.
+- Anything a script would trip on: a blank date for one status, a negative amount, a status that pays 0.
+
+Run inline, save nothing.
+
 ## Anything kept
 
 - It is a script. One script per purpose (the Scripts rule in the workspace `CLAUDE.md`); it may write several outputs. Never one script per calculation.
@@ -47,7 +60,7 @@ Your item is a deck, report or dashboard and it needs a table in a shape the scr
 
 - Add one function to the script that writes that table to `data/`, built only from numbers the script already works out.
 - Add only. Never change a calculation, a named choice, an existing output or the results block.
-- Run the script before and after and diff the two runs: the results block must read the same. Paste the block from the run after under `results:`, as printed, once. "Identical" is not a paste.
+- Run the script before and after and diff the two runs: the results block must read the same. Say `ran: diff of results before and after -> identical` (or what changed).
 - A number the script does not work out (a new cut, a new measure) is new analysis, not a new shape: stop and report it as `not done:`.
 - Never make the table by hand, and never keep it in the deck, report or dashboard folder.
 
@@ -67,11 +80,11 @@ Your item is a deck, report or dashboard and it needs a table in a shape the scr
 - Run the script from the project folder and read its output.
 - Check the output against the "done when" in your instructions.
 - Leave no scratch files, intermediate tables, or query results that no kept script writes.
-- Paste the results block under `results:`, as printed.
+- Never paste the results block: `answers:` names the command that prints it.
 - "Answers wanted" in your instructions: each is in the block, or has `no figure: <name> - <why>`. None left out, even one that looks unimportant.
 - `finding:` lines: only takeaways worth saying (a difference, a change, something unexpected), each with at most three figures. A figure that depends on a setting names it ("at a 100,000 threshold"). A set of figures is pointed at ("per-state averages are in `exports/state-costs.xlsx`"), never listed.
 - A table gives one or two, or none. Never one per group, metric, combination or figure the block prints.
 - A deliverable that is a table of figures: one headline line (the figure it leads with, with its basis), then only what differs or changed.
 - Figures read together are one line (a trend with and without high-cost members).
 - Each has its period and its source: the script file and the command as run (with `--period` when it takes one). No metric names.
-- For each page on the Metrics line: a `trap:` line for each trap that bears on what you built (the trap in a few words, and how the output avoids it), or `trap: <page>, none apply - <why>`. A page with no line counts as not read. Check every table you write against the traps, not only the headline figure.
+- Open the Traps section of each page your instructions point to, and check every table you write against them. One `traps:` line: the pages read, and any trap that changed the build.

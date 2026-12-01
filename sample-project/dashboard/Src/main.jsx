@@ -2,6 +2,7 @@
 // A section's note is its `export const note` (text above the chart, live numbers as {metric|format}).
 // Dev mode (Src/Dev/, address ending ?dev=1) is loaded only by npm run dev: `import.meta.env.DEV` is false in a build,
 // so the served and offline pages never contain it.
+import './theme.css';   // the theme: a :root block pasted from the design library (npm run theme -- <TH id>)
 import * as registry from './Sections/index.js';
 import { mount } from './App.jsx';
 import { installDevKit } from './Lib/devkit.js';

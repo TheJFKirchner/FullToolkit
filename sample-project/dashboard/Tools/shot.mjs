@@ -5,7 +5,8 @@
 // Uses the running npm run dev, or starts its own and stops it afterwards (no npm run stop needed). Drives a headless
 // Chrome (or Edge) over the DevTools protocol (Tools/cdp.mjs), waits until no section says Loading, crops to the
 // page's height, and prints the file's path, then one "check" line per layout fault the page found (text cut off,
-// overlapping or hidden): the section's file, the element, and the one setting to change with a value to try.
+// overlapping or hidden): the section's visual file, the element, and the one setting to change with a value to try;
+// then one "check" line per check of a visual script (the runtime's data-checks on each box).
 // Then the page errors: every console error, uncaught exception and failed request while the page loaded. A picture
 // with any page error is not clean (the last line says so, and the exit code is 2).
 // Default file: <temporary folder>/dashboard-shots/<dashboard>/<tab>-<date-time>.png; a bare out.png also lands there. For looking, not kept.
@@ -64,6 +65,7 @@ fs.rmSync(file, { force: true });
 
 const width = 1280;
 let faults = [];
+let checks = [];
 let errors = [];
 let wrote = false;
 let devLine = null;
@@ -83,6 +85,8 @@ for (const exe of exes) {
     fs.writeFileSync(file, Buffer.from(data, 'base64'));
     // faults the page found in library items (Src/Components/Item.jsx writes them on each section)
     faults = await b.evaluate(`[...document.querySelectorAll('section.section[data-faults]')].filter((s) => s.offsetParent !== null).map((s) => [s.id, s.dataset.faults])`);
+    // the visual scripts' checks (host-runtime.js writes them on each box as data-checks)
+    checks = await b.evaluate(`[...document.querySelectorAll('section.section [data-visual][data-checks]')].flatMap((x) => x.dataset.checks.split('\\n').map((c) => [x.closest('section.section').id, x.dataset.visualFile, c]))`);
     // the corner's switch and counts, a green count (every one checked) marked "green"
     if (dev) devLine = await b.evaluate(`[...(document.querySelector('[data-dv-corner]')?.children ?? [])].map((e) => e.textContent + (e.classList.contains('done') ? ' green' : '')).join(' | ')`);
     errors = b.errors;
@@ -97,7 +101,8 @@ for (const exe of exes) {
 stopDev(started);
 console.log(wrote ? `shot: ${file} (${url})` : `shot: the browser wrote no file for ${url}`);
 if (dev) console.log(devLine ? `dev: ${devLine}` : 'dev: the dev layer did not load (is this the npm run dev page?)');
-for (const [sid, list] of faults) for (const line of list.split(' | ')) console.log(`check ${sid} (Src/Sections/${sid}.jsx): ${line}`);
+for (const [sid, list] of faults) for (const line of list.split(' | ')) console.log(`check ${sid} (Src/Sections/${sid}.visual.js): ${line}`);
+for (const [sid, f, c] of checks) console.log(/^warning: /.test(c) ? `warning ${sid} (Src/Sections/${f}): ${c.slice(9)}` : `check ${sid} (Src/Sections/${f}): ${c}`);   // a warning: information, never a fault
 const pe = pageErrors(errors);
 for (const line of pe.lines) console.log(line);
 process.exit(!wrote ? 1 : pe.clean ? 0 : 2);

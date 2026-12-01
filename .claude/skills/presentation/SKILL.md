@@ -1,69 +1,55 @@
 ---
 name: presentation
-description: Build or change a slide deck (reveal.js HTML) from existing work - the project log or results log, an analysis report, a dashboard, a plan - by copying slides, charts, tables and animations from the design library and filling them with real data. Use for "make a deck / slides / presentation / readout on ...", or to change, restyle or refresh a deck. Not for .pptx, and not for a written report (that is the reports skill).
+description: Build or change a slide deck (reveal.js HTML) from existing work - the project log or results log, an analysis report, a dashboard, a plan - by copying slides, charts, tables and animations from the design library as visual scripts that read the project's data files. Use for "make a deck / slides / presentation / readout on ...", or to change, restyle or refresh a deck. Not for .pptx, and not for a written report (that is the reports skill).
 ---
 
 # Presentation
 
-This skill makes slide decks to present or to send: one HTML file that opens in a browser, with real charts. Every slide starts as a copy of a slide, chart, table, hero card or animation from the design library, is filled from a data file or an analysis report, and is then reworded by hand. The deck keeps a snapshot of its data and refreshes it with one command.
+One HTML file per deck, built from one file per slide. Each chart, table, hero card, text box or animation is a visual script (the design library's `support/chart-scripts.md`) that reads a chart-ready table in the project's `data/` folder or a report table. Its top says where its data comes from; edit it there. Refresh: rerun the data script, rebuild.
 
 ## A deck on disk
 
 ```
 decks/<name>/
-  slides/             one file per slide (01-<name>.html, 02-...), in order    edit these
-  styles.css          spacing and size settings at the top, then the theme     edit the settings only
-  presentation.html   the deck itself, rebuilt from slides/ every time         open and send it; never edit
-  host-runtime.js     the library's chart engine, copied in                    never edit
-  host-motion.js      the library's animation engine (decks with animations)   never edit
-  <font>-OFL.txt      the licence of a theme's font (themes TH-04 to TH-07)    send it with the deck
+  slides/NN-<name>.html        one slide; each visual sits in a spot as <div data-visual-file="NN-<name>.visual.js">   edit
+  slides/NN-<name>.visual.js   the slide's visual script: header names the data file and columns                       edit
+  slides/NN-<name>.visual-2.js a second box on the slide (CH-06's chart-2, a text box beside a chart)                    edit
+  styles.css                   settings at the top, then the theme                                                     edit the settings only
+  presentation.html            built from slides/ by every build                                                       send it; never edit
+  host-runtime.js, host-motion.js   copied from the library by every build                                             never edit
+  <font>-OFL.txt               a theme font's licence (TH-04 to TH-07)                                                 send it with the deck
 ```
 
-To send a deck: `presentation.html` and `styles.css` (and the licence file, if there is one). It needs internet to open. To send one file that opens with no internet: the `offline-html` skill, `pack` on `presentation.html`; send the `-offline.html` copy.
-
-## How it works
-
-1. Pick each slide, chart, table or animation by its id from the design library's lists.
-2. Copy it in: one command writes it into the deck as its own slide file.
-3. Point it at data: the same command fills it from a data file or a report table and records where the data came from.
-4. Edit that one file: reword the lines marked WORD, every figure as a placeholder the data fills (`{latest:$short}`); change the chart if needed.
-5. Build, check and look at the contact sheet of every slide.
-6. When the data changes, one command refills every chart; words written as placeholders (`{largest:$short}`) follow it, and typed figures that went out of date are listed.
-7. A slide you like can be saved back to the library as a new item.
-
-## Where decks go
-
-- By default in `decks/<name>/`, beside the project's `CLAUDE.md` (or in the current folder when there is none).
-- The map can override this. The map is the `## Map` section the work skill writes into a project's `CLAUDE.md`; a row whose "Holds" cell starts with "Decks", or a line `Decks: <folder>`, names the decks folder (a row for one deck's own folder, `decks/<name>/`, names its parent).
+- Send `presentation.html`, `styles.css` (and any licence file). It needs internet. One offline file: the `offline-html` skill.
+- Sources are named from the project folder (two above `decks/<name>/`): `data/<table>.csv` or `.json`, `reports/<report>::<section>::<table>`, or `reports/<report>::<section>::metrics` (that section's metrics as one row).
 
 ## Rules
 
-- Before building, agree the storyline: the audience, the one message, and the sections, each with its purpose, its number of slides and each slide's purpose. No chart types yet. Then agree the visuals: a library id per slide, its layout picked for the amount of content, and the table in `data/` its figures come from, and for anything the library lacks, a stand-in or a new slide (`references/make-your-own-slide.md`). Told "just do it": list what you assumed.
-- One purpose per slide. The headline says what the slide is about; a number in it only when that helps.
-- Every headline, bullet, label under a figure and note starts with a capital; sentence case throughout; acronyms as the project writes them (PMPM, HCC); a term keeps one casing across the deck, a chart's own text included. `build` and `check` warn on a text that starts lowercase.
-- A slide with a chart, table or hero card says what it shows in its bullets or text spots; `check` warns while they are empty or sample wording. Title, agenda, divider and statement slides are not checked. The build and `check` also warn on wording from the library's list (long dashes, filler phrases, unfilled text). These are warnings: fix them, or leave one that does not apply.
-- Pictures: the contact sheet (`sheet.png`, written to the temporary folder, never the deck folder) only, once, after all the slides are in. Twice at most. Never a single slide's image. `screenshot.js` uses Chrome, then Edge, and prints `check: page error` and `check: failed request` lines: things to fix.
-- A slide may show a result, part of the plan, what was done, or a file someone handed over. A slide with no figure needs no data.
-- A figure in the words, footnote included, is a placeholder, never typed: `add`, `data` and `show <deck> <slide>` print each one ready to paste (`{latest:$short}`, `{row[West]:,}`, `{diff[West,East]:,}`). So is a period or month the data defines (`{first_label:month_long} to {latest_label:month_long}`). A figure not listed goes into a table in the project's `data/` folder that the slide reads, written unrounded by the project's script, never by hand; a text or figure slide takes data too (`data`). Type a figure only when no data can hold it (a year no data defines). `build` and `check` warn on a typed figure the slide's data holds.
-- Every figure comes from data, never from memory. A slide's footnote is one simple line: what data, what period, what was left out ("Comes from claims data, January to December 2026; denied claims left out"). A table or set of figures gets one footnote, never one per figure. No finding numbers, log ids, script names or file paths go on a slide. A figure with no source is not used.
-- Words about what holds across versions (definitions, basis, causes) come from the project log (`project-log.md`); a period's takeaways from the version's `results.md`, its figures from the script. In a rerun project (`Rerun: yes`) a delivered deck is copied into `versions/<period>/<name>-<period>.html`; a rerun of the same version, or a wording change to the latest deck, overwrites those copies and records nothing; an earlier version's files are never touched.
-- A missing part never blocks: the slide goes in and a `MANUAL:` line says what to finish by hand.
-- Edit slide files only; never `presentation.html` or the scripts.
-- No real company names or logos in the deck's own words; names that are in the data may show.
+- Agree the storyline first: audience, one message, sections (purpose, slide count, each slide's purpose). Then the visuals: a library id per slide, a layout sized to its content, and the `data/` table each reads. Told "just do it": list what you assumed.
+- A visual reads a prepared table: one row per bar or point, summed, sorted and worked out in Python. The script draws only.
+- One purpose per slide. Sentence case; every headline, bullet, label and note starts with a capital; acronyms as the project writes them.
+- A slide with a visual says what it shows in its bullets or text spots.
+- A figure in the words, footnote included, is a placeholder (`{latest:$short}`, `{row[West]:,}`), never typed. `add`, `data` and `show <deck> <slide>` print them. A figure no data holds goes into a `data/` table first, written unrounded by the project's script.
+- Footnote: one line: what data, what period, what was left out. No finding numbers, log ids, script names or file paths on a slide.
+- Words that hold across versions come from `project-log.md`; a period's takeaways from its `results.md`. Rerun projects (`Rerun: yes`): copy the delivered deck to `versions/<period>/<name>-<period>.html`; never touch an earlier version.
+- A missing part never blocks: the slide goes in with a `MANUAL:` line.
+- Edit slide files and visual scripts only; never `presentation.html`, the host copies or the scripts.
+- Pictures: the contact sheet only (`sheet.png`, temporary folder), once all slides are in; twice at most.
+- No real company names or logos in the deck's own words.
 
 ## To do this | Read this
 
 | To do this | Read this |
 | --- | --- |
 | Start a new deck | `references/make-a-deck.md` |
-| Add a slide, chart, table or hero card, with or without data | `references/add-a-slide.md` |
+| Add a slide, chart, table, hero card or text box | `references/add-a-slide.md` |
 | Add an animation | `references/add-an-animation.md` |
-| Reword a slide or change its chart; placeholder spellings; data for a text slide's words | `references/change-a-slide.md` |
-| Open a deck in dev mode: labels, marked text, reword by clicking | `references/dev-mode.md` |
-| Make a slide the library does not have | `references/make-your-own-slide.md` |
-| Refresh the figures after the data changed | `references/refresh-the-data.md` |
-| Change the theme, spacing, title or where the chart sits | `references/change-theme-or-layout.md` |
-| Save a slide you like to the library | `references/save-a-visual-to-the-library.md` |
-| Work on a deck made before slides were separate files | `references/older-decks.md` |
+| Reword a slide, change or swap its visual, placeholders, data for a slide's words | `references/change-a-slide.md` |
+| Dev mode: labels, marks, reword by clicking | `references/dev-mode.md` |
+| A visual the library lacks | `references/make-your-own-slide.md` |
+| New data | `references/refresh-the-data.md` |
+| Theme, spacing, title, where the chart sits | `references/change-theme-or-layout.md` |
+| Save a slide to the library | `references/save-a-visual-to-the-library.md` |
+| An old-form deck (data copied into slides, a static chart or typed table), or one with no `slides/` | `references/older-decks.md` |
 
 Deck engine adapted from github.com/ryanbbrown/revealjs-skill (MIT, see `LICENSE-revealjs-skill`).

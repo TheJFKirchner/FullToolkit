@@ -34,6 +34,8 @@ Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.co
 - Source card on hover: Data, Findings and (reports) Whole report, finding numbers only; the rest under Details on the pinned card (click the label)
 
 - Parts: `<label>.<part>` (`S5.chart`). A pasted reference line names the file: open it
+- `S5.chart` is the section's or slide spot's `.visual.js` (`sections/s5_<name>.visual.js`, `slides/NN-<name>.visual.js`, `Src/Sections/<id>.visual.js`): its header names the data and columns, its run checks show on the source card
+- A figure typed in a visual script is marked stronger red (static check); every other figure in a visual comes from rows
 - Bare label: `python run.py list`, `deck.js list <deck>`, `npm run status`
 - Deck slide number moves: match on the name when they disagree, and say so
 

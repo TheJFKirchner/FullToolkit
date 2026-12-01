@@ -5,8 +5,8 @@ Each is `items/controls/<id>-<name>.html` in the library folder; print one with 
 id | type | name | purpose | library
 
 - CL-01 | control | filter-chips | Removable chips naming the filters a page reflects, each with its own remove button, on white or on the band, for showing and clearing the filters in force. | library: HTML/CSS
-- CL-02 | control | period-switch | A segmented switch choosing between a few views of one chart, here the time smoothing: the chosen line is drawn bold and the others stay as grey context. | library: ECharts
-- CL-03 | control | range-gate | Two sliders picking a low and a high bound that hide groups outside the range, with a count of how many are shown, for narrowing a list or chart by a measure. | library: HTML/CSS
+- CL-02 | control | period-switch | A segmented switch choosing between a few views, here the time smoothing: the section listed for the chosen view shows and the others hide. | library: HTML/CSS
+- CL-03 | control | range-gate | Two sliders picking a low and a high bound that hide table rows outside the range, with a count of how many are shown, for narrowing a list or table by a measure. | library: HTML/CSS
 - CL-04 | control | buttons | The button set: primary and secondary on white, solid and outline on the band, and a small CSV button that downloads its rows, for page actions. | library: HTML/CSS
 - CL-05 | control | dropdown | A single-choice dropdown with a label, a checked list that opens below and arrow-key, type-ahead and Esc handling, on white or on the band, for picking one value of a filter such as a region or measure. | library: HTML/CSS
 - CL-06 | control | multi-select | A dropdown of checkable options that sums up what is chosen on its button and has a Clear all, with arrow-key and Esc handling, on white or on the band, for filters that take several values at once. | library: HTML/CSS

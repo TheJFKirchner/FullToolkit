@@ -1,40 +1,36 @@
-# Work on a dashboard made before library items
+# Older dashboards
 
-How to tell: it has no `Tools/library.mjs` and no `Tools/show.mjs`; its sections draw with `ChartECharts` or
-`KpiTile` and its `new-section` only knows `--chart bar|line|table|kpi`.
+`npm run check` stops on any old form and names convert:
 
-What still works as it is
-- It keeps running on its own copy of the tools: `npm run dev`, `check`, `status`, `shot`, `pipeline`, reports.
-- Its sections are edited the same way: their numbers in the `meta` (or the function in `Analysis/<tab>.py`),
-  their drawing in the section file.
+- `dashboard.config.json` holding `title`, `description`, `preparedBy`, `date`, `period`, `logo`, `masthead`, `shell`, `theme` or `filters`
+- `Src/Shell/masthead.jsx`, `shell.jsx` (styling-only copies), `Src/Components/Masthead.jsx`
+- `Themes/<id>/tokens.json`
+- a text section whose words are a JS template (`export const html`, `words.js` helpers)
+- a section file with a chart object, an HTML block, a draw function or `slots`/`names`/`format`
 
-To add library items to it, copy these from this skill's `starter/` folder into the dashboard, then run
-`npm run theme -- TH-01` (or the theme wanted):
-  Src/Lib/fill.js, Src/Lib/host-runtime.js, Src/Lib/theme.js
-  Src/host.css, Src/styles.css, Src/Components/Item.jsx
-  the three `host` / `custom` import lines at the top of Src/App.jsx
-  Tools/*.mjs
-  Analysis/Shared/shapes.py, Analysis/Shared/registry.py, Analysis/Shared/tables.py, Analysis/Shared/cascade.py, Analysis/check.py
-  the `theme` and `show` lines of package.json's "scripts"
-Old sections keep working beside the new ones. Then use `add-a-section.md`.
+## Convert
 
-A dashboard made before library frames
-  How to tell: it has no `Src/Shell/` folder. It keeps its own header, tab bar and plain dropdowns, and runs and
-  checks on its own tools. Adding library items to it (above) now also needs `Src/Filters/kinds.js`.
-  To give it the library frame, copy from `starter/`:
-    Src/App.jsx, Src/frame.css, Src/Filters/, Src/Lib/source.js
-    Src/Components/Masthead.jsx, Shell.jsx, SectionFrame.jsx, Item.jsx
-    Src/Controls/FilterBar.jsx, FilterControl.jsx
-    Tools/frame.mjs, probe.mjs, project.mjs, new-section.mjs, status.mjs, Tools/controls/
-    Analysis/Shared/tables.py, registry.py, cascade.py, Analysis/server.py, Analysis/precompute.py, Analysis/check.py
-    the `masthead`, `shell`, `controls` and `probe` lines of package.json's "scripts"
-  Then run `npm run masthead -- MH-04`, `npm run shell -- SH-03`, `npm run controls`; add `title`, `description`,
-  `preparedBy`, `date` and `period` to the config; run `npm run check`. Hand edits to the copied files are replaced:
-  tell the user before doing it.
+Tell the user first: the machinery is replaced (`Src/App.jsx`, `main.jsx`, `frame.css`, `Src/Components`, `Src/Controls/FilterControl.jsx` and `FilterBar.jsx`, `Src/Filters/*.js`, `Src/Lib` but the host files, `Src/Dev`, `Tools`, `Analysis` machinery, the `package.json` scripts); hand edits there are lost.
 
-A dashboard made before live headlines and text sections
-  How to tell: it has no `Src/Lib/words.js`. It still runs and checks on its own tools. To bring it up to date,
-  copy from `starter/` as above, plus: Src/Components/SectionFrame.jsx, SectionContext.js, Src/Lib/words.js,
-  format.js, fill.js, Tools/cdp.mjs, shot.mjs, probe.mjs, wording.mjs, wording.json, registry.mjs,
-  Analysis/Shared/scenarios.py, Analysis/check.py, and the `wording` and `library` lines of package.json's "scripts".
-  Then `npm run library -- refresh` (fresh chart engine, styles and maps) and `npm run check`.
+```
+node "<this skill>/starter/Tools/convert.mjs" "<dashboard folder>" --library "<design-library folder>"
+npm install
+npm run check
+```
+
+A dashboard already on this skill's machinery: `npm run convert`.
+
+What it does:
+- Config fields and `Src/Shell/*.jsx` -> `Src/Shell/frame.html`, the old values typed into the spots; a `{asOf}` period -> the period box `Src/Shell/masthead.visual.js` (file `"meta"`, `value = "as_of_month"`: "Sep 2026"). The old words showed the full date: `value = "as_of_date"`. The settings are deleted.
+- A `{updated}` date leaves the date spot empty (note printed). To keep "Updated <date>": `data-visual-file="updated.visual.js"` on the date spot, and that file with `file = "meta"`, `value = "updated_date"`, `format = "text"` (`change-theme-or-layout.md`).
+- `Themes/` and `"theme"` -> `Src/theme.css` (the library's block for that id; no such theme: rebuilt from `tokens.json` with a MANUAL line). A report's `themeOverrides` become tokens (`"--blue"`); its `"theme"` goes.
+- Each config filter -> `Src/Filters/<name>.filter.jsx` (the dashboard's own control copy kept, the header added); the other control copies go but CL-01 and CL-05.
+- Each old visual -> `sN_<name>.visual.js`, re-added from the library by its recorded id and wiring; no id or wiring that no longer fits: a stub with a MANUAL line.
+- Each old text section -> `sN_<name>.visual.js` reading one row: every metric its words printed is a `figure` const, with a format from its `words.js` helper. The analytic's stub return becomes `m = {...}; return {"data": {"rows": [m]}, "metrics": m}` (any other form: a MANUAL line). The sentences are the library's sample wording (MANUAL) until rewritten.
+- Every old section file goes to `.visual.old.txt` beside it; check names it until deleted.
+
+After:
+- `npm run check`; fix each MANUAL line.
+- Redo hand edits from each `.visual.old.txt` (column words: replace `h.title(c)`; text: the old sentences), then delete it.
+- Text sections: the script gets every figure slot of the item; delete the `null` consts the old words did not use. The old CSS stays in the `.jsx` (`css`): keep its classes and `data-spot` spans in the rewritten sentences.
+- `npm run shot -- <tab>` once per tab.

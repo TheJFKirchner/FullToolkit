@@ -1,62 +1,59 @@
 # Change a section
 
-What this does
-1. Nothing runs until you build: you edit one file, `sections/sN_<name>.py`, in the report folder.
-2. `python run.py list` names each section's file. Everything about a section is in that file.
-   A part named by its dev label (`S5`, `S5.chart`) is found the same way: `python run.py list` prints each label beside its file (see `dev-mode.md`).
-3. On every build the visual's data lists are refilled from the calculation's table; all else is kept as you wrote it.
+- A section is two files: `sections/sN_<name>.py` (calculation, words) and `sections/sN_<name>.visual.js` (the visual). A second box: `sN_<name>.visual-2.js`.
+- `python run.py list` names them; a dev label (`S5`, `S5.chart`) is found the same way (`dev-mode.md`).
+- Nothing runs until you build.
 
-Step 1: open the file and find its parts (shortened example)
+The `.py` (shortened)
 ```
-DESCRIPTION = "Paid amount by month, CT-35 plain-line"   # 1  what `list` shows
-USE = "CT-35 plain-line"                                  # 2  the library item it came from: leave it
-DATA = "by_month"                                         # 3  the table that feeds the visual
-SLOTS = {"label": "month", "value": ["paid", "allowed"]}  # 4  which column fills which slot
-NAMES = {"paid": "Paid amount"}                           # 5  words the reader sees for a column
-FORMAT = {"paid": "$short", "allowed": "$short"}          # 6  number format per column
-def monthly(src, params): ...                             # 7  the calculation: returns tables and metrics
-TITLE = "Paid peaked at {largest:$short} in {largest_label}"  # 8  figures are {metric} placeholders
-BULLETS = ["**Latest:** {latest_label}, {latest:$short}."]    # 9  up to 3
-LAYOUT = "above"                                          # 10 side, flip, above or below the text
-CHART = {"series": [{"slot": "value", "type": "line", "data": []}, ...]}   # 11 the copied chart, one series a line
-BASIS = "Paid by month of service, Jan 2025 to Aug 2026"  # 12 the line under the chart
+DESCRIPTION = "Paid amount by month, CT-35 plain-line"    # what `list` shows
+def paid_by_month(src, params): ...                       # returns tables and metrics
+TITLE = "Paid peaked at {largest:$short} in {largest_label}"   # figures are {metric} placeholders
+BULLETS = ["**Latest:** {latest_label}, {latest:$short}."]     # up to 3
+LAYOUT = "above"                                          # side, flip, above, below, or a library layout (LY-04, its markup in FRAME)
+BASIS = "Comes from claims data, January to December 2026; denied claims left out"
+KEY, HEIGHT, EXPORT, LABEL, MOTION, CSS, SCRIPT, FRAME     # optional
 ```
-  A table or hero card has `HTML = """..."""` in place of `CHART`.
 
-Step 2: three worked edits
-  Add a third line: in the calculation, after the line that makes `t` and before `return`, add the column:
-      t["plan"] = t["paid"] * 1.05
-    then  SLOTS: "value": ["paid", "allowed", "plan"]   NAMES: "plan": "Plan"   FORMAT: "plan": "$short"
-    and copy one series line in CHART, e.g. a dashed one:
-    {"slot": "value", "type": "line", "lineStyle": {"type": "dashed", "color": "var(--orange)"},
-     "itemStyle": {"color": "var(--orange)"}, "data": []},
-  Rename an axis: in CHART, the axis line:  "yAxis": {"type": "value", "name": "Paid per month"},
-  Change a format: two places, for two kinds of text.
-    The chart (its axis numbers, labels, tooltips) and table cells follow `FORMAT`, one entry per column:
-      FORMAT = {"paid": "$,.0f"}   gives $1,234 on the axis and labels ("$short" $1.2M, ".0%" 62%, "," 1,234).
-    A figure in the title or bullets has its own format inside its placeholder; change it there:
-      TITLE = "Paid peaked at {largest:$short} in {largest_label}"  ->  "{largest:$,.0f}" shows $291,666.
-      "+" in front shows the sign: "{change:+$short}" gives +$4.2M.
+The `.visual.js`
+```js
+// CT-35 plain-line, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one or more)
+const file   = "by_month";              // the table the calculation returns; a data file; "s1_x::<table>"; "s1_x::metrics"
+const label  = "month";                 // columns, by slot
+const value  = ["paid", "allowed"];
+const format = "$short";                // value slot's number format; or {"paid": "$short", "allowed": ","}; <slot>_format for another
 
-  | Part | Where it comes from |
-  | --- | --- |
-  | column names (`paid`, `plan`) | the calculation's table; `python run.py <section name>` prints its columns |
-  | metric names (`largest`, `latest`) | the calculation's `m` dict; the same command prints them |
-  | colours | theme tokens: `"var(--blue)"`, `"var(--orange)"`, `"var(--chart-muted)"` |
+export default (rows, h) => ({ ... });  // an ECharts option, a draw function, or h.html`...`
+```
+- It reads rows and shows them; it adds, sorts and works out nothing a reader reads. A total, share, plan line or fit is a column made in the calculation.
+- Colours: `"var(--blue)"`. Numbers: `h.fmt(format)` in a formatter, `h.format(v, format)` in HTML. Column words: `h.title(c)`, or your own.
+- `h.first(rows, col)`, `h.unique(rows, col)`, `h.html`, `h.theme`: the design library's `support/chart-scripts.md`.
 
-  Python, not JSON: write `True`, `False`, `None`. Never type data into `"data": []`.
+Worked edits
+- Another line: in the calculation `t["plan"] = t["paid"] * 1.05`; in the visual `const value = ["paid", "allowed", "plan"];`.
+- A dashed series: in the script, `lineStyle: { type: "dashed" }` on that series (`c === "plan" ? ... : ...`).
+- An axis name: `yAxis: { type: "value", name: "Paid per month", ... }`.
+- A format: the visual's `format` const (axis, labels, tooltips, table cells); a map gives each column its own (`h.fmt(format, c)`, `h.format(v, format, c)`). A figure in the words has its own: `{largest:$,.0f}`, `{change:+$short}`.
+- A second file: `const plan_file = "data/plan.csv";` then `files[plan_file]` in the script.
+- Rows a control matches (`add-a-control.md`, `rows`): `data-value="${r[label]}"` on each `<tr>`.
 
-If a part is missing
-  A slot with no column: its series is left out and the build prints a `check:` line naming it.
-  A placeholder marked `MANUAL` is still there: the build prints a `check:` line with its line number.
-  A key the item does not use: ignored by the chart.
+Another library item in its place
+```
+python run.py swap s2_paid_by_type CT-34                 the section's visual
+python run.py swap s2_paid_by_type CT-35 --spot chart-2  its second box
+python run.py swap caveat HC-02 --slot value=share       a text box, by name
+```
+- Keeps `file` and every `*_file`, and each slot (with its format) the new item also has.
+- Asks only for the new item's other slots: `--slot`, else a `MANUAL:` line.
+- The old script goes to `<name>.visual.old.txt`: redo any hand edits, then delete it.
+- A section's `CSS` and `SCRIPT` become the new item's (a section in a library layout keeps the layout's styles too, and its `FRAME` box names the new id); `KEY` stays (edit it by hand).
 
-Step 3: build and look
-  python run.py report
-  python run.py shot
-  -> `check:` lines are things to fix; `STOP:` names the file and the fix. Open the screenshot and look at the section, once, when all your sections are in; twice at most.
+If something is off
+- A column the table lacks: `check: ... column "x" is not in by_month (its columns: ...)`.
+- A required const still `null`, a `// MANUAL:` line: a `check:` line with the line number until fixed.
+- A typed figure in the script (`"$4.2M"`): a `check:` line; take it from a column.
+- The script throws: the box shows `This chart failed: <message>`; the build (with Node) and `shot` print it.
 
-Warnings the build prints
-  `check: thin section:` the TITLE is a label, or there are no BULLETS; the line gives a finding to start from.
-  `check: wording:` names words to change; `check this is supported:` names a word that needs evidence.
-  They are warnings: fix them, or leave one that does not apply.
+Build and look
+- `python run.py report`, then `python run.py shot` once all sections are in (twice at most).

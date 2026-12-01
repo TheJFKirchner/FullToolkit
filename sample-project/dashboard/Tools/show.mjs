@@ -1,6 +1,6 @@
 // npm run show -- <ID> [--library <folder>]
-// One design library item's parts, never its code: what it is, each part (slot) it takes, its recipe, the columns of
-// this dashboard's tables that fit each part, and a new-section command ready to copy.
+// One design library item, never its code: what it is, each column const its visual script's header names (set with
+// new-section --slot), its recipe, the columns of this dashboard's tables that fit each, and a new-section command to copy.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,14 +44,15 @@ if (rules.share && /running/.test(rules.share)) auto.share = 'worked out by new-
 const percent = Boolean(rules.part && /%/.test(rules.part));
 say(`${item.id} ${item.name} (${item.type})`);
 say(cut(String(item.purpose ?? '').replace(/^Use (it )?to /i, 'For: ').replace(/^Use for /i, 'For: '), 118));
-say('Parts (each is a --slot):');
+say('Columns its visual names (each a const in the header of Src/Sections/sN_<name>.visual.js; new-section --slot sets it):');
 for (const s of note) {
   const how = auto[s.name] ? ` - ${auto[s.name]}` : percent && s.name === 'part' ? ' - give the amounts; new-section turns them into % of each period'
     : rules[s.name] ? ` - WORK OUT FIRST: ${cut(rules[s.name], 70)}` : '';
-  say(`  ${s.name.padEnd(pad)}${kindText[s.kind]}, ${s.kind === 'figure' ? (s.count === 'optional' ? 'optional' : 'required') + ': a number, or a column whose first value is used' : countText[s.count]}${how}`);
+  const cn = s.name.replace(/-/g, '_');
+  say(`  ${s.name.padEnd(pad)}${kindText[s.kind]}, ${s.kind === 'figure' ? (s.count === 'optional' ? 'optional' : 'required') + ': a column of the rows, its first value used' : countText[s.count]}${cn !== s.name ? ` (const ${cn})` : ''}${how}`);
 }
 const manualSlots = note.filter((s) => rules[s.name] && !auto[s.name] && !(percent && s.name === 'part') && s.kind !== 'text');
-if (manualSlots.length) say(`  (${manualSlots.map((s) => s.name).join(', ')}: a column holding that already, or numbers written by hand; add-a-section.md)`);
+if (manualSlots.length) say(`  (${manualSlots.map((s) => s.name).join(", ")}: a column of the rows holding that already, worked out in Python; add-a-section.md)`);
 else if (item.recipe && !Object.keys(rules).length) say(`Recipe: ${cut(item.recipe, 110)}`);
 
 // this dashboard's tables
@@ -91,8 +92,8 @@ for (const s of note) {
   const required = s.count === 'one' || s.count === 'one or more';
   if (!required || auto[s.name] || (rules[s.name] && s.kind !== 'text' && !(percent && s.name === 'part'))) continue;   // never a raw column on a worked-out part
   if (s.kind === 'text') parts.push(`--slot ${s.name}=${(timeSlot(s.name) && text.find((c) => cols[c].type !== 'text')) || goodText || '<text column>'}`);
-  else if (s.kind === 'figure') parts.push(`--slot ${s.name}=<number>`);
+  else if (s.kind === 'figure') parts.push(`--slot ${s.name}=<number column>`);
   else parts.push(`--slot ${s.name}=${nums[n++] ?? nums[0] ?? 'rows'}`);
 }
-say(`Copy (change the name and columns as needed; optional parts${manualSlots.some((s) => s.count === 'one' || s.count === 'one or more') ? ' and parts to work out first' : ''} are left out):`);
+say(`Copy (change the name and columns as needed; optional columns${manualSlots.some((s) => s.count === 'one' || s.count === 'one or more') ? ' and columns to work out first' : ''} are left out):`);
 say(`  npm run new-section -- ${item.name.replace(/[^a-z0-9]+/gi, '_')} --use ${item.id} --page ${tab} --tables ${table} ${parts.join(' ')}`);

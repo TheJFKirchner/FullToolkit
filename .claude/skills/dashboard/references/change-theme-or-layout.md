@@ -1,59 +1,34 @@
-# Change the theme, the page top, the layout, spacing, widths or order
+# Theme, frame, widths, order
 
-What this does
-1. Theme: `npm run theme` takes a theme from the design library by its id, writes it to `Themes/<id>/` and sets
-   `"theme"` in `dashboard.config.json`. Every section, copied items included, takes its colours and fonts.
-2. Spacing and sizes: four settings at the top of `Src/custom.css`.
-3. Width: `size: 'half'` in a section's `meta`. Order: the list in `Src/Sections/index.js`.
-Run commands in the dashboard folder.
+Run in the dashboard folder.
 
-Step 1: switch the theme
-  npm run theme
-  -> the library's themes, one line each: TH-01 light, TH-02 dark, TH-03 print-grey ...
-  npm run theme -- TH-02
-  -> "theme: TH-02 dark (Themes/TH-02/), now the dashboard's theme"
-  | Part | Where it comes from |
-  | --- | --- |
-  | `TH-02` | an id from the list above (the library's `support/index/themes.md`) |
+## Theme: `Src/theme.css`
 
-Step 1b: the page top (masthead) and the layout (shell)
-  npm run masthead               -> lists the mastheads
-  npm run masthead -- MH-02      -> "masthead: MH-02 executive-band ..., now the dashboard's masthead"
-  npm run shell -- SH-01         -> SH-03 tabs, SH-01 readout (one scrolling column), SH-02 side menu
-  The masthead's fields are in `dashboard.config.json`: `title`, `description`, `preparedBy`, `date`, `period`,
-  `logo` (a file in `Assets/`). `{asOf}`, `{asOfMonth}`, `{updated}` and `{today}` in `date` or `period` follow the data.
-  An empty field closes up. Fields and sections are kept on a swap.
-  Tabs come from `Src/Sections/index.js`; in SH-01 and SH-02 each tab becomes a numbered heading or a menu group, with
-  its own filters at its top.
-  To change a copy's look, edit `Src/Shell/masthead.jsx` or `Src/Shell/shell.jsx`. A copy you had edited is kept beside
-  the new one as `Src/Shell/<file>.edited-<id>.jsx`.
-  A filter's look: `add-data-and-filters.md`, step 3.
+- Line 1 names it (`/* TH-01 light, copied from the design library. Edit freely. */`), then the `:root { ... }` block, the same one a report and a deck paste.
+- Edit a token there; every visual follows (`"var(--blue)"` in scripts).
+- Another theme: `npm run theme` lists them; `npm run theme -- TH-02` replaces the file.
+- No library found: once with `--library <design-library folder>`; it is remembered.
 
-Step 2: spacing and sizes
-  In `Src/custom.css`, change the numbers:
-  :root {
-    --page-width: 1200px;    the widest the page gets
-    --section-gap: 16px;     space between sections
-    --section-pad: 16px;     space inside a section's border
-    --chart-height: 340px;   every library chart
-  }
-  One chart's height only: add `height={300}` to the `<Item ... />` line at the end of its section file.
+## Frame: `Src/Shell/frame.html`
 
-Step 3: widths
-  In a section file's `meta`, add `size: 'half'` (or delete it for full width):
-    id: 's1_paid_by_lob', title: '...', tab: 'overview', use: 'CT-34', size: 'half',
-  Two neighbouring sections that are both half share a row, at one height (a shorter chart grows to match).
-  A half section with no half neighbour is shown full width.
+- One file: the shell's and the masthead's `<style>`, the shell's block with the masthead's block in its masthead spot, the shell's `<script>`.
+- Masthead words: typed in their spots (`title`, `description`, `date`, `prepared-by`; a logo is an `<img>` or `<svg>` in `logo`). An empty spot closes up.
+- The period spot is a box: `Src/Shell/masthead.visual.js`, `file = "meta"`, `value = "as_of_month"` ("Sep 2026"). Edit its words and column there.
+- The `"meta"` row: `as_of` (the data's latest date), `updated` (the day it was pulled), ISO; as words: `as_of_month` ("Sep 2026"), `as_of_date`, `updated_date` ("Sep 30, 2026"). Read the word columns with `format = "text"`; never `"month"` here (it shows "Sep 26").
+- Another spot following the data (the date): add `data-visual-file="<name>.visual.js"` to that spot in `frame.html` and write `Src/Shell/<name>.visual.js` (`file = "meta"`, e.g. `value = "updated_date"`).
+- The page puts the dashboard filters under the masthead, one `<section>` per tab in the sections spot and the source line in the footer; the frame's script builds the tabs or menu.
+- The tab bar shows even with one page (one tab, the dashboard's title), as the shell item draws it.
+- Another shell: `npm run shell -- SH-01` (SH-03 tabs, SH-01 one column, SH-02 side menu); the masthead block is kept.
+- Another masthead: `npm run masthead -- MH-02 [--col value=as_of_date]`; the typed text of every spot both share is kept.
+- The previous frame is kept as `Src/Shell/frame.html.old.txt` (nothing reads it).
+- The source line at the bottom: `"dataSource"` in `dashboard.config.json`.
 
-Step 4: order and tabs
-  In `Src/Sections/index.js`, the `export default [ ... ]` list is the order on the page; move a line up or down.
-  `export const tabs = [ { id: 'overview', label: 'Overview' } ]` lists the tabs; a section's `meta.tab` names its tab.
-  A new tab: add `{ id: 'trend', label: 'Trend' }` there, or add a section with `--page trend --new-tab`.
+## Widths, order
 
-If something is missing
-  - `npm run theme` says no library found: run it once with `--library <the design-library folder>`; it remembers.
-  - An unknown theme id: the library says so; nothing changes.
+- Spacing and sizes, `Src/custom.css`: `--page-width`, `--section-gap`, `--section-pad`, `--chart-height` (all charts). One chart: `height={300}` on its `<Item>`.
+- Width: `size: 'half'` in `meta`; two neighbouring halves share a row.
+- Order: the `export default [...]` list in `Src/Sections/index.js`. Tabs: `export const tabs`; a section's `meta.tab`. New tab: add it there, or `--page trend --new-tab`.
 
-Step 5: check and look
-  npm run check   -> "check OK"
-  npm run shot -- overview   -> open the picture: the colours, the gaps and the widths as set. One tab is enough; twice at most.
+## Check
+
+`npm run check`, then `npm run shot -- <tab>` once.

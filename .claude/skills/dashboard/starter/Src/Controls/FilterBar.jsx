@@ -4,11 +4,11 @@ import FilterControl, { ControlStyle, LIBRARY } from './FilterControl.jsx';
 import { ALL, narrows, valueText } from '../Filters/kinds.js';
 import { messages } from '../Filters/cascade.js';
 
-/** Fast filters (instant: the Analysis server reruns the analytics on loaded data) and slow filters, the config's
+/** Fast filters (instant: the Analysis server reruns the analytics on loaded data; each its own Src/Filters file) and slow filters, the config's
  *  "parameters" (re-query the source: changing one asks first, then re-runs the pipeline). Locked report filters
  *  are excluded by the caller. Used for the dashboard-wide bar (with the slow filters and the chips of the filters in
  *  force) and each page's bar (className "tab-level"). Section filters sit in the section's header (SectionFrame).
- *  Each filter is drawn with its library control (FilterControl); a slow filter with the dropdown (CL-05). */
+ *  Each filter is drawn by its own file (FilterControl); a slow filter with the dropdown (CL-05). */
 export default function FilterBar({ names, meta, params = [], onParam, busy, className = '', chips = null }) {
   const { values, setFilter } = useFilters();
   if (!names.length && !params.length && !chips) return null;
@@ -30,6 +30,7 @@ export default function FilterBar({ names, meta, params = [], onParam, busy, cla
                 label={<>{p.label} <span className="slow-mark" title="Changing this re-pulls the data (pipeline run)">⟳</span></>}
                 value={p.value}
                 narrow={false}
+                slow
                 disabled={busy}
                 title="Changing this re-pulls the data (pipeline run)"
                 onChange={(v) => onParam(n, v)}

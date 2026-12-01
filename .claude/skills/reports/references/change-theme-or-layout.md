@@ -1,51 +1,43 @@
 # Change the theme, the page top, the frame, spacing or where a visual sits
 
-What this does
-1. Theme: copies a design-library theme's colours and fonts into `page.html` in the report folder (needs Node.js).
-   A theme with its own font also copies the font's licence file beside the report; another theme removes it.
-2. Masthead (the page top) and shell (the frame: one column, side menu or tabs): copies a library masthead or shell into `page.html`.
-3. Spacing and widths: you edit the settings block at the top of `page.html`.
-4. Where a visual sits: you edit `LAYOUT` (and optionally `HEIGHT`) in that section's file.
+Commands (in the report folder; theme, masthead and shell need Node.js)
+| Change | Do |
+| --- | --- |
+| Theme | `python run.py theme TH-02` (ids: the library's `support/index/themes.md`; a new report: `--theme TH-02`). A theme with its own font copies the font's licence beside the report |
+| Masthead words | type them in `page.html`'s masthead block: title (also the page's `<title>`), description, prepared by, date, period, logo |
+| Masthead (page top) | `python run.py masthead MH-02` (`support/index/mastheads.md`): the words of every spot both bands share are kept |
+| A period from the data | `python run.py masthead MH-04 --file s1_paid_by_month::metrics --col value=last_month`: writes `masthead.visual.js`, the period spot's box |
+| Shell (frame) | `python run.py shell SH-03` (`support/index/shells.md`); a side menu or tabs list "The answer", then each section by `LABEL`; tabs print and `shot` every section |
+| Spacing, widths | `page.html`, the "Page settings" block: `--section-gap`, `--text-share`, `--visual-share`, `--page-width`, `--chart-height` |
+| Where a visual sits | the section's `.py`: `LAYOUT = "side"` (text left), `"flip"` (visual left), `"above"`, `"below"` |
+| A library layout round it | `add-section NAME --layout LY-04 ...`: `LAYOUT = "LY-04"` and its markup in `FRAME`; a second box is `sN_<name>.visual-2.js` |
+| One chart taller | the section's `.py`: `HEIGHT = 420` |
 
-Step 1: see the themes
-  The library is the first that exists: the folder named on the project map's `Design library:` line;
-  `design-library` beside the `.claude` folder; `Toolkit Update/design-library`.
-  Its `support/index/themes.md` lists them: TH-01 light (the default), TH-02 dark, TH-03 print grey, and more.
+The masthead
+- Its words are plain text in `page.html`; an empty spot closes up.
+- A logo: `<img src="logo.png">` (a file beside the page; the build puts it in) or `<svg>` typed in the logo spot.
+- The period box, `masthead.visual.js`: one row of figures, returned as words.
 
-Step 2: change it (in the report folder)
-  Theme:      python run.py theme TH-02
-  New report: add  --theme TH-02  to the `new_report.py` command.
-  Masthead:   python run.py masthead MH-02     ids: `support/index/mastheads.md`. Its fields stay in `report.py` and are kept.
-  Shell:      python run.py shell SH-03        ids: `support/index/shells.md`. Sections are kept. A side menu or tabs list
-              "The answer", then each section by `LABEL` in its file (else its title); the "In this report" list is dropped.
-              Tabs: printing and `run.py shot` show every section.
-  Spacing:    in `page.html`, the block marked "Page settings":
-                --section-gap: 40px;   space between sections
-                --text-share: 5fr;  --visual-share: 7fr;   widths when text and visual sit side by side
-                --page-width: 1120px;  --chart-height: 340px;
-  Placement:  in `sections/sN_<name>.py`:  LAYOUT = "above"
-                side  = text left, visual right    flip  = visual left, text right
-                above = visual above the text       below = text above the visual
-              One chart taller:  HEIGHT = 420
-              What a section uses now: its `LAYOUT = ...` line; no such line means side.
-              The add command writes one: tables below, hero cards, animations and charts over dates above,
-              other charts side.
-              No visible change? A section with no bullets has nothing to sit beside: its visual takes the full width
-              whatever `LAYOUT` says. Side and flip also stack on a narrow window.
+```js
+// MH-04 compact-bar, copied from the design library. Edit freely.
+// data: value (text, figure)
+const file   = "s1_paid_by_month::metrics";
+const value  = "last_month";
+const format = "month";
+export default (rows, h) => h.html`Data through ${h.format(h.first(rows, value), format)}`;
+```
 
-  | Part | Where it comes from |
-  | --- | --- |
-  | `TH-02` | the id from the library's `support/index/themes.md` |
-  | the settings names | the "Page settings" block at the top of `page.html` |
-  | the section file | `python run.py list` names each section's file |
+Layouts
+- No `LAYOUT` line: side. A section with no bullets: its visual takes the full width. Side and flip stack on a narrow window.
+- With an LY layout, the visual fills the frame's `chart` spot, `.visual-2.js` its `chart-2`; the bullets go under it. Edit the frame's words in `FRAME`; the layout's sample headings and captions left there are a `check:` line.
+- Colours inside a visual come from the theme: `"var(--blue)"` in its script. Never a hex code.
+- `page.html`'s host styles and `host-runtime.js` come from the library at every build: never edit them.
 
-If a part is missing
-  An id that is not a theme: the command stops and says so; nothing changes.
-  The library not found: add `--library <folder>` once; it is remembered.
-  A report made before mastheads and shells: `masthead` and `shell` stop and say how to take the template's `page.html`.
-  A report made before themes existed (no theme block in `page.html`): edit its colours by hand.
+If something is off
+- Not a theme id: the command stops; nothing changes.
+- Library not found: `--library <folder>` once; remembered.
+- A `page.html` from before mastheads and shells: `masthead` and `shell` stop and say how to take the template's.
+- `TITLE`, `DESCRIPTION`, `PERIOD` ... still in `report.py`: the build stops; `python run.py convert` types them into `page.html`.
 
-Step 3: build and look
-  python run.py report
-  python run.py shot
-  -> open the screenshot: check the colours, the gaps between sections and where each visual now sits.
+Build and look
+- `python run.py report`, `python run.py shot`: check colours, gaps and placement.

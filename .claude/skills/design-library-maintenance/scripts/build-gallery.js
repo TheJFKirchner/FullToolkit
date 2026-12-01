@@ -39,6 +39,21 @@ const path = require('path');
 /* JSON safe inside a <script> */
 const js = v => JSON.stringify(v).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16));
 
+/* A visual script's header (support/chart-scripts.md): every line down to the first that is not blank, a // comment or a const holding a JSON value.
+   Lines 1 and 2 of a copy (provenance, data note) are not in the item's own script, so the header is only its consts and any recipe, loads or maps comments. */
+function visualOf(i) {
+  const m = i.text.replace(/<script id="item-engine">[\s\S]*?<\/script>/, '').match(/<script type="text\/x-visual">\n?([\s\S]*?)<\/script>/);
+  if (!m) return '';
+  const out = [];
+  for (const line of m[1].replace(/\r\n?/g, '\n').split('\n')) {
+    const t = line.trim();
+    if (t && !/^\/\//.test(t) && !/^const\s+[\w$]+\s*=\s*(["'[\d-]|null\b)/.test(t)) break;
+    out.push(line.replace(/\s+$/, ''));
+  }
+  while (out.length && !out[out.length - 1].trim()) out.pop();
+  return out.join('\n');
+}
+
 module.exports = function buildGallery({ S, items, order, out }) {
   const I = S.I;
   /* A theme's embedded font is held once (themes that share a font share one copy) and sent with its tokens. */
@@ -55,6 +70,8 @@ module.exports = function buildGallery({ S, items, order, out }) {
     if (moves(i)) o.moves = 1;
     if (i.h.data) { o.data = i.h.data; o.slots = (I.parseNote(i.h.data) || []).filter(s => !s.bad); }
     if (i.h.recipe) o.recipe = i.h.recipe;
+    const vs = visualOf(i);   // a converted item: its preview is the item's own page drawing its visual script; the pop-up lists the header
+    if (vs) { o.visual = 1; o.header = vs; }
     if (i.h.attaches) o.attaches = i.h.attaches;
     if (i.h.fits) o.fits = i.h.fits;
     if (i.h.type === 'slide') o.spots = I.spotsOf(I.blockOf(i.text));
@@ -308,6 +325,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
 .tag { font-size: 11px; font-weight: 650; padding: 2px 7px; border-radius: 6px; background: var(--accent-bg); color: var(--accent); }
 .tag.k { background: transparent; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-2); }
 .spots { display: flex; flex-wrap: wrap; gap: 6px; }
+.code { margin: 0; padding: 9px 11px; border-radius: 10px; background: var(--glass-hi); border: 1px solid var(--line); font: 12px/1.55 var(--mono); color: var(--text); white-space: pre; overflow-x: auto; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0; font-size: 13.5px; }
 .facts dt { color: var(--text-3); font-weight: 600; }
 .facts dd { margin: 0; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
@@ -680,10 +698,12 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     else if (it.data) h += '<section><h3>Data it needs</h3><p><code>' + esc(it.data) + '</code></p></section>';
     else if (it.spots && it.spots.length) h += '<section><h3>Spots to fill</h3><div class="spots">' + it.spots.map(function (s) { return '<span class="tag k">' + esc(s) + '</span>'; }).join('') + '</div></section>';
     else h += '<section><h3>Data it needs</h3><p class="soft">' + (it.type === 'theme' ? 'None: a theme is a set of tokens every item takes.' : 'None: no data slots to fill.') + '</p></section>';
+    if (it.header) h += '<section><h3>Script header: the columns it reads</h3><pre class="code">' + esc(it.header) + '</pre></section>';
     if (it.recipe) h += '<section><h3>Recipe</h3><p>' + esc(it.recipe) + '</p></section>';
     h += '<section><h3>Details</h3><dl class="facts">' +
       '<dt>Library</dt><dd><span class="lib ' + libClass(it.library) + '" style="margin-left:0">' + esc(it.library) + '</span></dd>' +
       '<dt>Type</dt><dd>' + esc(it.type) + '</dd>' +
+      (it.visual ? '<dt>Form</dt><dd>Visual script, drawn from its sample rows</dd>' : '') +
       (it.attaches ? '<dt>Moves</dt><dd>' + esc(it.attaches) + '</dd>' : '') +
       (it.fits ? '<dt>Fits</dt><dd>' + esc(it.fits) + '</dd>' : '') +
       '<dt>From</dt><dd>' + esc(it.from || '?') + '</dd>' +

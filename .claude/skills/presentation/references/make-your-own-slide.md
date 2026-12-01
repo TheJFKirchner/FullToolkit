@@ -1,62 +1,52 @@
 # Make your own slide
 
-What this does
-1. Writes a new slide file in the deck's `slides/` folder: a headline, a chart spot holding empty chart options, a commentary heading and two bullets, all marked `WORD:`.
-2. You write the chart's options yourself (or put a table or other HTML in the chart spot).
-3. Optionally you point the chart at a data file or report table, grouped or averaged as you say, so `refill` fills and refreshes it; `build` puts it into `presentation.html`.
+`<skill>` = `.claude/skills/presentation`. `<deck>` = the deck's name or folder.
 
-`<skill>` = this skill's folder, `.claude/skills/presentation`. `<deck>` = the deck's name (from `decks/`) or its folder.
+## Add it
 
-Step 1: add the blank slide
-  node <skill>/scripts/deck.js own may-claims --headline "Medicare pays the most per claim" --id avg-claim
-  -> Added slides/05-avg-claim.html, then the line numbers of its WORD lines (in decks/may-claims/slides/05-avg-claim.html)
-  The chart's options are the short block between <script type="application/json"> and </script> (empty "series": []).
+```
+node <skill>/scripts/deck.js own <deck> --data data/avg_paid_by_lob.csv --headline "Medicare pays the most per claim" --id avg-claim
+```
 
-  | Part | Where it comes from |
-  | --- | --- |
-  | `own` | the command for a blank slide |
-  | `may-claims` | the deck's name |
-  | `--headline "..."` | optional: what the slide is about; a number only when it helps |
-  | `--id avg-claim` | optional: the file name; otherwise made from the headline |
-  Optional too: `--after 3` (slide number or id; `0` puts it first), `--section Results` (bottom bar).
+- Writes `slides/NN-avg-claim.html` (headline, chart spot, commentary, marked `WORD:`) and `slides/NN-avg-claim.visual.js`, line 1 `// own`: a plain bar chart on the data's first text and number columns.
+- No `--data` or `--from`: `const file` is a placeholder with a `MANUAL:` line.
+- Options as for `add`: `--from`, `--after`, `--id`, `--section`, `--headline`, `--at`.
 
-Step 2: write the chart (worked example: bars with a dashed line at the average)
-  Replace everything between <script type="application/json"> and </script> with ECharts options (echarts.apache.org/en/option.html):
-    {
-      "grid": {"left": 8, "right": 30, "top": 30, "bottom": 8, "containLabel": true},
-      "xAxis": {"type": "category", "data": ["Medicare", "Medicaid", "Commercial"]},
-      "yAxis": {"type": "value", "axisLabel": {"formatter": "${value:comma}"}},
-      "series": [
-        {"type": "bar", "name": "Average paid", "itemStyle": {"color": "var(--chart-muted)"}, "highlight": "Medicare", "label": {"show": true, "position": "top", "formatter": "${c:comma}"}, "data": [1194, 498, 476],
-         "markLine": {"symbol": "none", "lineStyle": {"type": "dashed", "color": "var(--navy)"}, "label": {"position": "insideEndTop", "formatter": "Average ${c:comma}"}, "data": [{"yAxis": 723}]}}
-      ]
-    }
-  Label formats that work: "${c:short}" $7.5M · "{c:short}" 7.5M · "${c:comma}" $1,209 · "{c:comma}" 1,209 · "{c}%" 38% · "{c}" as is ·
-  "{a}" the series name · "{b}" the category · "{@[1]}" the second number of an [x, y] point. On an axis write `value` for `c`.
-  Anything else after a colon (`{c:0}`) prints as typed; `build` flags it, and a % on values in the thousands.
-  Colours only as tokens: "var(--blue)" the point, "var(--chart-muted)" context, "var(--navy)"; never hex. No "tooltip".
+## Write the visual
 
-Step 3 (optional): fill it from data, grouped or averaged
-  On the chart spot's <div class="chart" data-echart data-spot="chart"> add
-    data-source="../../data/claims.csv" data-shape="agg=mean; by=line_of_business; order=paid_amount" data-format="$0"
-  On each object that holds data add "col": the category axis "col": "line_of_business", the bar series "col": "paid_amount",
-  and the average line's entry {"yAxis": 0, "col": "paid_amount", "figure": "mean"}. Then run
-    node <skill>/scripts/deck.js refill may-claims avg-claim
+- The table first: the project's script writes every figure it shows (an average, a share, a fitted line) as a column. The script only draws.
+- The header: `const file`, one const per column the body reads, `const format`. Values are JSON on one line.
+- The body returns one of:
+  - an ECharts option (echarts.apache.org/en/option.html);
+  - a draw function `(el) => { ... }` for D3, Chart.js, Plotly, Vega-Lite or hand SVG (add a `// loads: <url>` line for the library, from the design library's `support/item.js` LIBRARIES);
+  - HTML from `` h.html`...` `` with the kit classes (a table, cards).
+- Helpers: `h.fmt(format)` for any formatter, `h.format(v, spec)`, `h.title(column)`, `h.first(rows, column)`, `h.unique(rows, column)`, `h.theme`. Full rules: the library's `support/chart-scripts.md`.
 
-  | Part | Where it comes from |
-  | --- | --- |
-  | `data-source` | the data file, path from the deck folder (`decks/may-claims/`); or `<report folder>::<section>::<table>` |
-  | `data-shape` | how rows are combined: `agg=sum` or `agg=mean`, `by=<label column>`, `month` (days to months), `order=<column>` (largest first) or `order=label`; leave it out for one row per point |
-  | `data-format` | `$short`, `$0` (whole dollars), `0` (whole numbers), `,` or `%`: refill rounds the data to suit |
-  | `"col"` | a column of the data, after grouping; for [x, y] points `"col": "billed,paid_share"` |
-  | `"figure"` | one number from a column for a line: `first`, `sum`, `mean`, `max` or `min` |
+Worked example: bars with a dashed line at the overall average (`overall_avg` is a column the Python writes):
 
-If a part is missing
-  - Empty options: `build` lists "chart has no series yet" until you write them.
-  - A "col" the data lacks: refill says so and leaves the slide as it was.
-  - Invalid JSON: `build` prints the line; use double quotes and no trailing commas.
+```js
+// own
+const file    = "data/avg_paid_by_lob.csv";
+const label   = "line_of_business";
+const value   = "avg_paid";
+const overall = "overall_avg";
+const format  = "$,";
 
-Step 4: build and look
-  node <skill>/scripts/deck.js build may-claims    -> what is left: WORD lines, chart problems
-  node <skill>/scripts/deck.js check may-claims    -> draws every slide: overflow, cut-off labels; exits 1 until clean
-  node <skill>/scripts/screenshot.js may-claims    -> once, when all your slides are in: open the sheet.png it prints, in the temporary folder, only (never a single slide's image); twice at most
+export default (rows, h) => ({
+  grid:   { left: 8, right: 30, top: 30, bottom: 8, containLabel: true },
+  xAxis:  { type: "category", data: rows.map(r => r[label]) },
+  yAxis:  { type: "value", axisLabel: { formatter: h.fmt(format) } },
+  series: [{
+    type: "bar", name: h.title(value), itemStyle: { color: "var(--chart-muted)" },
+    label: { show: true, position: "top", formatter: h.fmt(format) },
+    data: rows.map(r => r[value]),
+    markLine: { symbol: "none", lineStyle: { type: "dashed", color: "var(--navy)" }, data: [{ yAxis: h.first(rows, overall) }] },
+  }],
+});
+```
+
+- Colours as `"var(--blue)"` tokens; never hex. No tooltip (the runtime adds it). No figure typed in the script's text: build flags it.
+
+## Build and look
+
+`build`, `check`, then the contact sheet (`add-a-slide.md`).

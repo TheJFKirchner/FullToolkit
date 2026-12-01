@@ -3,7 +3,8 @@
 What this does
 1. Re-reads each source named in `report.py` SOURCES, runs every section's calculation again and rewrites the
    report page `<folder name>.html` in the report folder.
-2. Every figure in the words and every visual refills from the new data; the words themselves do not change.
+2. Every figure in the words and every visual is drawn from the new data; the words and the visual scripts do not
+   change. A visual reading a `data/` file: rerun the script that writes it first.
 3. A source listed in `KEEP` is read from its saved copy in `data/` unless you ask for a fresh pull.
 
 The report has a `production-guide.md` (a finalized report): follow that file; it holds this report's own steps and what to watch for.

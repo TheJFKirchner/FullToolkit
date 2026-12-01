@@ -66,6 +66,13 @@ const file = path.join(SECTIONS, `${id}.jsx`);
 const original = fs.readFileSync(file, 'utf8');
 const eol = original.includes('\r\n') ? '\r\n' : '\n';
 let src = original.replace(/\r\n/g, '\n');
+// a section drawn by a visual script: its column words, axis names, caption and formats live in that script
+const visualFile = /from\s+['"]\.\/([\w-]+\.visual(?:-\d+)?\.js)\?raw['"]/.exec(src)?.[1];
+if (visualFile) {
+  const inScript = ['caption', 'x-axis', 'y-axis'].filter((k) => opts[k] !== undefined).map((k) => `--${k}`)
+    .concat(nameArgs.length ? ['--name'] : [], formatArgs.length ? ['--format'] : []);
+  if (inScript.length) fail(`${inScript.join(', ')}: edit Src/Sections/${visualFile} instead (column words: h.title(c) or your own text; formats: its format consts)`);
+}
 
 // ---- reading the file: where a value starts and ends (strings, comments and nesting skipped)
 function skipString(s, i) {

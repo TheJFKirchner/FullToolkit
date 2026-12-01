@@ -1,80 +1,77 @@
 # Add a chart, table or hero card
 
-What this does
-1. Copies one item from the design library into a new file, `sections/sN_<name>.py`, in the report folder.
-2. Writes a calculation in that file that turns the source into the table the item needs.
-3. Wires the item's parts (its slots) to that table's columns, and adds the section to `SECTIONS` in `report.py`.
-4. Prints the lines to reword. Every later build refills the item from the data.
+What it writes
+- `sections/sN_<name>.py`: the calculation (source to chart-ready table) and the words.
+- `sections/sN_<name>.visual.js`: the library item's visual script, its table and columns filled in at the top.
+- The section's id in `report.py` `SECTIONS`.
+- Needs Node.js. Building does not.
 
-Step 1: find the library and pick an item
-  The library is the first that exists: the folder named on the project map's `Design library:` line;
-  `design-library` beside the `.claude` folder; `Toolkit Update/design-library`.
-  Read its list for one kind: `support/index/charts.md`, `support/index/tables.md` or `support/index/hero-cards.md`. Pick by the point
-  the section must prove. Each line starts with an id (CT-34, TB-09, HC-15).
+Step 1: pick an item
+- The library: the map's `Design library:` line; else `design-library` beside `.claude`.
+- Lists: `support/index/charts.md`, `tables.md`, `hero-cards.md`. Pick by the point the section proves.
+- Only items with a visual script can be added (`node support/item.js <id>` prints a `script:` line).
 
-Step 2: see what the item has (run in the report folder)
-  python run.py show CT-34
-  -> its parts (each item has its own), which are required, the source columns that fit each, and a ready command
+Step 2: see its parts (in the report folder)
+- `python run.py show CT-34`: its slots, the source columns that fit, a ready command.
 
 Step 3: add it
-  python run.py add-section paid_by_region --use CT-34 --source claims --slot label=region --slot value=paid_amount
+```
+python run.py add-section paid_by_type --use CT-34 --source claims --slot label=claim_type --slot value=paid_amount
+```
+| Part | Is |
+| --- | --- |
+| `paid_by_type` | the section name, lower_snake_case |
+| `CT-34` | the item id |
+| `claims` | a `report.py` SOURCES name (`python run.py list`) |
+| `label`, `value` | the item's slots (`show`) |
+| `claim_type`, `paid_amount` | columns of that source; a slot taking several: `value=paid_amount,allowed_amount` |
 
-  | Part | Where it comes from |
-  | --- | --- |
-  | `paid_by_region` | your name for the section, lower_snake_case |
-  | `CT-34` | the id from the library's list |
-  | `claims` | a source name in `report.py` SOURCES (`python run.py list` shows them) |
-  | `label`, `value` | the item's slot names, as `show` prints them |
-  | `region`, `paid_amount` | columns of that source (`python run.py list` shows them) |
+- Writes this visual (only the header is filled; the rest is the library's script):
+```js
+// CT-34 plain-bars, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one or more)
+const file   = "by_claim_type";
+const label  = "claim_type";
+const value  = ["paid_amount"];
+const format = "$short";
 
-  A slot that takes "one or more" columns takes a list: `--slot value=paid_amount,allowed_amount`.
-  The design library not found: add `--library <folder>` once; it is remembered.
+export default (rows, h) => ({ ... });
+```
+- `file`: the table the calculation returns. Or a data file (`"data/paid_by_type.csv"`, read from the project folder), another section's table (`"s1_paid_by_month::by_month"`) or its metrics as one row (`"s1_paid_by_month::metrics"`).
+- `format`: guessed from the column (`--format value=.1%` to choose). Formats: `","`, `"$,"`, `"$cents"`, `"short"`, `"$short"`, `".1%"`, `"month"`, `"text"`, `"{v} days"`, `"+"` before any.
+- Library not found: `--library <folder>` once; remembered.
 
-When the data needs shaping first
-  | Option | Use it when |
-  | --- | --- |
-  | `--period quarter` (or `year`) | a date column labels the rows; default is month |
-  | `--top 10` | there are many groups; keeps the largest |
-  | `--by product` | one series per group of another column |
-  | `--agg mean` (or `count`) | the number is an average or a count, not a sum |
-  | `--where status=paid` | only some rows count (`>=`, `<=` also work) |
-  | `--compare paid_date=2026-04,2026-05` | two months, years or values side by side; builds a waterfall's columns |
+Shaping options
+| Option | When |
+| --- | --- |
+| `--period quarter` / `year` | a date column labels the rows (default month) |
+| `--top 10` | many groups; keeps the largest |
+| `--by product` | one series per group of another column |
+| `--agg mean` / `count` | an average or a count, not a sum |
+| `--where status=paid` | only some rows (`>=`, `<=` too) |
+| `--compare paid_date=2026-04,2026-05` | two periods or values side by side; a waterfall's columns |
 
-When the item needs columns worked out first
-  How to tell: `show` marks a part "worked out for you" or "work this out first", and quotes the recipe.
-  Never give a raw column for those parts. Give the parts it is worked out from.
-  Worked out for you: the tool writes the line in the calculation. Example, the dumbbell CT-08
-  (recipe "low: the smaller of start and end; gap: the difference between them"):
-    python run.py add-section paid_vs_allowed --use CT-08 --source claims --slot label=region --slot start=paid_amount --slot end=allowed_amount
-    -> the section's calculation gets  t["low"] = t[["paid_amount", "allowed_amount"]].min(axis=1)  and the gap line
-  Work this out first: the item goes in with that part on placeholder data, and prints for example
-    MANUAL: range not filled - edit sections/s6_ranges.py:21: work it out: high minus low
-    Open that line (it reads  t["range"] = 1   # MANUAL: range - ...) and replace the 1 with the recipe's sum, e.g.
-    t["range"] = t["high_amount"] - t["low_amount"]   (the columns it needs must be in `t`: add them to the
-    groupby line above). Build again: the `check:` line for it goes away.
-  Covered automatically: CT-08 (low, gap), CT-22 (running), CT-24 (share), TB-08 (incurred), and CT-06 with `--compare`.
+Columns worked out first (a recipe)
+- `show` marks a slot "worked out for you" or "work this out first".
+- Worked out for you: the calculation gets the line (CT-08 low and gap, CT-22, CT-24, TB-08, CT-06 with `--compare`).
+- Work this out first: the column goes in as placeholder data with a `MANUAL:` line naming the line in the `.py`. Replace it with the recipe's sum; the visual never works a figure out.
 
-If a part is missing
-  Required slot not given, or its column absent: the item goes in on placeholder data and a `MANUAL:` line says which line to edit.
-  Optional slot not given: left out, with an `info:` line.
-  A slot the item does not have: ignored, with a `note:` line.
+What it prints
+- `STOP: column "paid" is not in claims (its columns: ...)`: a wrong column; nothing written.
+- `MANUAL:` work left (a required slot with no column, a placeholder column). `info:` an optional slot left out. `note:` a slot the item lacks, ignored.
+- The visual's header and the words to write (`TITLE`, `BULLETS`, `BASIS`).
 
 Step 4: build and look
-  python run.py report
-  python run.py shot
-  -> `Report:` the page; `check:` lines are things to fix (sample words left, placeholders, typed numbers, a % or $
-     label on numbers that do not suit it: set that column's `FORMAT`);
-     `STOP:` names a file and the fix. Open the screenshot it names and look at the new section, once, when all your sections are in; twice at most.
-  `check: report.py ANSWER ...` repeats until `ANSWER` in `report.py` has a `headline` (the answer in one sentence)
-  and a `basis` (which date, against what, data through when).
-  Then reword the lines `add-section` printed (title, bullets, the line under the chart) in the section file.
+- `python run.py report`, then `python run.py shot` once all sections are in (twice at most).
+- `check:` lines: sample wording left, `MANUAL:` lines, typed figures, a format that does not suit its column, a missing column.
+- `warning:` lines: too many series or points. Information only; nothing to fix unless the chart reads badly. With Node on the path the build also runs each script (its run checks); without it, `shot` and dev mode show them.
+- `check: thin section:` a TITLE with no figure, or no BULLETS. `check: wording:` words to change.
+- Then reword `TITLE`, `BULLETS`, `BASIS` in the `.py`, and any heading or caption text in the `.visual.js`.
 
-A chart in another library
-  A freeform chart (its index line says `library: D3`, `Chart.js`, `SVG` ...) is added with the same command. The section file
-  then holds its draw function as ordinary code to edit (`SCRIPT`); `SCRIPTS` lists its library files, which the page
-  loads once, from the internet.
+A chart drawn with D3, Chart.js and the like
+- Same command. The script returns a draw function `(el) => { ... }`; its `// loads:` line lists the library files the page loads once.
 
-Warnings the build prints
-  `check: thin section:` the TITLE is a label, or there are no BULLETS; the line gives a finding to start from.
-  `check: wording:` names words to change; `check this is supported:` names a word that needs evidence.
-  They are warnings: fix them, or leave one that does not apply.
+A layout round the chart, or a second box
+- `python run.py add-section paid_by_type --layout LY-04 --source claims --slot label=claim_type --slot value=paid_amount`: no `--use` takes the layout's own chart; `LAYOUT = "LY-04"` and its markup `FRAME` go in the `.py`.
+- A layout with two boxes (LY-03): the second is `sN_<name>.visual-2.js`; its columns `--slot chart-2.label=paid_date --slot chart-2.value=allowed_amount`, else a `MANUAL:` line per slot.
+- Another item in a box later: `python run.py swap <section> <id> [--spot chart-2]` (`change-a-section.md`).

@@ -3,7 +3,8 @@
 /**
  * Screenshots every slide of a presentation with a headless Chrome or Edge already on the machine (Chrome first; the
  * next browser when one writes no picture), then joins them into one contact sheet, sheet.png: read that one image,
- * not each slide. Prints the deck's console errors and failed requests as check: lines ("page errors: none" when clean).
+ * not each slide. Prints the deck's console errors, failed requests and each visual script's checks as check: lines ("page
+ * errors: none" when clean).
  * No dependencies. Images are for checking the deck, not for sending it.
  *
  * Usage: node screenshot.js <deck folder or presentation.html> [<output-dir> or -] [slide-id ...] [--browser <path>] [--dev]
@@ -64,9 +65,14 @@ function pageErrors(browser, htmlPath, html, profile, baseDir) {
   if (!dom) return ['check: page errors: not read (the browser gave back no page)'];
   const list = k => { const m = dom.match(new RegExp(`${k}="([^"]*)"`)); return m ? unesc(m[1]).split(' | ').map(s => s.trim()).filter(Boolean) : []; };
   const errors = list('data-shot-console'), failed = list('data-shot-failed');
-  if (!errors.length && !failed.length) return ['check: page errors: none'];
+  // each visual script's checks as the page ran them (data-checks on its box, written by host-runtime.js)
+  const visual = [...dom.matchAll(/<div\b[^>]*\bdata-visual\b[^>]*>/g)].flatMap(m => {
+    const file = (m[0].match(/\bdata-visual-file="([^"]*)"/) || [])[1] || 'visual', c = (m[0].match(/\bdata-checks="([^"]*)"/) || [])[1];
+    return c ? unesc(c).split('\n').filter(Boolean).map(x => `check: ${unesc(file)}: ${x}`) : [];
+  });
+  if (!errors.length && !failed.length && !visual.length) return ['check: page errors: none'];
   return errors.map(e => `check: page error: ${e}`)
-    .concat(failed.map(f => `check: failed request: ${f}${/^https?:/.test(f) ? ' (no internet? reveal.js and the charts load from it)' : ''}`));
+    .concat(failed.map(f => `check: failed request: ${f}${/^https?:/.test(f) ? ' (no internet? reveal.js and the charts load from it)' : ''}`), visual);
 }
 
 function main() {

@@ -1,10 +1,17 @@
-// CL-07 date range, copied from the design library: a from and to date with quick ranges counted back in whole months
+// CL-07 date range, copied from the design library. Edit freely.
+const column = "COLUMN";           // the table column it filters
+const label  = "LABEL";            // the words above it
+const type   = "dates";            // what it does (do not change)
+const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
+const preset = null;               // the range it starts at: "3", "6", "12" or "ytd"; null: every date
+
+// What it is: a from and to date with quick ranges counted back in whole months
 // from the data's latest date. The markup, classes, ARIA and behaviour are the library item's (a start after the end is
 // flagged and sends nothing; the native calendar icon follows a dark ground), drawn by React and wired to the
 // dashboard's filter state ("2026-01-01..2026-06-30"; "All" for every date). One addition for a dashboard: an
 // "All dates" quick range that clears the filter. Change anything in this file; the CSS below is the item's own.
 import { useEffect, useId, useRef, useState } from 'react';
-import { ALL, datesOf, datesValue, quickRange } from '../../Filters/kinds.js';
+import { ALL, datesOf, datesValue, quickRange } from './kinds.js';
 
 export const use = 'CL-07';
 export const css = /* LIBRARY-CSS */ ``;

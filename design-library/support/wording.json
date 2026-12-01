@@ -35,5 +35,15 @@
     "\\bundefined\\b",
     "\\bNaN\\b",
     "\\bWORD:"
-  ]
+  ],
+  "sample": [
+    "Sample values",
+    "What is measured, the period and the basis",
+    "What is counted, the period and the basis",
+    "Heading: what",
+    "Caption: the",
+    "Label: what",
+    "Sentence: "
+  ],
+  "sample_about": "sample: words a copied script or basis line must not keep. Each item's own sample wording is added to it: a text box's (LY) sentences, every item's headings, captions and axis names (item.js sampleTexts). Checked only outside the library (file is not \"sample\")."
 }

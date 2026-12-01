@@ -17,9 +17,10 @@
  * Page checks (pageChecks), once per built report, deck and dashboard: every chart hovered in a hidden browser (the case that
  * added it FAILs on an empty tooltip or one reading undefined, NaN, [object, a raw array or {c}; the readout goes on its line),
  * and at 390px wide the page must not scroll sideways.
- * Freeform charts (any drawing library, one draw function) run the same cases, then are checked where they landed: the
- * report's built section and the deck's slide hold rows keyed by slot name, the page loads the library files once, the
- * dashboard section hands its draw function to Item and its rows carry every column its slots name.
+ * Every add writes a visual script (design-library/support/chart-scripts.md). A visual drawing with another library (D3 ...)
+ * is checked once more where it landed: the report's built section and the deck's built slide hold its box (script and rows),
+ * the page loads its library files once, the dashboard section passes its script to Item and its rows carry every column the
+ * script's header names.
  */
 
 const fs = require('fs');
@@ -57,7 +58,7 @@ function slotArgs(note, mode) {
     if (s.name === dropped) return;
     if (mode !== 'all' && (s.count === 'optional' || s.count === 'any') && mode === 'optional-out') return;
     let v;
-    if (s.kind === 'figure') v = '100';
+    if (s.kind === 'figure') v = 'plan';   // a figure is a column of the rows, its first value used (chart-scripts.md, section 2)
     else if (s.kind === 'text') v = /(^|-)(period|age)($|-)/.test(s.name) ? 'date' : text[t++ % text.length];   // time slots carry role names (build-index.js forbids month, year ...)
     else v = s.count === 'one or more' || s.count === 'any' ? [nums[n++ % 4], nums[n++ % 4]].join(',') : nums[n++ % 4];
     out.push('--slot', `${s.name}=${v}`);
@@ -93,23 +94,22 @@ function run(tgt, label, exe, argv, cwd, refuse) {
 }
 const caseName = (id, v) => `${id.toLowerCase().replace('-', '')}_${v.replace('-', '_')}`;
 
-/* ---------- freeform items (any drawing library, one draw function): what was added must draw ----------
-   An add that passes is checked once more where it landed: its data (application/draw+json) holds rows keyed by slot
-   name, the page loads its library files, and the dashboard section carries its draw function. A miss turns the case
-   into a FAIL with the reason. */
-const isFree = id => !!I.copyOf(I.get(id)).draw;
+/* ---------- visuals drawing with another library (D3 ...): what was added must draw ----------
+   An add that passes is checked once more where it landed: its box holds the script and rows that parse, the page loads the
+   library files its // loads: line names, and the dashboard section passes its script to Item. A miss turns the case into a
+   FAIL with the reason. */
+const isFree = id => { const c = I.copyOf(I.get(id)); return (c.scripts || []).length > 0 || /SVG|D3|Plotly|Chart\.js|Vega/.test(c.library || ''); };
 const scriptsOf = id => I.copyOf(I.get(id)).scripts || [];
-function drawProblems(text) {   // every drawing's data in a piece of HTML: parses, has rows, every row keyed by slot name
-  const out = [], found = [...text.matchAll(/<script type="application\/draw\+json"[^>]*>([\s\S]*?)<\/script>/g)];
-  if (!found.length) return ['no drawing data (application/draw+json) where the item went'];
+function drawProblems(text) {   // every visual box in a piece of HTML: its script, and rows that parse with at least one row
+  const out = [], found = [...text.matchAll(/<div\b[^>]*\bdata-visual\b[^>]*>\s*<script type="text\/x-visual">([\s\S]*?)<\/script>\s*<script type="application\/json" data-rows>([\s\S]*?)<\/script>/g)];
+  if (!found.length) return ['no visual box (script and rows) where the item went'];
   found.forEach(m => {
-    let d; try { d = JSON.parse(m[1]); } catch (e) { out.push(`drawing data does not parse: ${e.message}`); return; }
-    if (!Array.isArray(d.rows) || !d.rows.length) out.push('drawing data has no rows');
-    else if (!d.names || d.rows.some(r => Object.keys(r).some(k => !(k in d.names)))) out.push('drawing rows are not keyed by slot name');
+    let d; try { d = JSON.parse(m[2]); } catch (e) { out.push(`its rows do not parse: ${e.message}`); return; }
+    if (!Object.values(d || {}).some(r => Array.isArray(r) && r.length)) out.push('its box has no rows');
   });
   return out;
 }
-function failCase(res, why) { if (!res || res.status === 'FAIL') return; res.status = 'FAIL'; res.why = `freeform: ${why}`; say(res); }
+function failCase(res, why) { if (!res || res.status === 'FAIL') return; res.status = 'FAIL'; res.why = `visual: ${why}`; say(res); }
 
 /* ---------- report: analysis add-section --use ---------- */
 function report() {
@@ -136,12 +136,12 @@ function report() {
       if (lack.length) failCase(c.res, `the built page does not load ${lack.join(', ')} exactly once`);
     });
   }
-  // text items (layout items whose block marks its text as spots, as LY-10 to LY-15 do; never chosen by name): each added
-  // by run.py add-text, then one build. The first summary goes under the masthead (it must replace the answer box), a note
-  // holding a chart goes in section 1 (round its visual), the rest in or after section 2. Each must land with its figures
-  // filled from the metrics.
-  const blockOf = id => I.copyOf(I.get(id)).html || '';
-  const textIds = items.filter(i => i.h.type === 'layout' && /data-spot="/.test(blockOf(i.h.id))).map(i => i.h.id);
+  // text boxes (chart-scripts.md 14.1: a layout item whose block is one box, or LY-15's note beside a chart): each added by
+  // run.py add-text, then one build. The first summary goes under the masthead (it must replace the answer box), a note
+  // holding a chart goes in section 1 (round its visual), the rest in or after section 2. Each must land as texts/<name>.visual.js,
+  // its figures from the metrics, with no figure-n span or WORD: marker, and its sample sentences flagged.
+  const blockOf = id => I.blockOf(I.get(id).text);
+  const textIds = items.filter(i => i.h.type === 'layout' && (I.isVisual(blockOf(i.h.id)) || /^LY-1[0-5]$/.test(i.h.id))).map(i => i.h.id);
   if (built.ok && textIds.length) {
     let top = null;
     const tcases = textIds.map((id, k) => {
@@ -155,14 +155,15 @@ function report() {
     const page = tb.ok ? fs.readFileSync(path.join(rep, 'report.html'), 'utf8') : '';
     tcases.forEach(c => {
       if (!tb.ok) return frameCase(c.res, ['the report did not build with it']);
-      const own = fs.existsSync(path.join(rep, 'texts', `${c.n}.html`)) ? fs.readFileSync(path.join(rep, 'texts', `${c.n}.html`), 'utf8') : '', p = [];
+      const p = [];
+      if (!fs.existsSync(path.join(rep, 'texts', `${c.n}.visual.js`))) p.push('no texts/<name>.visual.js was written');
+      if (fs.existsSync(path.join(rep, 'texts', `${c.n}.html`))) p.push('an old-form texts/<name>.html was written');
       if (!page.includes(`data-item="${c.id}"`)) p.push('it is not on the built page');
-      if (/data-spot="figure/.test(own) && !/data-spot="figure[^"]*">\{[a-z][\w]*\.[a-z]\w*:[^}]*\}</.test(own)) p.push('its figures are not metric placeholders');
-      if (/data-spot="figure[^"]*">\s*\{/.test(page)) p.push('a figure on the page was left unfilled');
+      if (/class="[^"]*\bfigure-\d|\bWORD:/.test(page)) p.push('a figure-n span or WORD: marker reached the page');
       if (c.id === top && (!page.includes('class="answer-summary"') || page.includes('<section class="answer"'))) p.push('it did not take the answer box\'s place');
       frameCase(c.res, p);
     });
-    if (tb.ok && !tb.lines.some(l => /still sample wording/.test(l))) frameCase(tb.res, ['the WORD: sample lines of the text items were not flagged']);
+    if (tb.ok && !tb.lines.some(l => /sample wording/.test(l))) frameCase(tb.res, ['the sample sentences of the text boxes were not flagged']);
   }
   if (shots) run('report', 'shot', PY, ['run.py', 'shot'], rep);
   reportFrame();
@@ -170,10 +171,10 @@ function report() {
 }
 
 /* ---------- report: every masthead, shell and control on a small scratch report, checked where it landed ----------
-   Mastheads: each field filled from report.py, and an emptied field leaves no gap (measured in a browser). Shells: the
-   menu or tabs built from the sections, every chart drawn (each tab's when shown). Controls: each added (under the
-   masthead or in a section), then driven in a browser; blocks marked data-when must show and hide as its value says.
-   The browser checks need Chrome or Edge; without one those cases are MANUAL. */
+   Mastheads (chart-scripts.md 14.3): the band's typed text in page.html, the period a box, and an emptied spot leaves no gap
+   (measured in a browser). Shells: the menu or tabs built from the sections, every chart drawn (each tab's when shown).
+   Controls (14.5): each added with --shows and --rows (under the masthead or in a section), then driven in a browser; its own
+   data-shows must hide and show its targets as its value says. The browser checks need Chrome or Edge; without one those cases are MANUAL. */
 const BROWSER = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   path.join(os.homedir(), 'AppData/Local/Google/Chrome/Application/chrome.exe'), '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -268,7 +269,7 @@ async function settle(box) {
   for (var k = 0; an && k < 30 && !an.classList.contains('play'); k++) await wait(100);
   for (var j = 0; j < 40; j++) {
     await wait(100);
-    if (!Array.prototype.some.call(document.querySelectorAll('.chart[data-echart]'), function (b) { return b._holder && b._holder.style.pointerEvents === 'none'; })) return;
+    if (!Array.prototype.some.call(document.querySelectorAll('.chart[data-echart], .chart[data-visual]'), function (b) { return b._holder && b._holder.style.pointerEvents === 'none'; })) return;
   }
 }
 async function hoverEchart(box) {
@@ -359,7 +360,7 @@ async function hoverFree(box) {
   return { kind: 'drawing', text: '' };
 }
 async function hoverAll(scope, out) {
-  var boxes = Array.prototype.slice.call(scope.querySelectorAll('.chart[data-echart], .chart[data-draw]'));
+  var boxes = Array.prototype.slice.call(scope.querySelectorAll('.chart[data-echart], .chart[data-visual]'));
   for (var i = 0; i < boxes.length; i++) {
     var box = boxes[i], w = where(box), res;
     if (box._hovered) continue;
@@ -370,7 +371,7 @@ async function hoverAll(scope, out) {
       box._hovered = true;
       box.scrollIntoView({ block: 'center' });
       await wait(30);
-      try { res = box.hasAttribute('data-draw') ? await hoverFree(box) : await hoverEchart(box); } catch (e) { res = { kind: '?', text: '', error: String(e && e.message || e) }; }
+      try { res = box._holderKind === 'draw' ? await hoverFree(box) : await hoverEchart(box); } catch (e) { res = { kind: '?', text: '', error: String(e && e.message || e) }; }
       res.fault = res.error ? 'the hover check failed: ' + res.error : res.fault || fault(res.text);
     }
     out.push(Object.assign(w, res));
@@ -432,7 +433,8 @@ function applyHover(tgt, b, order, page) {
     const read = `hover ${c.item || 'chart'}: "${String(c.text || '')}"`, res = caseOf(tgt, c, order);
     if (!res) { if (c.fault) lost.push(`${c.item || 'a chart'}${c.file ? ' in ' + c.file : ''}: ${c.fault} ("${String(c.text || '')}")`); return; }
     if (res.status === 'FAIL') return;
-    if (c.fault) { res.status = 'FAIL'; res.why = `${c.fault}: "${String(c.text || '')}"`; }
+    if (c.fault && res.status === 'MANUAL') res.why = `${res.why}; until then ${c.fault}: "${String(c.text || '')}"`;   // a required column still to give: its readout cannot be right yet
+    else if (c.fault) { res.status = 'FAIL'; res.why = `${c.fault}: "${String(c.text || '')}"`; }
     else res.why = (res.why ? `${res.why}; ` : '') + read;
     say(res);
   });
@@ -451,7 +453,7 @@ function pageChecks(tgt, at) {
   if (tgt === 'dashboard') return dashboardPageChecks(at);
   if (!fs.existsSync(at)) return;
   const order = tgt === 'report' && fs.existsSync(path.join(path.dirname(at), 'report.py')) ? [...fs.readFileSync(path.join(path.dirname(at), 'report.py'), 'utf8').matchAll(/"(s\d+_[a-z0-9_]+)"/g)].map(m => m[1]) : null;
-  const charts = (fs.readFileSync(at, 'utf8').match(/class="chart" data-(echart|draw)/g) || []).length;
+  const charts = (fs.readFileSync(at, 'utf8').match(/class="chart" data-(echart|visual)/g) || []).length;
   applyHover(tgt, browse(at, HOVER_JS, '1280,900', 20000 + charts * 900), order, path.basename(at));
   applyNarrow(tgt, atWidth(at, NARROW_JS, 390, 844), order, path.basename(at));
 }
@@ -517,19 +519,19 @@ function dashboardPageChecks(dash) {   // the overview page of a running dashboa
     try { dev.kill(); } catch (e) { /* stopped */ }
   }
 }
-const FIELDS = { title: ['TITLE', 'Sweep'], description: ['DESCRIPTION', 'Every item can be added, in one sentence.'], 'prepared-by': ['PREPARED_BY', 'Sweep team'],
-  date: ['DATE', 'Sweep date'], period: ['PERIOD', 'Data through June'], logo: ['LOGO', 'logo.svg'] };
-const CL_TESTS = {   // per control: blocks (=value: data-when="name=value"; #v: data-value; ~text: a search target; section: WHEN on section 1)
+const MH_SPOTS = ['title', 'description', 'prepared-by', 'date', 'period', 'logo'];
+const CL_TESTS = {   // per control: blocks (=v|w: a target listed under v and w in --shows; #v: a row of its --rows table with data-value v;
+  // ~text: a row holding that text (search); @v: section 1 listed under v). steps: [action, blocks shown after it]
   'CL-01': { blocks: { a: '=Region: All', b: '=Nobody' }, steps: [['', 'a'], ["c.querySelector('.lib-chip button').click()", ''],
     ["while (c.querySelector('.lib-chip button')) c.querySelector('.lib-chip button').click()", 'ab']] },
   'CL-02': { blocks: { a: '=m', b: '=q|y' }, steps: [['', 'b'], ["c.querySelector('[data-k=\"m\"]').click()", 'a']] },
   'CL-03': { blocks: { a: '#-5', b: '#3', c: '#12' }, steps: [['', 'abc'],
-    ["var lo = c.querySelector('#lo'), hi = c.querySelector('#hi'); lo.value = 0; hi.value = 10; lo.dispatchEvent(new Event('input')); lo.dispatchEvent(new Event('change'))", 'b']] },
-  'CL-04': { blocks: { a: '=primary', b: '=secondary' }, steps: [['', 'ab'], ["c.querySelector('[data-value=\"secondary\"]').click()", 'b']] },
+    ["var lo = c.querySelector('.cl-lo'), hi = c.querySelector('.cl-hi'); lo.value = 0; hi.value = 10; lo.dispatchEvent(new Event('input')); lo.dispatchEvent(new Event('change'))", 'b']] },
+  'CL-04': { blocks: { a: '=primary', b: '=secondary' }, steps: [['', ''], ["c.querySelector('[data-value=\"secondary\"]').click()", 'b']] },   // one value: nothing pressed shows none
   'CL-05': { blocks: { a: '=all', b: '=north|south' }, steps: [['', 'a'], ["c.querySelector('[role=\"combobox\"]').click(); c.querySelector('[data-value=\"north\"]').click()", 'b']] },
   'CL-06': { blocks: { a: '=open', b: '=closed' }, steps: [['', 'a'], ["c.querySelector('.cl-clear').click()", 'ab'], ["c.querySelector('input[value=\"closed\"]').click()", 'b']] },
   'CL-07': { blocks: { a: '#2026-03', b: '#2026-07-15' }, steps: [['', 'ab'], ["c.querySelector('[data-range=\"3\"]').click()", 'b']] },
-  'CL-08': { blocks: { a: '=true', b: '=false', s: 'section' }, steps: [['', 'as'], ['c.click()', 'b'], ['c.click()', 'as']] },
+  'CL-08': { blocks: { a: '=true', b: '=false', s: '@true' }, steps: [['', 'as'], ['c.click()', 'b'], ['c.click()', 'as']] },
   'CL-09': { blocks: { a: '~North region', b: '~South region', c: '~East office' }, steps: [['', 'abc'],
     ["var i = c.querySelector('input'); i.value = 'south'; i.dispatchEvent(new Event('input')); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))", 'b']] },
 };
@@ -545,15 +547,21 @@ function reportFrame() {
   add('tiles', ['--use', 'HC-15', '--slot', 'label=region', '--slot', 'value=paid']);
   add('table', ['--use', 'TB-09', '--slot', 'label=product', '--slot', 'value=paid,allowed']);
   add('blocks', ['--own', 'html']);
-  fs.writeFileSync(path.join(rep, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><rect x="4" y="4" width="32" height="32" fill="currentColor"/></svg>');
-  const setFields = vals => { let t = fs.readFileSync(rp, 'utf8'); Object.entries(vals).forEach(([k, v]) => { t = t.replace(new RegExp(`^${k} = .*$`, 'm'), `${k} = ${JSON.stringify(v)}`); }); fs.writeFileSync(rp, t); };
   let t0 = fs.readFileSync(rp, 'utf8').replace('"headline": "",', '"headline": "Every masthead, shell and control can be added.",').replace('"basis": "",', '"basis": "Made-up data, six months.",');
   fs.writeFileSync(rp, t0);
-  const full = {}; Object.values(FIELDS).forEach(([k, v]) => { if (k !== 'TITLE') full[k] = v; });
-  setFields(full);
   const build = label => run('report', `frame: build (${label})`, PY, ['run.py', 'report'], rep);
+  const pageHtml = path.join(rep, 'page.html');
+  /* empty some spots of the masthead block in page.html (its text is typed there, chart-scripts.md 14.3) */
+  const emptySpots = names => {
+    const t = fs.readFileSync(pageHtml, 'utf8'), a = t.indexOf('<!-- masthead '), b = t.indexOf('<!-- /masthead -->');
+    if (a === -1 || b === -1) return false;
+    let mh = t.slice(a, b);
+    names.forEach(s => { mh = mh.replace(new RegExp(`(data-spot="${s}"[^>]*>)[\\s\\S]*?(</(?:span|p|dd|div|h1)>)`), '$1$2'); });
+    fs.writeFileSync(pageHtml, t.slice(0, a) + mh + t.slice(b));
+    return true;
+  };
 
-  // mastheads: every field where it belongs, then emptied fields leave no gap
+  // mastheads: the band's typed text kept, the period a box, then emptied spots leave no gap
   const gapJs = `var mh = document.querySelector('[data-masthead]'), bad = [], full = function (x) { return x.textContent.trim() || x.children.length; };
     Array.prototype.forEach.call(mh.querySelectorAll('[data-spot]'), function (s) {
       if (full(s)) { if (s.getBoundingClientRect().height <= 0) bad.push(s.getAttribute('data-spot') + ' is filled but not shown'); return; }
@@ -563,56 +571,60 @@ function reportFrame() {
   mhs.forEach(id => {
     const r = run('report', `${id} masthead`, PY, ['run.py', 'masthead', id], rep);
     if (!r.ok) return;
-    const spots = Object.keys(FIELDS).filter(s => I.get(id).text.includes(`data-spot="${s}"`)), problems = [];
-    setFields(full);
-    if (!build(`${id}, every field`).ok) return frameCase(r.res, ['the report did not build']);
+    const spots = MH_SPOTS.filter(s => I.get(id).text.includes(`data-spot="${s}"`)), problems = [];
+    if (!build(`${id}, every spot`).ok) return frameCase(r.res, ['the report did not build']);
     const html = fs.readFileSync(page, 'utf8'), mh = (html.match(/<!-- masthead [\s\S]*?<!-- \/masthead -->/) || [''])[0];
     if (!mh.includes(`data-item="${id}"`)) problems.push('the built page does not carry it');
-    spots.forEach(s => { const want = s === 'logo' ? '<svg' : s === 'title' ? 'Sweep' : FIELDS[s][1]; if (!new RegExp(`data-spot="${s}"[^>]*>\\s*${want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(mh)) problems.push(`${s} not filled from ${FIELDS[s][0]}`); });
-    if (/<button|class="chart"/.test(mh)) problems.push('the sample buttons or chart came along');
+    spots.forEach(s => { if (!mh.includes(`data-spot="${s}"`)) problems.push(`its ${s} spot is missing`); });
+    if (/<button|class="chart"|data-echart/.test(mh)) problems.push('the sample buttons or a chart came along');
+    if (/\{[a-z_][\w.]*[:|}]/i.test(mh.replace(/<script[\s\S]*?<\/script>/g, ''))) problems.push('a placeholder was left in it');
     let b = browse(page, gapJs);
-    if (b && (b.error || b.bad.length)) problems.push(`every field: ${b.error || b.bad.join(', ')}`);
-    [['DESCRIPTION', 'PREPARED_BY'], ['DESCRIPTION', 'PREPARED_BY', 'DATE', 'PERIOD', 'LOGO']].forEach(empty => {
-      setFields(Object.fromEntries(empty.map(k => [k, ''])));
-      if (!build(`${id}, ${empty.length} fields empty`).ok) return problems.push('did not build with empty fields');
-      b = browse(page, gapJs);
-      if (b && (b.error || b.bad.length)) problems.push(`${empty.length} empty: ${b.error || b.bad.join(', ')}`);
-      setFields(full);
+    if (b && (b.error || b.bad.length)) problems.push(`every spot: ${b.error || b.bad.join(', ')}`);
+    [['description', 'prepared-by'], ['description', 'prepared-by', 'date', 'period', 'logo']].forEach(empty => {
+      const saved = fs.readFileSync(pageHtml, 'utf8');
+      if (!emptySpots(empty)) return problems.push('page.html has no masthead block (<!-- masthead ... --> to <!-- /masthead -->)');
+      if (!build(`${id}, ${empty.length} spots empty`).ok) problems.push('did not build with empty spots');
+      else { b = browse(page, gapJs); if (b && (b.error || b.bad.length)) problems.push(`${empty.length} empty: ${b.error || b.bad.join(', ')}`); }
+      fs.writeFileSync(pageHtml, saved);
     });
     frameCase(r.res, problems, true);
   });
   run('report', 'frame: masthead MH-03 back', PY, ['run.py', 'masthead', 'MH-03'], rep);
 
-  // controls: each added, then driven; blocks marked data-when show and hide by its value
+  // controls: each added with --shows (blocks in a section, by id) and --rows (a table's rows), then driven: its own data-shows
+  // hides and shows them
   const tests = {};
-  let blocks = '', when = '';
+  let blocks = '';
+  const S1 = (fs.readdirSync(path.join(rep, 'sections')).find(f => /^s1_.*\.py$/.test(f)) || 's1').replace(/\.py$/, '');   // section 1's id
   cls.forEach((id, k) => {
-    const n = id.toLowerCase().replace('-', ''), spec = CL_TESTS[id];
-    const r = run('report', `${id} control (${k % 2 ? 'in a section' : 'under the masthead'})`, PY, ['run.py', 'add-control', n, '--use', id, ...(k % 2 ? ['--in', 'blocks'] : ['--under-masthead'])], rep);
+    const n = id.toLowerCase().replace('-', ''), spec = CL_TESTS[id], shows = {}, rows = [];
+    if (spec) Object.entries(spec.blocks).forEach(([b, v]) => {
+      const t = `${n}-${b}`;
+      if (v[0] === '=') v.slice(1).split('|').forEach(x => { (shows[x] = shows[x] || []).push(t); });
+      else if (v[0] === '@') (shows[v.slice(1)] = shows[v.slice(1)] || []).push(S1);
+      else rows.push(v[0] === '#' ? `<tr data-t="${t}" data-value="${v.slice(1)}"><td>${n} ${b}</td></tr>` : `<tr data-t="${t}"><td>${v.slice(1)}</td></tr>`);
+      if (v[0] === '=') blocks += `<div id="${t}" data-t="${t}">${n} ${b}</div>\n`;
+    });
+    if (rows.length) blocks += `<table class="lib-table" id="${n}-rows"><tbody>${rows.join('')}</tbody></table>\n`;
+    const showArgs = Object.entries(shows).flatMap(([v, ts]) => ['--shows', `${v}=${ts.join(',')}`]).concat(rows.length ? ['--rows', `${n}-rows`] : []);
+    const r = run('report', `${id} control (${k % 2 ? 'in a section' : 'under the masthead'})`, PY, ['run.py', 'add-control', n, '--use', id, ...(k % 2 ? ['--in', 'blocks'] : ['--under-masthead']), ...showArgs], rep);
     if (!spec) return frameCase(r.res, ['the sweep has no test for it: add one to CL_TESTS in sweep-add.js']);
     tests[n] = { id, res: r.res, where: k % 2 ? 'section' : 'masthead', blocks: spec.blocks, steps: spec.steps };
-    Object.entries(spec.blocks).forEach(([b, v]) => {
-      if (v === 'section') { when = `${n}=true`; return; }
-      const attr = v[0] === '=' ? `data-when="${n}${v.replace(/"/g, '&quot;')}"` : v[0] === '#' ? `data-when="${n}" data-value="${v.slice(1)}"` : `data-when="${n}"`;
-      blocks += `<div data-t="${n}-${b}" ${attr}>${v[0] === '~' ? v.slice(1) : `${n} ${b}`}</div>\n`;
-    });
   });
   const own = fs.readdirSync(path.join(rep, 'sections')).find(f => /^s\d+_blocks\.py$/.test(f));
-  fs.appendFileSync(path.join(rep, 'sections', own), `\nHTML = """<div class="lib-panel">\n${blocks}</div>"""\n`);
-  const first = path.join(rep, 'sections', fs.readdirSync(path.join(rep, 'sections')).find(f => /^s1_/.test(f)));
-  if (when) fs.writeFileSync(first, fs.readFileSync(first, 'utf8').replace(/^LAYOUT = /m, `WHEN = "${when}"\nLAYOUT = `));
+  fs.appendFileSync(path.join(rep, 'sections', own), `\nKEY = """<div class="lib-panel">\n${blocks}</div>"""\n`);
   if (Object.keys(tests).length && build('every control').ok) {
     const plan = Object.fromEntries(Object.entries(tests).map(([n, t]) => [n, { blocks: Object.keys(t.blocks), steps: t.steps }]));
-    const b = browse(page, `var T = ${JSON.stringify(plan)}, out = {};
+    const b = browse(page, `var T = ${JSON.stringify(plan)}, S1 = ${JSON.stringify(S1)}, out = {};
       Object.keys(T).forEach(function (n) {
         var c = document.querySelector('[data-control][data-name="' + n + '"]');
         var r = out[n] = { where: !c ? 'missing' : c.closest('.report-controls') ? 'masthead' : c.closest('.sec-controls') ? 'section' : 'elsewhere', got: [] };
         if (!c) return;
         T[n].steps.forEach(function (s) {
           try { if (s[0]) (new Function('c', s[0]))(c); } catch (e) { r.got.push('error: ' + e.message); return; }
-          r.got.push(T[n].blocks.filter(function (k) { var el = k === 's' ? document.getElementById('s1') : document.querySelector('[data-t="' + n + '-' + k + '"]'); return el && !el.closest('[data-off]'); }).join(''));
+          r.got.push(T[n].blocks.filter(function (k) { var el = k === 's' ? document.getElementById(S1) : document.querySelector('[data-t="' + n + '-' + k + '"]'); return el && !el.closest('[hidden]'); }).join(''));
         });
-        if (T[n].blocks.indexOf('s') !== -1) { var svg = document.querySelector('#s1 .chart svg'); r.drawn = !!svg && svg.getBoundingClientRect().width > 50; }
+        if (T[n].blocks.indexOf('s') !== -1) { var sec = document.getElementById(S1), svg = sec && sec.querySelector('.chart svg'); r.drawn = !!svg && svg.getBoundingClientRect().width > 50; }
       });
       return out;`);
     Object.entries(tests).forEach(([n, t]) => {
@@ -634,7 +646,7 @@ function reportFrame() {
     var nav = sh.querySelector('[data-spot="nav"]'), r = { kind: sh.getAttribute('data-shell'), labels: secs.map(function (s) { return (s.getAttribute('data-label') || (s.querySelector('h2, h3') || {}).textContent || '').trim(); }), undrawn: [] };
     if (nav) r.nav = Array.prototype.map.call(nav.querySelectorAll('a, [role="tab"]'), function (a) { return a.textContent.trim(); });
     var tabs = Array.prototype.slice.call(sh.querySelectorAll('[role="tab"]'));
-    function look(s) { Array.prototype.forEach.call(s.querySelectorAll('.chart[data-echart]'), function (c) { var svg = c.querySelector('svg'); if (!(svg && svg.getBoundingClientRect().width > 50)) r.undrawn.push(s.id); }); }
+    function look(s) { Array.prototype.forEach.call(s.querySelectorAll('.chart[data-echart], .chart[data-visual]'), function (c) { var svg = c.querySelector('svg'); if (!(svg && svg.getBoundingClientRect().width > 50)) r.undrawn.push(s.id); }); }
     if (tabs.length) tabs.forEach(function (t, i) { t.click(); look(secs[i]); }); else secs.forEach(look);
     return r;`;
   shs.forEach(id => {
@@ -643,7 +655,7 @@ function reportFrame() {
     if (!build(id).ok) return frameCase(r.res, ['the report did not build']);
     const html = fs.readFileSync(page, 'utf8'), problems = [];
     if (!new RegExp(`<!-- frame ${id} -->`).test(html) || !/<!-- masthead MH-03 -->/.test(html)) problems.push('the built page does not carry it with the masthead kept');
-    if ((html.match(/<section class="sec" id="s\d+"/g) || []).length !== 4) problems.push('the sections did not all land in it');
+    if ((html.match(/<section class="sec" id="s\d+[^"]*"/g) || []).length !== 4) problems.push('the sections did not all land in it');
     const b = browse(page, shellJs), hasNav = I.get(id).text.includes('data-spot="nav"');
     if (b && b.error) problems.push(b.error);
     else if (b) {
@@ -680,7 +692,9 @@ function deck() {
     free.forEach(([id, res, file]) => {
       if (res.status === 'FAIL') return;
       if (!file || !fs.existsSync(path.join(d, file))) return failCase(res, 'its slide file was not found');
-      const p = drawProblems(fs.readFileSync(path.join(d, file), 'utf8'));
+      const at = page.indexOf(`<!-- ${file} -->`), next = at === -1 ? -1 : page.indexOf('<!-- slides/', at + 5);
+      if (at === -1) return failCase(res, 'its slide is not in the built deck');
+      const p = drawProblems(page.slice(at, next === -1 ? page.length : next));
       if (p.length) return failCase(res, p.join('; '));
       const lack = scriptsOf(id).filter(u => head.split(`<script src="${u}"`).length !== 2);
       if (lack.length) failCase(res, `the deck's head does not load ${lack.join(', ')} exactly once`);
@@ -724,23 +738,24 @@ function dashboard() {
   // the check's errors name their section: each one fails the case that added it
   const chk = run('dashboard', 'check', process.execPath, [path.join(dash, 'Tools', 'check.mjs')], dash);
   chk.lines.filter(l => /^ERROR section s\d+_/.test(l)).forEach(l => { const c = cases[l.match(/^ERROR section s\d+_(\w+)/)[1]]; if (c && c.status !== 'FAIL') { c.status = 'FAIL'; c.why = `check: ${l.replace(/^ERROR section \S+\s*/, '')}`; say(c); } });
-  // each freeform section: its own draw function wired to Item, its library listed, and its rows carrying every column its slots name
+  // each visual drawing with another library: its script passed to Item, and its rows carrying every column its header names
   const secDir = path.join(dash, 'Src', 'Sections'), secFiles = fs.existsSync(secDir) ? fs.readdirSync(secDir) : [];
   ofType('chart').filter(isFree).forEach(id => variants(id).forEach(v => {
     const res = cases[caseName(id, v)], file = secFiles.find(f => f.replace(/^s\d+_/, '') === `${caseName(id, v)}.jsx`);
     if (!res || res.status === 'FAIL') return;
     if (!file) return failCase(res, 'its section file was not written');
-    const src = fs.readFileSync(path.join(secDir, file), 'utf8');
-    if (!/\bfunction draw\(el, data, theme\)/.test(src) || !/draw=\{draw\} template=\{template\} scripts=\{scripts\}/.test(src)) return failCase(res, 'the section does not hand its draw function to Item');
-    const lack = scriptsOf(id).filter(u => !src.includes(`'${u}'`));
-    if (lack.length) return failCase(res, `the section does not list ${lack.join(', ')}`);
-    let slots; try { slots = Function(`return ${(src.match(/^export const slots = (.*);$/m) || [])[1]}`)(); } catch (e) { return failCase(res, `its slots line does not read: ${e.message}`); }
+    const src = fs.readFileSync(path.join(secDir, file), 'utf8'), vf = file.replace(/\.jsx$/, '.visual.js');
+    if (!src.includes(`./${vf}?raw`) || !/script=\{visual\}/.test(src)) return failCase(res, 'the section does not pass its visual script to Item');
+    if (!fs.existsSync(path.join(secDir, vf))) return failCase(res, `Src/Sections/${vf} was not written`);
+    const hd = I.CORE.header(fs.readFileSync(path.join(secDir, vf), 'utf8'));
+    const lack = scriptsOf(id).filter(u => !hd.loads.includes(u));
+    if (lack.length) return failCase(res, `its script's // loads: line does not list ${lack.join(', ')}`);
     const shown = spawnSync(PY, [path.join('Analysis', 'check.py'), '--show', file.replace(/\.jsx$/, '')], { cwd: dash, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     let rows = []; try { rows = JSON.parse(shown.stdout).data.rows || []; } catch (e) { return failCase(res, 'its numbers did not come back from Analysis/check.py --show'); }
     if (!rows.length) return failCase(res, 'its numbers have no rows');
-    const want = Object.values(slots || {}).flat().filter(c => typeof c === 'string' && c !== '*' && !/^-?\d+(\.\d+)?$/.test(c));
+    const want = Object.values(hd.columns).flatMap(c => [].concat(c == null ? [] : c)).filter(c => typeof c === 'string');
     const miss = want.filter(c => !rows.some(r => c in r));
-    if (miss.length) failCase(res, `its rows have no column ${miss.join(', ')} for its slots`);
+    if (miss.length) failCase(res, `its rows have no column ${miss.join(', ')} for its header`);
   }));
   dashboardFrame(dash);
   pageChecks('dashboard', dash);   // PAGE CHECKS: hover on every chart, no sideways scroll at 390px (pageChecks)
@@ -748,31 +763,43 @@ function dashboard() {
 }
 
 /* ---------- dashboard frame: every masthead, shell and filter control, set up and used in the real page ----------
-   In the scratch dashboard: three small sections on their own pages, a filter of each kind, then for each control a
-   change made through it (clicks and keys in a headless browser, the dashboard's Tools/probe.mjs) must change what a
-   section draws; each masthead's fields must be filled, and its emptied fields leave no box; each shell's navigation
-   must work. One case per control, masthead and shell. */
+   In the scratch dashboard: three small sections on their own pages, a filter of each kind (npm run new-filter, one
+   Src/Filters/<name>.filter.jsx each), then for each control a change made through it (clicks and keys in a headless
+   browser, the dashboard's Tools/probe.mjs) must change what a section draws; each masthead (npm run masthead) keeps the
+   text typed in Src/Shell/frame.html, draws every box, and its emptied spots leave no box; each shell (npm run shell)
+   must navigate; one swap (npm run swap) must redraw. One case per control, masthead, shell and the swap. */
 function dashboardFrame(dash) {
   const probeJs = path.join(dash, 'Tools', 'probe.mjs');
   if (!fs.existsSync(probeJs) || !fs.existsSync(path.join(dash, 'Tools', 'frame.mjs'))) return;
-  const cfgFile = path.join(dash, 'dashboard.config.json');
   const ns = path.join(dash, 'Tools', 'new-section.mjs');
   const quiet = (a) => spawnSync(process.execPath, a, { cwd: dash, encoding: 'utf8', timeout: 300000 });
-  quiet([ns, 'ctl_bars', '--use', 'CT-34', '--page', 'controls', '--new-tab', '--tables', 'data', '--slot', 'label=segment', '--slot', 'value=paid', '--keep-filter']);
+  quiet([ns, 'ctl_bars', '--use', 'CT-34', '--page', 'controls', '--tables', 'data', '--slot', 'label=segment', '--slot', 'value=paid', '--keep-filter']);
   quiet([ns, 'ctl_line', '--use', 'CT-35', '--page', 'controls', '--tables', 'data', '--slot', 'label=date', '--slot', 'value=paid']);
-  quiet([ns, 'ctl_more', '--use', 'CT-34', '--page', 'more', '--new-tab', '--tables', 'data', '--slot', 'label=product', '--slot', 'value=paid', '--keep-filter']);
+  quiet([ns, 'ctl_more', '--use', 'CT-34', '--page', 'more', '--tables', 'data', '--slot', 'label=product', '--slot', 'value=paid', '--keep-filter']);
   const secs = fs.readdirSync(path.join(dash, 'Src', 'Sections'));
   const sid = (n) => (secs.find((f) => new RegExp(`^s\\d+_${n}\\.jsx$`).test(f)) || '').replace(/\.jsx$/, '');
   const [bars, line, more] = ['ctl_bars', 'ctl_line', 'ctl_more'].map(sid);
-  const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8').replace(/^﻿/, ''));
-  const fields = { title: 'Sweep', description: 'Every item can be added', preparedBy: 'Sweep test', date: '1 July', period: 'Data through June' };
-  Object.assign(cfg, fields);
-  cfg.filters = { region: { label: 'Region', column: 'region' }, product: { label: 'Product', column: 'product', type: 'multi' },
-    when: { label: 'Date', column: 'date', type: 'dates' }, find: { label: 'Find a region', column: 'region', type: 'search' },
-    newOnly: { label: 'New only', column: 'segment', type: 'toggle', value: 'New' }, grain: { label: 'Grain', type: 'period' },
-    amount: { label: 'Paid', column: 'paid', type: 'range' } };
-  const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2) + '\n');
-  saveCfg();
+  /* filters (chart-scripts.md 14.6): one file each, Src/Filters/<name>.filter.jsx, written by npm run new-filter; the
+     scratch dashboard's own starter filters go first so each name is free */
+  const record = (label, why) => { const res = { tgt: 'dashboard', label, status: why ? 'FAIL' : 'PASS', why: why || '' }; results.push(res); say(res); };
+  const nf = path.join(dash, 'Tools', 'new-filter.mjs'), fdir = path.join(dash, 'Src', 'Filters');
+  if (fs.existsSync(fdir)) fs.readdirSync(fdir).filter((f) => /\.filter\.jsx$/.test(f)).forEach((f) => fs.rmSync(path.join(fdir, f)));
+  [['region', 'CL-05', ['--column', 'region', '--label', 'Region']], ['product', 'CL-06', ['--column', 'product', '--label', 'Product']],
+    ['when', 'CL-07', ['--column', 'date', '--label', 'Date']], ['find', 'CL-09', ['--column', 'region', '--label', 'Find a region']],
+    ['new_only', 'CL-08', ['--column', 'segment', '--label', 'New only']], ['grain', 'CL-02', ['--type', 'period', '--label', 'Grain']],
+    ['amount', 'CL-03', ['--column', 'paid', '--label', 'Paid']]].forEach(([name, use, more_]) => {
+    const r = quiet([nf, name, '--use', use, ...more_]);
+    if (r.status !== 0 || !fs.existsSync(path.join(fdir, `${name}.filter.jsx`))) record(`${use} filter ${name}`, `npm run new-filter failed: ${((r.stdout || '') + (r.stderr || '')).trim().split('\n').pop()}`);
+  });
+  // the masthead's text is typed in Src/Shell/frame.html (chart-scripts.md 14.3): set and empty spots there
+  const frameFile = path.join(dash, 'Src', 'Shell', 'frame.html');
+  const fields = { title: 'Sweep', description: 'Every item can be added', 'prepared-by': 'Sweep test', date: '1 July' };
+  const setSpots = (vals) => {
+    if (!fs.existsSync(frameFile)) return;
+    let t = fs.readFileSync(frameFile, 'utf8');
+    Object.entries(vals).forEach(([s, v]) => { t = t.replace(new RegExp(`(<([a-z0-9]+)\\b[^>]*data-spot="${s}"[^>]*>)[^<]*(</\\2>)`), (m, a, tag, b) => a + v + b); });
+    fs.writeFileSync(frameFile, t);
+  };
   // one running dashboard for every probe (each probe opens a fresh page on it)
   fs.rmSync(path.join(dash, 'Data', '.dev.json'), { force: true });
   const dev = require('child_process').spawn(process.execPath, [path.join(dash, 'Tools', 'dev.mjs')], { cwd: dash, stdio: 'ignore' });
@@ -787,7 +814,6 @@ function dashboardFrame(dash) {
     let out; try { out = JSON.parse(line); } catch (e) { out = { ok: false, error: (r.stderr || r.stdout || 'no output').trim().split('\n').pop() }; }
     return { values: Object.fromEntries((out.steps || []).filter((s) => s.as).map((s) => [s.as, s.value])), error: out.ok ? null : out.error || 'the probe failed' };
   };
-  const record = (label, why) => { const res = { tgt: 'dashboard', label, status: why ? 'FAIL' : 'PASS', why: why || '' }; results.push(res); say(res); };
   const texts = (id) => `[...document.querySelectorAll('#${id} svg text')].map(t => t.textContent).join(' ')`;
   const at = (name) => `.dash-top [data-name='${name}']`;
   const page = 'tab=controls';
@@ -798,7 +824,7 @@ function dashboardFrame(dash) {
       ['CL-06', 'product (several values)', bars, [{ click: `${at('product')} .cl-trigger` }, { click: `${at('product')} input[type=checkbox]` }, { key: 'Escape' }]],
       ['CL-07', 'date (a range)', bars, [{ click: `${at('when')} [data-range='3']` }]],
       ['CL-09', 'find a region (search)', bars, [{ click: `${at('find')} input` }, { type: 'Nor' }, { key: 'Enter' }]],
-      ['CL-08', 'new only (on/off)', bars, [{ click: `${at('newOnly')}[role=switch]` }]],
+      ['CL-08', 'new only (on/off)', bars, [{ click: `${at('new_only')}[role=switch]` }]],
       ['CL-02', 'grain (period switch)', line, [{ click: `${at('grain')} [data-k='q']` }]],
       // a click on the middle of the low slider moves it there: the rows below it drop out
       ['CL-03', 'paid (a number range)', bars, [{ click: `${at('amount')} input[type=range]` }]],
@@ -812,28 +838,40 @@ function dashboardFrame(dash) {
     const c = probe(`${page}&region=North&product=Gold`, [{ read: chips, as: 'n0' }, { read: texts(bars), as: 'before' }, { click: '.lib-chip button' }, { settle: true }, { read: chips, as: 'n1' }, { read: texts(bars), as: 'after' }]);
     record('CL-01 control: chips of the filters in force', c.error || (c.values.n0 !== 2 ? `${c.values.n0} chips for 2 filters in force` : c.values.n1 !== 1 ? 'removing a chip did not remove it' : c.values.before === c.values.after ? 'removing a chip did not change what the section draws' : ''));
 
-    // ---- each masthead: fields filled; emptied fields leave no box
+    // ---- each masthead (npm run masthead -- <id>): typed text kept, every box drawn (the period from "meta"); emptied spots leave no box
     const spot = (s) => `(document.querySelector("[data-masthead] [data-spot='${s}']") || {}).textContent`;
     const box = (s) => `(() => { const sp = document.querySelector("[data-masthead] [data-spot='${s}']"); if (!sp) return 'gone'; let el = sp; while (el.parentElement && !el.parentElement.matches('[data-masthead]') && el.parentElement.querySelectorAll('[data-spot]').length === 1) el = el.parentElement; return el.getClientRects().length === 0 || el.getBoundingClientRect().width * el.getBoundingClientRect().height === 0 ? 'none' : Math.round(el.getBoundingClientRect().width) + 'x' + Math.round(el.getBoundingClientRect().height); })()`;
+    const boxes = `[...document.querySelectorAll('[data-masthead] [data-visual], [data-masthead] [data-visual-file]')].map(b => b.classList.contains('visual-failed') || !(b.textContent.trim() || b.querySelector('svg, canvas')) ? (b.getAttribute('data-spot') || '?') : '').filter(Boolean).join(', ')`;
     for (const id of ofType('masthead')) {
       const sw = quiet([path.join(dash, 'Tools', 'frame.mjs'), 'masthead', id]);
       if (sw.status !== 0) { record(`${id} masthead`, `npm run masthead failed: ${(sw.stdout || sw.stderr).trim().split('\n').pop()}`); continue; }
-      Object.assign(cfg, fields); saveCfg();
-      const full = probe(page, ['title', 'description', 'prepared-by', 'date', 'period'].map((s) => ({ read: spot(s), as: s })));
-      const want = { title: fields.title, description: fields.description, 'prepared-by': fields.preparedBy, date: fields.date, period: fields.period };
-      const wrong = Object.entries(want).filter(([k, v]) => full.values[k] !== undefined && full.values[k] !== v).map(([k, v]) => `${k} shows "${full.values[k]}", not "${v}"`);
-      cfg.description = ''; cfg.preparedBy = ''; saveCfg();
+      setSpots(fields);
+      const full = probe(page, [...Object.keys(fields).map((s) => ({ read: spot(s), as: s })), { read: boxes, as: 'undrawn' }]);
+      const wrong = Object.entries(fields).filter(([k, v]) => full.values[k] !== undefined && full.values[k] !== null && full.values[k].trim() !== v).map(([k, v]) => `${k} shows "${full.values[k]}", not "${v}"`);
+      if (full.values.undrawn) wrong.push(`its boxes in ${full.values.undrawn} drew nothing`);
+      setSpots({ description: '', 'prepared-by': '' });
       const empty = probe(page, [{ read: box('description'), as: 'description' }, { read: box('prepared-by'), as: 'prepared-by' }]);
       const gaps = Object.entries(empty.values).filter(([, v]) => v !== 'none' && v !== 'gone').map(([k, v]) => `the emptied ${k} still takes ${v}px`);
-      record(`${id} masthead`, full.error || empty.error || (full.values.title !== 'Sweep' ? 'the title is not filled' : [...wrong, ...gaps].join('; ')));
+      record(`${id} masthead`, full.error || empty.error || ((full.values.title || '').trim() !== 'Sweep' ? 'the title is not filled' : [...wrong, ...gaps].join('; ')));
     }
-    Object.assign(cfg, fields); saveCfg();
+    setSpots(fields);
+
+    // ---- swap (npm run swap): a section's visual replaced by another library item, its file and slots carried
+    {
+      const sw = quiet([path.join(dash, 'Tools', 'swap.mjs'), more, 'CT-44']);
+      const vf = path.join(dash, 'Src', 'Sections', `${more}.visual.js`);
+      const first = fs.existsSync(vf) ? fs.readFileSync(vf, 'utf8').split('\n')[0] : '';
+      const p = sw.status === 0 ? probe('tab=more', [{ read: texts(more), as: 'drawn' }]) : null;
+      record('swap: CT-34 to CT-44', sw.status !== 0 ? `npm run swap failed: ${((sw.stdout || '') + (sw.stderr || '')).trim().split('\n').pop()}`
+        : !/^\/\/ CT-44 /.test(first) ? `${more}.visual.js line 1 is "${first}", not CT-44's` : !fs.existsSync(vf.replace(/\.js$/, '.old.txt')) ? 'the old script was not kept as .visual.old.txt'
+        : p.error || (!p.values.drawn ? 'the swapped section draws nothing' : ''));
+    }
 
     // ---- each shell: its navigation works
     for (const id of ofType('shell')) {
       const sw = quiet([path.join(dash, 'Tools', 'frame.mjs'), 'shell', id]);
       if (sw.status !== 0) { record(`${id} shell`, `npm run shell failed: ${(sw.stdout || sw.stderr).trim().split('\n').pop()}`); continue; }
-      const kind = (/export const kind = '([^']+)'/.exec(fs.readFileSync(path.join(dash, 'Src', 'Shell', 'shell.jsx'), 'utf8')) || [])[1];
+      const kind = (/data-shell="([^"]+)"/.exec(fs.existsSync(frameFile) ? fs.readFileSync(frameFile, 'utf8') : '') || [])[1];   // the shell's block in frame.html
       let p, why;
       if (kind === 'tabs') {
         p = probe(page, [{ click: '#tab-more' }, { settle: true },

@@ -1,4 +1,6 @@
-// CL-05 dropdown, copied from the design library: one choice from a list. The markup, classes, ARIA and keys are the
+// CL-05 dropdown, copied from the design library: the page's own use (the chips, the slow filters).
+
+// What it is: one choice from a list. The markup, classes, ARIA and keys are the
 // library item's (a button with role combobox and a listbox: opens on click, Enter, Space or the arrow keys; arrows,
 // Home, End and typing a letter move; Enter, Space or a click chooses; Esc, Tab or a click outside closes), drawn by
 // React and wired to the dashboard's filter state. Change anything in this file; the CSS below is the item's own.

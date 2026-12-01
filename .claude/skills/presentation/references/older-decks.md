@@ -1,17 +1,31 @@
 # Older decks
 
-Decks made before slides were separate files have `presentation.html` and `styles.css` but no `slides/` folder.
+## Old form
 
-What still works
-1. Opening, presenting and sending them, as before.
-2. Theme: `node .claude/skills/presentation/scripts/deck.js theme <deck folder> TH-02` writes a THEME block after the tokens in `styles.css`.
-3. Check: `node .claude/skills/presentation/scripts/deck.js check <deck folder>` lists WORD lines, chart problems, overflow and cut-off labels.
-4. Look: `node .claude/skills/presentation/scripts/screenshot.js <deck folder>` writes `sheet.png` in the temporary folder and prints its path.
+`build` stops on a slide holding any of these and names the command:
 
-What does not
-- `add`, `animate`, `own`, `place`, `refill` and `build` stop and say the deck is older.
+- Data copied into the slide: `data-source`, `data-cols`, chart JSON with `"col"`.
+- A static chart (`data-echart`) or a typed table (`<table data-spot="table">`): a library slide from before visual boxes.
 
-How to change one
-- Slides sit in `presentation.html` between `<!-- SLIDES:START -->` and `<!-- SLIDES:END -->`, one `<section>` each.
-  Edit a section there by hand; never edit below `SLIDES:END` (the engine).
-- To use the new commands, make a new deck (`make-a-deck.md`) and add its slides again from the library.
+```
+node .claude/skills/presentation/scripts/deck.js convert <deck>
+```
+
+- Copied data: each chart, table, hero card or animation is added again from the library by its `data-item` id, with the columns and format the slide recorded: `slides/NN-<name>.visual.js`, the spot now `<div data-item=... data-visual-file="NN-<name>.visual.js">`.
+- The source becomes a path from the project folder (`../../data/x.csv` becomes `data/x.csv`; a report, `reports/<report>::<section>::<table>`).
+- A static chart or typed table: the library slide's current box for that spot, `const file = null;` with a `MANUAL:` line. Name its data and columns there, or `swap` the spot to another item.
+- The old block is kept as `NN-<name>.visual.old.txt`; build lists it until deleted. Redo hand edits (names, colours, highlights) in the new script.
+- Old `data-shape` or `data-calc` that changed the rows: a `MANUAL:` line in the header; do that in the Python script that writes the data.
+- No library id, no library box for the spot, or the library cannot fill it: a stub script with a `MANUAL:` line.
+- Data for the words becomes `<div data-words data-file data-columns hidden></div>` (one from the first rewrite, with `data-cols`, gets `data-columns`).
+- Placeholders in the words give the same figures as before.
+- Then `check` and the contact sheet.
+- Text boxes (LY-10 to LY-15) with `{section.metric}` placeholders: none to convert; no earlier deck command could put a text box in a slide.
+
+## No slides/ folder
+
+Decks made before slides were separate files: `presentation.html` and `styles.css` only.
+
+- Opening, sending, `theme`, `check` and `screenshot.js` work.
+- `add`, `swap`, `animate`, `own`, `place`, `convert` and `build` stop.
+- Edit a slide in `presentation.html` between `<!-- SLIDES:START -->` and `<!-- SLIDES:END -->`, never below. For the new commands, make a new deck and add the slides again.

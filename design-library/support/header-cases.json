@@ -1,0 +1,487 @@
+{
+  "about": "Visual script headers (support/chart-scripts.md, section 2) with the parse expected. host-runtime.js header() and the report build's Python parser must both give \"expect\" for every \"text\"; when one changes, change the other and this file. lines: how many lines come before the body (the body starts on line lines + 1). Regenerate expectations only after checking them by eye.",
+  "cases": [
+    {
+      "name": "the worked example (deck)",
+      "text": "// CT-34 plain-bars, copied from the design library. Edit freely.\n// data: label (text, one); value (number, one or more)\nconst file   = \"data/paid_by_type.csv\";\nconst label  = \"claim_type\";\nconst value  = [\"paid_amount\"];\nconst format = \"$short\";\n\nexport default (rows, h) => ({});\n",
+      "expect": {
+        "file": "data/paid_by_type.csv",
+        "from": "CT-34 plain-bars",
+        "data": "label (text, one); value (number, one or more)",
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "data/paid_by_type.csv",
+          "label": "claim_type",
+          "value": [
+            "paid_amount"
+          ],
+          "format": "$short"
+        },
+        "files": [
+          "data/paid_by_type.csv"
+        ],
+        "columns": {
+          "label": "claim_type",
+          "value": [
+            "paid_amount"
+          ]
+        },
+        "formats": {
+          "format": "$short"
+        },
+        "lines": 7,
+        "problems": []
+      }
+    },
+    {
+      "name": "library form: no comment lines, a list with two columns",
+      "text": "const file   = \"sample\";\nconst label  = \"group\";\nconst value  = [\"measure_a\", \"measure_b\"];\nconst format = \",\";\n\nexport default (rows, h) => ({});\n",
+      "expect": {
+        "file": "sample",
+        "from": null,
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "sample",
+          "label": "group",
+          "value": [
+            "measure_a",
+            "measure_b"
+          ],
+          "format": ","
+        },
+        "files": [
+          "sample"
+        ],
+        "columns": {
+          "label": "group",
+          "value": [
+            "measure_a",
+            "measure_b"
+          ]
+        },
+        "formats": {
+          "format": ","
+        },
+        "lines": 5,
+        "problems": []
+      }
+    },
+    {
+      "name": "a written-by-hand visual, a second source, slot formats, null, a trailing comment",
+      "text": "// own\nconst file          = \"data/by_month.csv\";\nconst plan_file     = \"data/plan_by_month.csv\";\nconst period        = \"month\";\nconst value         = [\"paid_amount\", \"allowed_amount\"];\nconst plan          = \"plan_amount\";   // the plan line\nconst reference     = null;   // no line\nconst format        = \"$short\";\nconst change_format = \"+.1%\";\nexport default (rows, h, files) => ({});\n",
+      "expect": {
+        "file": "data/by_month.csv",
+        "from": "own",
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "data/by_month.csv",
+          "plan_file": "data/plan_by_month.csv",
+          "period": "month",
+          "value": [
+            "paid_amount",
+            "allowed_amount"
+          ],
+          "plan": "plan_amount",
+          "reference": null,
+          "format": "$short",
+          "change_format": "+.1%"
+        },
+        "files": [
+          "data/by_month.csv",
+          "data/plan_by_month.csv"
+        ],
+        "columns": {
+          "period": "month",
+          "value": [
+            "paid_amount",
+            "allowed_amount"
+          ],
+          "plan": "plan_amount",
+          "reference": null
+        },
+        "formats": {
+          "format": "$short",
+          "change_format": "+.1%"
+        },
+        "lines": 9,
+        "problems": []
+      }
+    },
+    {
+      "name": "recipe, loads, maps and MANUAL lines; a MANUAL comment on a const line",
+      "text": "// CT-38 dot-swarm, copied from the design library. Edit freely.\n// data: label (text, one); value (number, one)\n// recipe: median: each group's median value\n// MANUAL: recipe: work it out in Python\n// loads: https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js\n// maps: us-states\nconst file  = \"data/x.csv\";\nconst label = null;   // MANUAL: label: give a text column of data/x.csv\nconst value = \"b\";\n\nexport default (rows, h) => (el) => {};\n",
+      "expect": {
+        "file": "data/x.csv",
+        "from": "CT-38 dot-swarm",
+        "data": "label (text, one); value (number, one)",
+        "recipe": "median: each group's median value",
+        "loads": [
+          "https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"
+        ],
+        "maps": [
+          "us-states"
+        ],
+        "manual": [
+          {
+            "line": 4,
+            "text": "recipe: work it out in Python"
+          },
+          {
+            "line": 8,
+            "text": "label: give a text column of data/x.csv"
+          }
+        ],
+        "consts": {
+          "file": "data/x.csv",
+          "label": null,
+          "value": "b"
+        },
+        "files": [
+          "data/x.csv"
+        ],
+        "columns": {
+          "label": null,
+          "value": "b"
+        },
+        "formats": {},
+        "lines": 10,
+        "problems": []
+      }
+    },
+    {
+      "name": "the header ends at the first other line; a const with code after it is body",
+      "text": "const file = \"sample\";\nconst label = \"group\";\nconst fmt = (v) => v;\nconst value = [\"measure_a\"];\nexport default (rows, h) => ({});\n",
+      "expect": {
+        "file": "sample",
+        "from": null,
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "sample",
+          "label": "group"
+        },
+        "files": [
+          "sample"
+        ],
+        "columns": {
+          "label": "group"
+        },
+        "formats": {},
+        "lines": 2,
+        "problems": []
+      }
+    },
+    {
+      "name": "a block comment ends the header",
+      "text": "const file = \"sample\";\n/* notes */\nconst value = \"x\";\nexport default (rows, h) => \"\";\n",
+      "expect": {
+        "file": "sample",
+        "from": null,
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "sample"
+        },
+        "files": [
+          "sample"
+        ],
+        "columns": {},
+        "formats": {},
+        "lines": 1,
+        "problems": []
+      }
+    },
+    {
+      "name": "no semicolon, a number, escaped quote, CRLF line ends",
+      "text": "const file = \"a \\\"b\\\".csv\"\r\nconst top_n = 10;\r\nconst label = \"group\";\r\n\r\nexport default (rows, h) => \"\";\r\n",
+      "expect": {
+        "file": "a \"b\".csv",
+        "from": null,
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "a \"b\".csv",
+          "top_n": 10,
+          "label": "group"
+        },
+        "files": [
+          "a \"b\".csv"
+        ],
+        "columns": {
+          "top_n": 10,
+          "label": "group"
+        },
+        "formats": {},
+        "lines": 4,
+        "problems": [
+          "const top_n: a column is a \"name\", a [\"list\", \"of names\"] or null"
+        ]
+      }
+    },
+    {
+      "name": "problems: single quotes, an expression, a const twice, wrong shapes",
+      "text": "const file = \"sample\";\nconst label = 'group';\nconst value = [\"a\", 2];\nconst format = 7;\nconst note = \"n\" + x;\nconst note = null;\nconst plan_file = null;\n\nexport default (rows, h) => \"\";\n",
+      "expect": {
+        "file": "sample",
+        "from": null,
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "sample",
+          "value": [
+            "a",
+            2
+          ],
+          "format": 7,
+          "note": null,
+          "plan_file": null
+        },
+        "files": [
+          "sample"
+        ],
+        "columns": {
+          "value": [
+            "a",
+            2
+          ],
+          "note": null
+        },
+        "formats": {
+          "format": 7
+        },
+        "lines": 8,
+        "problems": [
+          "line 2: const label: its value is not JSON on one line (a \"string\", a [\"list\"], a {\"map\"}, a number or null)",
+          "const value: a column is a \"name\", a [\"list\", \"of names\"] or null",
+          "const format: a number format is a \"spec\", or a {\"column\": \"spec\"} map",
+          "line 5: const note: only \";\" and a // comment may follow its value",
+          "const plan_file: a source is a \"string\""
+        ]
+      }
+    },
+    {
+      "name": "no const file",
+      "text": "const label = \"group\";\nexport default (rows, h) => \"\";\n",
+      "expect": {
+        "file": null,
+        "from": null,
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "label": "group"
+        },
+        "files": [],
+        "columns": {
+          "label": "group"
+        },
+        "formats": {},
+        "lines": 1,
+        "problems": [
+          "no const file: the header names the rows the script reads (const file = \"...\";)"
+        ]
+      }
+    },
+    {
+      "name": "an unclosed list",
+      "text": "const file = \"sample\";\nconst value = [\"a\", \"b\";\n\nexport default (rows, h) => \"\";\n",
+      "expect": {
+        "file": "sample",
+        "from": null,
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "sample"
+        },
+        "files": [
+          "sample"
+        ],
+        "columns": {},
+        "formats": {},
+        "lines": 3,
+        "problems": [
+          "line 2: const value: its value is not JSON on one line (a \"string\", a [\"list\"], a {\"map\"}, a number or null)"
+        ]
+      }
+    },
+    {
+      "name": "only a header",
+      "text": "const file = \"sample\";\nconst label = \"group\";\n",
+      "expect": {
+        "file": "sample",
+        "from": null,
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "sample",
+          "label": "group"
+        },
+        "files": [
+          "sample"
+        ],
+        "columns": {
+          "label": "group"
+        },
+        "formats": {},
+        "lines": 3,
+        "problems": []
+      }
+    },
+    {
+      "name": "a format per column: a {\"column\": \"spec\"} map; a fixed-decimals spec",
+      "text": "// TB-09 plain-table, copied from the design library. Edit freely.\n// data: label (text, one); value (number, one or more)\nconst file   = \"data/by_type.csv\";\nconst label  = \"claim_type\";\nconst value  = [\"paid_amount\", \"claims\"];\nconst format = {\"paid_amount\": \"$short.1\", \"claims\": \",\"};\nconst share_format = \",.2\";\n\nexport default (rows, h) => \"\";\n",
+      "expect": {
+        "file": "data/by_type.csv",
+        "from": "TB-09 plain-table",
+        "data": "label (text, one); value (number, one or more)",
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "data/by_type.csv",
+          "label": "claim_type",
+          "value": [
+            "paid_amount",
+            "claims"
+          ],
+          "format": {
+            "paid_amount": "$short.1",
+            "claims": ","
+          },
+          "share_format": ",.2"
+        },
+        "files": [
+          "data/by_type.csv"
+        ],
+        "columns": {
+          "label": "claim_type",
+          "value": [
+            "paid_amount",
+            "claims"
+          ]
+        },
+        "formats": {
+          "format": {
+            "paid_amount": "$short.1",
+            "claims": ","
+          },
+          "share_format": ",.2"
+        },
+        "lines": 8,
+        "problems": []
+      }
+    },
+    {
+      "name": "a format map that is not all specs; a column given a map",
+      "text": "const file = \"sample\";\nconst label = {\"a\": \"b\"};\nconst format = {\"measure_a\": 2};\nconst value = [\"measure_a\"];\n\nexport default (rows, h) => \"\";\n",
+      "expect": {
+        "file": "sample",
+        "from": null,
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "sample",
+          "label": {
+            "a": "b"
+          },
+          "format": {
+            "measure_a": 2
+          },
+          "value": [
+            "measure_a"
+          ]
+        },
+        "files": [
+          "sample"
+        ],
+        "columns": {
+          "label": {
+            "a": "b"
+          },
+          "value": [
+            "measure_a"
+          ]
+        },
+        "formats": {
+          "format": {
+            "measure_a": 2
+          }
+        },
+        "lines": 5,
+        "problems": [
+          "const label: a column is a \"name\", a [\"list\", \"of names\"] or null",
+          "const format: a number format is a \"spec\", or a {\"column\": \"spec\"} map"
+        ]
+      }
+    },
+    {
+      "name": "an optional list slot given nothing: an empty list",
+      "text": "const file   = \"sample\";\nconst label  = \"group\";\nconst recent = [];   // an optional list slot given nothing\nconst value  = [\"measure_a\"];\n\nexport default (rows, h) => ({});\n",
+      "expect": {
+        "file": "sample",
+        "from": null,
+        "data": null,
+        "recipe": null,
+        "loads": [],
+        "maps": [],
+        "manual": [],
+        "consts": {
+          "file": "sample",
+          "label": "group",
+          "recent": [],
+          "value": [
+            "measure_a"
+          ]
+        },
+        "files": [
+          "sample"
+        ],
+        "columns": {
+          "label": "group",
+          "recent": [],
+          "value": [
+            "measure_a"
+          ]
+        },
+        "formats": {},
+        "lines": 5,
+        "problems": []
+      }
+    }
+  ]
+}

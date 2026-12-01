@@ -79,8 +79,61 @@ def config() -> dict:
     return read_json(ROOT / "dashboard.config.json")
 
 
+FILTERS = ROOT / "Src" / "Filters"
+_CONST = re.compile(r"const\s+([A-Za-z_]\w*)\s*=\s*")
+_filter_cache: dict = {}
+
+
+def read_filter(text: str) -> dict:
+    """A filter file's header (Src/Filters/<name>.filter.jsx) as its spec: every `const <name> = <JSON>;` line from the
+    top (blank and // lines skipped) up to the first other line; line 1 names the library control it was copied from.
+    `place` ("dashboard", "tab:<id>", "section:<id>") becomes "tab" or "section"; `start` becomes "default"."""
+    lines = text.lstrip("﻿").splitlines()
+    spec: dict = {}
+    first = re.match(r"//\s*(CL-\d\d)\b", lines[0]) if lines else None
+    dec = json.JSONDecoder()
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("//"):
+            continue
+        m = _CONST.match(line)
+        if not m:
+            break
+        try:
+            value, _ = dec.raw_decode(line[m.end():])
+        except json.JSONDecodeError:
+            break
+        spec[m.group(1)] = value
+    place = spec.pop("place", None) or "dashboard"
+    if "start" in spec:
+        spec["default"] = spec.pop("start")
+    spec = {k: v for k, v in spec.items() if v is not None}
+    if isinstance(place, str) and place.startswith("tab:"):
+        spec["tab"] = place[4:]
+    elif isinstance(place, str) and place.startswith("section:"):
+        spec["section"] = place[8:]
+    if first:
+        spec["control"] = first.group(1)
+    return spec
+
+
+def filter_files() -> dict:
+    """Every Src/Filters/<name>.filter.jsx: {name: spec}. The filters that exist are the files present."""
+    if not FILTERS.exists():
+        return {}
+    files = sorted(FILTERS.glob("*.filter.jsx"))
+    key = tuple((f.name, f.stat().st_mtime) for f in files)
+    if key not in _filter_cache:
+        _filter_cache.clear()
+        _filter_cache[key] = {f.name[: -len(".filter.jsx")]: read_filter(f.read_text(encoding="utf-8")) for f in files}
+    return _filter_cache[key]
+
+
 def specs(section: str) -> dict:
-    """dashboard.config.json "filters" or "parameters", without "_note"-style keys."""
+    """The fast filters (section "filters": the files in Src/Filters), or dashboard.config.json "parameters"
+    (slow filters), without "_note"-style keys."""
+    if section == "filters":
+        return dict(filter_files())
     return {k: v for k, v in (config().get(section) or {}).items() if not k.startswith("_")}
 
 

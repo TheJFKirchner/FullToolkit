@@ -132,7 +132,19 @@ export function cardInfo(id) {
   const f = findings();
   const project = projectFolder();
   const inputs = Object.fromEntries(Object.entries(m?.tables ?? {}).map(([t, e]) => [t, inputFile(e?.source, project)]));
-  return { id, file: fs.existsSync(path.join(ROOT, 'Src', 'Sections', `${id}.jsx`)) ? `Src/Sections/${id}.jsx` : null,
+  // the section's visual script (the .visual.js its file imports) and the columns its header names
+  let visual = null;
+  let columns = null;
+  try {
+    const vf = /from\s+['"]\.\/([\w-]+\.visual(?:-\d+)?\.js)\?raw['"]/.exec(fs.readFileSync(path.join(ROOT, 'Src', 'Sections', `${id}.jsx`), 'utf8'))?.[1];
+    if (vf) {
+      visual = `Src/Sections/${vf}`;
+      const head = fs.readFileSync(path.join(ROOT, visual), 'utf8').split(/\r?\n/);
+      columns = head.map((l) => /^const\s+(?!file\b|format\b)(?![\w$]*_(?:file|format)\b)([\w$]+)\s*=\s*(\[[^\]]*\]|"[^"]*"|null)/.exec(l.trim())).filter(Boolean)
+        .map((x) => `${x[1]} ${x[2].replace(/"/g, '')}`).join(', ') || null;
+    }
+  } catch { /* no section file */ }
+  return { id, file: fs.existsSync(path.join(ROOT, 'Src', 'Sections', `${id}.jsx`)) ? `Src/Sections/${id}.jsx` : null, visual, columns,
     tables: m?.tables ?? {}, inputs, loaded: m?.generated_at ?? null, findings: f.piece[id] ?? [], dashboardFindings: f.whole };
 }
 

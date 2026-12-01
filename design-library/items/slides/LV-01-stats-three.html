@@ -383,7 +383,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
 .reveal .slides { position: absolute; inset: 0; }
 .reveal .slides section { position: absolute; inset: 0; }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
 </head>
 <body>
 <div class="fit reveal"><div class="slides">
@@ -407,10 +407,379 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
 </div></div>
 <script id="item-engine">
 window.ItemEngineInside = true;
-/* host-runtime.js: draws copied design-library items (support/using-items.md, "What the host page provides"). Copy verbatim, after
-   ECharts, the theme tokens and host.css. ItemHost.draw() redraws; ItemHost.prepare(option, box) readies an option.
-   Freeform items: ItemHost.drawOne(box, data) calls the box's draw function; ItemHost.drawTheme(el) is the theme it gets. */
+/* host-runtime.js: the design library's one shared runtime (support/chart-scripts.md, sections 3, 7 and 9). Copied verbatim into
+   every output, after ECharts, the theme tokens and host.css; never edited by hand. Two parts in one file:
+   - The core, no DOM (module.exports in Node): header(text), helpers(tokens) gives h, run(text, files, tokens, opts) gives
+     { out, header, checks, error }, checks(out, rows, header), lint(text, files, opts), format(value, spec), fmt(spec),
+     cellValue(text), tokens(theme), kindOf(out), parseNote(line), specOk(spec).
+   - The page part, only where document exists: theme, number formats, tooltip, maps, label spacing, the accessibility table,
+     slides' static sample charts (.chart[data-echart] JSON) and visual scripts ([data-visual] boxes).
+     ItemHost.draw() redraws all; ItemHost.drawVisual(box, text?, files?) draws one visual; ItemHost.run(text, files) runs one
+     script with this page's theme; ItemHost.prepare(option, box) readies an option for a page drawing with its own ECharts. */
 (function () {
+  /* ================= the core: no DOM (its own scope: the page part below has names of its own) ================= */
+  var core = (function () {
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var NUMBER = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
+  /* the row-value rule for a CSV cell: a number is a number, an empty cell null, any other text a string */
+  function cellValue(s) { if (s == null) return null; var t = String(s); if (!t.trim()) return null; return NUMBER.test(t.trim()) ? Number(t.trim()) : t; }
+  function escHtml(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  /* ---------- number formats (chart-scripts.md, section 3) ---------- */
+  /* a spec: ",", "$,", "short", "$short" (each may end in .0 to .3: that many decimals, always shown), "$cents", ".0%" to ".3%",
+     "month", "text", a pattern holding {v}; "+" before any. A format const may also be a map { "<column>": "<spec>" }: specFor
+     picks the column's spec (a column not in the map: ","). */
+  var SPEC = /^\+?((,|\$,|short|\$short)(\.[0-3])?|\$cents|\.[0-3]%)$/;
+  function specOk(spec) {
+    if (typeof spec !== 'string') return false;
+    if (/\{v(\.[0-3])?\}/.test(spec)) return true;
+    if (spec === 'month' || spec === 'text') return true;
+    return SPEC.test(spec);
+  }
+  function isMap(spec) { return !!spec && typeof spec === 'object' && !Array.isArray(spec); }
+  function specFor(spec, column) {
+    if (!isMap(spec)) return spec;
+    var s = column != null && Object.prototype.hasOwnProperty.call(spec, column) ? spec[column] : null;
+    return typeof s === 'string' ? s : ',';
+  }
+  function group(a, lo, hi) { return a.toLocaleString('en-US', { minimumFractionDigits: lo, maximumFractionDigits: hi }); }
+  /* one decimal, dropped when .0 (dp null); or exactly dp decimals */
+  function short1(a, dp) {
+    var units = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K'], [1, '']], k = 0, d = dp == null ? 1 : dp, p = Math.pow(10, d);
+    while (k < units.length - 1 && a < units[k][0]) k++;
+    var n = Math.round(a / units[k][0] * p) / p;
+    if (n >= 1000 && k > 0) { k--; n = Math.round(a / units[k][0] * p) / p; }
+    return group(n, dp == null ? 0 : d, d) + units[k][1];
+  }
+  /* column: with a map spec, the column the value comes from */
+  function format(v, spec, column) {
+    if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return '';
+    spec = specFor(spec, column);
+    spec = spec == null ? ',' : String(spec);
+    if (/\{v(\.[0-3])?\}/.test(spec)) return spec.replace(/\{v(?:\.([0-3]))?\}/g, function (m, d) { return format(v, d ? ',.' + d : ','); });   /* {v.1}: one decimal always */
+    if (spec === 'text') return String(v);
+    if (spec === 'month') { var m = /^(\d{4})-(\d{2})/.exec(String(v)); return m && +m[2] >= 1 && +m[2] <= 12 ? MON[+m[2] - 1] + ' ' + m[1].slice(2) : String(v); }
+    var sign = spec.charAt(0) === '+';
+    if (sign) spec = spec.slice(1);
+    var n = typeof v === 'number' ? v : (typeof v === 'string' && NUMBER.test(v.trim()) ? Number(v.trim()) : NaN);
+    if (isNaN(n)) return String(v);
+    var a = Math.abs(n), pct = /^\.(\d)%$/.exec(spec), dm = /\.(\d)$/.exec(spec), dp = dm && !pct ? +dm[1] : null, base = dp == null ? spec : spec.slice(0, -2), s;
+    if (pct) s = (a * 100).toFixed(+pct[1]) + '%';
+    else if (base === 'short' || base === '$short') s = short1(a, dp);
+    else if (base === '$,') s = dp == null ? group(Math.round(a), 0, 0) : group(a, dp, dp);
+    else if (base === '$cents') s = group(a, 2, 2);
+    else s = dp == null ? group(a, 0, 2) : group(a, dp, dp);
+    if (spec.charAt(0) === '$') s = '$' + s;
+    var shown = /[1-9]/.test(s);   /* -0.001 at ".1%" shows 0.0%, with no sign */
+    return (n < 0 && shown ? '-' : sign && n > 0 && shown ? '+' : '') + s;
+  }
+  /* a formatter for any ECharts formatter or valueFormatter: a number, or params whose value is a number or a list (its last number) */
+  function fmt(spec, column) {
+    spec = specFor(spec, column);
+    var f = function (x) {
+      var v = x && typeof x === 'object' && !Array.isArray(x) ? (x.value !== undefined ? x.value : x.data) : x;
+      if (v && typeof v === 'object' && !Array.isArray(v)) v = v.value;
+      if (Array.isArray(v)) { var ns = v.filter(function (q) { return typeof q === 'number'; }); v = ns.length ? ns[ns.length - 1] : v[v.length - 1]; }
+      return format(v, spec);
+    };
+    f.spec = spec;
+    return f;
+  }
+  /* ---------- the helpers h ---------- */
+  function Html(s) { this.s = s; }
+  Html.prototype.toString = function () { return this.s; };
+  function piece(v) { if (v == null || v === false) return ''; if (v instanceof Html) return v.s; if (Array.isArray(v)) return v.map(piece).join(''); return escHtml(v); }
+  function html(strs) { var out = strs[0]; for (var i = 1; i < strs.length; i++) out += piece(arguments[i]) + strs[i]; return new Html(out); }
+  function raw(s) { return new Html(s == null ? '' : String(s)); }
+  function title(c) {
+    if (c == null) return '';
+    var s = String(c).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/(^|\s)([a-z])(?=\s|$)/g, function (m, a, b) { return a + b.toUpperCase(); });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  var empty = function (v) { return v == null || v === '' || (typeof v === 'number' && isNaN(v)); };
+  function first(rows, c) { if (c == null) return null; for (var i = 0; i < (rows || []).length; i++) if (rows[i] && !empty(rows[i][c])) return rows[i][c]; return null; }
+  function unique(rows, c) { var out = []; if (c == null) return out; (rows || []).forEach(function (r) { var v = r ? r[c] : null; if (!empty(v) && out.indexOf(v) === -1) out.push(v); }); return out; }
+  function lightness(c) {
+    var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c || ''), r = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(c || ''), v;
+    if (m) { var x = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]; v = [0, 2, 4].map(function (i) { return parseInt(x.substr(i, 2), 16); }); }
+    else if (r) v = [+r[1], +r[2], +r[3]];
+    else return 1;
+    return (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]) / 255;
+  }
+  /* h.theme from a theme item's JSON ({ css: { "--blue": "#..." }, series: ["--blue", ...] }), for Node; the page reads CSS instead */
+  function tokens(theme) {
+    var t = {}, css = (theme && theme.css) || {};
+    Object.keys(css).forEach(function (k) { t[k.replace(/^--/, '').replace(/-(\w)/g, function (m, c) { return c.toUpperCase(); })] = String(css[k]).trim(); });
+    t.series = ((theme && theme.series) || []).map(function (n) { return css[n] != null ? String(css[n]).trim() : n; });
+    t.dark = lightness(t.paper) < 0.45;
+    return t;
+  }
+  /* h.chart(option, cls?): an ECharts chart inside a visual's HTML. It gives the HTML of an empty chart box
+     (<div class="chart [cls]" data-sub-chart="n">, sized by the page's CSS); the page draws the option into it after the HTML
+     is placed, with the same theme, formats, tooltip and accessibility table as an option visual. */
+  function helpers(theme) {
+    var subs = [];
+    return { fmt: fmt, format: format, title: title, first: first, unique: unique, html: html, raw: raw, theme: theme || { series: [] },
+      chart: function (o, cls) { subs.push(o); return new Html('<div class="chart' + (cls ? ' ' + escHtml(cls) : '') + '" data-sub-chart="' + (subs.length - 1) + '"></div>'); },
+      _charts: subs };
+  }
+  /* ---------- the header (chart-scripts.md, section 2) ---------- */
+  /* a header const: its value starts like JSON (", ', [, a digit, -, null); any other const (const f = (v) => ...) is code and ends the header */
+  var CONST = /^const\s+([A-Za-z_$][\w$]*)\s*=\s*(?=["'[{\d-]|null\b)/;
+  function jsonEnd(s) {
+    if (s.charAt(0) === '"' || s.charAt(0) === '[' || s.charAt(0) === '{') {
+      var depth = 0, q = false;
+      for (var i = 0; i < s.length; i++) {
+        var ch = s.charAt(i);
+        if (q) { if (ch === '\\') i++; else if (ch === '"') { q = false; if (!depth) return i + 1; } continue; }
+        if (ch === '"') q = true;
+        else if (ch === '[' || ch === '{') depth++;
+        else if (ch === ']' || ch === '}') { depth--; if (!depth) return i + 1; }
+      }
+      return -1;
+    }
+    var m = /^(-?\d+(\.\d+)?([eE][-+]?\d+)?|null)\b/.exec(s);
+    return m ? m[0].length : -1;
+  }
+  function header(text) {
+    var lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+    var out = { file: null, from: null, data: null, recipe: null, loads: [], maps: [], manual: [], consts: {}, files: [], columns: {}, formats: {}, lines: lines.length, problems: [] };
+    var comment = function (c, i) {
+      var m;
+      if (i === 0 && (m = /^(\S+ \S+), copied from the design library\b/.exec(c))) out.from = m[1];
+      else if (i === 0 && /^own\b/.test(c)) out.from = 'own';
+      else if ((m = /^data:\s*(.*)$/.exec(c))) out.data = m[1].trim();
+      else if ((m = /^recipe:\s*(.*)$/.exec(c))) out.recipe = m[1].trim();
+      else if ((m = /^loads:\s*(.*)$/.exec(c))) out.loads = out.loads.concat(m[1].split(/\s+/).filter(Boolean));
+      else if ((m = /^maps:\s*(.*)$/.exec(c))) out.maps = out.maps.concat(m[1].split(/\s+/).filter(Boolean));
+      else if ((m = /^MANUAL:\s*(.*)$/.exec(c))) out.manual.push({ line: i + 1, text: m[1].trim() });
+    };
+    for (var i = 0; i < lines.length; i++) {
+      var t = lines[i].trim(), m = CONST.exec(t);
+      if (!t) continue;
+      if (/^\/\//.test(t)) { comment(t.replace(/^\/\/\s?/, '').trim(), i); continue; }
+      if (!m) { out.lines = i; break; }
+      var name = m[1], rest = t.slice(m[0].length), end = jsonEnd(rest), v;
+      if (end === -1) { out.problems.push('line ' + (i + 1) + ': const ' + name + ': its value is not JSON on one line (a "string", a ["list"], a {"map"}, a number or null)'); continue; }
+      try { v = JSON.parse(rest.slice(0, end)); } catch (e) { out.problems.push('line ' + (i + 1) + ': const ' + name + ': its value is not JSON on one line (a "string", a ["list"], a {"map"}, a number or null)'); continue; }
+      var after = rest.slice(end), tail = /^\s*;?\s*(\/\/(.*))?$/.exec(after);
+      if (!tail) { out.problems.push('line ' + (i + 1) + ': const ' + name + ': only ";" and a // comment may follow its value'); continue; }
+      if (tail[2] !== undefined) { var mc = /^\s*MANUAL:\s*(.*)$/.exec(tail[2]); if (mc) out.manual.push({ line: i + 1, text: mc[1].trim() }); }
+      if (Object.prototype.hasOwnProperty.call(out.consts, name)) { out.problems.push('line ' + (i + 1) + ': const ' + name + ' is written twice'); continue; }
+      out.consts[name] = v;
+      if (name === 'file' || /_file$/.test(name)) {
+        if (typeof v !== 'string' || !v) out.problems.push('const ' + name + ': a source is a "string"');
+        else out.files.push(v);
+      } else if (name === 'format' || /_format$/.test(name)) {
+        if (typeof v !== 'string' && !(isMap(v) && Object.keys(v).every(function (k) { return typeof v[k] === 'string'; })))
+          out.problems.push('const ' + name + ': a number format is a "spec", or a {"column": "spec"} map');
+        out.formats[name] = v;
+      } else {
+        var ok = v === null || typeof v === 'string' || (Array.isArray(v) && v.every(function (x) { return typeof x === 'string'; }));
+        if (!ok) out.problems.push('const ' + name + ': a column is a "name", a ["list", "of names"] or null');
+        out.columns[name] = v;
+      }
+    }
+    if (typeof out.consts.file === 'string') out.file = out.consts.file;
+    else if (!('file' in out.consts)) out.problems.push('no const file: the header names the rows the script reads (const file = "...";)');
+    return out;
+  }
+  /* ---------- the data note ---------- */
+  /* count "figure": one value, a column's first (chart-scripts.md 14.1: "figure (number, figure); figure_2 (text, figure)") */
+  var SLOT = /^([a-z][a-z0-9_-]*) \((text|number|figure), (one|one or more|optional|any|figure)\)$/;
+  function parseNote(line) {
+    if (!line) return [];
+    return String(line).split(';').map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var m = SLOT.exec(s); return m ? { name: m[1], kind: m[2], count: m[3] } : { bad: s }; });
+  }
+  /* ---------- running a script ---------- */
+  var OFFSET = 3;   /* new Function puts two lines before the body, and "use strict" one more */
+  function compile(text) {
+    var src = String(text).replace(/\r\n?/g, '\n');
+    var exp = src.match(/^[ \t]*export\s+default\b/gm) || [];
+    if (exp.length !== 1) throw new Error(exp.length ? 'more than one export default' : 'no export default: a visual script ends in export default (rows, h, files) => ...');
+    if (/^[ \t]*import\b/m.test(src)) throw new Error('a visual script imports nothing');
+    if (/^[ \t]*export\b(?!\s+default\b)/m.test(src)) throw new Error('a visual script has one export: its export default');
+    return new Function('"use strict";\n' + src.replace(/^([ \t]*)export\s+default\s*/m, '$1return '))();
+  }
+  function lineOf(e) { var m = /<anonymous>:(\d+):(\d+)/.exec(String(e && e.stack || '')); return m ? +m[1] - OFFSET : null; }
+  function kindOf(out) {
+    if (typeof out === 'function') return 'draw';
+    if (typeof out === 'string' || out instanceof Html) return 'html';
+    if (out && typeof out === 'object' && !Array.isArray(out)) return 'option';
+    return 'none';
+  }
+  var NODATA = 'const file is null: this box has no data yet; point it at its rows (const file = "<a data file, a report table or the section id>";)';
+  function run(text, files, theme, opts) {
+    var hd = header(text), res = { out: null, header: hd, checks: [], error: null, charts: [] };
+    files = files || {};
+    var rows = files[hd.file], nodata = hd.consts.file === null;   /* const file = null: no data yet, one check (from header) */
+    try {
+      if (hd.file == null) throw new Error(nodata ? 'no data yet (const file is null)' : 'no const file');
+      if (!Array.isArray(rows)) throw new Error('no rows for "' + hd.file + '" (the sources given: ' + (Object.keys(files).join(', ') || 'none') + ')');
+      var fn = compile(text), hh = helpers(theme);
+      if (typeof fn !== 'function') throw new Error('export default is not a function: export default (rows, h, files) => ...');
+      res.out = fn(rows, hh, files);
+      if (res.out instanceof Html) res.out = res.out.s;
+      if (kindOf(res.out) === 'html') res.charts = hh._charts;   /* charts placed in the HTML with h.chart */
+    } catch (e) {
+      var at = lineOf(e);
+      res.error = (e && e.message ? e.message : String(e)) + (at ? ' (line ' + at + ')' : '');
+    }
+    res.checks = lint(text, files, opts, hd).map(function (c) { return nodata && c === 'const file: a source is a "string"' ? NODATA : c; })
+      .concat(res.error ? (nodata ? [] : ['the script failed: ' + res.error]) : checks(res.out, rows, hd));
+    if (!res.error) res.charts.forEach(function (o, i) { checks(o, null, hd).forEach(function (m) { var w = /^warning: /.test(m); res.checks.push((w ? 'warning: ' : '') + 'chart ' + (i + 1) + ' in the HTML: ' + m.replace(/^warning: /, '')); }); });
+    return res;
+  }
+  /* ---------- run checks: on what the script returned (the slide thresholds kept) ---------- */
+  var PERIOD = /^(\d{4}(-\d{2}){0,2}(T[\d:]+)?|\d{4}-?Q[1-4]|Q[1-4][ -]?'?\d{2,4}|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?( '?\d{2,4})?)$/i;
+  var LOOSE = /^(scatter|effectScatter|heatmap|custom|map|lines|graph|sankey|tree|treemap|sunburst|boxplot|candlestick|parallel|themeRiver)$/;
+  function quiet(s) { return !s || (s.itemStyle && s.itemStyle.opacity === 0) || s.silent === true || /^_/.test(s.name || ''); }
+  function checks(out, rows, hd) {
+    var c = [], val = function (d) { return d && typeof d === 'object' && !Array.isArray(d) ? d.value : d; };
+    if (Array.isArray(rows) && !rows.length) c.push('no rows in ' + (hd && hd.file));
+    var kind = kindOf(out);
+    if (kind === 'draw' || kind === 'html') return c;
+    if (kind === 'none') return c.concat(out == null ? 'the script returned nothing: return an ECharts option, a draw function (el) => { ... } or h.html`...`' : 'the script returned ' + (Array.isArray(out) ? 'a list' : typeof out) + ': return an ECharts option, a draw function or h.html`...`');
+    var series = [].concat(out.series || []).filter(Boolean);
+    if (!series.length) return c.concat('the option has no series');
+    /* How many series and points a reader takes in: counted per panel (a grid, or a series off the axes), and only warnings,
+       information for a project, never a reason to fail or to drop a series. The library's own samples are exempt. */
+    var lib = hd && hd.file === 'sample', xs = [].concat(out.xAxis || []), ys = [].concat(out.yAxis || []);
+    var isCat = function (a) { return a && a.type === 'category' && Array.isArray(a.data); };
+    var catOf = function (s) { var x = xs[s.xAxisIndex || 0], y = ys[s.yAxisIndex || 0]; return isCat(x) ? x : isCat(y) ? y : null; };
+    var panelOf = function (s) { if (s.coordinateSystem && s.coordinateSystem !== 'cartesian2d') return s.coordinateSystem + (s.polarIndex || s.geoIndex || s.singleAxisIndex || 0); if (LOOSE.test(s.type || '') || s.type === 'pie' || s.type === 'funnel' || s.type === 'gauge' || s.type === 'radar') return 'own' + series.indexOf(s); var x = xs[s.xAxisIndex || 0]; return 'grid' + ((x && x.gridIndex) || 0); };
+    var timeOf = function (cat) { return !!(cat && cat.data.length && cat.data.filter(function (d) { return PERIOD.test(String(val(d))); }).length >= cat.data.length / 2); };
+    var panels = {};
+    series.forEach(function (s) { if (!quiet(s)) (panels[panelOf(s)] = panels[panelOf(s)] || []).push(s); });
+    if (!lib) Object.keys(panels).forEach(function (k) {
+      var shown = panels[k];
+      if (shown.length > 4 && !shown.every(function (s) { return s.stack; })) c.push('warning: ' + shown.length + ' series in one panel; a reader takes in about 4 (stack them, or show fewer)');
+    });
+    series.forEach(function (s, i) {
+      var name = 'series ' + (i + 1) + (s.name ? ' (' + s.name + ')' : '');
+      if (!s.type) c.push(name + ' has no type');
+      var data = Array.isArray(s.data) ? s.data : [];
+      var real = data.filter(function (d) { var v = val(d); return v != null && v !== '-' && !(Array.isArray(v) && !v.length); });
+      if (!real.length) { if (!quiet(s)) c.push(name + ' has no data'); return; }
+      if (lib || LOOSE.test(s.type || '') || quiet(s)) return;
+      var time = timeOf(catOf(s)), limit = s.type === 'pie' ? 5 : time ? 24 : 12;
+      if (data.length > limit) c.push('warning: ' + name + ' has ' + data.length + (time ? ' periods' : ' points') + '; a reader takes in about ' + limit + (time ? ' (use quarters)' : ' (group the rest as Other)'));
+    });
+    return c;
+  }
+  /* ---------- static checks: the script text, its header and its sources ---------- */
+  /* every string literal and template text in code, with its line; ${...} parts are code */
+  function stringsOf(code, line0) {
+    var out = [], i = 0, line = line0 || 1, n = code.length, prev = '';
+    function scan(stopAtBrace) {
+      var depth = 0;
+      while (i < n) {
+        var ch = code.charAt(i), nx = code.charAt(i + 1);
+        if (ch === '\n') { line++; i++; continue; }
+        if (ch === '/' && nx === '/') { while (i < n && code.charAt(i) !== '\n') i++; continue; }
+        if (ch === '/' && nx === '*') { var e = code.indexOf('*/', i + 2); e = e === -1 ? n : e + 2; line += (code.slice(i, e).match(/\n/g) || []).length; i = e; continue; }
+        if (ch === '"' || ch === "'") {
+          var s = '', at = line; i++;
+          while (i < n && code.charAt(i) !== ch && code.charAt(i) !== '\n') { if (code.charAt(i) === '\\') { s += code.charAt(i + 1); i += 2; } else s += code.charAt(i++); }
+          i++; out.push({ text: s, line: at }); prev = 'x'; continue;
+        }
+        if (ch === '`') { i++; template(); prev = 'x'; continue; }
+        if (ch === '/' && /^[(,=:[!&|?{};+\-*%<>~^]?$/.test(prev)) {   /* a regex literal: skip it */
+          i++; var cls = false;
+          while (i < n && code.charAt(i) !== '\n') { var r = code.charAt(i); if (r === '\\') { i += 2; continue; } if (r === '[') cls = true; else if (r === ']') cls = false; else if (r === '/' && !cls) break; i++; }
+          i++; prev = 'x'; continue;
+        }
+        if (stopAtBrace) { if (ch === '{') depth++; else if (ch === '}') { if (!depth) { i++; return; } depth--; } }
+        if (!/\s/.test(ch)) prev = /[\w$)\]]/.test(ch) ? 'x' : ch;
+        i++;
+      }
+    }
+    function template() {
+      var s = '', at = line;
+      while (i < n) {
+        var ch = code.charAt(i);
+        if (ch === '\\') { s += code.charAt(i + 1); i += 2; continue; }
+        if (ch === '`') { i++; break; }
+        if (ch === '$' && code.charAt(i + 1) === '{') { out.push({ text: s, line: at }); s = ''; i += 2; prev = '('; scan(true); at = line; continue; }
+        if (ch === '\n') line++;
+        s += ch; i++;
+      }
+      out.push({ text: s, line: at });
+    }
+    scan(false);
+    return out.filter(function (x) { return x.text.trim(); });
+  }
+  var FIGURE = /[$€£]\s?\d|\d(\.\d+)?\s?%|\b\d{1,3}(,\d{3})+\b|(?<![\w.,-])\d{2,}(\.\d+)?(?![\w.%,])/g;
+  function typedFigure(s) {
+    if (specOk(s.trim()) || /^-?\d+(\.\d+)?(%|px|em|rem)$/.test(s.trim())) return null;   /* a format spec; a size or position ("56%", "12px") */
+    var t = s.replace(/var\(--[\w-]+\)/g, ' ').replace(/\s(?!title|aria-label|alt)[\w-]+="[^"]*"/g, ' '), m;
+    FIGURE.lastIndex = 0;
+    while ((m = FIGURE.exec(t))) { var x = m[0]; if (/^\d{4}$/.test(x) && +x >= 1900 && +x <= 2099) continue; return x; }
+    return null;
+  }
+  function columnsOf(rows) { var seen = []; (rows || []).slice(0, 200).forEach(function (r) { if (r && typeof r === 'object') Object.keys(r).forEach(function (k) { if (seen.indexOf(k) === -1) seen.push(k); }); }); return seen; }
+  var MANY = { 'one or more': 1, any: 1 }, NEED = { one: 1, 'one or more': 1 };
+  /* opts: { note: the data note when the header has no // data: line, words: sample wording (wording.json "sample"), basis:
+     the visual's basis line, samples: the library item's sample row text }. Sample wording is checked only outside the library. */
+  function lint(text, files, opts, hd) {
+    opts = opts || {}; hd = hd || header(text); files = files || {};
+    var c = hd.problems.slice(), src = hd.file, rows = files[src], manualOn = {};
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    hd.manual.forEach(function (m) { c.push('MANUAL: ' + m.text + ' (line ' + m.line + ')'); var k = /^const\s+([\w$]+)/.exec((lines[m.line - 1] || '').trim()); if (k) manualOn[k[1]] = 1; });
+    parseNote(hd.data || opts.note).forEach(function (s) {
+      if (s.bad) return;
+      var k = s.name.replace(/-/g, '_');
+      if (!Object.prototype.hasOwnProperty.call(hd.consts, k)) { c.push('slot ' + s.name + ' has no const ' + k + ' in the header'); return; }
+      var v = hd.consts[k], list = Array.isArray(v);
+      if (NEED[s.count] && (v == null || (list && !v.length))) { if (!manualOn[k]) c.push(k + ' is null: give it a ' + (s.kind === 'number' ? 'number' : 'text') + ' column of ' + src); return; }
+      if (v != null && (MANY[s.count] ? !list : list)) c.push('const ' + k + ' must be ' + (MANY[s.count] ? 'a ["list"] of columns (' + s.name + ' takes ' + s.count + ')' : (NEED[s.count] ? 'one "column"' : 'one "column" or null') + ' (' + s.name + ' takes ' + s.count + ')'));
+    });
+    if (Array.isArray(rows) && rows.length) {
+      var own = columnsOf(rows), other = [];
+      hd.files.forEach(function (f) { if (f !== src && Array.isArray(files[f])) other = other.concat(columnsOf(files[f])); });
+      Object.keys(hd.columns).forEach(function (k) {
+        [].concat(hd.columns[k] == null ? [] : hd.columns[k]).forEach(function (col) {
+          if (typeof col === 'string' && own.indexOf(col) === -1 && other.indexOf(col) === -1) c.push('column "' + col + '" is not in ' + src + ' (its columns: ' + own.join(', ') + ')');
+        });
+      });
+      var named = [];
+      Object.keys(hd.columns).forEach(function (k) { [].concat(hd.columns[k] == null ? [] : hd.columns[k]).forEach(function (x) { named.push(x); }); });
+      Object.keys(hd.formats).forEach(function (k) {
+        var spec = hd.formats[k], map = isMap(spec);
+        if (typeof spec !== 'string' && !map) return;
+        var slot = k === 'format' ? 'value' : k.slice(0, -7), cols = [].concat(hd.columns[slot] == null ? [] : hd.columns[slot]);
+        /* a map: each column its own spec; a column not in the map shows "," */
+        var pairs = map ? Object.keys(spec).map(function (col) { return [col, spec[col]]; }) : cols.map(function (col) { return [col, spec]; });
+        if (map) Object.keys(spec).forEach(function (col) { if (named.indexOf(col) === -1) c.push('const ' + k + ' gives a format for "' + col + '", which no column const names'); });
+        if (!map && !specOk(spec)) { c.push('const ' + k + ': "' + spec + '" is not a number format (",", "$,", "$cents", "short", "$short", ",.2", "$short.1", ".1%", "month", "text", "{v} days", "+" before any)'); return; }
+        pairs.forEach(function (pr) {
+          var col = pr[0], s = pr[1], who = map ? 'const ' + k + ' for ' + col : 'const ' + k;
+          if (!specOk(s)) { c.push(who + ': "' + s + '" is not a number format (",", "$,", "$cents", "short", "$short", ",.2", "$short.1", ".1%", "month", "text", "{v} days", "+" before any)'); return; }
+          var vs = rows.map(function (r) { return r ? r[col] : null; }).filter(function (v) { return typeof v === 'number' && isFinite(v); });
+          if (!vs.length) return;
+          var top = Math.max.apply(null, vs.map(Math.abs)), p = s.replace(/^\+/, '');
+          if (/%$/.test(p) && top > 1.5) c.push(who + ' is "' + s + '" but ' + col + ' reaches ' + format(top, ',') + ': a % format shows a fraction (0.052 as 5.2%)');
+          else if (/^\$/.test(p) && top <= 1 && top > 0) c.push(who + ' is "' + s + '" but ' + col + ' holds fractions (up to ' + format(top, ',') + '): a $ format shows money');
+          else if (p === 'month') c.push(who + ' is "month" but ' + col + ' holds numbers');
+        });
+      });
+    }
+    var body = lines.slice(hd.lines).join('\n'), strs = stringsOf(body, hd.lines + 1), said = {};
+    strs.forEach(function (s) { var f = typedFigure(s.text); if (f && !said[f]) { said[f] = 1; c.push('typed figure "' + f + '" in the script (line ' + s.line + '): take it from a column'); } });
+    if (src !== 'sample') {
+      var words = (opts.words || []).concat(opts.samples || []).filter(function (w) { return w && String(w).trim().length >= 4; });
+      var look = strs.map(function (s) { return { text: s.text, where: 'line ' + s.line }; });
+      if (opts.basis) look.push({ text: String(opts.basis), where: 'the basis line' });
+      look.forEach(function (s) { words.forEach(function (w) { if (s.text.toLowerCase().indexOf(String(w).toLowerCase()) !== -1 && !said['w' + w]) { said['w' + w] = 1; c.push('sample wording "' + w + '" left in (' + s.where + '): write your own'); } }); });
+    }
+    return c;
+  }
+  return { header: header, helpers: helpers, run: run, checks: checks, lint: lint, format: format, fmt: fmt, cellValue: cellValue, tokens: tokens,
+    kindOf: kindOf, parseNote: parseNote, specOk: specOk, specFor: specFor, stringsOf: stringsOf, title: title, Html: Html };
+  })();
+  if (typeof module === 'object' && module && module.exports) module.exports = core;
+  if (typeof document === 'undefined') return;
+
+  /* ================= the page part ================= */
   var root = document.documentElement;
   function css(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
   function series() { return css('--series').split(/\s+/).filter(Boolean).map(css); }
@@ -454,6 +823,8 @@ window.ItemEngineInside = true;
   /* label text read out in a tooltip: rich-text styling marks ({name|text}) give their text */
   function plain(t) { var s = String(t), was; do { was = s; s = s.replace(/\{[\w-]+\|([^{}]*)\}/g, '$1'); } while (s !== was); return s; }
   function tplOf(x) { return x ? (x._tpl || (typeof x.formatter === 'string' ? x.formatter : null)) : null; }
+  /* a formatter made by h.fmt(spec) carries its spec: the tooltip and the accessibility table format values the same way */
+  function specOf(x) { return x && typeof x.formatter === 'function' && x.formatter.spec != null ? x.formatter.spec : null; }
   /* formatter strings with a number format become functions; the string stays in _tpl for the tooltip */
   function formats(o) {
     Object.keys(o).forEach(function (k) {
@@ -477,6 +848,7 @@ window.ItemEngineInside = true;
     var cat = [].concat(o.xAxis || [], o.yAxis || []).some(function (a) { return a && a.type === 'category'; });
     var valAxis = [].concat(o.yAxis || [], o.xAxis || []).filter(function (a) { return a && a.type === 'value'; });
     var axisFmt = function (i) { var a = valAxis[i || 0] || valAxis[0]; return a ? tplOf(a.axisLabel) : null; };
+    var axisSpec = function (i) { var a = valAxis[i || 0] || valAxis[0]; return a ? specOf(a.axisLabel) : null; };
     var lines = list.some(function (x) { return x.type === 'line'; });
     var axis = cat && list.every(function (x) { return x.type === 'line' || x.type === 'bar' || x.type === 'scatter'; });
     var own = o.tooltip && typeof o.tooltip === 'object' ? o.tooltip : {}, hidden = helper;
@@ -493,7 +865,11 @@ window.ItemEngineInside = true;
       var vf = (x.tooltip && typeof x.tooltip.valueFormatter === 'function' && x.tooltip.valueFormatter) || (typeof own.valueFormatter === 'function' && own.valueFormatter);
       if (vf) return vf(v, p.dataIndex);
       var t = tplOf(p.data && p.data.label) || tplOf(x.label) || axisFmt(x.yAxisIndex || x.xAxisIndex);
-      return t ? plain(fmt(t, p, v)).replace(/\n/g, ' ') : comma(v);
+      if (t) return plain(fmt(t, p, v)).replace(/\n/g, ' ');
+      var sp = specOf(p.data && p.data.label);
+      if (sp == null) sp = specOf(x.label);
+      if (sp == null) sp = axisSpec(x.yAxisIndex || x.xAxisIndex);
+      return sp != null ? core.format(v, sp) : comma(v);
     }
     /* a point on two value axes (a scatter or bubble): its name, each axis's name and value in that axis's format, then
        whatever else its label prints (a bubble's size) */
@@ -501,7 +877,7 @@ window.ItemEngineInside = true;
       var x = list[p.seriesIndex] || {}, v = p.value, xa = xs[x.xAxisIndex || 0], ya = ys[x.yAxisIndex || 0];
       if (!Array.isArray(v) || !xa || !ya || xa.type !== 'value' || (ya.type || 'value') !== 'value') return null;
       var name = p.name || v.filter(function (s) { return typeof s === 'string'; })[0] || '';
-      var on = function (a, n) { var t = tplOf(a.axisLabel); return (a.name ? a.name + ' ' : '') + '<b>' + (t ? fmt(t, p, n) : comma(n)) + '</b>'; };
+      var on = function (a, n) { var t = tplOf(a.axisLabel), sp = specOf(a.axisLabel); return (a.name ? a.name + ' ' : '') + '<b>' + (t ? fmt(t, p, n) : sp != null ? core.format(n, sp) : comma(n)) + '</b>'; };
       var parts = [on(xa, v[0]), on(ya, v[1])], t = tplOf(p.data && p.data.label) || tplOf(x.label);
       if (t && v.length > 2) plain(fmt(t, p, v[2])).split('\n').forEach(function (l) { l = l.trim(); if (l && l !== name) parts.push(l); });
       return (list.length > 1 && x.name && String(x.name).indexOf('series') !== 0 ? x.name + ' · ' : '') + (name ? name + ': ' : '') + parts.join(', ');
@@ -712,8 +1088,8 @@ window.ItemEngineInside = true;
     o.animation = false;
     return o;
   }
-  function tableTips() {
-    Array.prototype.forEach.call(document.querySelectorAll('.lib-table tbody tr'), function (tr) {
+  function tableTips(scope) {
+    Array.prototype.forEach.call((scope && scope.querySelectorAll ? scope : document).querySelectorAll('.lib-table tbody tr'), function (tr) {
       var table = tr.closest('table'), heads = table ? Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) { return th.innerText.trim(); }) : [];
       var row = tr.cells[0] ? tr.cells[0].innerText.trim() : '';
       Array.prototype.forEach.call(tr.cells, function (td, i) { if (i && !td.title && td.innerText.trim()) td.title = row + (heads[i] ? ' · ' + heads[i] : '') + ': ' + td.innerText.trim(); });
@@ -741,11 +1117,8 @@ window.ItemEngineInside = true;
     var b = spread(ends, function (x, dy) { x.s.endLabel = Object.assign({}, x.s.endLabel, { offset: [0, dy] }); });
     if (a || b) c.setOption({ series: o.series });
   }
-  /* Freeform items (any drawing library): <div class="chart" data-draw="<id>"> holds the data, keyed by slot name, as JSON
-     { names, figures, rows } in a script tag of type application/draw+json; the item's script registers
-     (window.ItemDraw = window.ItemDraw || {})['<id>'] = function (el, data, theme) { ... }, which empties el and draws into it.
-     It is called on load, on every redraw (theme) and on resize. theme: every token resolved, camelCase (blue, chartMuted,
-     bodyFont ...), series (the series colours in order) and dark (a dark page), for libraries that cannot read CSS variables. */
+  /* A visual's draw function (any drawing library) reads colours and fonts from drawTheme: every token resolved, camelCase (blue,
+     chartMuted, bodyFont ...), series (the series colours in order) and dark (a dark page), for libraries that cannot read CSS variables. */
   var TOKENS = ['blue', 'navy', 'green', 'teal', 'orange', 'ink', 'muted', 'rule', 'wash', 'paper', 'chart-muted', 'chart-grid', 'good', 'bad', 'neutral',
     'track', 'tint', 'shadow', 'band', 'on-band', 'menu', 'on-menu', 'radius', 'heading-font', 'body-font', 'heading-weight'];
   function light(c) {
@@ -762,21 +1135,12 @@ window.ItemEngineInside = true;
     t.dark = light(t.paper) < 0.45;
     return t;
   }
-  function drawOne(box, data) {
-    var fn = (window.ItemDraw || {})[box.getAttribute('data-draw')], src = box.querySelector('script[type="application/draw+json"]');
-    if (typeof fn !== 'function' || (!data && !src)) return;
-    if (!box._holder) { box._holder = document.createElement('div'); box._holder.className = 'draw-holder'; box._holder.style.cssText = 'position:absolute;inset:0;'; box.appendChild(box._holder); }
-    var d = data || JSON.parse(src.textContent);
-    try { fn(box._holder, d, drawTheme(box)); }
-    catch (e) { if (window.console) console.warn(box.getAttribute('data-draw') + ': its draw function failed: ' + e.message); return; }
-    labelChart(box, d);
-  }
-  function labelChart(box, x) { try { describe(box, x); } catch (e) { if (window.console) console.warn('the screen-reader table could not be made: ' + e.message); } }
+  function labelChart(box, x, table) { try { describe(box, x, table); } catch (e) { if (window.console) console.warn('the screen-reader table could not be made: ' + e.message); } }
   /* Screen readers: every chart drawn here is an image named from its nearest heading (or its own title) and its basis line,
-     followed by a visually hidden table of the values it draws (from the option's categories and series, or a freeform item's
+     followed by a visually hidden table of the values it draws (from the option's categories and series, or a draw function's
      rows). The drawing itself (SVG, canvas) is hidden from them, except a freeform drawing with its own focusable marks, which
      stays reachable as a named group. Nothing visible changes; a redraw updates the same table. A box marked data-a11y="own"
-     (a host that names its charts itself) is left alone. ItemHost.describe(box, option or freeform data) does it for a page
+     (a host that names its charts itself) is left alone. ItemHost.describe(box, option) does it for a page
      that draws its own charts. */
   var SR = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;';
   var HEAD = 'h1,h2,h3,h4,h5,h6,[data-spot="headline"],[data-spot="title"]';
@@ -808,7 +1172,11 @@ window.ItemEngineInside = true;
     if (typeof v !== 'number') return v == null || v === '-' ? '' : String(v);
     var axis = [].concat(o.yAxis || [], o.xAxis || []).filter(function (a) { return a && a.type === 'value'; })[0];
     var t = tplOf(d && d.label) || tplOf(s.label) || tplOf(axis && axis.axisLabel);
-    return t && !/\{[ab]\}|\{@/.test(t) ? fmt(t, { value: v }, v) : comma(v);
+    if (t && !/\{[ab]\}|\{@/.test(t)) return fmt(t, { value: v }, v);
+    var sp = specOf(d && d.label);
+    if (sp == null) sp = specOf(s.label);
+    if (sp == null) sp = specOf(axis && axis.axisLabel);
+    return sp != null ? core.format(v, sp) : comma(v);
   }
   /* the values an ECharts option draws, as a header and rows */
   function optionTable(o) {
@@ -844,28 +1212,24 @@ window.ItemEngineInside = true;
     return { head: (list.length > 1 ? ['Series'] : []).concat(named ? ['Name'] : [], pos),
       rows: rows.map(function (r) { return (list.length > 1 ? [r.s] : []).concat(named ? [r.n] : [], r.v); }) };
   }
-  /* the rows a freeform item draws, by its names */
-  function drawTable(data) {
-    var names = data.names || {}, keys = Object.keys(names), head = [], rows = [];
-    keys.forEach(function (k) { [].concat(names[k]).forEach(function (n) { head.push(String(n == null ? k : n)); }); });
-    (data.rows || []).forEach(function (r) {
-      rows.push([].concat.apply([], keys.map(function (k) {
-        var w = [].concat(names[k]).length, v = [].concat(r[k] == null ? [] : r[k]);
-        var out = []; for (var i = 0; i < w; i++) out.push(typeof v[i] === 'number' ? comma(v[i]) : v[i] == null ? '' : String(v[i]));
-        return out;
-      })));
+  /* the rows a freeform visual draws: the header's column consts over its rows, each value in its slot's format */
+  function visualTable(hd, rows) {
+    var head = [], cols = [];
+    Object.keys(hd.columns).forEach(function (k) {
+      var spec = hd.formats[k === 'value' ? 'format' : k + '_format'];
+      [].concat(hd.columns[k] == null ? [] : hd.columns[k]).forEach(function (c) { head.push(core.title(c)); cols.push({ c: c, spec: core.specFor(spec, c) }); });
     });
-    return { head: head, rows: rows };
+    return { head: head, rows: (rows || []).map(function (r) { return cols.map(function (x) { var v = r ? r[x.c] : null; return typeof v === 'number' ? (x.spec ? core.format(v, x.spec) : comma(v)) : v == null ? '' : String(v); }); }) };
   }
-  function describe(box, x) {
-    if (!box || box.getAttribute('data-a11y') === 'own' || !x) return;
+  function describe(box, x, table) {
+    if (!box || box.getAttribute('data-a11y') === 'own' || (!x && !table)) return;
     /* the engine draws into a holder inside the box (the table goes beside it, in the box); a page drawing into the box itself gets the table after the box */
     var h = box._holder || box, at = box._holder ? box : box.parentNode;
-    var free = !!box.getAttribute('data-draw'), list = free ? [] : [].concat(x.series || []).filter(function (s) { return !helper(s); });
+    var free = !!table, list = free ? [] : [].concat(x.series || []).filter(function (s) { return !helper(s); });
     var head = headingOf(box, free ? null : x).replace(/[.:\s]+$/, ''), basis = basisOf(box);
     var kind = free ? 'Chart' : KIND[(list[0] || {}).type] || 'Chart';
     var name = kind + (head ? ': ' + head : '') + (basis ? '. ' + basis : '');
-    var t = free ? drawTable(x) : optionTable(x), rows = t.rows.slice(0, 300);
+    var t = table || optionTable(x), rows = t.rows.slice(0, 300);
     var own = free && h.querySelector('[tabindex]:not([tabindex="-1"]), a[href], button, input, select, textarea');
     h.setAttribute('role', own ? 'group' : 'img');
     h.setAttribute('aria-label', name);
@@ -879,41 +1243,168 @@ window.ItemEngineInside = true;
       '</tbody></table>' + (t.rows.length > rows.length ? '<p>First ' + rows.length + ' of ' + t.rows.length + ' rows.</p>' : '') : '';
     if (w._html !== html) { w.innerHTML = html; w._html = html; }
   }
-  function drawFree() { Array.prototype.forEach.call(document.querySelectorAll('.chart[data-draw]'), function (b) { drawOne(b); }); }
+  /* ECharts: the page's own build when it set ItemHost.echarts (a dashboard importing echarts), else window.echarts */
+  function lib() { return (window.ItemHost && window.ItemHost.echarts) || window.echarts || null; }
+  var drawn = 0, themeName = null;
+  function newTheme() { var E = lib(); if (!E) return null; themeName = 'item' + (++drawn); E.registerTheme(themeName, theme()); return themeName; }
+  function drawOption(box, o, anim, name) {
+    var E = lib();
+    o.animation = anim;
+    if (anim) { o.animationDuration = o.animationDuration || 900; o.animationEasing = o.animationEasing || 'cubicOut'; }
+    if (box._chart) box._chart.dispose();
+    box._chart = E.init(box._holder, name, { renderer: 'svg' });
+    box._chart.setOption(o);
+    spaceEnds(box._chart, o);
+    labelChart(box, o);
+    if (anim) { box._holder.style.pointerEvents = 'none'; clearTimeout(box._still); box._still = setTimeout(function () { box._holder.style.pointerEvents = ''; }, (o.animationDuration || 900) + 300); }
+  }
+  /* the charts an HTML visual placed with h.chart: each [data-sub-chart] element in its HTML is a chart box of its own */
+  function dropSubs(box) { (box._subs || []).forEach(function (el) { if (el._chart && !el._chart.isDisposed()) el._chart.dispose(); el._chart = null; }); box._subs = []; }
+  function drawSubs(box, holder, list, anim, name) {
+    dropSubs(box);
+    if (!list || !list.length) return;
+    if (!lib()) throw new Error('ECharts is not loaded on this page');
+    Array.prototype.forEach.call(holder.querySelectorAll('[data-sub-chart]'), function (el) {
+      var o = list[+el.getAttribute('data-sub-chart')];
+      if (!o) return;
+      if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+      el._holder = el.querySelector('.visual-sub') || el.appendChild(document.createElement('div'));
+      el._holder.className = 'visual-sub'; el._holder.style.cssText = 'position:absolute;inset:0;';
+      drawOption(el, prepare(o, box), anim, name);
+      box._subs.push(el);
+    });
+  }
+  /* ---------- visual scripts: <div class="chart" data-visual> holding script[type="text/x-visual"] and script[data-rows] ---------- */
+  function sourceOf(box) { var s = box.querySelector('script[type="text/x-visual"]'); return s ? s.textContent : null; }
+  function rowsOf(box) { var s = box.querySelector('script[data-rows]'); if (!s) return {}; try { return JSON.parse(s.textContent); } catch (e) { return {}; } }
+  /* the element the visual draws into: absolute over the box for a chart or a drawing, in the flow for HTML; a drawing gets an empty one every time */
+  function holderFor(box, kind) {
+    var h = box._holder;
+    if (h && (box._holderKind !== kind || kind === 'draw')) {
+      dropSubs(box);
+      if (box._chart) { box._chart.dispose(); box._chart = null; }
+      if (h.parentNode) h.parentNode.removeChild(h);
+      h = null;
+    }
+    if (!h) {
+      h = box._holder = document.createElement('div');
+      h.className = 'visual-out';
+      if (kind !== 'html') h.style.cssText = 'position:absolute;inset:0;';
+      box.appendChild(h);
+      box._holderKind = kind;
+    }
+    return h;
+  }
+  function setChecks(box, list) {
+    var s = list.join('\n');
+    if (s) box.setAttribute('data-checks', s); else box.removeAttribute('data-checks');
+    if (box._checks === s) return;
+    box._checks = s;
+    var who = box.getAttribute('data-visual-file') || (box.closest('[data-item]') || box).getAttribute('data-item') || 'visual';
+    if (window.console) list.forEach(function (c) { console.warn('check: ' + who + ': ' + c); });
+  }
+  /* Count-up (data-motion="count-up" on the box): every big figure (.lib-big, .kpi-value) of plain text counts up to the text it shows */
+  /* a sign stays in front ("+7.0%", "-$4.2K"): it goes into the prefix and the number counts up without it */
+  var NUMTEXT = /^([-+−]?[^\d+\-−]*?)([\d,]*\d(?:\.(\d+))?)(.*)$/;
+  function countUp(box) {
+    var els = Array.prototype.filter.call(box.querySelectorAll('.lib-big, .kpi-value, [data-tick-up]'), function (el) {
+      if (el.hasAttribute('data-tick-up')) return true;
+      var m = el.children.length ? null : NUMTEXT.exec(el.textContent.trim());
+      if (!m) return false;
+      el.setAttribute('data-tick-up', m[2].replace(/,/g, ''));
+      if (m[1]) el.setAttribute('data-prefix', m[1]);
+      if (m[4]) el.setAttribute('data-suffix', m[4]);
+      el.setAttribute('data-decimals', String((m[3] || '').length));
+      return true;
+    });
+    if (window.ItemEngineInside) return;   /* inside a library item its engine counts up on every replay */
+    var still = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || root.classList.contains('is-export');
+    if (still || !window.requestAnimationFrame) return;
+    els.forEach(function (el) {
+      var to = +el.getAttribute('data-tick-up'), d = +(el.getAttribute('data-decimals') || 0), t0 = null;
+      var show = function (v) { el.textContent = (el.getAttribute('data-prefix') || '') + v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) + (el.getAttribute('data-suffix') || ''); };
+      var step = function (ts) { if (t0 === null) t0 = ts; var k = Math.min(1, (ts - t0) / 800), e = 1 - Math.pow(1 - k, 3); show(k < 1 ? to * 0.9 + to * 0.1 * e : to); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }
+  function failed(box, msg) { var h = holderFor(box, 'html'); h.className = 'visual-out visual-failed'; h.textContent = 'This chart failed: ' + msg; }
+  /* Draws one visual box. text and files replace the box's own script and rows (a dashboard passes them on every data change);
+     with neither, the box's script tags are read. A box with no script yet (an empty deck spot) draws nothing. Returns the run. */
+  function drawVisual(box, text, files, animate, name) {
+    if (!box) return null;
+    if (typeof text === 'string') box._text = text;
+    if (files && typeof files === 'object') box._files = files;
+    var t = box._text != null ? box._text : sourceOf(box);
+    if (t == null || !String(t).trim()) return null;
+    var r = core.run(t, box._files || rowsOf(box), drawTheme(box)), kind = r.error ? 'fail' : core.kindOf(r.out);
+    if (kind === 'option' && !lib()) { r.error = 'ECharts is not loaded on this page'; r.checks.push('the script failed: ' + r.error); kind = 'fail'; }
+    try {
+      if (kind === 'fail') failed(box, r.error);
+      else if (kind === 'none') failed(box, 'it returned no ECharts option, draw function or HTML');
+      else if (kind === 'html') {
+        dropSubs(box);
+        var h = holderFor(box, 'html'); h.className = 'visual-out'; h.innerHTML = r.out;
+        drawSubs(box, h, r.charts, !!(animate && animate(box)), name || themeName || newTheme());
+        tableTips(box);
+        if (box.getAttribute('data-motion') === 'count-up') countUp(box);
+      } else if (kind === 'draw') {
+        r.out(holderFor(box, 'draw'));
+        labelChart(box, null, visualTable(r.header, (box._files || rowsOf(box))[r.header.file]));
+      } else {
+        holderFor(box, 'chart');
+        drawOption(box, prepare(r.out, box), !!(animate && animate(box)), name || themeName || newTheme());
+      }
+    } catch (e) { failed(box, e.message); r.checks.push('the visual failed to draw: ' + e.message); }
+    setChecks(box, r.checks);
+    box._run = r;
+    return r;
+  }
+  function drawVisuals(animate, name) { Array.prototype.forEach.call(document.querySelectorAll('[data-visual]'), function (b) { drawVisual(b, null, null, animate, name); }); }
   /* animate(box), when given, says which charts draw in (the library's own engine uses it) */
-  var drawn = 0;
   function draw(animate) {
-    drawFree();
-    if (!window.echarts) return;
-    var name = 'item' + (++drawn);
-    echarts.registerTheme(name, theme());
-    Array.prototype.forEach.call(document.querySelectorAll('.chart[data-echart]'), function (box) {
+    var name = newTheme();
+    drawVisuals(animate, name);
+    if (name) Array.prototype.forEach.call(document.querySelectorAll('.chart[data-echart]'), function (box) {
       var src = box.querySelector('script[type="application/json"]');
       if (!src) return;
-      var o = prepare(JSON.parse(src.textContent), box);
-      var anim = !!(animate && animate(box));
-      o.animation = anim;
-      if (anim) { o.animationDuration = o.animationDuration || 900; o.animationEasing = o.animationEasing || 'cubicOut'; }
-      if (box._chart) box._chart.dispose();
       if (!box._holder) { box._holder = document.createElement('div'); box._holder.style.cssText = 'position:absolute;inset:0;'; box.appendChild(box._holder); }
-      box._chart = echarts.init(box._holder, name, { renderer: 'svg' });
-      box._chart.setOption(o);
-      spaceEnds(box._chart, o);
-      labelChart(box, o);
-      if (anim) { box._holder.style.pointerEvents = 'none'; clearTimeout(box._still); box._still = setTimeout(function () { box._holder.style.pointerEvents = ''; }, (o.animationDuration || 900) + 300); }
+      drawOption(box, prepare(JSON.parse(src.textContent), box), !!(animate && animate(box)), name);
     });
     window.dispatchEvent(new Event('item:draw'));
   }
-  function chart(el) { var box = el && el.closest ? (el.closest('.chart[data-echart]') || (el.querySelector && el.querySelector('.chart[data-echart]'))) : document.querySelector('.chart[data-echart]'); return (box && box._chart) || null; }
-  window.ItemHost = { css: css, theme: theme, prepare: prepare, draw: draw, chart: chart, tableTips: tableTips, drawTheme: drawTheme, drawOne: drawOne, maps: maps, describe: describe };
+  var BOXES = '.chart[data-echart], [data-visual]';
+  /* the ECharts instance for el: its own chart box's, or (an HTML visual) the first chart it placed with h.chart */
+  function chart(el) {
+    var sub = el && el.closest ? el.closest('[data-sub-chart]') : null;
+    if (sub && sub._chart) return sub._chart;
+    var box = el && el.closest ? (el.closest(BOXES) || (el.querySelector && el.querySelector(BOXES))) : document.querySelector(BOXES);
+    if (box && box._chart) return box._chart;
+    var s = box && (box._subs || [])[0];
+    return (s && s._chart) || null;
+  }
+  /* a page or tool running one script with this page's theme: { out, header, checks, error } */
+  function runHere(text, files, opts) { return core.run(text, files, drawTheme(root), opts); }
+  function resize() {
+    Array.prototype.forEach.call(document.querySelectorAll(BOXES), function (b) {
+      if (b._holderKind === 'draw') drawVisual(b); else if (b._chart) b._chart.resize();
+      (b._subs || []).forEach(function (s) { if (s._chart) s._chart.resize(); });
+    });
+  }
+  window.ItemHost = { css: css, theme: theme, prepare: prepare, draw: draw, chart: chart, tableTips: tableTips, drawTheme: drawTheme, maps: maps,
+    describe: describe, run: runHere, countUp: countUp, resize: resize,
+    /* one box drawn by itself (a dashboard on each data change): item:draw follows, from the box (it bubbles to window) */
+    drawVisual: function (box, text, files, animate) { var r = drawVisual(box, text, files, animate, newTheme()); if (r && box.dispatchEvent) box.dispatchEvent(new CustomEvent('item:draw', { bubbles: true })); return r; },
+    /* a box's sources as its script reads them ({ <source>: rows }), for an animation's own script */
+    rows: function (box) { return box ? box._files || rowsOf(box) : {}; },
+    core: core, header: core.header, helpers: core.helpers, format: core.format, fmt: core.fmt, echarts: (window.ItemHost && window.ItemHost.echarts) || null };
+  window.addEventListener('beforeprint', function () { Array.prototype.forEach.call(document.querySelectorAll(BOXES + ', [data-sub-chart]'), function (b) { if (b._chart) b._chart.dispatchAction({ type: 'hideTip' }); }); });
   if (window.ItemEngineInside) return;   /* inside a library item its engine drives drawing and motion */
   window.ItemEngine = { motion: function () { return false; }, play: function () {}, force: function () {}, chart: chart, redraw: function () { draw(); } };
   window.itemRedraw = window.ItemEngine.redraw;
   function start() { tableTips(); draw(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   var t = null;
-  window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { Array.prototype.forEach.call(document.querySelectorAll('.chart[data-echart]'), function (b) { if (b._chart) b._chart.resize(); }); drawFree(); }, 100); });
-  window.addEventListener('beforeprint', function () { Array.prototype.forEach.call(document.querySelectorAll('.chart[data-echart]'), function (b) { if (b._chart) b._chart.dispatchAction({ type: 'hideTip' }); }); });
+  window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(resize, 100); });
 })();
 (function () {
   var root = document.documentElement, body = document.body, H = window.ItemHost;
@@ -969,11 +1460,12 @@ window.ItemEngineInside = true;
   }
   /* phones: lay the item out at the device width (items carry no viewport tag of their own) */
   if (!document.querySelector('meta[name="viewport"]')) { var vp = document.createElement('meta'); vp.name = 'viewport'; vp.content = 'width=device-width, initial-scale=1'; document.head.appendChild(vp); }
-  var texty = !!document.querySelector('.lib-table, .lib-cards');
   function fit() {
     var f = document.querySelector('.fit');
     if (!f) return;
-    /* reflow at readable size only when opened by itself on a narrow screen; inside a frame (index grid, popup) always scale */
+    /* reflow at readable size only when opened by itself on a narrow screen; inside a frame (index grid, popup) always scale.
+       Asked on every fit: a visual table or hero card is drawn by the runtime, after this script starts. */
+    var texty = !!document.querySelector('.lib-table, .lib-cards');
     var narrow = texty && window.self === window.top && window.innerWidth < 720;
     root.classList.toggle('narrow', narrow);
     Array.prototype.forEach.call(document.querySelectorAll('.lib-table'), function (t) { t.parentElement.classList.toggle('lib-scroll', narrow); });
@@ -1030,9 +1522,8 @@ window.ItemEngineInside = true;
     redraw: function () { draw(false); }
   };
   window.itemRedraw = window.ItemEngine.redraw;
-  window.addEventListener('beforeprint', function () { Array.prototype.forEach.call(document.querySelectorAll('.chart[data-echart]'), function (b) { if (b._chart) b._chart.dispatchAction({ type: 'hideTip' }); }); });
   window.addEventListener('resize', function () { fit(); draw(false); });
-  H.tableTips(); fit(); replay();
+  H.tableTips(); fit(); replay(); fit();   /* fit again: a visual table or hero card exists only after the first draw */
 })();
 </script>
 </body>

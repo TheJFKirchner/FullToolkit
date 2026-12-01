@@ -1,14 +1,7 @@
 """Section s1_paid_by_month: one block of the report. Everything for it is in this file."""
 
 DESCRIPTION = "Paid amount by month of paid date, CT-35 plain-line"
-USE = "CT-35 plain-line"   # the library item this was copied from
-
-# Wiring: the visual's slots, filled from table DATA at every build (data changes need no edits).
-# CT-35 takes: label (text, one); value (number, one or more)
-DATA = "by_paid_date"
-SLOTS = {"label": "paid_date", "value": "paid_amount"}
-NAMES = {"paid_date": "Month of paid date", "paid_amount": "Paid amount"}   # words the reader sees for a column: legend, table headings
-FORMAT = {"paid_amount": "$short"}   # number format per column: "$short", ".0%", ",", "$,.0f"
+# The visual: s1_paid_by_month.visual.js (re-added from the library (CT-35)). Its header names the table and columns it reads.
 
 
 def paid_by_month(src, params):
@@ -47,15 +40,5 @@ BULLETS = [   # reword each: what the figure means; keep the {placeholders}
     "Months follow the date each claim was paid.",
 ]
 LAYOUT = "above"   # side, flip (visual left), above or below the text
-WHEN = "view=month|all"   # shown for these values of the control `view`
 
-# CT-35 plain-line, copied from the design library. Edit freely; data lists refill at every build.
-CHART = {
-    "grid": {"left": 8, "right": 130, "top": 20, "bottom": 8, "containLabel": True},
-    "xAxis": {"slot": "label", "type": "category", "boundaryGap": False, "data": []},
-    "yAxis": {"type": "value"},
-    "series": [
-        {"slot": "value", "type": "line", "showSymbol": False, "data": []},
-    ],
-}
 BASIS = "Comes from sample claims data, October 2024 to September 2026; paid claims only"   # the line under the chart

@@ -1,83 +1,76 @@
 ---
 name: dashboard
-description: Make a new dashboard (tabs, filters and charts on live data) or change an existing one (a folder with dashboard.config.json), with every chart, table and hero card copied from the design library by its id, pointed at a table and then edited. Also loading data, filters, themes, offline report files, hosting, porting older work and saving a visual back to the library.
+description: Make a new dashboard (tabs, filters and charts on live data) or change an existing one (a folder with dashboard.config.json), with every chart, table, hero card and text box copied from the design library by its id as a visual script, pointed at a section's rows and then edited. Also loading data, filters, the page frame, themes, swapping a visual, offline report files, hosting, converting older dashboards and saving a visual back to the library.
 ---
 
 # Dashboard
 
-A dashboard is a small web page that reads tables of data and shows them in tabs of sections, with filters. Python works out the numbers; the page draws them with the design library's charts, tables and hero cards. Each section is one file holding a copy of a library item, which columns feed it, and its words.
+A web page of tabs, sections and filters on tables of data. Python works out every figure; each section's visual script draws its rows.
 
-## What a dashboard folder holds
+## Folder
 
 ```
 <dashboard>/
-  dashboard.config.json   title, description, preparedBy, date, period, logo,
-                          masthead, shell, theme, filters, the library's folder edit
-  PLAN.md                 who it is for, the questions, tabs and sections        edit
-  Pipeline/sources.py     one line per input file that loads it as a table      edit
-  Pipeline/<table>.py     a script for a table that needs preparing             edit
-  Data/Current/           the loaded tables                                     never edit
-  Analysis/<tab>.py       hand-written number functions, when a section needs one  edit
-  Src/Sections/index.js   the tabs and the order of the sections                edit
-  Src/Sections/sN_*.jsx   one section each: item copy, columns, title, note     edit
-  Src/custom.css          page width, spacing, chart height, small looks        edit
-  Src/Shell/masthead.jsx  the page top, copied from the library                 edit
-  Src/Shell/shell.jsx     the page skeleton (tabs, one scroll, side menu), copied edit
-  Src/Controls/Library/   the filter controls, copied from the library          edit
-  Assets/                 a logo file                                           edit
-  Themes/<TH id>/         the theme taken from the library                      never edit
-  Reports/<name>.json/.py offline report files                                  edit
-  Src/Lib, Src/Components, Src/Filters, Src/frame.css, Tools, Analysis/Shared   the machinery   never edit
+  dashboard.config.json        source line, python, server port, slow filters, library folder   edit
+  PLAN.md                      who it is for, questions, tabs, sections                          edit
+  Pipeline/sources.py          one line per input file                                           edit
+  Pipeline/<table>.py          a table that needs preparing                                      edit
+  Data/Current/                loaded tables                                                     never edit
+  Analysis/<tab>.py            hand-written number functions                                     edit
+  Src/Sections/index.js        tabs and section order                                            edit
+  Src/Sections/sN_<name>.jsx   a section: meta (the numbers), headline, note, basis              edit
+  Src/Sections/sN_<name>.visual.js   its visual script (chart, table, hero card or text box)     edit
+  Src/Shell/frame.html         the page frame: shell + masthead, its words typed in              edit
+  Src/Shell/masthead.visual.js the masthead's period box (file "meta"; any other frame box: Src/Shell/<name>.visual.js)  edit
+  Src/Filters/<name>.filter.jsx   a filter: its header names column, label, type, place          edit
+  Src/theme.css                the theme: a :root block from the library                         edit
+  Src/custom.css               widths, spacing, chart height                                     edit
+  Src/Controls/Library/        chips (CL-01), slow-filter dropdown (CL-05)                       edit
+  Reports/<name>.json/.py      offline report files                                              edit
+  Src/Lib, Src/Components, Src/Filters/*.js, Tools, Analysis/Shared   machinery                  never edit
 ```
 
 ## How it works
 
-1. Data in: each input file becomes a table.
-2. Pick an item from the library by the claim the section makes.
-3. Copy it in: one command writes one section file.
-4. Point it at a table: each of the item's parts (slots) gets a column.
-5. Edit that file: words, names, formats, colours, extra series.
-6. Check; when every section is in, look at one picture of each tab changed.
-7. A visual the user likes goes back to the library.
-
-The page top (masthead), its layout (shell) and each filter's look (control) are library items too, copied by id when the dashboard is made.
-
-## Where it goes
-
-- Default: a `dashboard` folder inside the project's folder.
-- Never inside OneDrive or another synced folder: when the project is in one, the dashboard goes in the workspace's dashboards folder, under the project's name (ask where that is if it is not known), and reads the input files by their full path.
-- The map (the `## Map` section the work skill writes into a project's `CLAUDE.md`) may name another place in its `dashboard/` row; when it does, that wins.
+- A section's `meta` (table, x, y, agg ...) tells Python how to make its rows; they arrive filtered.
+- Its `.visual.js` (`design-library/support/chart-scripts.md`) names `file` = the section id and the columns in its header, and returns an ECharts option, a draw function or HTML. It works out no figure.
+- A text box is a section like any other: its `.visual.js` reads one row of figures and returns the sentences.
+- Every filter change: new rows, the script runs again, the visual redraws.
+- One pasted file per piece, its top saying where its data comes from: frame, period box, filters, theme, visuals.
+- `Src/Lib/host-runtime.js` and `Src/host.css` are the library's; dev, build, export and check copy them in fresh. Never edit them.
+- ECharts 6.1.0 (pinned in package.json).
 
 ## Rules
 
-- Agree who it is for, the questions it answers and the sections (one message, one yes) before building.
-- Every section is a library item, or a blank one made by the tool; never a chart written from nothing.
-- A section's title states what the data shows, as a sentence built from live figures (its `headline`), true under every filter choice: "Southeast trends 2.5 points above national", never "Rolling trend". Words that switch with the numbers (above or below, rose or fell, "National" when nothing is chosen) come from `Src/Lib/words.js`.
-- A section with a chart has a bullet that adds something the title does not, and each tab opens with a summary (a text section). `check` warns otherwise: a warning to judge, not a stop.
-- Notes and summaries use live figures, never typed numbers, and never a claim the figures do not show. "What to do" only when the data supports a recommendation; otherwise "What to look at next".
-- No chart is empty or all zeros in any filter state: it shows something true (a share, the national view) or the section says why it is hidden.
-- A chart carries no more than a reader can take in: a ranking shows the highest and lowest and a table holds every row. `check` warns past 20 bars or 8 lines.
-- Every chart gives a hover readout in words: the thing, its value with units, what it is compared with. `npm run probe -- --hover-all` prints them.
+- Agree who it is for, the questions and the sections (one message, one yes) before building.
+- Every visual starts from a library item (`--use <id>`) or a blank (`--own chart|html`); never from nothing.
+- A section's title is its finding, a live sentence (`headline`), true under every filter. Switching words: `Src/Lib/words.js`.
+- A chart has a bullet adding what the title does not; each tab opens with a summary (text section).
+- Figures in words come from metrics, never typed. A visual takes every figure from a column.
+- No chart empty or all zeros under any filter; at most 20 bars or 8 lines (`check` warns).
+- Hover readouts name the thing, its value with units and the comparison: `npm run probe -- --hover-all`.
 - No column names, codes or company names where readers see them.
 - Never change the user's own files.
-- A part the tool could not fill is marked MANUAL: fix it before showing the user.
-- Pictures: `npm run shot -- <tab>` (written to the temporary folder, never the dashboard folder), once for each tab changed, after all the sections are in. Twice at most. Never one per section. Never filter or dropdown states.
+- Fix every `MANUAL:` line before showing the user.
+- Pictures: `npm run shot -- <tab>`, once per tab changed, after all sections are in; twice at most; never filter states.
+- Never build inside OneDrive or another synced folder.
 
-## To do this, read this
+## Read this
 
-| To do this | Read this |
+| To do this | Read |
 | --- | --- |
 | Make a new dashboard | `references/make-a-dashboard.md` |
-| Load data, refresh it, add filters | `references/add-data-and-filters.md` |
+| Load data, add filters | `references/add-data-and-filters.md` |
 | Add a chart, table or hero card | `references/add-a-section.md` |
-| Add an executive summary, a findings list, a callout or a note beside a chart | `references/add-a-summary-or-note.md` |
+| Add a summary, findings list, callout or note beside a chart | `references/add-a-summary-or-note.md` |
 | Change a section | `references/change-a-section.md` |
-| Make a section with no library item to start from | `references/make-your-own-section.md` |
-| Change the theme, the page top (masthead), the layout (tabs, one scroll, side menu), spacing, widths or order | `references/change-theme-or-layout.md` |
-| Make an offline report file | `references/export-an-offline-report.md` |
-| Put it on a server | `references/host-it.md` |
-| Move notebooks, scripts, a report or an old dashboard into one | `references/port-existing-work.md` |
-| Add generated commentary | `references/add-generated-commentary.md` |
+| A visual with no library item | `references/make-your-own-section.md` |
+| Theme, frame (masthead, shell), widths, order | `references/change-theme-or-layout.md` |
+| Swap a section's visual for another item | `references/change-a-section.md` |
+| Offline report file | `references/export-an-offline-report.md` |
+| Host it | `references/host-it.md` |
+| Move notebooks, scripts or reports in | `references/port-existing-work.md` |
+| Generated commentary | `references/add-generated-commentary.md` |
 | Save a visual to the library | `references/save-a-visual-to-the-library.md` |
-| Open a dashboard in dev mode: labels and marked text | `references/dev-mode.md` |
-| Work on a dashboard made before library items | `references/older-dashboards.md` |
+| Dev mode: labels, marks, source cards | `references/dev-mode.md` |
+| An older dashboard (config title or filters, Themes/, Src/Shell/*.jsx, text templates, chart objects) | `references/older-dashboards.md` |

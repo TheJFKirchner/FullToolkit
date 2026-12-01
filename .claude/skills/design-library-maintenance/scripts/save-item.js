@@ -5,30 +5,26 @@
  * Used by the design-librarian agent, and by build-index.js to keep every item's shared blocks in step.
  * Lives in .claude/skills/design-library-maintenance/scripts/; below, "node save-item.js" means node <that folder>/save-item.js.
  *
+ *   node save-item.js report-section    --report <report folder> --section <sN_name | sN_name.visual.js | sN_name.py>
+ *   node save-item.js chart             --deck <deck folder> --slide <NN-name | NN-name.visual.js | NN>      (a deck's visual; .visual-2.js too)
+ *   node save-item.js dashboard-section --dashboard <dashboard folder> --section <section id or file>
  *   node save-item.js slide             --deck <deck.html> --slide <id|n> --group <FR|EX|LV|CH|CP|BD|UN|DE|BK>
- *   node save-item.js chart             --deck <deck.html> --slide <id|n>          (the slide's first chart)
- *   node save-item.js report-section    --report <report folder> --section <sN_name.py, path or name>
- *   node save-item.js dashboard-section --dashboard <dashboard folder> --section <section id, file or path>
  *   node save-item.js theme             --from <theme item id> --name <name>        (a copy to edit)
- *   any of them: --name <neutral-name> (default: the layout or chart kind; never a project word)
- *   node save-item.js purpose <id> "<one sentence>"                                 (sets a saved item's purpose line)
- *   node save-item.js recipe <id> "<one line>"                                      (sets a saved item's recipe line)
- *   node save-item.js rename <id> <new-name>                                        (a saved item's name and file name)
- *   --deck takes the deck folder (or its presentation.html); --report the report folder (sections/sN_name.py);
- *   --dashboard the dashboard folder (Src/Sections/<id>.jsx)
- *   node save-item.js new <chart|table|hero-card|animation|layout|masthead|shell|control|slide> --name <name> [--group XX]   (a shell to fill by hand)
- *   node save-item.js new chart --freeform [d3|chartjs|plotly|vega-lite|svg] --name <name>   (a freeform chart: one draw function in any
- *                                        library listed in support/item.js LIBRARIES; svg or nothing: drawn by hand, no library)
+ *   node save-item.js new <chart|table|hero-card|animation|layout|masthead|shell|control|slide> --name <name> [--group XX]
+ *   node save-item.js new chart --freeform [d3|chartjs|plotly|vega-lite|svg] --name <name>
+ *   node save-item.js purpose <id> "<one sentence>" | recipe <id> "<one line>" | rename <id> <new-name>
+ *   any save: --name <neutral-name> (default: the library item the script was copied from; never a project word)
  *
- * Each save prints a "Preview:" description (layout, what the chart or table shows, the highlight, bullets
- * or note lines, what was not copied): the purpose sentence is written from it, without opening the item.
- *
- * A slide or chart is copied with a small made-up sample and neutral wording. A report or dashboard
- * section becomes the chart, table or hero card it showed, on sample data (never the project's own
- * calculation). Charts, tables and hero cards get a data note and slots (a chart's guessed from its shape),
- * slides their spots (support/using-items.md). Project names (columns, tables, values) are recorded as hashes in
- * denylist.json so the index check can catch any that survive. The next free id; one line left to write:
- * "purpose: WRITE ...". Never writes to the source project. Use forward slashes.
+ * A visual from a project is its .visual.js (design-library/support/chart-scripts.md): the library item holds the script with its
+ * header on role-named columns (group, measure_a ...) and 5 made-up round rows, never the project's rows, labels or words. The
+ * data note comes from the script's header. It then runs item.js check and run on the new item. Words typed in the script that
+ * the library never uses are listed and recorded as hashes in denylist.json, so the check fails until they are rewritten.
+ * The rule for every type (design-library/support/chart-scripts.md 14): anything that shows data is a box, a visual script
+ * and its sample rows, never typed figures or fill marks. A saved slide's chart and table spots become the library box of the
+ * visual item each names (its script on "sample", its sample rows); a static chart stops the save. `new` writes a valid shell of
+ * every type in that form (a text box, a masthead with its period box, a slide with a CT-34 box, a control with its data-shows).
+ * The next free id; one line left to write: "purpose: WRITE ...".
+ * Never writes to the source project. Use forward slashes.
  *
  * The library: design-library beside the .claude folder this skill sits in, or --library <folder> on any command.
  * Items go to <library>/items/<type folder>/; item.js and host-runtime.js are read from <library>/support/.
@@ -60,7 +56,7 @@ const cmd = f => {
   const li = process.argv.indexOf('--library');
   return `node ${q(p)}${li !== -1 ? ` --library ${q(process.argv[li + 1])}` : ''}`;
 };
-const ECHARTS = 'https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js';
+const ECHARTS = 'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
 const TYPES = I.TYPES;
 const PREFIX = { chart: 'CT', table: 'TB', 'hero card': 'HC', animation: 'AN', layout: 'LY', masthead: 'MH', shell: 'SH', control: 'CL', theme: 'TH' };
 const GROUPS = ['FR', 'EX', 'LV', 'CH', 'CP', 'BD', 'UN', 'DE', 'BK'];
@@ -166,11 +162,12 @@ ${RUNTIME}
   }
   /* phones: lay the item out at the device width (items carry no viewport tag of their own) */
   if (!document.querySelector('meta[name="viewport"]')) { var vp = document.createElement('meta'); vp.name = 'viewport'; vp.content = 'width=device-width, initial-scale=1'; document.head.appendChild(vp); }
-  var texty = !!document.querySelector('.lib-table, .lib-cards');
   function fit() {
     var f = document.querySelector('.fit');
     if (!f) return;
-    /* reflow at readable size only when opened by itself on a narrow screen; inside a frame (index grid, popup) always scale */
+    /* reflow at readable size only when opened by itself on a narrow screen; inside a frame (index grid, popup) always scale.
+       Asked on every fit: a visual table or hero card is drawn by the runtime, after this script starts. */
+    var texty = !!document.querySelector('.lib-table, .lib-cards');
     var narrow = texty && window.self === window.top && window.innerWidth < 720;
     root.classList.toggle('narrow', narrow);
     Array.prototype.forEach.call(document.querySelectorAll('.lib-table'), function (t) { t.parentElement.classList.toggle('lib-scroll', narrow); });
@@ -227,9 +224,8 @@ ${RUNTIME}
     redraw: function () { draw(false); }
   };
   window.itemRedraw = window.ItemEngine.redraw;
-  window.addEventListener('beforeprint', function () { Array.prototype.forEach.call(document.querySelectorAll('.chart[data-echart]'), function (b) { if (b._chart) b._chart.dispatchAction({ type: 'hideTip' }); }); });
   window.addEventListener('resize', function () { fit(); draw(false); });
-  H.tableTips(); fit(); replay();
+  H.tableTips(); fit(); replay(); fit();   /* fit again: a visual table or hero card exists only after the first draw */
 })();`;
 
 const page = (h, theme, head, body, animate) => `<!doctype html>
@@ -359,6 +355,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 .fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; flex-direction: column; gap: 14px; }
 .chart { position: relative; flex: 1; min-height: 0; }
 .source { display: none; }
+.fit > p.basis { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
 </style>`;
 
 /* One shell for tables, hero cards, animations and layout pieces: the kit, the item's own CSS (tokens only),
@@ -373,123 +370,258 @@ function slideItem(h, theme, sectionHtml) {
     `<div class="fit reveal"><div class="slides">\n<!-- ITEM:START -->\n${sectionHtml.trim()}\n<!-- ITEM:END -->\n</div></div>`);
 }
 
-/* A chart block holds only its options, an optional key and a basis line (build-index.js checks it). */
-function chartItem(h, theme, optionJson, title, basis) {
-  return page(h, theme, `${FRAME_BLOCK}\n<style id="chart-css">\n${CHART_BLOCK()}\n</style>\n<style id="item-css">\n</style>`,
-    `<div class="fit">\n<h2>${title || 'Heading: what is measured, the period'}</h2>\n<!-- ITEM:START -->\n<div class="chart" data-echart>\n<script type="application/json">\n${optionJson.trim()}\n</script>\n</div>\n` +
-    `<p class="basis">${basis || 'What is measured, the period and the basis. Sample values.'}</p>\n<!-- ITEM:END -->\n</div>`);
+/* ---------- visual items: one visual script and its sample rows (design-library/support/chart-scripts.md) ---------- */
+const TITLE = 'Heading: what is measured, the period';
+const BASIS = 'What is measured, the period and the basis. Sample values.';
+/* { "sample": [ one row a line ], "<other source>": [ ... ] } as the library writes it */
+const rowsJson = rows => `{${Object.keys(rows).map(k => `${JSON.stringify(k)}: [\n${rows[k].map(r => ` {${Object.keys(r).map(c => `${JSON.stringify(c)}: ${JSON.stringify(r[c])}`).join(', ')}}`).join(',\n')}\n]`).join(', ')}}`;
+/* o: { script, rows: { sample: [...] }, basis, title (chart), css, js, scripts: pinned library urls, maps: map names }.
+   A chart sits under a heading; a table, hero card or animation is its own page of the kit. */
+function visualItem(h, theme, o) {
+  const text = o.script.replace(/<\/script/gi, '<\\/script').replace(/\s+$/, '') + '\n';
+  const box = cls => `<div${cls} data-visual>\n<script type="text/x-visual">\n${text}</script>\n<script type="application/json" data-rows>${rowsJson(o.rows)}</script>\n</div>\n<p class="basis">${o.basis || BASIS}</p>`;
+  if (h.type !== 'chart') return kitItem(h, theme, { body: box(''), css: o.css || '', js: o.js || '', animate: !!o.animate });
+  const libs = (o.scripts || []).map(u => `\n<script src="${u}"></script>`).join('') + (o.maps || []).map(m => `\n<script src="../../support/maps/${m}.js"></script>`).join('');
+  return page(h, theme, `${FRAME_BLOCK}\n<style id="chart-css">\n${CHART_BLOCK()}\n</style>\n<style id="item-css">\n${(o.css || '').trim()}\n</style>${libs}`,
+    `<div class="fit">\n<h2>${o.title || TITLE}</h2>\n<!-- ITEM:START -->\n${box(' class="chart"')}\n<!-- ITEM:END -->\n</div>`);
 }
 
-/* A freeform chart: any drawing library, one draw function (support/using-items.md). The block holds the drawing, its sample data
-   keyed by slot name (names, figures, rows), an optional key and the basis line; <script id="item-js"> registers
-   (window.ItemDraw = window.ItemDraw || {})['<id>'] = function (el, data, theme) { ... }; the library's pinned files load in the head. */
-function drawJson(sample) {
-  const one = v => JSON.stringify(v);
-  return `{\n  "names": ${one(sample.names || {})},\n  "figures": ${one(sample.figures || {})},\n  "rows": [\n${(sample.rows || []).map(r => `    ${one(r)}`).join(',\n')}\n  ]\n}`;
-}
-function freeformItem(h, theme, { sample, js, scripts = [], key = '', css = '', title, basis }) {
-  return page(h, theme, `${FRAME_BLOCK}\n<style id="chart-css">\n${CHART_BLOCK()}\n</style>\n<style id="item-css">\n${css.trim()}\n</style>${scripts.map(u => `\n<script src="${u}"></script>`).join('')}`,
-    `<div class="fit">\n<h2>${title || 'Heading: what is measured, the period'}</h2>\n<!-- ITEM:START -->\n<div class="chart" data-draw="${h.id}">\n<script type="application/draw+json">\n${drawJson(sample)}\n</script>\n</div>\n` +
-    `${key ? key.trim() + '\n' : ''}<p class="basis">${basis || 'What is measured, the period and the basis. Sample values.'}</p>\n<!-- ITEM:END -->\n</div>\n<script id="item-js">\n${js.trim()}\n</script>`);
-}
-/* What `new chart --freeform <library>` writes: plain bars from label and value, drawn with that library and the theme. */
-const FREE_HEAD = `/* draw(el, data, theme): empties el and draws into it; called again on every theme change, resize and data change.
-   data.rows: one object per row keyed by slot name ({ label, value }); data.names: the words for each slot's column;
-   data.figures: figure slots. theme: the resolved tokens (theme.blue, theme.ink, theme.muted, theme.rule, theme.chartGrid,
-   theme.bodyFont ...), theme.series (series colours in order), theme.dark. Colours and fonts come only from theme. */`;
-const FREE_FMT = `function fmt(v) { var a = Math.abs(v); return v == null ? '' : a >= 1e6 ? (v / 1e6).toFixed(1).replace(/\\.0$/, '') + 'M' : a >= 1e3 ? (v / 1e3).toFixed(1).replace(/\\.0$/, '') + 'K' : String(Math.round(v * 100) / 100); }`;
+/* ---------- the other types follow the same rule (chart-scripts.md 14): anything showing data is a box ---------- */
+/* a box of the item's own: its script and sample rows; attrs carry data-spot and data-item when it sits in a spot */
+const ownBox = (attrs, script, rows, tag = 'div') => `<${tag}${attrs} data-visual>\n<script type="text/x-visual">\n${script.replace(/<\/script/gi, '<\\/script').trim()}\n</script>\n<script type="application/json" data-rows>${JSON.stringify(rows)}</script>\n</${tag}>`;
+const T_TEXT = `const file     = "sample";
+const figure   = "measure_a";
+const figure_2 = "group";
+const format   = ",";
+
+export default (rows, h) => h.html\`
+<aside class="lib-panel"><p class="lib-lab">Label: what the note is about</p>
+<p>Sentence: \${h.first(rows, figure_2)} reached \${h.format(h.first(rows, figure), format)}, and what that means.</p></aside>\`;`;
+const T_PERIOD = `const file   = "sample";
+const value  = "through";
+const format = "text";
+
+export default (rows, h) => h.html\`Data through \${h.format(h.first(rows, value), format)}\`;`;
+const MH_CSS = `.mh { display: flex; flex-direction: column; gap: 8px; padding: 28px 32px; background: var(--band); color: var(--on-band); }
+.mh h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 30px; line-height: 1.15; color: var(--on-band); }
+.mh-desc { margin: 0; font-size: 16px; line-height: 1.45; }
+.mh-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 0; font-size: 13px; line-height: 1.4; font-weight: 600; }
+.mh-desc:empty, .mh-meta [data-spot]:empty { display: none; }`;
+const MH_JS = `/* a spot left holding only spaces counts as empty, so the masthead closes up around it (CSS :empty does the rest) */
+Array.prototype.forEach.call(document.querySelectorAll('[data-masthead] [data-spot]'), function (s) { if (!s.children.length && !s.textContent.trim()) s.textContent = ''; });`;
+const SH_CSS = `.sh { display: flex; flex-direction: column; gap: 24px; }
+.sh-main { display: flex; flex-direction: column; gap: 32px; }
+.sh-main > [hidden] { display: none; }
+.sh h1 { margin: 0; }
+.sh h2 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); color: var(--navy); }
+.sh-foot { display: flex; gap: 16px; font-size: 13px; line-height: 1.4; color: var(--muted); }`;
+/* a control's code: item:change from its root, then its own data-shows applied (as in every CL item) */
+const CONTROL_JS = `(function () {
+  /* data-shows: what this control shows and hides, from its own script[data-shows]. Keys are values; targets are section ids
+     or text names; "rows" lists sections whose table rows (tbody tr) are matched by each row's data-value. how: 'one' or 'list'.
+     A target listed nowhere is always shown; an id not on the page is skipped. Sets hidden, then fires item:layout. */
+  function itemShows(root, value, how) {
+    var tag = root.querySelector('script[data-shows]'), map = {}, changed = false;
+    try { map = JSON.parse(tag ? tag.textContent : '{}') || {}; } catch (e) { map = {}; }
+    var vals = value == null || value === '' ? [] : [].concat(value).map(String), on = {}, listed = {};
+    function set(el, hide) { if (el.hidden !== hide) { el.hidden = hide; changed = true; } }
+    Object.keys(map).forEach(function (k) {
+      if (k === 'rows') return;
+      [].concat(map[k]).forEach(function (t) { listed[t] = 1; if (vals.indexOf(k) !== -1 || (how === 'list' && !vals.length)) on[t] = 1; });
+    });
+    Object.keys(listed).forEach(function (t) { var el = document.getElementById(t); if (el) set(el, !on[t]); });
+    [].concat(map.rows || []).forEach(function (t) {
+      var el = document.getElementById(t);
+      if (el) Array.prototype.forEach.call(el.querySelectorAll('tbody tr'), function (tr) { var v = tr.getAttribute('data-value'); set(tr, !(v == null || !vals.length || vals.indexOf(v) !== -1)); });
+    });
+    if (changed) {
+      root.dispatchEvent(new CustomEvent('item:layout', { bubbles: true }));
+      if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize();
+    }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-control="buttons"]:not([data-ready])'), function (root) {
+    root.setAttribute('data-ready', '');
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-value]');
+      if (b && root.contains(b)) root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name'), value: b.getAttribute('data-value') } }));
+    });
+    root.addEventListener('item:change', function (e) { itemShows(root, e.detail.value, 'one'); });
+    itemShows(root, null, 'one');
+  });
+})();`;
+
+/* The CSV button of a table: the table is drawn by the runtime, so the buttons are bound after every draw (item:draw), once each. */
+const CSV_JS = `/* CSV of the rows as shown: every button[data-csv] downloads the table in its panel. The table is drawn by the runtime,
+   so the buttons are bound after every draw (item:draw), once each. */
+(function () {
+  function bind() {
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-csv]'), function (b) {
+      if (b._csv) return;
+      b._csv = true;
+      b.addEventListener('click', function () {
+        var t = b.closest('.lib-panel').querySelector('table'), cell = function (s) { s = s.trim(); return /[",\\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+        var text = Array.prototype.map.call(t.rows, function (r) { return Array.prototype.map.call(r.cells, function (c) { return cell(c.innerText); }).join(','); }).join('\\n');
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['\\ufeff' + text], { type: 'text/csv;charset=utf-8' }));
+        a.download = 'table.csv'; document.body.appendChild(a); a.click(); a.remove();
+      });
+    });
+  }
+  bind();
+  window.addEventListener('item:draw', bind);
+})();`;
+
+/* What `new` writes: the library's plain starting scripts, on made-up sample rows (design-library/support/chart-scripts.md, sections 5 and 6). */
+const T_CHART = `const file   = "sample";
+const label  = "group";
+const value  = ["measure_a"];
+const format = ",";
+
+export default (rows, h) => ({
+  legend: { top: 0, right: 0 },
+  grid:   { left: 8, right: 8, top: 40, bottom: 8, containLabel: true },
+  xAxis:  { type: "category", data: rows.map(r => r[label]) },
+  yAxis:  { type: "value", axisLabel: { formatter: h.fmt(format) } },
+  series: value.map(c => ({
+    type: "bar", name: h.title(c), barMaxWidth: 64,
+    label: { show: true, position: "top", formatter: h.fmt(format) },
+    data: rows.map(r => r[c]),
+  })),
+});`;
+const T_TABLE = `const file   = "sample";
+const label  = "group";
+const value  = ["measure_a", "measure_b"];
+const format = ",";
+
+export default (rows, h) => h.html\`
+<div class="lib-panel">
+<div class="lib-panelhead"><div><h2>Heading: what the table shows</h2><p class="cap">Caption: the measure and the period</p></div><button type="button" class="lib-mini" data-csv>CSV</button></div>
+<table class="lib-table">
+<thead><tr><th class="left">\${h.title(label)}</th>\${value.map(c => h.html\`<th>\${h.title(c)}</th>\`)}</tr></thead>
+<tbody>\${rows.map(r => h.html\`<tr><td class="left">\${r[label]}</td>\${value.map(c => h.html\`<td>\${h.format(r[c], format)}</td>\`)}</tr>\`)}</tbody>
+</table>
+</div>\`;`;
+const T_HERO = `const file   = "sample";
+const label  = "group";
+const value  = "measure_a";
+const note   = "note";      // null: no note line
+const status = null;        // a column holding good, bad or neutral
+const format = "$short";
+
+export default (rows, h) => h.html\`
+<div class="lib-cards">\${rows.map(r => h.html\`
+  <div class="lib-card \${status ? r[status] : ""}">
+    <div class="lib-lab">\${r[label]}</div>
+    <div class="lib-big">\${h.format(r[value], format)}</div>
+    \${note ? h.html\`<div class="lib-sub">\${r[note]}</div>\` : ""}
+  </div>\`)}
+</div>\`;`;
+const T_ANIM = `const file   = "sample";
+const label  = "group";
+const value  = "measure_a";
+const plan   = "measure_b";
+const format = ",";
+
+export default (rows, h) => {
+  const top = Math.max(...rows.flatMap(r => [r[value], r[plan]]), 1);
+  return h.html\`
+<div class="lib-cards">\${rows.map(r => h.html\`
+  <div class="lib-card good">
+    <div class="lib-lab">\${r[label]}</div>
+    <div class="lib-big"><span data-tick-up="\${r[value]}">\${h.format(r[value], format)}</span></div>
+    <div class="lib-tick"><div class="a grow" style="width: \${(100 * r[value] / top).toFixed(1)}%;"></div><div class="p" style="left: \${(100 * r[plan] / top).toFixed(1)}%;"></div></div>
+  </div>\`)}
+</div>\`;
+};`;
+const FREE_HEAD = `const file   = "sample";
+const label  = "group";
+const value  = "measure_a";
+const format = "short";
+
+/* Returns a draw function: (el) empties nothing (el is fresh) and draws into el; called again on every theme change, resize
+   and data change. Colours and fonts come only from h.theme (t.series, t.ink, t.muted, t.rule, t.chartGrid, t.bodyFont ...). */`;
 const FREEFORM = {
-  svg: { library: 'SVG', body: `  var NS = 'http://www.w3.org/2000/svg', W = el.clientWidth, H = el.clientHeight, rows = data.rows;
-  el.innerHTML = '';
-  if (!W || !H || !rows.length) return;
-  ${FREE_FMT}
-  function make(tag, at, parent) { var n = document.createElementNS(NS, tag); Object.keys(at).forEach(function (k) { n.setAttribute(k, at[k]); }); parent.appendChild(n); return n; }
-  var svg = make('svg', { width: W, height: H }, el), top = 30, bottom = 30;
-  var max = Math.max.apply(null, rows.map(function (r) { return r.value || 0; })) || 1, step = W / rows.length, bar = Math.min(64, step * 0.6);
-  make('line', { x1: 0, x2: W, y1: H - bottom, y2: H - bottom, stroke: theme.rule }, svg);
-  rows.forEach(function (r, i) {
-    var h = (H - top - bottom) * Math.max(0, r.value || 0) / max, x = i * step + (step - bar) / 2, y = H - bottom - h;
-    make('rect', { x: x, y: y, width: bar, height: h, fill: theme.series[0] }, svg);
-    make('text', { x: x + bar / 2, y: y - 8, 'text-anchor': 'middle', fill: theme.ink, 'font-size': 15, 'font-weight': 600, 'font-family': theme.bodyFont }, svg).textContent = fmt(r.value);
-    make('text', { x: x + bar / 2, y: H - 9, 'text-anchor': 'middle', fill: theme.muted, 'font-size': 14, 'font-family': theme.bodyFont }, svg).textContent = r.label;
-  });` },
-  d3: { library: 'D3', body: `  var W = el.clientWidth, H = el.clientHeight, rows = data.rows, m = { top: 30, right: 8, bottom: 30, left: 8 };
-  d3.select(el).selectAll('*').remove();
-  if (!W || !H || !rows.length) return;
-  ${FREE_FMT}
-  var svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('font-family', theme.bodyFont);
-  var x = d3.scaleBand().domain(rows.map(function (r) { return r.label; })).range([m.left, W - m.right]).padding(0.4);
-  var y = d3.scaleLinear().domain([0, d3.max(rows, function (r) { return r.value; }) || 1]).range([H - m.bottom, m.top]);
-  svg.selectAll('rect').data(rows).join('rect').attr('x', function (r) { return x(r.label); }).attr('width', x.bandwidth())
-    .attr('y', function (r) { return y(Math.max(0, r.value)); }).attr('height', function (r) { return y(0) - y(Math.max(0, r.value)); }).attr('fill', theme.series[0]);
-  svg.selectAll('text.v').data(rows).join('text').attr('class', 'v').attr('x', function (r) { return x(r.label) + x.bandwidth() / 2; })
-    .attr('y', function (r) { return y(Math.max(0, r.value)) - 8; }).attr('text-anchor', 'middle').attr('fill', theme.ink).attr('font-size', 15).attr('font-weight', 600).text(function (r) { return fmt(r.value); });
-  var ax = svg.append('g').attr('transform', 'translate(0,' + (H - m.bottom) + ')').call(d3.axisBottom(x).tickSize(0).tickPadding(10)).attr('font-family', theme.bodyFont);
-  ax.select('.domain').attr('stroke', theme.rule);
-  ax.selectAll('text').attr('fill', theme.muted).attr('font-size', 14);` },
-  chartjs: { library: 'Chart.js', body: `  if (el._chart) { el._chart.destroy(); el._chart = null; }
-  el.innerHTML = '';
-  if (!data.rows.length) return;
-  ${FREE_FMT}
-  var canvas = document.createElement('canvas'), font = { family: theme.bodyFont, size: 14 };
+  svg: { library: 'SVG', body: `export default (rows, h) => (el) => {
+  const NS = "http://www.w3.org/2000/svg", t = h.theme, W = el.clientWidth, H = el.clientHeight, top = 30, bottom = 30;
+  const list = rows.filter(r => typeof r[value] === "number");
+  if (!W || !H || !list.length) return;
+  const make = (tag, at, parent) => { const n = document.createElementNS(NS, tag); Object.entries(at).forEach(([k, v]) => n.setAttribute(k, v)); parent.appendChild(n); return n; };
+  const max = Math.max(...list.map(r => r[value]), 1), step = W / list.length, bar = Math.min(64, step * 0.6);
+  const svg = make("svg", { width: W, height: H }, el);
+  make("line", { x1: 0, x2: W, y1: H - bottom, y2: H - bottom, stroke: t.rule }, svg);
+  list.forEach((r, i) => {
+    const ht = (H - top - bottom) * Math.max(0, r[value]) / max, x = i * step + (step - bar) / 2, y = H - bottom - ht;
+    make("rect", { x, y, width: bar, height: ht, fill: t.series[0] }, svg);
+    make("text", { x: x + bar / 2, y: y - 8, "text-anchor": "middle", fill: t.ink, "font-size": 15, "font-weight": 600, "font-family": t.bodyFont }, svg).textContent = h.format(r[value], format);
+    make("text", { x: x + bar / 2, y: H - 9, "text-anchor": "middle", fill: t.muted, "font-size": 14, "font-family": t.bodyFont }, svg).textContent = r[label];
+  });
+};` },
+  d3: { library: 'D3', body: `export default (rows, h) => (el) => {
+  const t = h.theme, W = el.clientWidth, H = el.clientHeight, m = { top: 30, right: 8, bottom: 30, left: 8 };
+  const list = rows.filter(r => typeof r[value] === "number");
+  if (!W || !H || !list.length) return;
+  const svg = d3.select(el).append("svg").attr("width", W).attr("height", H).attr("font-family", t.bodyFont);
+  const x = d3.scaleBand().domain(list.map(r => r[label])).range([m.left, W - m.right]).padding(0.4);
+  const y = d3.scaleLinear().domain([0, d3.max(list, r => r[value]) || 1]).range([H - m.bottom, m.top]);
+  svg.selectAll("rect").data(list).join("rect").attr("x", r => x(r[label])).attr("width", x.bandwidth())
+    .attr("y", r => y(Math.max(0, r[value]))).attr("height", r => y(0) - y(Math.max(0, r[value]))).attr("fill", t.series[0]);
+  svg.selectAll("text.v").data(list).join("text").attr("class", "v").attr("x", r => x(r[label]) + x.bandwidth() / 2)
+    .attr("y", r => y(Math.max(0, r[value])) - 8).attr("text-anchor", "middle").attr("fill", t.ink).attr("font-size", 15).attr("font-weight", 600)
+    .text(r => h.format(r[value], format));
+  const ax = svg.append("g").attr("transform", \`translate(0,\${H - m.bottom})\`).call(d3.axisBottom(x).tickSize(0).tickPadding(10)).attr("font-family", t.bodyFont);
+  ax.select(".domain").attr("stroke", t.rule);
+  ax.selectAll("text").attr("fill", t.muted).attr("font-size", 14);
+};` },
+  chartjs: { library: 'Chart.js', body: `export default (rows, h) => (el) => {
+  const t = h.theme, list = rows.filter(r => typeof r[value] === "number");
+  if (!list.length) return;
+  const canvas = document.createElement("canvas"), font = { family: t.bodyFont, size: 14 };
   el.appendChild(canvas);
-  el._chart = new Chart(canvas, {
-    type: 'bar',
-    data: { labels: data.rows.map(function (r) { return r.label; }), datasets: [{ label: data.names.value, data: data.rows.map(function (r) { return r.value; }), backgroundColor: theme.series[0], maxBarThickness: 64 }] },
+  new Chart(canvas, {
+    type: "bar",
+    data: { labels: list.map(r => r[label]), datasets: [{ label: h.title(value), data: list.map(r => r[value]), backgroundColor: t.series[0], maxBarThickness: 64 }] },
     options: { responsive: true, maintainAspectRatio: false, animation: false, layout: { padding: { top: 8 } },
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return fmt(c.parsed.y); } } } },
-      scales: { x: { grid: { display: false }, border: { color: theme.rule }, ticks: { color: theme.muted, font: font } },
-        y: { grid: { color: theme.chartGrid }, border: { display: false }, ticks: { color: theme.muted, font: font, callback: function (v) { return fmt(v); } } } } }
-  });` },
-  plotly: { library: 'Plotly', body: `  Plotly.purge(el);
-  el.innerHTML = '';
-  if (!data.rows.length || !el.clientWidth) return;
-  ${FREE_FMT}
-  var xs = data.rows.map(function (r) { return r.label; }), ys = data.rows.map(function (r) { return r.value; });
-  Plotly.newPlot(el, [{ type: 'bar', x: xs, y: ys, marker: { color: theme.series[0] }, text: ys.map(fmt), textposition: 'outside', cliponaxis: false, hovertemplate: '%{x}: %{y}<extra></extra>' }], {
-    width: el.clientWidth, height: el.clientHeight, margin: { l: 44, r: 8, t: 28, b: 36 }, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', bargap: 0.4,
-    font: { family: theme.bodyFont, color: theme.ink, size: 14 }, xaxis: { linecolor: theme.rule, tickfont: { color: theme.muted } },
-    yaxis: { gridcolor: theme.chartGrid, zeroline: false, tickfont: { color: theme.muted } }
-  }, { displayModeBar: false });` },
-  vegalite: { library: 'Vega-Lite', body: `  if (el._view) { el._view.finalize(); el._view = null; }
-  el.innerHTML = '';
-  if (!data.rows.length) return;
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => h.format(c.parsed.y, format) } } },
+      scales: { x: { grid: { display: false }, border: { color: t.rule }, ticks: { color: t.muted, font } },
+        y: { grid: { color: t.chartGrid }, border: { display: false }, ticks: { color: t.muted, font, callback: v => h.format(v, format) } } } }
+  });
+};` },
+  plotly: { library: 'Plotly', body: `export default (rows, h) => (el) => {
+  const t = h.theme, list = rows.filter(r => typeof r[value] === "number");
+  if (!list.length || !el.clientWidth) return;
+  Plotly.newPlot(el, [{ type: "bar", x: list.map(r => r[label]), y: list.map(r => r[value]), marker: { color: t.series[0] },
+    text: list.map(r => h.format(r[value], format)), textposition: "outside", cliponaxis: false, hovertemplate: "%{x}: %{text}<extra></extra>" }], {
+    width: el.clientWidth, height: el.clientHeight, margin: { l: 44, r: 8, t: 28, b: 36 }, paper_bgcolor: "transparent", plot_bgcolor: "transparent", bargap: 0.4,
+    font: { family: t.bodyFont, color: t.ink, size: 14 }, xaxis: { linecolor: t.rule, tickfont: { color: t.muted } },
+    yaxis: { gridcolor: t.chartGrid, zeroline: false, tickfont: { color: t.muted } }
+  }, { displayModeBar: false });
+};` },
+  vegalite: { library: 'Vega-Lite', body: `export default (rows, h) => (el) => {
+  const t = h.theme, list = rows.filter(r => typeof r[value] === "number");
+  if (!list.length) return;
   vegaEmbed(el, {
-    width: 'container', height: 'container', autosize: { type: 'fit', contains: 'padding' }, background: 'transparent', data: { values: data.rows },
-    layer: [{ mark: { type: 'bar', color: theme.series[0], width: { band: 0.6 } } }, { mark: { type: 'text', dy: -10, color: theme.ink, fontSize: 15, fontWeight: 600 }, encoding: { text: { field: 'value', type: 'quantitative', format: '~s' } } }],
-    encoding: { x: { field: 'label', type: 'nominal', sort: null, axis: { title: null, labelAngle: 0 } }, y: { field: 'value', type: 'quantitative', axis: { title: null, format: '~s' } } },
-    config: { font: theme.bodyFont, view: { stroke: null }, axis: { labelColor: theme.muted, labelFontSize: 14, gridColor: theme.chartGrid, domainColor: theme.rule, tickColor: theme.rule } }
-  }, { actions: false, renderer: 'svg' }).then(function (r) { el._view = r.view; });` }
+    width: "container", height: "container", autosize: { type: "fit", contains: "padding" }, background: "transparent", data: { values: list },
+    layer: [{ mark: { type: "bar", color: t.series[0], width: { band: 0.6 } } }, { mark: { type: "text", dy: -10, color: t.ink, fontSize: 15, fontWeight: 600 }, encoding: { text: { field: value, type: "quantitative", format: "~s" } } }],
+    encoding: { x: { field: label, type: "nominal", sort: null, axis: { title: null, labelAngle: 0 } }, y: { field: value, type: "quantitative", axis: { title: null, format: "~s" } } },
+    config: { font: t.bodyFont, view: { stroke: null }, axis: { labelColor: t.muted, labelFontSize: 14, gridColor: t.chartGrid, domainColor: t.rule, tickColor: t.rule } }
+  }, { actions: false, renderer: "svg" });
+};` }
 };
 const freeKey = s => ({ '': 'svg', none: 'svg', svg: 'svg', d3: 'd3', chartjs: 'chartjs', chart: 'chartjs', plotly: 'plotly', vegalite: 'vegalite', vega: 'vegalite' })[String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '')];
-function freeformShell(h, theme, lib) {
-  const t = FREEFORM[lib], row = I.LIBRARIES.find(l => l.name === t.library) || {};
-  const ex = sample(false);
-  return freeformItem(h, theme, {
-    sample: { names: { label: 'Group', value: 'Value' }, figures: {}, rows: ex.labels.map((l, i) => ({ label: l, value: ex.vals[i] })) },
-    scripts: row.urls || [], js: `${FREE_HEAD}\n(window.ItemDraw = window.ItemDraw || {})['${h.id}'] = function (el, data, theme) {\n${t.body}\n};`
-  });
-}
 
-/* Chart JSON as the library writes it: an object or array on one line when it fits in 110 characters, else one entry a line. */
-function prettyJson(v, ind = '') {
-  const one = JSON.stringify(v, null, 1).replace(/\n\s*/g, ' ').replace(/\[ /g, '[').replace(/ \]/g, ']');
-  if (v === null || typeof v !== 'object' || one.length + ind.length <= 110) return one;
-  const next = ind + '  ';
-  if (Array.isArray(v)) return `[\n${v.map(x => next + prettyJson(x, next)).join(',\n')}\n${ind}]`;
-  return `{\n${Object.keys(v).map(k => `${next}${JSON.stringify(k)}: ${prettyJson(v[k], next)}`).join(',\n')}\n${ind}}`;
-}
 
 /* What a project's page carries once to draw copied items: written to host.css by build-index.js. */
 const HOST_CSS = () => `/* host.css: the styles a page needs for copied design-library items. Written by build-index.js; do not edit.
    Copy it once into the page, with the theme tokens (node support/item.js theme <id>) and host-runtime.js. */
 [data-item] { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+[data-masthead] [data-spot="period"][data-item], [data-masthead] span[data-item], [data-masthead] dd[data-item] { display: inline; }   /* a masthead's small inline box (the period): its text and any dot before it on one line */
 [data-item][data-item] .chart[data-echart] { min-height: var(--chart-min, 220px); }   /* outranks an item's own "min-height: 0", written for its fixed library frame */
 [data-item^="AN-"] { position: relative; }
 .item-replay { position: absolute; top: 6px; right: 6px; z-index: 2; font: 600 12px var(--body-font); padding: 4px 10px; cursor: pointer; color: var(--navy); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); }
 html.is-export .item-replay { display: none; } @media print { .item-replay { display: none; } }
 [data-item] .chart[data-echart] { position: relative; flex: 1 1 auto; height: var(--chart-height, 340px); min-height: 0; min-width: 0; }
-[data-item] .chart[data-draw] { position: relative; flex: 1 1 auto; height: var(--chart-height, 340px); min-height: var(--chart-min, 220px); min-width: 0; }   /* a freeform item: its draw function fills the box */
+[data-item] .chart[data-visual] { position: relative; flex: 1 1 auto; height: var(--chart-height, 340px); min-height: var(--chart-min, 220px); min-width: 0; }   /* a visual script's chart or drawing fills the box; a table or hero card box (no chart class) takes its own height */
+[data-visual] > .visual-failed { padding: 12px; font-size: 14px; color: var(--bad); border: 1.5px dashed var(--bad); border-radius: var(--radius); }
 ${CHART_CSS('[data-item]')}
 ${KIT_CSS.split('\n').filter(l => !/^(\.fit\b|html\.narrow)/.test(l)).join('\n')}
 `;
@@ -647,277 +779,143 @@ function neutralHtml(html) {
     .replace(/ data-(section|desc|layout|component)="[^"]*"/g, '');
 }
 
-/* ---------- slots: where a project's data goes (support/using-items.md, "Adding an item to a project") ---------- */
-/* Marks an object with "slot" as its first key. */
-function tag(obj, spec) { const keep = Object.assign({}, obj); delete keep.slot; Object.keys(obj).forEach(k => delete obj[k]); obj.slot = spec; Object.assign(obj, keep); }
-/* Stem and dot on one column (a lollipop): the stem bar takes "value", the dot follows it ("=value"), so one column fills both;
-   rows sorted largest first keep the first dot's highlight. Returns the data note, or '' when the chart is not that shape. */
-function lollipop(o) {
-  const ss = [].concat(o.series || []).filter(s => s && Array.isArray(s.data)), bar = ss.find(s => s.type === 'bar'), dot = ss.find(s => s.type === 'scatter');
-  const plain = s => s.data.every(d => d == null || typeof d === 'number' || (typeof d === 'object' && !Array.isArray(d) && !Array.isArray(d.value)));
-  const cats = [].concat(o.xAxis || [], o.yAxis || []).filter(a => a && a.type === 'category');
-  if (ss.length !== 2 || !bar || !dot || !plain(bar) || !plain(dot) || !cats.length) return '';
-  cats.forEach(a => tag(a, 'label')); tag(bar, 'value'); tag(dot, '=value');
-  return 'label (text, one); value (number, one)';
+/* ---------- boxes in a saved slide (chart-scripts.md 14.2) ----------
+   Every visual box (data-visual) or empty deck spot (data-visual-file) on the slide becomes the library box of the item it names
+   (its own data-item, else its holder's): that item's script on file "sample" and its sample rows, carrying the spot. The
+   project's rows give only the words to record (denylist). Gives { html, ids, words, missing }. */
+function libBox(id, spot) {
+  const it = I.get(id), v = I.visualParts(I.blockOf(it.text));
+  return `<div${it.h.type === 'chart' ? ' class="chart"' : ''}${spot ? ` data-spot="${spot}"` : ''} data-item="${id}" data-visual>\n<script type="text/x-visual">\n${v.script.replace(/<\/script/gi, '<\\/script')}</script>\n<script type="application/json" data-rows>${JSON.stringify(v.rows)}</script>\n</div>`;
 }
-/* A saved chart's slots, guessed from its shape: category axes, each series (an invisible one is a base), a reference
-   line as a figure. Marks the option in place; returns the data note and recipe. */
-function autoSlots(o) {
-  const pop = lollipop(o);
-  if (pop) return { data: pop, recipe: 'Sort rows largest first: the first dot keeps the highlight colour' };
-  const slots = [], recipe = [];
-  const add = (name, kind, count = 'one') => { if (!slots.some(s => s.startsWith(name + ' '))) slots.push(`${name} (${kind}, ${count})`); return name; };
-  const cats = { x: [].concat(o.xAxis || []).filter(a => a && a.type === 'category'), y: [].concat(o.yAxis || []).filter(a => a && a.type === 'category') };
-  const grid2 = cats.x.length && cats.y.length;   // a heat grid: categories both ways
-  if (grid2) { cats.x.forEach(a => tag(a, add('column', 'text'))); cats.y.forEach(a => tag(a, add('row', 'text'))); }
-  else cats.x.concat(cats.y).forEach(a => tag(a, add('label', 'text')));
-  const series = [].concat(o.series || []).filter(s => s && Array.isArray(s.data));
-  const hidden = s => s.silent === true || (s.itemStyle && s.itemStyle.opacity === 0);
-  const shown = series.filter(s => !hidden(s));
-  let bases = 0, lines = 0;
-  // several shown series of one kind (lines of a slope chart, layers of a stack): one slot, one column each
-  const firstOf = s => { const f = s.data.find(d => d != null); return f && typeof f === 'object' && !Array.isArray(f) ? f.value : f; };
-  const plainShown = shown.filter(s => !Array.isArray(firstOf(s)) && s.type !== 'pie');
-  const same = plainShown.length > 1 && plainShown.length === shown.length && plainShown.every(s => s.type === plainShown[0].type);
-  const sharedName = same ? (plainShown.some(s => s.stack) ? 'part' : 'value') : null;
-  series.forEach(s => {
-    const first = s.data.find(d => d != null), v = first && typeof first === 'object' && !Array.isArray(first) ? first.value : first;
-    const base = hidden(s);
-    const name = base ? (bases++ ? `base-${bases}` : 'base') : shown.length === 1 ? 'value' : `value-${shown.indexOf(s) + 1}`;
-    if (base) recipe.push(`${name}: the invisible bar under the visible one (the running total before each step, or the low end of a range)`);
-    if (!base && sharedName) tag(s, add(sharedName, 'number', 'one or more'));
-    else if (Array.isArray(v)) {
-      const parts = v.map((x, i) => (s.type === 'heatmap' ? ['column', 'row', 'value'][i] || `value-${i}` : typeof x === 'string' ? 'label' : cats.x.length + cats.y.length ? name : `${name}-${'xyz'[i] || i}`));
-      parts.forEach(p => add(p, ['label', 'column', 'row'].includes(p) ? 'text' : 'number'));
-      tag(s, parts.join(','));
-    } else if (s.type === 'pie') { tag(s, add(name, 'number')); recipe.push(`${name}: one value a slice; give each entry its name by hand`); }
-    else tag(s, add(name, 'number'));
-    (s.markLine && Array.isArray(s.markLine.data) ? s.markLine.data : []).forEach(d => {
-      const k = d && !Array.isArray(d) && ['yAxis', 'xAxis'].find(a => typeof d[a] === 'number');
-      if (k) tag(d, `${add(lines++ ? `line-${lines}` : 'line', 'figure', 'optional')}:${k}`);
-    });
-  });
-  return { data: slots.join('; '), recipe: recipe.join('; ') };
+function libraryBoxes(html) {
+  const tree = I.parse(html), ids = [], words = [], missing = [], swaps = [];
+  const go = (n, chain) => {
+    if (typeof n !== 'object' || n.comment) return;
+    const all = chain.concat(n);
+    if (n.tag !== '#root' && (I.attr(n, 'data-visual') !== null || I.attr(n, 'data-visual-file') !== null)) {
+      const id = all.slice().reverse().map(x => I.attr(x, 'data-item')).find(Boolean);
+      const at = all.map((x, i) => (x.tag !== '#root' && x.tag !== 'section' && I.attr(x, 'data-spot') !== null ? i : -1)).filter(i => i !== -1).pop();
+      const k = at === undefined ? all.length - 1 : at;
+      I.walk(n, x => { if (x.tag === 'script' && I.attr(x, 'data-rows') !== null) { try { JSON.stringify(JSON.parse(x.raw)).replace(/"([^"]{3,40})"/g, (m, s) => { if (/[a-z]/i.test(s) && !/^[a-z_]+$/.test(s)) words.push(s); return m; }); } catch (e) { /* no rows */ } } });
+      let ok = false;
+      try { ok = !!id && I.isVisual(I.blockOf(I.get(id).text)); } catch (e) { ok = false; }
+      if (!ok) missing.push(id || 'no data-item');
+      else { ids.push(id); swaps.push({ parent: all[k - 1], node: all[k], html: libBox(id, I.attr(all[k], 'data-spot')) }); }
+      return;
+    }
+    (n.children || []).forEach(c => go(c, all));
+  };
+  go(tree, []);
+  swaps.forEach(s => { const i = s.parent.children.indexOf(s.node); if (i !== -1) s.parent.children[i] = I.parse(s.html).children.find(c => typeof c === 'object'); });
+  return { html: I.serialize(tree), ids, words, missing };
 }
-/* Plain sample blocks, also what `new` writes: a chart's option with slots; a table and tiles in kit markup with slots. */
-const PLAIN_TABLE = (labels, vals) => `<div class="lib-panel">
-<div class="lib-panelhead"><div><h2>Heading: what the table shows</h2><p class="cap">Caption: the measure and the period</p></div><button type="button" class="lib-mini" data-csv>CSV</button></div>
-<table class="lib-table">
-<thead><tr><th class="left" data-slot="label">Group</th><th data-slot="value">Value</th></tr></thead>
-<tbody data-rows>
-${labels.map((l, i) => `<tr><td class="left" data-slot="label">${l}</td><td data-slot="value">${vals[i]}</td></tr>`).join('\n')}
-</tbody>
-</table>
-<p class="lib-source">Sample values</p>
-</div>`;
-/* The CSV button of any table item: reads the table as shown, so it still works after the rows are replaced. */
-const CSV_JS = `/* CSV of the rows as shown: every button[data-csv] downloads the table in its panel */
-Array.prototype.forEach.call(document.querySelectorAll('button[data-csv]'), function (b) {
-  if (b._csv) return;
-  b._csv = true;
-  b.addEventListener('click', function () {
-    var p = b.closest('.lib-panel'), t = p.querySelector('table.lib-table') || p.querySelector('table'), cell = function (s) { s = s.trim(); return /[",\\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    var text = Array.prototype.map.call(t.rows, function (r) { return Array.prototype.map.call(r.cells, function (c) { return cell(c.innerText); }).join(','); }).join('\\n');
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\\ufeff' + text], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'table.csv'; document.body.appendChild(a); a.click(); a.remove();
-  });
-});`;
-const PLAIN_TILES = (labels, vals) => `<div class="lib-cards" data-rows>
-${labels.map((l, i) => `<div class="lib-card" data-slot="status@class">\n<div class="lib-lab" data-slot="label">${l}</div>\n<div class="lib-big" data-slot="value">${vals[i]}</div>\n<div class="lib-sub" data-slot="note">Note: what the figure is, against what</div>\n</div>`).join('\n')}
-</div>
-<p class="lib-source">Sample values</p>`;
-const plainBar = (labels, vals) => ({ xAxis: { slot: 'label', type: 'category', data: labels }, yAxis: { type: 'value' },
-  series: [{ slot: 'value', type: 'bar', name: 'Value', barMaxWidth: 64, label: { show: true, position: 'top' }, data: vals }] });
-const PLAIN_NOTES = {
-  chart: 'label (text, one); value (number, one or more)',
-  table: 'label (text, one); value (number, one or more)',
-  tiles: 'label (text, one); value (number, one); note (text, optional); status (text, optional)',
-};
 
-/* ---------- report and dashboard sections: a clean generic definition for the shape, never the project's code ---------- */
-
-const BULLET_SETS = {
-  time: [['Highest', '{largest_label}', '{largest:$short}'], ['Latest', '{latest_label}', '{latest:$short}'], ['Lowest', '{smallest_label}', '{smallest:$short}'], ['Total', 'all months', '{total:$short}']],
-  group: [['Largest', '{largest_label}', '{largest:$short}'], ['Smallest', '{smallest_label}', '{smallest:$short}'], ['Total', 'all groups', '{total:$short}'], ['Groups', 'count', '{groups}']],
-};
-
-/* The sample the preview shows, and its metrics filled into the same sentences the source writes. */
+/* ---------- made-up sample rows ---------- */
+/* The sample a new item or a saved visual shows: round values, no dates, 4 to 6 points. */
 function sample(time) {
   const labels = time ? MONTHS.slice(0, 6) : ['Group A', 'Group B', 'Group C', 'Group D'];
   const vals = time ? [40, 55, 35, 70, 50, 60] : [60, 45, 80, 35];
-  const hi = vals.indexOf(Math.max(...vals)), lo = vals.indexOf(Math.min(...vals));
-  const m = { largest: vals[hi], largest_label: labels[hi], smallest: vals[lo], smallest_label: labels[lo],
-    latest: vals[vals.length - 1], latest_label: labels[labels.length - 1], total: vals.reduce((a, b) => a + b, 0), groups: vals.length };
-  return { labels, vals, hi, m };
+  return { labels, vals };
 }
-const fill = (t, m, money) => t.replace(/\{(\w+)(?::[^}]*)?\}/g, (a, k) => (m[k] === undefined ? a : (money && typeof m[k] === 'number' && k !== 'groups' ? `$${m[k]}K` : String(m[k]))));
+/* Static chart JSON (old form; a slide's chart is now a box, libBox): kept for the module's users. */
+const slideBar = (labels, vals) => ({ xAxis: { type: 'category', data: labels }, yAxis: { type: 'value' },
+  series: [{ type: 'bar', name: 'Value', barMaxWidth: 64, label: { show: true, position: 'top' }, data: vals }] });
+const LETTERS = 'ABCDEFGHIJKL';
+const BASE = [60, 45, 80, 35, 55];
+const ROWS = BASE.length;
 
-function sampleOption(kind, time, money) {
-  const s = sample(time);
-  const lab = money ? '${c}K' : '{c}';
-  if (kind === 'line') return { xAxis: { type: 'category', boundaryGap: false, data: s.labels }, yAxis: { type: 'value', axisLabel: { formatter: money ? '${value}K' : '{value}' } },
-    grid: { left: 8, right: 70, top: 20, bottom: 8, containLabel: true },
-    series: [{ type: 'line', name: 'Value', data: s.vals, itemStyle: { color: 'var(--blue)' }, lineStyle: { width: 4 }, showSymbol: false, label: { formatter: lab }, endLabel: { show: true, formatter: lab, color: 'var(--blue)' } }] };
-  return { xAxis: { type: 'category', data: s.labels }, yAxis: { type: 'value', show: false, max: Math.max(...s.vals) },
-    grid: { left: 8, right: 8, top: 26, bottom: 8, containLabel: true },
-    series: [{ type: 'bar', barWidth: '58%', itemStyle: { color: 'var(--chart-muted)' }, label: { show: true, position: 'top', formatter: lab },
-      data: s.vals.map((v, i) => i === s.hi ? { value: v, itemStyle: { color: 'var(--blue)' }, label: { color: 'var(--blue)' } } : v) }] };
+/* ---------- a visual script from a project, made a library item ---------- */
+const CONST_LINE = /^(\s*const\s+([A-Za-z_$][\w$]*)\s*=\s*)("(?:[^"\\]|\\.)*"|\[[^\]]*\]|-?\d[\d.eE+-]*|null)(\s*;?)(\s*\/\/.*)?$/;
+const TEXT_SLOT = /^(label|group|category|series|name|status|note|column|row|lane|second-group)/;
+const FIGURE_SLOT = /^(target|reference|line|plan-line)/;
+let LIBWORDS = null;
+const wordsOf = s => String(s).toLowerCase().match(/[a-z][a-z0-9]{2,}/g) || [];
+/* the words the library's own visual scripts use (code, kit classes, placeholders), plus ECharts' option names. A word typed
+   in a saved script outside it came from the project. */
+const libWords = () => LIBWORDS || (LIBWORDS = new Set([...echartsWords()].concat(
+  items().filter(i => I.isVisual(I.blockOf(i.text))).flatMap(i => wordsOf(I.visualParts(I.blockOf(i.text)).script)),
+  [T_CHART, T_TABLE, T_HERO, T_ANIM, FREE_HEAD].concat(Object.values(FREEFORM).map(f => f.body)).flatMap(wordsOf),
+  wordsOf('const let var return function export default if else for while new this true false null undefined typeof Math Object Array String Number Date JSON map filter reduce forEach find some every includes slice sort indexOf join split push keys values entries flat flatMap max min abs round floor ceil toFixed length style width height'))));
+/* The data note of a script's header: the `// data:` line when it has one, else guessed from the consts. */
+function noteOf(hd) {
+  if (hd.data) return hd.data;
+  return Object.keys(hd.columns).map(k => {
+    const v = hd.columns[k], name = k.replace(/_/g, '-');
+    const kind = FIGURE_SLOT.test(name) ? 'figure' : TEXT_SLOT.test(name) ? 'text' : 'number';
+    return `${name} (${kind}, ${Array.isArray(v) ? 'one or more' : v == null ? 'optional' : 'one'})`;
+  }).join('; ');
 }
-
-/* The generic report section for the shape: what `python run.py add-section` writes. */
-function reportSource(shape) {
-  const { kind, time, n, wide, format } = shape;
-  const bullets = BULLET_SETS[time ? 'time' : 'group'].slice(0, n).map(([k, l, v]) => `    "**${k}.** ${l}, at ${v}.",`).join('\n');
-  return `"""Section NAME: VALUE summed by GROUP, shown as a ${kind}. Save as sections/sN_NAME.py and add it to SECTIONS."""
-import pandas as pd
-
-DATA, GROUP, VALUE = "DATA", "GROUP", "VALUE"   # CHANGE THESE: the source name, the ${time ? 'date' : 'category'} column, the number column
-DESCRIPTION = "What this section shows, in 8 to 10 words"
-
-
-def NAME(src, params):
-    """Sum of VALUE by GROUP."""
-    df = src(DATA)
-${time ? '    df[GROUP] = pd.to_datetime(df[GROUP], errors="coerce").dt.to_period("M")\n    df = df.dropna(subset=[GROUP])\n' : ''}    t = df.groupby(GROUP, as_index=False)[VALUE].sum()
-    t = t.sort_values(${time ? 'GROUP' : 'VALUE, ascending=False'}).reset_index(drop=True)
-${time ? '    t[GROUP] = t[GROUP].dt.strftime("%b %Y")\n' : ''}    labels, vals = t[GROUP].astype(str), t[VALUE]
-    m = dict.fromkeys(["total", "largest", "largest_label", "smallest", "smallest_label", ${time ? '"latest", "latest_label", ' : ''}"groups"])
-    if len(t):
-        m.update(total=vals.sum(), largest=vals.max(), largest_label=labels[vals.idxmax()], smallest=vals.min(),
-                 smallest_label=labels[vals.idxmin()], ${time ? 'latest=vals.iloc[-1], latest_label=labels.iloc[-1], ' : ''}groups=len(t))
-    return {"question": "How does VALUE vary by GROUP?", "tables": {"by_group": t}, "metrics": m, "notes": ""}
-
-
-TITLE = "{largest_label} had the ${time ? 'highest' : 'largest'} value, {largest:$short}"   # reword: the finding, as a sentence
-BULLETS = [   # reword each; keep the {placeholders}
-${bullets}
-]
-CHART = {"type": "${kind}", "table": "by_group", "x": GROUP, "y": VALUE, "axis": "Value", "format": "${format}"}
-${wide ? 'LAYOUT = "wide"\n' : ''}`;
+/* The words a reader sees as names, written into the script as plain text, never come from the project: each typed series
+   name becomes Series A, B ..., each typed axis name (a name: with nameLocation, nameGap or nameTextStyle after it on its
+   line) Axis A, B ..., each typed title text: and HTML heading Heading A, B .... Names worked out from the columns
+   (h.title(value)) stay. An empty name, or one starting with _ (a hidden series), stays too. */
+function neutralNames(body) {
+  const n = { Series: 0, Axis: 0, Heading: 0 }, next = p => `${p} ${LETTERS[n[p]++ % 12]}`;
+  const STR = String.raw`("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + '`[^`$\\n]*`)';
+  const typed = s => s.length > 2 && s[1] !== '_';
+  return body
+    .replace(new RegExp(String.raw`(\bname\s*:\s*)` + STR + String.raw`(?=([^\n]*))`, 'g'), (all, k, s, rest) =>
+      (typed(s) ? `${k}"${next(/^\s*,?[^\n]*\bname(Location|Gap|TextStyle)\b/.test(rest) ? 'Axis' : 'Series')}"` : all))
+    .replace(new RegExp(String.raw`(\btext\s*:\s*)` + STR, 'g'), (all, k, s) => (typed(s) ? `${k}"${next('Heading')}"` : all))
+    .replace(/(<h[1-6]\b[^>]*>)([^<$]*[A-Za-z][^<$]*)(<\/h[1-6]>)/g, (all, a, t, b) => `${a}${next('Heading')}${b}`);
 }
 
-/* The generic dashboard section for the shape: what `npm run new-section` writes. Charts in full;
-   for a table or a KPI the command writes the component, so only its meta and note are given. */
-function dashboardSource(shape) {
-  const { kind, time, n } = shape;
-  const notes = BULLET_SETS[time ? 'time' : 'group'].slice(0, n)
-    .map(([k, l, v]) => `- ${k}: ${l.replace(/\{(\w+)\}/, time ? '{$1|month}' : '{$1}')} at ${v.replace(/\{(\w+)(?::[^}]*)?\}/, k === 'Groups' ? '{$1|int}' : '{$1|compact}')}.`).join('\n');
-  const head = `// Save as Src/Sections/NAME.jsx and add it to index.js.
-export const meta = {
-  id: 'NAME', title: "Title: what is measured", tab: 'TAB', chart: '${kind}', library: 'echarts',
-  description: "What this section shows, in 8 to 10 words",
-  tables: ["DATA"], x: "GROUP", y: "VALUE", agg: 'sum',
-};
-
-// Reword these lines; keep the {metric|format} parts (they fill in the real numbers).
-export const note = \`
-${notes}
-\`;
-`;
-  if (kind !== 'bar' && kind !== 'line') return head + `\n// The component for a ${kind}: npm run new-section writes it from the meta above.\n`;
-  return `import { useMemo } from 'react';
-import ChartECharts from '../Components/ChartECharts.jsx';
-import { FORMATS } from '../Lib/format.js';
-
-${head}
-const fmt = (v) => FORMATS.compact(v);
-const label = ${time ? 'FORMATS.month' : '(v) => v'};
-
-export default function Section({ data }) {
-  const option = useMemo(() => ({
-    tooltip: { trigger: 'axis', valueFormatter: fmt },
-    grid: { left: 64, right: 24, top: 12, bottom: 28 },
-    xAxis: { type: 'category', data: data.x.map(label) },
-    yAxis: { type: 'value', name: "Value", axisLabel: { formatter: fmt } },
-    series: Object.entries(data.series).map(([name, values]) => ({ name, type: '${kind === 'line' ? 'line' : 'bar'}', data: values })),
-  }), [data]);
-  return <ChartECharts option={option} height={300} />;
-}
-`;
-}
-
-/* The words for a saved section's preview (same shapes as sectionItem below). */
-function describeSection(type, shape, from) {
-  const s = sample(shape.time), by = shape.time ? 'month' : 'group';
-  const out = [];
-  if (type === 'table') out.push(`table in a panel: amount by ${by}, ${s.labels.length} rows, columns ${shape.time ? 'Month' : 'Group'} / Value / a meter of the share of the largest; a CSV button`);
-  else if (type === 'hero card') out.push('hero card: one tile with the latest amount as a big number and a note line under it');
-  else out.push(`chart alone under a placeholder heading: ${shape.desc || (shape.kind === 'line' ? 'a line' : 'columns')} by ${by}; a basis line under it`);
-  if (type === 'chart') out.push(shape.option ? 'its options came from the section, made neutral; its slots were kept' : 'its shape came from the section (series kind and count, stack, area); the options are a sample: compare with the source');
-  out.push(`not copied: the ${from} section's own calculation, names, wording, bullets and numbers (made-up round values instead)`);
-  return out;
-}
-
-/* A liked section, saved as what it shows: a chart, a table or a hero card, each with its data note and slots. */
-function sectionItem(h, theme, shape) {
-  const s = sample(shape.time), money = /\$/.test(shape.format || '$');
-  const show = v => (money ? `$${v}K` : String(v));
-  if (h.type === 'table') {
-    h.data = 'label (text, one); value (number, one); share (number, one)';
-    h.recipe = 'share: value as a % of the largest value (the meter\'s width)';
-    const rows = s.labels.map((l, i) => `<tr><td class="left" data-slot="label">${l}</td><td data-slot="value">${show(s.vals[i])}</td>` +
-      `<td class="left"><span class="lib-meter"><b data-slot="share@width" style="width: ${Math.round(100 * s.vals[i] / s.m.largest)}%;"></b></span></td></tr>`).join('\n');
-    return kitItem(h, theme, { js: CSV_JS, body: `<div class="lib-panel">\n<div class="lib-panelhead"><div><h2>${shape.time ? 'Amount by month' : 'Amount by group'}</h2><p class="cap">Total, with each row's share of the largest</p></div><button type="button" class="lib-mini" data-csv>CSV</button></div>\n` +
-      `<table class="lib-table">\n<thead><tr><th class="left" data-slot="label">${shape.time ? 'Month' : 'Group'}</th><th data-slot="value">Value</th><th class="left">Share of largest</th></tr></thead>\n<tbody data-rows>\n${rows}\n</tbody>\n</table>\n<p class="lib-source">Sample values</p>\n</div>` });
-  }
-  if (h.type === 'hero card') {
-    h.data = PLAIN_NOTES.tiles;
-    return kitItem(h, theme, { body: PLAIN_TILES(['Amount, latest period'], [show(s.m.latest)]) });
-  }
-  // the section's own options when it has them (a copied library chart, made neutral), else a sample of its shape
-  const o = shape.option ? neutralChart(shape.option) : shape.series > 1 || shape.stacked || shape.area || shape.horizontal ? shapeOption(shape) : sampleOption(shape.kind, shape.time, money);
-  const pop = shape.option && lollipop(o);
-  const kept = !pop && shape.option && noteFromMarks(o);
-  const auto = pop ? { data: pop, recipe: 'Sort rows largest first: the first dot keeps the highlight colour' } : kept ? { data: kept, recipe: '' } : autoSlots(o);
-  shape.desc = describeChart(o);
-  Object.assign(h, auto.data ? { data: auto.data } : {}, auto.recipe ? { recipe: auto.recipe } : {});
-  return chartItem(h, theme, prettyJson(o));
-}
-/* A report section's CHART (Python dict of ECharts options) as an object, or null when it is not one. */
-function pyChart(src) {
-  const m = src.match(/^CHART\s*=\s*\{/m);
-  if (!m) return null;
-  let i = m.index + m[0].length - 1, depth = 0, q = null;
-  for (let j = i; j < src.length; j++) {
-    const c = src[j];
-    if (q) { if (c === '\\') j++; else if (c === q) q = null; continue; }
-    if (c === '"' || c === "'") q = c; else if (c === '{') depth++; else if (c === '}' && !--depth) { i = [i, j]; break; }
-  }
-  if (!Array.isArray(i)) return null;
-  const py = src.slice(i[0], i[1] + 1).replace(/#[^\n"']*$/gm, '').replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null').replace(/,(\s*[}\]])/g, '$1');
-  try { const o = JSON.parse(py); return o && o.series ? o : null; } catch (e) { return null; }
-}
-/* A dashboard section's chart shape, read from its JSX: series kind and count, stack, area fill, bars on their side. */
-function jsxShape(src) {
-  const kinds = [...src.matchAll(/type:\s*['"](line|bar|scatter)['"]/g)].map(m => m[1]);
-  const mapped = /series:\s*[^\n]*\.map\(/.test(src);
-  return { kind: kinds[0], series: mapped ? 2 : Math.max(1, Math.min(4, kinds.length)), stacked: /\bstack\s*:/.test(src), area: /\bareaStyle\b/.test(src),
-    horizontal: /yAxis:\s*\{[^}]*type:\s*['"]category/.test(src) };
-}
-/* Sample options in a shape: n series of one kind, stacked, area-filled or on their side, 4 to 6 points. */
-function shapeOption({ kind = 'bar', series: n = 1, stacked, area, horizontal, time }) {
-  const s = sample(time), cat = { type: 'category', data: s.labels, boundaryGap: kind !== 'line' }, val = { type: 'value' };
-  const series = Array.from({ length: n }, (_, k) => Object.assign({ type: kind === 'scatter' ? 'scatter' : kind, name: `Series ${k + 1}`, data: s.vals.map((v, i) => Math.round((v * (1 - k * 0.2) + (i % 2) * 5) / 5) * 5) },
-    stacked ? { stack: 'total' } : {}, area ? { areaStyle: { opacity: 0.85 } } : {}, kind === 'line' ? { showSymbol: false } : {}));
-  return Object.assign(n > 1 ? { legend: { top: 0, right: 0 }, grid: { left: 8, right: 8, top: 40, bottom: 8, containLabel: true } } : {},
-    horizontal ? { xAxis: val, yAxis: Object.assign(cat, { inverse: true }) } : { xAxis: cat, yAxis: val }, { series });
-}
-/* The data note for options already marked with slots (a section copied from the library). */
-function noteFromMarks(o) {
-  const ms = I.marks(o), out = [];
-  if (!ms.length) return '';
-  const add = s => { if (!out.some(x => x.startsWith(s.split(' (')[0] + ' ('))) out.push(s); };
-  ms.forEach(m => {
-    const spec = m.obj.slot;
-    if (spec.includes(':')) return add(`${spec.split(':')[0]} (figure, optional)`);
-    const parts = I.slotNames(spec);
-    if (parts.length > 1) { const f = (m.obj.data || []).find(d => d != null), v = f && !Array.isArray(f) && typeof f === 'object' ? f.value : f; return parts.forEach((p, k) => add(`${p} (${Array.isArray(v) && typeof v[k] === 'string' ? 'text' : 'number'}, one)`)); }
-    const axis = /^(category|value|time|log)$/.test(m.obj.type || '');
-    const many = ms.filter(x => x.obj.slot === spec && !/^(category|value|time|log)$/.test(x.obj.type || '')).length > 1;
-    add(`${spec} (${m.obj.type === 'category' ? 'text' : 'number'}, ${!axis && many ? 'one or more' : 'one'})`);
+/* A project's .visual.js as a library item: its header on role-named sample columns and made-up rows, the project's own words kept out.
+   Gives { script, rows, note, recipe, scripts, maps, words, typed, originals } or throws. */
+function libraryForm(text) {
+  const CORE = I.CORE, hd = CORE.header(text);
+  if (hd.problems.length) throw new Error(`the script's header has problems: ${hd.problems.join('; ')}`);
+  if (hd.file === null) throw new Error('the script has no const file in its header');
+  const note = noteOf(hd), slots = I.parseNote(note);
+  if (!slots || slots.some(s => s.bad)) throw new Error(`cannot read the data note "${note}"`);
+  const kindOf = k => (slots.find(s => s.name && s.name.replace(/-/g, '_') === k) || {}).kind || (TEXT_SLOT.test(k.replace(/_/g, '-')) ? 'text' : 'number');
+  const formatOf = k => hd.formats[`${k}_format`] || hd.formats.format || ',';
+  // each real column gets a role name: group, group_b ... for text, measure_a, measure_b ... for numbers
+  const rename = {}, cols = [];
+  let nt = 0, nn = 0;
+  Object.keys(hd.columns).forEach(k => [].concat(hd.columns[k] == null ? [] : hd.columns[k]).forEach(orig => {
+    if (rename[orig]) return;
+    const kind = kindOf(k);
+    const to = kind === 'text' ? (/^(status|note)$/.test(k) ? k : ['group', 'group_b', 'group_c', 'group_d'][nt++] || `group_${nt}`) : `measure_${LETTERS[nn++ % 12].toLowerCase()}`;
+    rename[orig] = to; cols.push({ slot: k, orig, to, kind });
+  }));
+  const rows = Array.from({ length: ROWS }, (_, i) => {
+    const r = {};
+    cols.forEach(c => {
+      if (c.kind === 'text') r[c.to] = c.to === 'status' ? ['good', 'bad', 'neutral', 'good', 'neutral'][i] : c.to === 'group' ? `Group ${LETTERS[i]}` : `${c.to === 'note' ? 'Note' : 'Type'} ${LETTERS[i]}`;
+      else {
+        const k = cols.filter(x => x.kind === 'number').indexOf(c), spec = formatOf(c.slot), v = Math.max(5, Math.round(BASE[i] * (1 - 0.2 * k) / 5) * 5);
+        r[c.to] = /%/.test(spec) ? v / 1000 : /\$/.test(spec) ? v * 1000 : v;
+      }
+    });
+    return r;
   });
-  return out.join('; ');
+  // the header on the sample, the body as written (its quoted column names renamed)
+  const lines = text.split('\n'), head = [];
+  lines.slice(0, hd.lines).forEach(line => {
+    if (/^\/\/ (own\b|[A-Z]{2}-\d+ |data:|recipe:|loads:|maps:|MANUAL:)/.test(line)) return;
+    const m = CONST_LINE.exec(line);
+    if (!m) return head.push(line);
+    const name = m[2], lit = v => (Array.isArray(v) ? `[${v.map(x => JSON.stringify(x)).join(', ')}]` : JSON.stringify(v));
+    let val;
+    if (name === 'file') val = 'sample';
+    else if (/_file$/.test(name)) val = name.slice(0, -5) || 'sample_b';
+    else if (name in hd.columns) { const v = hd.columns[name]; val = v == null ? null : Array.isArray(v) ? v.map(c => rename[c]) : rename[v]; }
+    else return head.push(line);
+    const comment = m[5] && !/^\s*\/\/\s*MANUAL/.test(m[5]) ? m[5] : '';
+    head.push(`${m[1]}${lit(val)};${comment}`);
+  });
+  let body = lines.slice(hd.lines).join('\n');
+  Object.keys(rename).forEach(orig => { body = body.split(`"${orig}"`).join(`"${rename[orig]}"`).split(`'${orig}'`).join(`'${rename[orig]}'`); });
+  body = neutralNames(body);
+  const script = head.join('\n').replace(/^\s+/, '') + '\n' + body.replace(/^\s*\n/, '\n');
+  const rowsBy = { sample: rows };
+  hd.files.filter(f => f !== hd.file).forEach(f => { const k = Object.keys(hd.consts).find(n => /_file$/.test(n) && hd.consts[n] === f); if (k) rowsBy[k.slice(0, -5) || 'sample_b'] = rows; });
+  // words typed in the script that the library never uses: in its strings (shown text) and its comments; the project's
+  const seen = libWords(), outside = list => [...new Set(list.flatMap(wordsOf))].filter(w => !seen.has(w));
+  const typed = outside(CORE.stringsOf(body, 1).map(s => s.text)), comments = outside(body.match(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g) || []).filter(w => !typed.includes(w));
+  return { script, rows: rowsBy, note, recipe: hd.recipe || '', scripts: hd.loads, maps: hd.maps, typed, comments,
+    originals: Object.keys(rename).concat(hd.files.map(f => path.basename(f).replace(/\.\w+$/, ''))) };
 }
 
 /* ---------- project words: recorded as hashes, so the library never stores them ---------- */
@@ -943,24 +941,11 @@ function echartsWords() {
   return (ECHARTS_WORDS = w);
 }
 const isCode = v => echartsWords().has(String(v).trim().toLowerCase()) || /^[a-z]+[A-Z][A-Za-z]*$/.test(String(v).trim());   // camelCase is code
-/* Quoted names and values from a source: columns, tables, ids, category values (1 to 3 words); never ECharts' own words. */
-function projectWords(text, generic) {
-  const out = new Set();
-  for (const m of text.matchAll(/(["'`])((?:(?!\1)[^\\\n]){2,40})\1/g)) {
-    const v = m[2].trim();
-    if (!/[A-Za-z]/.test(v) || /^[\s{$%.#:-]/.test(v) || /[{}<>=()]/.test(v) || v.split(/\s+/).length > 3) continue;
-    if (generic.has(v.toLowerCase()) || isCode(v)) continue;
-    out.add(v);
-  }
-  return [...out];
-}
-/* Every quoted string and word in a generic definition: never a project word. */
+/* Words that are structure, never a project's. */
 function genericWords() {
-  const g = new Set(['bar', 'line', 'table', 'kpi', 'sum', 'mean', 'count', 'wide', 'echarts', 'value', 'values', 'series', 'name', 'month', 'compact', 'int', 'axis', 'item', 'category', 'time', 'none', 'auto', 'right', 'left', 'top', 'bottom', 'center', 'inside', 'insideright', 'insidetop', 'dashed', 'solid', 'circle', 'rect']);
-  const add = t => { for (const m of t.matchAll(/(["'`])((?:(?!\1)[^\\\n]){1,60})\1/g)) g.add(m[2].trim().toLowerCase()); for (const w of t.match(/\w+/g) || []) g.add(w.toLowerCase()); };
-  [true, false].forEach(time => ['bar', 'line'].forEach(kind => { add(reportSource({ kind, time, n: 4, wide: true, format: '$short' })); add(dashboardSource({ kind, time, n: 4 })); }));
-  return g;
+  return new Set(['bar', 'line', 'table', 'sum', 'mean', 'count', 'wide', 'echarts', 'value', 'values', 'series', 'name', 'month', 'compact', 'int', 'axis', 'item', 'category', 'time', 'none', 'auto', 'right', 'left', 'top', 'bottom', 'center', 'inside', 'dashed', 'solid', 'circle', 'rect']);
 }
+
 function recordWords(id, words) {
   const f = path.join(SKILL, 'denylist.json');
   const d = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
@@ -986,39 +971,76 @@ function cli() {
       if (names.includes(n)) stop(`the name "${n}" is already used in the library; pass another --name`);
       return n;
     }
-    let n = auto, k = 2;
-    while (names.includes(n)) n = `${auto}-${k++}`;
+    if (!auto) stop('pass --name <neutral-name>: the script names no library item it came from');
+    let n = slug(auto), k = 2;
+    while (names.includes(n)) n = `${slug(auto)}-${k++}`;
     return n;
   };
-  /* Prints what the preview shows, so the purpose sentence is written from this output, not by opening the item. */
-  const write = (h, html, words, preview) => {
+  /* Prints what the preview shows, so the purpose sentence is written from this output, not by opening the item.
+     A visual item is then checked and run: the same checks as the build (node support/item.js check, run). */
+  const write = (h, html, words, preview, verify) => {
     const dir = path.join(LIB, 'items', TYPES[h.type]);
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `${h.id}-${h.name}.html`);
     if (fs.existsSync(file)) stop(`${file} exists`);
     fs.writeFileSync(file, html);
-    if (words) recordWords(h.id, words);
+    if (words && words.length) recordWords(h.id, words);
     console.log(`Saved ${h.id} (${h.type}) as ${path.relative(process.cwd(), file).split(path.sep).join('/')}.`);
     if (preview && preview.length) console.log('Preview:\n' + preview.map(l => '  - ' + l).join('\n'));
+    if (verify) {
+      const { spawnSync } = require('child_process'), itemJs = path.join(LIB, 'support', 'item.js');
+      ['check', 'run'].forEach(c => {
+        const r = spawnSync(process.execPath, [itemJs, c, h.id], { encoding: 'utf8' });
+        const out = (r.stdout + r.stderr).trim();
+        console.log(`item.js ${c} ${h.id}:\n${out.split('\n').map(l => '  ' + l).join('\n')}`);
+        // the purpose sentence is the one thing left to write: not a failure here
+        const left = out.split('\n').filter(l => /^\s+- /.test(l) && !/no purpose sentence$/.test(l));
+        if (r.status && (c === 'run' || left.length)) process.exitCode = 1;
+      });
+    }
     console.log(`Next: ${cmd('save-item.js')} purpose ${h.id} "<one sentence from the preview above: what it shows and when to use it>", then ${cmd('build-index.js')}.`);
   };
-  /* A file given as a path with / or \, a bare file name, or a section id; a path whose \ the shell ate still matches. */
-  const findIn = (dir, given, ext) => {
+  /* A file given as a path with / or \, a bare file name, a name, a number or a section id; a path whose \ the shell ate still matches.
+     A visual script (sN_name.visual.js, NN-name.visual.js, <id>.visual.js) is found by any of those, or by its section file. */
+  const findIn = (dir, given, exts) => {
     if (!fs.existsSync(dir)) stop(`no folder ${dir}`);
-    const files = fs.readdirSync(dir).filter(f => f.endsWith(ext));
-    const g = String(given).trim().replace(/\\/g, '/');
-    const hit = files.find(f => g === f || g.endsWith('/' + f) || g === f.slice(0, -ext.length) || f.replace(/^s\d+_/, '').slice(0, -ext.length) === g) ||
-      files.find(f => g.endsWith(f) || g.endsWith(f.slice(0, -ext.length)));
-    if (!hit) stop(`no "${given}" in ${dir}. There: ${files.join(', ')}`);
+    const files = fs.readdirSync(dir).filter(f => exts.some(e => f.endsWith(e)));
+    const base = f => f.replace(/\.visual(-\d+)?\.js$/, '').replace(/\.(py|jsx|html)$/, '');
+    const g = String(given).trim().replace(/\\/g, '/').split('/').pop(), gb = base(g);
+    const hit = files.find(f => f === g) || files.find(f => base(f) === gb) || files.find(f => base(f).replace(/^s?\d+[_-]/, '') === gb) ||
+      (/^\d+$/.test(gb) ? files.find(f => Number((base(f).match(/^s?0*(\d+)[_-]/) || [])[1]) === Number(gb)) : null);
+    if (!hit) stop(`no visual script "${given}" in ${dir}. There: ${files.join(', ') || '(none)'}`);
     return path.join(dir, hit);
   };
-  const isTime = col => /month|date|period|week|year|quarter|day/i.test(String(col || ''));
   const base = { purpose: 'WRITE one sentence: what the preview shows and when to use it', from: '' };
   const generic = genericWords();
 
-  if (kind === 'slide' || kind === 'chart') {
+  /* A project's visual script saved as a library item: its header on role-named columns and made-up rows (never the project's). */
+  const saveVisual = (file, from) => {
+    let f;
+    try { f = libraryForm(fs.readFileSync(file, 'utf8')); } catch (e) { stop(`${path.basename(file)}: ${e.message}`); }
+    const hd = I.CORE.header(fs.readFileSync(file, 'utf8'));
+    if (/^AN-/.test(hd.from || '')) stop('an animation is saved by hand: save-item.js new animation, then copy the script in');
+    const run = I.CORE.run(f.script, f.rows, I.themeTokens(), {});
+    if (run.error) stop(`${path.basename(file)} fails on the made-up sample rows: ${run.error}`);
+    const k = I.CORE.kindOf(run.out);
+    if (k === 'none') stop(`${path.basename(file)} returns nothing to draw on the sample rows`);
+    const type = k === 'html' ? (/<table\b/.test(String(run.out)) ? 'table' : 'hero card') : 'chart';
+    const h = Object.assign({}, base, { id: nextId(PREFIX[type]), type, name: nameFor((hd.from || '').split(' ')[1]), from, data: f.note });
+    if (f.recipe) h.recipe = f.recipe;
+    const pinned = f.scripts.filter(u => I.LIBRARY_URLS.includes(u));
+    f.scripts.filter(u => !pinned.includes(u)).forEach(u => console.log(`note: ${u} is not a pinned library file (support/item.js LIBRARIES); it was left out`));
+    const typed = f.typed;
+    if (typed.length) console.error(`WARNING: words in the script's strings that the library never uses (the project's?): ${typed.join(', ')}. Rewrite them as neutral wording; item.js check fails until you do.`);
+    if (f.comments.length) console.error(`WARNING: words in its comments that the library never uses: ${f.comments.join(', ')}. Reword or delete those comments.`);
+    return write(h, visualItem(h, theme, { script: f.script, rows: f.rows, scripts: pinned, maps: f.maps, js: /data-csv/.test(f.script) ? CSV_JS : '' }),
+      typed.concat(f.originals), [`${I.summary(run)}`, `sample rows: ${ROWS} made-up rows, columns ${Object.keys(f.rows.sample[0]).join(', ')}`, `data note: ${f.note}`,
+        'not copied: the project\'s columns, rows, labels and wording (made-up round values instead)'], true);
+  };
+
+  if (kind === 'slide') {
     let deckFile = opt('--deck'); const sid = opt('--slide');
-    if (!deckFile || !sid) stop(`${kind} needs --deck <deck folder or its presentation.html> --slide <slide id or number>`);
+    if (!deckFile || !sid) stop('slide needs --deck <deck folder or its presentation.html> --slide <slide id or number>');
     if (fs.existsSync(deckFile) && fs.statSync(deckFile).isDirectory()) deckFile = path.join(deckFile, 'presentation.html');   // a deck is a folder; presentation.html is built from its slides/
     if (!fs.existsSync(deckFile)) stop(`${deckFile} not found (use forward slashes)`);
     const deckHtml = fs.readFileSync(deckFile, 'utf8');
@@ -1027,6 +1049,10 @@ function cli() {
     const at = /^\d+$/.test(sid) ? opens[Number(sid) - 1] : opens.find(m => m[0].includes(`id="${sid}"`));
     if (!at) stop(`no slide "${sid}" in ${deckFile}. Ids: ${opens.map(m => (m[0].match(/id="([^"]*)"/) || [])[1]).join(', ')}`);
     const section = body.slice(at.index, body.indexOf('</section>', at.index) + '</section>'.length);
+    // the rule (chart-scripts.md 14.2): a slide shows data only through boxes naming a library visual item
+    if (/\bdata-echart\b/.test(section)) stop('the slide holds a static chart ([data-echart]); convert the deck first (node deck.js convert <deck>), then save the slide');
+    const boxed = libraryBoxes(section);
+    if (boxed.missing.length) stop(`a box on the slide names no library visual item (${boxed.missing.join(', ')}); save its visual first (chart --deck), then the slide`);
     const j = section.match(/<script type="application\/json">([\s\S]*?)<\/script>/);
     const option = j ? JSON.parse(j[1]) : null;
     const cat = option && [].concat(option.xAxis || [], option.yAxis || []).find(a => a && a.type === 'category' && Array.isArray(a.data));
@@ -1036,92 +1062,45 @@ function cli() {
     const shapeName = option ? `${kinds.split('-').map(plural).join('-')}-by-${time ? 'month' : 'group'}` : '';
     // project words: the slide id, its chart's category labels and series names, its section name
     const words = [(at[0].match(/id="([^"]*)"/) || [])[1], (at[0].match(/data-section="([^"]*)"/) || [])[1]]
-      .concat(cat ? cat.data.map(String) : [], option ? [].concat(option.series || []).map(x => x.name).filter(Boolean) : [])
+      .concat(cat ? cat.data.map(String) : [], option ? [].concat(option.series || []).map(x => x.name).filter(Boolean) : [], boxed.words)
       .filter(w => w && !PERIOD.test(w) && !generic.has(String(w).toLowerCase()));
-    if (kind === 'slide') {
-      const layout = (section.match(/data-layout="([^"]*)"/) || [])[1] || '';
-      let g = (opt('--group') || '').toUpperCase();
-      if (!g) {
-        g = option ? (time ? 'CH' : 'LV') : /section-divider/.test(section) ? 'FR' : /class="rows/.test(section) ? 'DE' : /<table/.test(section) ? 'CP' : 'LV';
-        console.log(`Group ${g} chosen from the slide's shape (${option ? (time ? 'a time chart' : 'a chart by group') : 'no chart'}); pass --group to change.`);
-      }
-      if (!GROUPS.includes(g)) stop(`--group is one of ${GROUPS.join(' ')}`);
-      const tail = /commentary/.test(layout) || /class="commentary"/.test(section) ? 'commentary' : /callout/.test(layout) || /class="callout/.test(section) ? 'callout' : 'slide';
-      const h = Object.assign({}, base, { id: nextId(g), type: 'slide', name: nameFor(option ? `${shapeName}-${tail}` : `${layout || 'text'}-slide`), from: 'presentation' });
-      const html = I.markSpots(neutralHtml(section).replace(/^<section\b([^>]*)>/, (all, a) =>
-        `<section id="${h.name}" data-component="${h.id}"${a.replace(/\s*\bid="[^"]*"/, '')}>`));
-      const kept = (html.match(/<script type="application\/json">([\s\S]*?)<\/script>/) || [])[1];
-      return write(h, slideItem(h, theme, html), words, describeSlide(html, g, kept ? JSON.parse(kept) : null, layout));
+    const layout = (section.match(/data-layout="([^"]*)"/) || [])[1] || '';
+    let g = (opt('--group') || '').toUpperCase();
+    if (!g) {
+      g = option ? (time ? 'CH' : 'LV') : /section-divider/.test(section) ? 'FR' : /class="rows/.test(section) ? 'DE' : /<table/.test(section) ? 'CP' : 'LV';
+      console.log(`Group ${g} chosen from the slide's shape (${option ? (time ? 'a time chart' : 'a chart by group') : 'no chart'}); pass --group to change.`);
     }
-    if (!option) stop(`slide ${sid} has no chart`);
-    const h = Object.assign({}, base, { id: nextId('CT'), type: 'chart', name: nameFor(shapeName), from: 'presentation' });
-    const neutral = neutralChart(option);
-    const auto = autoSlots(neutral);
-    Object.assign(h, auto.data ? { data: auto.data } : {}, auto.recipe ? { recipe: auto.recipe } : {});
-    return write(h, chartItem(h, theme, prettyJson(neutral)), words, [
-      `chart alone under a placeholder heading: ${describeChart(neutral)}`,
-      `data note (slots guessed from the chart's shape): ${auto.data}`,
-      'not copied: the slide\'s wording, labels (neutral months or Group A, B ...), series names (Series 1, 2 ...) and values (made-up round values, at most 6 points)']);
+    if (!GROUPS.includes(g)) stop(`--group is one of ${GROUPS.join(' ')}`);
+    const tail = /commentary/.test(layout) || /class="commentary"/.test(section) ? 'commentary' : /callout/.test(layout) || /class="callout/.test(section) ? 'callout' : 'slide';
+    const first = boxed.ids[0] ? I.get(boxed.ids[0]).h.name : '';
+    const h = Object.assign({}, base, { id: nextId(g), type: 'slide', name: nameFor(option ? `${shapeName}-${tail}` : first ? `${first}-${tail}` : `${layout || 'text'}-slide`), from: 'presentation' });
+    // sentences become placeholders first; then each box is rewritten from its library item (its script, its sample rows)
+    const html = I.markSpots(libraryBoxes(neutralHtml(section)).html.replace(/^<section\b([^>]*)>/, (all, a) =>
+      `<section id="${h.name}" data-component="${h.id}"${a.replace(/\s*\bid="[^"]*"/, '')}>`));
+    const kept = (html.match(/<script type="application\/json">([\s\S]*?)<\/script>/) || [])[1];
+    const said = describeSlide(html, g, kept ? JSON.parse(kept) : null, layout);
+    boxed.ids.forEach(id => said.push(`a box holding ${id} ${I.get(id).h.name}, on its library sample (the project's rows not copied)`));
+    return write(h, slideItem(h, theme, html), words, said);
   }
 
-  /* A liked section is saved as what it shows: a table, a hero card (tiles, KPI) or a chart. */
-  const asType = k => (k === 'table' ? 'table' : /^(kpi|tile|tiles|card)$/.test(k) ? 'hero card' : 'chart');
-  const nameOf = (type, shape) => type === 'table' ? `table-by-${shape.time ? 'month' : 'group'}-meters`
-    : type === 'hero card' ? 'tile-latest-note'
-    : `${shape.stacked ? 'stacked-' : ''}${shape.area ? 'area' : shape.kind === 'line' ? 'line' : shape.kind === 'scatter' ? 'dots' : 'bars'}-by-${shape.time ? 'month' : 'group'}`;
+  /* a deck's visual: slides/NN-name.visual.js (or .visual-2.js) */
+  if (kind === 'chart' && !args.includes('--freeform') && opt('--deck')) {
+    let deck = opt('--deck'); const sid = opt('--slide');
+    if (!sid) stop('chart needs --deck <deck folder> --slide <slide file, name or number>');
+    if (fs.existsSync(deck) && fs.statSync(deck).isFile()) deck = path.dirname(deck);
+    return saveVisual(findIn(path.join(deck, 'slides'), sid, ['.visual.js', '.visual-2.js']), 'presentation');
+  }
 
   if (kind === 'report-section') {
     const rep = opt('--report'), sec = opt('--section');
-    if (!rep || !sec) stop('report-section needs --report <report folder> --section <file, path or name> (forward slashes)');
-    const file = findIn(path.join(rep, 'sections'), sec, '.py');
-    const src = fs.readFileSync(file, 'utf8');
-    const chart = (src.match(/^CHART\s*=\s*(\{[\s\S]*?\})\s*$/m) || [])[1] || '';
-    const val = k => (chart.match(new RegExp(`"${k}"\\s*:\\s*"([^"]*)"`)) || [])[1];
-    const bl = src.match(/^BULLETS\s*=\s*\[([\s\S]*?)^\]/m);
-    // a section of the current report skill holds its own options (CHART) or an HTML table or hero card; older ones a CHART recipe
-    const option = pyChart(src), html = (src.match(/^HTML\s*=\s*([\s\S]*?)(?:^[A-Z_]+\s*=|$(?![\s\S]))/m) || [])[1] || '';
-    const old = ['bar', 'line', 'table'].includes(val('type')) ? val('type') : 'bar';
-    const shape = { option, kind: option ? ([].concat(option.series)[0] || {}).type || 'bar' : html ? (/lib-table/.test(html) ? 'table' : /lib-card/.test(html) ? 'kpi' : old) : old, time: isTime(val('x')),
-      n: Math.min(4, Math.max(1, bl ? (bl[1].match(/^\s*["f]/gm) || []).length : 2)), wide: /^LAYOUT\s*=\s*"wide"/m.test(src), format: val('format') || '$short' };
-    if (option) Object.assign(shape, { stacked: [].concat(option.series).some(s => s && s.stack), area: [].concat(option.series).some(s => s && s.areaStyle) });
-    const type = asType(shape.kind);
-    const h = Object.assign({}, base, { id: nextId(PREFIX[type]), type, name: nameFor(nameOf(type, shape)), from: 'analysis' });
-    const custom = src.split('\n').filter(l => /pd\.Period|==\s*["']|\.iloc\[0\]|>\s*\d{3,}/.test(l)).length;
-    if (custom) console.log(`The section had its own calculation (${custom} lines); it was not copied, and the item says so.`);
-    // the category values live in the data, not the code: ask the report for its table (read only)
-    const values = [];
-    const fn = (src.match(/^def (\w+)\(/m) || [])[1];
-    if (fn && fs.existsSync(path.join(rep, 'run.py'))) {
-      const { spawnSync } = require('child_process');
-      let r = spawnSync('python', ['run.py', 'data', fn, '--json'], { cwd: rep, encoding: 'utf8' });
-      if (r.error) r = spawnSync('python3', ['run.py', 'data', fn, '--json'], { cwd: rep, encoding: 'utf8' });
-      try {
-        const rows = JSON.parse(r.stdout.slice(r.stdout.search(/[[{]/)));
-        (Array.isArray(rows) ? rows : []).forEach(row => Object.entries(row).forEach(([k, v]) => { values.push(k); if (typeof v === 'string') values.push(v); }));
-      } catch (e) { console.log('Could not read the section\'s table; only names in the code were recorded.'); }
-    }
-    console.log(`Saved as a ${type}: the report section showed a ${shape.kind}.`);
-    return write(h, sectionItem(h, theme, shape), projectWords(src, generic).concat([path.basename(file, '.py')],
-      values.filter(v => /[A-Za-z]/.test(v) && !PERIOD.test(v) && !generic.has(v.toLowerCase()))), describeSection(type, shape, 'report'));
+    if (!rep || !sec) stop('report-section needs --report <report folder> --section <sN_name.py, sN_name.visual.js, path or name> (forward slashes)');
+    return saveVisual(findIn(path.join(rep, 'sections'), sec, ['.visual.js']), 'analysis');
   }
 
   if (kind === 'dashboard-section') {
     const dash = opt('--dashboard'), sec = opt('--section');
     if (!dash || !sec) stop('dashboard-section needs --dashboard <dashboard folder> --section <id, file or path> (forward slashes)');
-    const file = findIn(path.join(dash, 'Src', 'Sections'), sec, '.jsx');
-    const src = fs.readFileSync(file, 'utf8');
-    const meta = (src.match(/export const meta\s*=\s*\{([\s\S]*?)\};/) || [])[1] || '';
-    const mv = k => (meta.match(new RegExp(`\\b${k}\\s*:\\s*["']([^"']*)["']`)) || [])[1];
-    const note = (src.match(/export const note\s*=\s*`([\s\S]*?)`/) || [])[1] || '';
-    const ck = mv('chart') || 'bar';
-    const shape = { kind: ['bar', 'line', 'table'].includes(ck) ? ck : /kpi|tile/.test(ck) ? 'kpi' : 'bar', time: isTime(mv('x')),
-      n: Math.min(4, Math.max(1, (note.match(/^\s*-\s/gm) || []).length || 2)), format: '$short' };
-    // the chart is built in the JSX: read its series kind and count, stack, area fill and orientation
-    if (shape.kind !== 'table' && shape.kind !== 'kpi') { const js = jsxShape(src); Object.assign(shape, js, { kind: js.kind || shape.kind }, /area/.test(ck) ? { area: true, kind: 'line' } : {}, /stack/.test(ck) ? { stacked: true } : {}); }
-    const type = asType(shape.kind);
-    const h = Object.assign({}, base, { id: nextId(PREFIX[type]), type, name: nameFor(nameOf(type, shape)), from: 'dashboard' });
-    console.log(`Saved as a ${type}: the dashboard section showed a ${shape.kind}.`);
-    return write(h, sectionItem(h, theme, shape), projectWords(src, generic).concat([path.basename(file, '.jsx')]), describeSection(type, shape, 'dashboard'));
+    return saveVisual(findIn(path.join(dash, 'Src', 'Sections'), sec, ['.visual.js']), 'dashboard');
   }
 
   /* An item started by hand: a valid shell with the next free id, to fill. Hand-made items are listed in
@@ -1135,28 +1114,49 @@ function cli() {
     if (type === 'slide') { const g = (opt('--group') || '').toUpperCase(); if (!GROUPS.includes(g)) stop(`a slide needs --group ${GROUPS.join('|')}`); id = nextId(g); }
     else id = nextId(PREFIX[type]);
     const h = { id, type, name: nameFor(), purpose: 'WRITE one sentence: what it shows and when to use it', from: 'design-library' };
-    const ex = sample(false);
-    let html;
-    // a freeform chart (--freeform [d3|chartjs|plotly|vega-lite|svg]): one draw function in that library, sample rows by slot name
+    const ex = sample(false), five = BASE.map((v, i) => ({ group: `Group ${LETTERS[i]}`, measure_a: v, measure_b: Math.round(v * 0.8 / 5) * 5 }));
+    // a freeform chart (--freeform [d3|chartjs|plotly|vega-lite|svg]): its script returns a draw function
     const fi = args.indexOf('--freeform'), freeArg = fi === -1 ? null : (args[fi + 1] && !args[fi + 1].startsWith('--') ? args[fi + 1] : '');
     if (freeArg !== null && type !== 'chart') stop('--freeform is for a chart: new chart --freeform [d3|chartjs|plotly|vega-lite|svg] --name <name>');
     const freeLib = freeArg === null ? null : freeKey(freeArg);
     if (freeArg !== null && !freeLib) stop(`--freeform takes d3, chartjs, plotly, vega-lite or svg (no library), not "${freeArg}". Another library: add its row (with its pinned urls) to LIBRARIES in support/item.js, then start from --freeform svg`);
-    // charts, tables and hero cards start with their data note and slots; a slide with its spots marked
-    if (freeLib) { h.data = 'label (text, one); value (number, one)'; html = freeformShell(h, theme, freeLib); }
-    else if (type === 'chart') { h.data = PLAIN_NOTES.chart; html = chartItem(h, theme, prettyJson(plainBar(ex.labels, ex.vals))); }
-    else if (type === 'slide') html = slideItem(h, theme, I.markSpots(`<section id="${h.name}" data-component="${id}">\n  <p class="kicker">Section</p>\n  <h2>Headline: the point as a sentence, with its number</h2>\n  <div class="content">\n    <div class="chart" data-echart>\n<script type="application/json">\n${JSON.stringify(plainBar(ex.labels, ex.vals))}\n</script>\n</div>\n  </div>\n  <div class="footnote">What is measured, the period, the source.</div>\n</section>`));
-    else if (type === 'table') { h.data = PLAIN_NOTES.table; html = kitItem(h, theme, { body: PLAIN_TABLE(ex.labels, ex.vals), js: CSV_JS }); }
-    else if (type === 'hero card') { h.data = PLAIN_NOTES.tiles; html = kitItem(h, theme, { body: PLAIN_TILES(ex.labels.slice(0, 3), ex.vals.slice(0, 3)) }); }
-    else if (type === 'animation') html = kitItem(Object.assign(h, { attaches: 'figure, chart', fits: 'deck, report' }), theme, { animate: true,
-      css: `/* motion runs only under html.play (the engine adds it on load and on Replay); without it the final state shows */\n.play .grow { animation: grow .9s cubic-bezier(.2,.7,.2,1); }\n@keyframes grow { from { width: 0; } }`,
-      body: `<div class="lib-card good" style="max-width: 420px;">\n<div class="lib-lab">Label: the measure</div>\n<div class="lib-big"><span data-tick-up="80">80</span></div>\n<div class="lib-tick"><div class="a grow" style="width: 80%;"></div><div class="p" style="left: 70%;"></div></div>\n</div>` });
-    else html = kitItem(h, theme, { body: `<div class="lib-panel">\n<h2>Layout piece: what it holds</h2>\n<p class="cap">Neutral sample content only</p>\n</div>` });
+    let html, preview, visual = true;
+    const pick = (cols, rows) => rows.map(r => Object.fromEntries(cols.map(c => [c, r[c]])));
+    if (freeLib) {
+      const row = I.LIBRARIES.find(l => l.name === FREEFORM[freeLib].library) || {};
+      h.data = 'label (text, one); value (number, one)';
+      html = visualItem(h, theme, { script: `${FREE_HEAD}\n\n${FREEFORM[freeLib].body}`.replace('const format = "short";\n', 'const format = "short";\n'), rows: { sample: pick(['group', 'measure_a'], five) }, scripts: row.urls || [] });
+      preview = [`freeform chart: plain bars drawn with ${FREEFORM[freeLib].library} by the draw function the script returns; replace the drawing, the sample and the data note together`];
+    } else if (type === 'chart') { h.data = 'label (text, one); value (number, one or more)'; html = visualItem(h, theme, { script: T_CHART, rows: { sample: pick(['group', 'measure_a'], five) } }); preview = ['chart shell: plain bars from a visual script, on made-up rows'];
+    } else if (type === 'table') { h.data = 'label (text, one); value (number, one or more)'; html = visualItem(h, theme, { script: T_TABLE, rows: { sample: pick(['group', 'measure_a', 'measure_b'], five) }, js: CSV_JS }); preview = ['table shell: a panel with a CSV button, from a visual script'];
+    } else if (type === 'hero card') {
+      h.data = 'label (text, one); value (number, one); note (text, optional); status (text, optional)';
+      html = visualItem(h, theme, { script: T_HERO, rows: { sample: five.slice(0, 3).map(r => ({ group: r.group, measure_a: r.measure_a * 1000, note: 'Note: what the figure is, against what' })) } });
+      preview = ['hero card shell: one tile per row, from a visual script'];
+    } else if (type === 'animation') {
+      Object.assign(h, { data: 'label (text, one); value (number, one); plan (number, one)', attaches: 'figure', fits: 'deck, report' });
+      html = visualItem(h, theme, { script: T_ANIM, rows: { sample: [{ group: 'Group A', measure_a: 80, measure_b: 70 }, { group: 'Group B', measure_a: 65, measure_b: 70 }, { group: 'Group C', measure_a: 90, measure_b: 75 }] }, animate: true,
+        css: `/* motion runs only under html.play (the engine adds it on load and on Replay); without it the final state shows */\n.play .grow { animation: grow .9s cubic-bezier(.2,.7,.2,1); }\n@keyframes grow { from { width: 0; } }` });
+      preview = ['animation shell: tiles with a count-up and a bar that grows, from a visual script'];
+    } else if (type === 'layout') {
+      // a text box (chart-scripts.md 14.1): one box whose script writes the sentences, figures from one row
+      h.data = 'figure (number, figure); figure_2 (text, figure)';
+      html = kitItem(h, theme, { body: ownBox('', T_TEXT, { sample: [{ measure_a: 1200, group: 'Group A' }] }) });
+      preview = ['text box shell: one box whose script writes the sentences, its figures from a one-row sample; rewrite the sentences'];
+    } else {
+      visual = false;
+      if (type === 'slide') html = slideItem(h, theme, I.markSpots(`<section id="${h.name}" data-component="${id}">\n  <p class="kicker">Section</p>\n  <h2>Headline: the point as a sentence, with its number</h2>\n  <div class="content">\n    ${libBox('CT-34', 'chart')}\n  </div>\n  <div class="footnote">What is measured, the period, the source.</div>\n</section>`));
+      else if (type === 'masthead') {
+        h.data = 'value (text, figure)';
+        html = kitItem(h, theme, { css: MH_CSS, js: MH_JS, body: `<header class="mh" data-masthead="band">\n<h1 data-spot="title">Page title: what the page answers</h1>\n<p class="mh-desc" data-spot="description">One or two lines saying what the page answers and for whom.</p>\n<p class="mh-meta">${ownBox(` data-spot="period" data-item="${id}"`, T_PERIOD, { sample: [{ through: 'June' }] }, 'span')}<span data-spot="date">Updated in July</span><span data-spot="prepared-by">Planning and Analysis</span></p>\n</header>` });
+      } else if (type === 'shell') html = kitItem(h, theme, { css: SH_CSS, body: `<div class="sh" data-shell="readout">\n<div data-spot="masthead"><header class="lib-panel"><h1>Page title goes here</h1></header></div>\n<main class="sh-main" data-spot="sections">\n<section id="overview"><h2>Overview</h2><p class="cap">One line saying what this section shows.</p></section>\n<section id="detail"><h2>Detail</h2><p class="cap">One line saying what this section shows.</p></section>\n</main>\n<footer class="sh-foot" data-spot="footer"><span>Source: sample data</span></footer>\n</div>` });
+      else html = kitItem(h, theme, { js: CONTROL_JS, body: `<div class="lib-panel">\n<div class="lib-btnrow" data-control="buttons" data-name="choice"><button type="button" class="lib-btn sec" data-value="a">Option A</button><button type="button" class="lib-btn sec" data-value="b">Option B</button><script type="application/json" data-shows>{"a": ["s2_option_a"], "b": ["s2_option_b"]}</script></div>\n</div>` });
+      preview = [`${type} shell with neutral sample content, to fill by hand as the design-library-maintenance skill's references/authoring.md says`];
+    }
     // recordable as hand-made: exempt from dates, the 6-point cap and the denylist
     const f = path.join(SKILL, 'original-samples.txt');
     fs.writeFileSync(f, (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trimEnd() : '# Hand-made items') + ` ${id}\n`);
-    return write(h, html, null, [freeLib ? `freeform chart shell: plain bars drawn with ${FREEFORM[freeLib].library} by the draw function in <script id="item-js">, from sample rows keyed by slot name; replace the drawing, the sample and the data note together`
-      : `${type} shell with neutral sample content, to fill by hand as the design-library-maintenance skill's references/authoring.md says`]);
+    return write(h, html, null, preview, visual);
   }
 
   if (kind === 'theme') {
@@ -1165,6 +1165,7 @@ function cli() {
     const fonts = fontsOf(opt('--from') || DEFAULT_THEME);
     return write(h, themeItem(h, t, fonts), [], [`theme: a copy of ${opt('--from') || DEFAULT_THEME}'s tokens and series order${fonts ? ', with its embedded font' : ''}, to edit`]);
   }
+
 
   /* The purpose line of a saved item, set without opening the file. Only the header line changes. Hand-made items are refused. */
   if (kind === 'purpose') {
@@ -1208,9 +1209,8 @@ function cli() {
     fs.unlinkSync(it.file);
     return console.log(`${id} renamed to ${n} (${path.basename(to)}). Next: ${cmd('build-index.js')}.`);
   }
-  stop('first argument: slide | chart | report-section | dashboard-section | theme | new | purpose | recipe | rename (see the top of this file)');
+  stop('first argument: slide | chart (--deck) | report-section | dashboard-section | theme | new | purpose | recipe | rename (see the top of this file)');
 }
-
 module.exports = { LIB, SKILL, I, TYPES, PREFIX, GROUPS, DEFAULT_THEME, ECHARTS, ENGINE, KIT_CSS, CHART_CSS, CHART_BLOCK, WRAP_CSS, HOST_CSS, PERIOD, readHeader, header, items, nextId, themeOf, fontsOf, tokensBlock, deckCss,
-  slideItem, chartItem, kitItem, sectionItem, themeItem, freeformItem, drawJson, neutralChart, neutralHtml, sampleOption, hash, isCode, echartsWords, prettyJson, autoSlots, tag, plainBar, PLAIN_TABLE, PLAIN_TILES, PLAIN_NOTES, CSV_JS };
+  slideItem, kitItem, visualItem, libraryForm, themeItem, neutralChart, neutralHtml, hash, isCode, echartsWords, CSV_JS };
 if (require.main === module) cli();

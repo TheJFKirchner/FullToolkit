@@ -17,14 +17,18 @@
  * Fails on: a missing or duplicate id or name, an id in the wrong scheme or a retired one, a missing
  * purpose, anything loaded from outside the file except the ECharts CDN, and a colour or font
  * written outside the tokens (exceptions: `transparent`, `currentColor`, `font: inherit`).
- * Charts, tables and hero cards fail without a data note whose slots are all marked in the block; a chart
- * block holding anything but its options, key and basis line, or printing over 6 KB from support/item.js; a slide
- * without its spots (every chart and piece of text marked data-spot). Items saved by the librarian (all but this skill's original-samples.txt) also fail
+ * Charts, tables, hero cards and animations are visual scripts (support/chart-scripts.md, section 9): item.js visualProblems
+ * checks the block, the header against the data note, the function, a run on the sample and the printed size; one with no
+ * visual script fails. A slide fails without its spots (every chart and piece of text marked data-spot).
+ * Every type (chart-scripts.md 14.8, ruleProblems): data shown only by a box (a script and its sample rows), every box passing
+ * the visual checks 2 to 4; no [data-echart], [data-draw] or data-when; text boxes one box with no figure-n, {...} or WORD:;
+ * slide and layout chart or table spots are boxes naming a library visual item, no typed figure in a table cell (words in text,
+ * bullets, figure and headline spots are sample wording, figures included); mastheads typed text in every spot, the period a box
+ * and any other box naming a library visual item; shells their spots and item:layout / item:tab; controls a
+ * script[data-shows] in each root and the js applying it. Items saved by the librarian (all but this skill's original-samples.txt) also fail
  * on a date, on more than 6 data points, and on any word this skill's denylist.json recorded from their source.
- * A freeform chart (div.chart[data-draw]: any library, one draw function) is checked instead for: its block (the drawing, a key,
- * the basis line), its sample data against the data note (names, figures, rows by slot name), its draw function registered under
- * its id with no colour or font of its own and none of the sample's words, the library it draws with loaded from the pinned urls in
- * support/item.js LIBRARIES (the only other outside files allowed), and printing under 12 KB.
+ * A visual drawing with another library (D3 ...) loads it from the pinned urls in support/item.js LIBRARIES (the only other
+ * outside files allowed).
  * Every item, in its own styles (style-checks.js): text under 11px that is not an uppercase label, a body line height under
  * 1.25, transition: all, a bouncy easing (a cubic-bezier value outside 0 to 1, a named back, elastic, bounce or spring); and the
  * shared text-wrapping lines (WRAP_CSS in save-item.js) must be in host.css and in every kit-css and chart-css block.
@@ -38,37 +42,37 @@ const S = require('./save-item.js');   // finds the library (--library, or desig
 const I = S.I;                          // <library>/support/item.js
 const { styleProblems } = require('./style-checks.js');
 
-const problems = [];
-const say = (it, msg) => problems.push(`${it.rel}: ${msg}`);
-
-/* ---------- sync the shared blocks ---------- */
+/* Run as a script: sync, check every item, write the indexes (main, below). Required as a module (support/item.js check):
+   itemProblems(it, ctx) gives one item's problems and writes nothing; context(items) is the ctx for checking others against those. */
 const def = S.themeOf(S.DEFAULT_THEME);
-const css = S.deckCss(def);
-let synced = 0;
 /* --skip MH,SH (id prefixes, from the file name): items another session is still writing. Their shared blocks are left
    alone (no write races) and their problems are listed without failing the build. */
 const si = process.argv.indexOf('--skip'), skip = si !== -1 ? String(process.argv[si + 1] || '').split(',').filter(Boolean) : [];
 const skips = file => skip.some(x => path.basename(file).startsWith(x + '-'));
-S.items().forEach(it => {
-  if (skips(it.file)) return;
-  let t = it.text;
-  const own = it.h.type === 'theme' ? JSON.parse((t.match(/<script type="application\/json" id="theme">([\s\S]*?)<\/script>/) || [, '{}'])[1]) : def;
-  if (own.css) t = t.replace(/<style id="tokens">[\s\S]*?<\/style>/, () => S.tokensBlock(own));
-  t = t.replace(/<script id="item-engine">[\s\S]*?<\/script>/, () => `<script id="item-engine">\n${S.ENGINE}\n</script>`);
-  if (it.h.type === 'slide') t = t.replace(/<style id="deck-css">[\s\S]*?<\/style>/, () => `<style id="deck-css">\n${css}\n</style>`);
-  t = t.replace(/<style id="kit-css">[\s\S]*?<\/style>/, () => `<style id="kit-css">\n${S.KIT_CSS}\n</style>`);
-  if (it.h.type === 'chart') {   // the basis line, key and text-wrapping styles every chart shares
-    const cc = `<style id="chart-css">\n${S.CHART_BLOCK()}\n</style>`;
-    t = /<style id="chart-css">/.test(t) ? t.replace(/<style id="chart-css">[\s\S]*?<\/style>/, () => cc) : t.replace('<style id="item-css">', () => `${cc}\n<style id="item-css">`);
-  }
-  if (t !== it.text) { fs.writeFileSync(it.file, t); synced++; }
-});
+
+/* ---------- sync the shared blocks ---------- */
+function sync() {
+  const css = S.deckCss(def);
+  let synced = 0;
+  S.items().forEach(it => {
+    if (skips(it.file)) return;
+    let t = it.text;
+    const own = it.h.type === 'theme' ? JSON.parse((t.match(/<script type="application\/json" id="theme">([\s\S]*?)<\/script>/) || [, '{}'])[1]) : def;
+    if (own.css) t = t.replace(/<style id="tokens">[\s\S]*?<\/style>/, () => S.tokensBlock(own));
+    t = t.replace(/<script id="item-engine">[\s\S]*?<\/script>/, () => `<script id="item-engine">\n${S.ENGINE}\n</script>`);
+    if (it.h.type === 'slide') t = t.replace(/<style id="deck-css">[\s\S]*?<\/style>/, () => `<style id="deck-css">\n${css}\n</style>`);
+    t = t.replace(/<style id="kit-css">[\s\S]*?<\/style>/, () => `<style id="kit-css">\n${S.KIT_CSS}\n</style>`);
+    if (it.h.type === 'chart') {   // the basis line, key and text-wrapping styles every chart shares
+      const cc = `<style id="chart-css">\n${S.CHART_BLOCK()}\n</style>`;
+      t = /<style id="chart-css">/.test(t) ? t.replace(/<style id="chart-css">[\s\S]*?<\/style>/, () => cc) : t.replace('<style id="item-css">', () => `${cc}\n<style id="item-css">`);
+    }
+    if (t !== it.text) { fs.writeFileSync(it.file, t); synced++; }
+  });
+  return synced;
+}
 
 /* ---------- check ---------- */
-const all = S.items();
 const retired = fs.existsSync(path.join(S.SKILL, 'retired-ids.txt')) ? fs.readFileSync(path.join(S.SKILL, 'retired-ids.txt'), 'utf8').split(/\s+/).filter(Boolean) : [];
-const seen = {};
-const names = {};
 const list = f => (fs.existsSync(path.join(S.SKILL, f)) ? fs.readFileSync(path.join(S.SKILL, f), 'utf8').split('\n').filter(l => !l.startsWith('#')).join(' ').split(/\s+/).filter(Boolean) : []);
 const originals = list('original-samples.txt');
 const deny = fs.existsSync(path.join(S.SKILL, 'denylist.json')) ? JSON.parse(fs.readFileSync(path.join(S.SKILL, 'denylist.json'), 'utf8')) : {};
@@ -88,12 +92,101 @@ const FIELD_WORDS = ['product', 'region', 'state', 'country', 'county', 'city', 
 const DOMAIN_SLOTS = ['members', 'member-months', 'member-share', 'ytd-members', 'trend-state'];
 function fieldWord(name) {
   if (DOMAIN_SLOTS.includes(name)) return null;
-  const parts = [name, ...name.split('-')];
+  const parts = [name, ...name.split(/[-_]/)];
   return parts.map(p => FIELD_WORDS.find(w => p === w || p === w + 's')).find(Boolean) || null;
 }
-all.forEach(it => {
+/* ---------- the visual-script rule for every type (chart-scripts.md 14.8) ----------
+   Data is shown only by a box (a script and its sample rows); the old fill marks never come back. Each message names the fix. */
+const TEXT_BOXES = ['LY-10', 'LY-11', 'LY-12', 'LY-13', 'LY-14'], TEXT_ITEMS = TEXT_BOXES.concat('LY-15');
+const FIG = /[$€£]\s?\d|\d(\.\d+)?\s?%|\b\d{1,3}(,\d{3})+\b|(?<![\w.,-])\d{2,}(\.\d+)?(?![\w.%,])/g;   // as host-runtime.js typedFigure
+function typedFigure(t) { FIG.lastIndex = 0; let m; while ((m = FIG.exec(t))) { if (/^\d{4}$/.test(m[0]) && +m[0] >= 1900 && +m[0] <= 2099) continue; return m[0]; } return null; }
+const PLACEHOLDER = /\{[A-Za-z_][\w.]*(?:[:|][^{}\s<]*)?\}/;
+let LIBMAP = null;
+const libItem = id => (LIBMAP || (LIBMAP = Object.fromEntries(I.items().map(i => [i.h.id, i]))))[id] || null;
+const hasEls = n => (n.children || []).some(c => typeof c === 'object' && !c.comment);
+function ruleProblems(it, block, boxes, visual, ownJs) {
+  const out = [], h = it.h, tree = I.parse(block);
+  const plain = block.replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/<style\b[\s\S]*?<\/style>/gi, '');
+  // any type: data only from a script; no data-when
+  if (/\bdata-echart\b/.test(plain)) out.push('a static chart ([data-echart]) shows data without a script: make it a box holding a library visual item\'s script and sample rows (data-item, script type="text/x-visual", script data-rows; chart-scripts.md 14.2)');
+  if (/\bdata-draw\b/.test(plain)) out.push('an old freeform box ([data-draw]): make it a box whose script returns a draw function (chart-scripts.md 6)');
+  if (/\bdata-when\b/.test(plain + ownJs)) out.push('data-when: a control lists what it shows and hides in its own script[data-shows] (chart-scripts.md 14.5); delete the mark');
+  // text boxes: one standard box; figures in its script, never marks
+  if (TEXT_BOXES.includes(h.id) && !visual) out.push('a text box is exactly one standard box: <div data-visual> holding its script (the sentences, figures from h.format) and a one-row sample (chart-scripts.md 14.1)');
+  if (TEXT_ITEMS.includes(h.id)) {
+    if (/class="[^"]*\bfigure-\d/.test(plain)) out.push('a figure-n span: write the figure in the box\'s script, h.format(h.first(rows, figure), format) (chart-scripts.md 14.1)');
+    const ph = plain.match(PLACEHOLDER);
+    if (ph) out.push(`placeholder "${ph[0]}": a figure is a figure const in the box's script (chart-scripts.md 14.1)`);
+    if (/WORD:/.test(block)) out.push('a WORD: marker: the script\'s sentences are the sample wording; delete the marker (chart-scripts.md 14.1)');
+  }
+  /* slides and layouts: every chart or table spot is a box naming a library visual item; no typed figures in table cells.
+     Words in text, bullets, figure, headline and kicker spots are sample wording the author overwrites, figures included. */
+  if (h.type === 'slide' || h.type === 'layout') {
+    I.walk(tree, n => {
+      if (n.tag !== '#root' && I.attr(n, 'data-visual') !== null) return false;
+      const spot = I.attr(n, 'data-spot');
+      if (spot && /^(chart|table)(-\d+)?$/.test(spot)) { out.push(`spot "${spot}" is not a box: make it <div data-spot="${spot}" data-item="<visual id>" data-visual> holding that item's script and sample rows (chart-scripts.md 14.2)`); return false; }
+      if (n.tag === 'td') {
+        const f = typedFigure(I.textOf(n));
+        if (f) out.push(`typed figure "${f}" in a table cell: a table is a TB item's box, its figures from rows (chart-scripts.md 14.2)`);
+      }
+    });
+    boxes.forEach(b => {
+      if (!b.ownSpot || !/^(chart|table)(-\d+)?$/.test(b.ownSpot)) return;
+      const x = b.id !== h.id && libItem(b.id);
+      if (!x || !I.isVisual(I.blockOf(x.text))) out.push(`the box in spot "${b.ownSpot}" names data-item="${b.id}", not a library chart, table or hero card: name the visual item whose script it holds, or make one first (chart-scripts.md 14.2)`);
+    });
+  }
+  /* mastheads: typed text in every spot; the period is a box (data-item the masthead's id); any other box (a lead card, a trend
+     chart) is a standard box naming a library chart, table or hero card */
+  if (h.type === 'masthead') {
+    I.walk(tree, n => {
+      const s = I.attr(n, 'data-spot');
+      if (s === null || n.tag === '#root') return;
+      if (I.attr(n, 'data-visual') === null && !hasEls(n) && !I.textOf(n).trim()) out.push(`spot "${s}" is empty: type its sample text (chart-scripts.md 14.3)`);
+      return false;
+    });
+    const ph = plain.match(PLACEHOLDER);
+    if (ph) out.push(`placeholder "${ph[0]}": type the sample text; the period is the box (chart-scripts.md 14.3)`);
+    boxes.filter(b => b.spot !== 'period').forEach(b => {
+      const x = b.id !== h.id && libItem(b.id);
+      if (!x || !I.isVisual(I.blockOf(x.text))) out.push(`the box ${b.spot ? `in spot "${b.spot}"` : 'outside the period spot'} names data-item="${b.id}": a masthead's other boxes name the library chart, table or hero card whose script they hold (chart-scripts.md 14.3)`);
+      if (!b.ownSpot) out.push(`a box with data-item="${b.id}" has no data-spot of its own: give it one (figure, chart ...) so a tool can fill it with --spot (chart-scripts.md 14.3)`);
+    });
+    if (/data-spot="period"/.test(block) && !boxes.some(b => b.spot === 'period')) out.push('the period spot is typed text: make it the box (data-item="<this id>", a script reading one row, its one-row sample; chart-scripts.md 14.3)');
+  }
+  // shells: the spots, and a menu or tabs that follow item:layout and fire item:tab
+  if (h.type === 'shell') {
+    const spots = I.spotsOf(block), kind = (block.match(/data-shell="([^"]*)"/) || [])[1] || '';
+    const nav = /^(side-menu|tabs)$/.test(kind) || spots.includes('nav');
+    ['masthead', 'sections', 'footer'].concat(nav ? ['nav'] : []).filter(s => !spots.includes(s)).forEach(s => out.push(`no ${s} spot: add data-spot="${s}" (chart-scripts.md 14.4)`));
+    if (nav && !/addEventListener\(\s*['"]item:layout['"]/.test(ownJs)) out.push("its js does not rebuild on item:layout: document.addEventListener('item:layout', build) (chart-scripts.md 14.4)");
+    if (nav && !/['"]item:tab['"]/.test(ownJs)) out.push("its js does not fire item:tab: dispatch new CustomEvent('item:tab', { bubbles: true, detail: { id } }) on a tab change (chart-scripts.md 14.4)");
+  }
+  // controls: each root carries its own data-shows, and the js that applies it
+  if (h.type === 'control') {
+    let roots = 0;
+    I.walk(tree, n => {
+      if (n.tag === '#root' || I.attr(n, 'data-control') === null) return;
+      roots++;
+      const tags = [];
+      I.walk(n, x => { if (x.tag === 'script' && I.attr(x, 'data-shows') !== null) tags.push(x); });
+      let ok = false;
+      try { const v = JSON.parse(tags.length === 1 ? tags[0].raw : ''); ok = !!v && typeof v === 'object' && !Array.isArray(v); } catch (e) { ok = false; }
+      if (!ok) out.push(`control "${I.attr(n, 'data-name') || I.attr(n, 'data-control')}": no script[data-shows] holding a JSON object inside its root: <script type="application/json" data-shows>{"<value>": ["<section id>"]}</script> (chart-scripts.md 14.5)`);
+      return false;
+    });
+    if (!roots) out.push('no root carrying data-control="<kind>" and data-name');
+    if (!/script\[data-shows\]/.test(ownJs)) out.push('its js does not apply data-shows: read script[data-shows], set hidden, fire item:layout (chart-scripts.md 14.5)');
+  }
+  return [...new Set(out)];
+}
+/* ctx: the ids and names already seen ({ seen: { id: rel }, names: { name: rel } }), filled as items are checked */
+function context(items = []) { const ctx = { seen: {}, names: {} }; items.forEach(i => { if (i.h.id) ctx.seen[i.h.id] = i.rel; if (i.h.name) ctx.names[i.h.name] = i.rel; }); return ctx; }
+function itemProblems(it, ctx = context()) {
+  const out = [], say = (x, msg) => out.push(`${x.rel}: ${msg}`), seen = ctx.seen, names = ctx.names;
   const h = it.h;
-  if (!h.id) return say(it, 'no ITEM header with an id');
+  if (!h.id) { say(it, 'no ITEM header with an id'); return out; }
   if (!/^[A-Z]{2}-\d{2,}$/.test(h.id)) say(it, `id "${h.id}" is not two letters, a hyphen and two digits`);
   if (seen[h.id]) say(it, `id ${h.id} also used by ${seen[h.id]}`);
   seen[h.id] = it.rel;
@@ -111,15 +204,30 @@ all.forEach(it => {
   if (h.type === 'slide' && !new RegExp(`<section id="${h.name}" data-component="${h.id}"`).test(it.text)) say(it, 'the slide\'s section needs id="<name>" data-component="<id>"');
   // what a project copies: data note and slots (charts, tables, hero cards), a bare chart block, slide spots (support/using-items.md)
   const block = I.blockOf(it.text);
-  if (/^(chart|table|hero card)$/.test(h.type)) I.slotProblems(h, block).forEach(p => say(it, p));
-  const free = I.isFreeform(block);   // a freeform chart: any drawing library, one draw function (support/using-items.md)
+  /* a visual item (a visual script in its block, support/chart-scripts.md): its own checks replace the slot, chart-block and
+     draw checks; a library it draws with (D3 ...) is loaded from the pinned urls, like a freeform chart's */
+  const visual = I.isVisual(block);
+  if (visual) {
+    I.visualProblems(it, { basis: /^(chart|table|hero card|animation)$/.test(h.type) }).forEach(p => say(it, p));   // a text box needs no basis line
+    const v = I.visualParts(block), hd = I.CORE.header(v.script);
+    Object.values(hd.columns).flatMap(c => [].concat(c == null ? [] : c)).forEach(c => { const w = fieldWord(String(c).toLowerCase()); if (w) say(it, `sample column ${c} is named after a field ("${w}"); name it for its role (group, measure_a, period ...)`); });
+    if (!originals.includes(h.id)) Object.values(v.rows || {}).forEach(rs => { if (Array.isArray(rs) && rs.length > 6) say(it, `${rs.length} sample rows; sample data is 4 to 6 rows`); });
+  } else if (/^(chart|table|hero card|animation)$/.test(h.type)) say(it, 'no visual script in its block: every chart, table, hero card and animation holds one (support/chart-scripts.md, section 6)');
+  const free = visual && h.type === 'chart' && I.scriptsOf(it).length > 0;   // a visual drawing with another library (D3 ...)
   const ownJs = (it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1] || '';
-  if (free && h.type !== 'chart') say(it, 'a drawing (div.chart[data-draw]) belongs only in a chart item; a freeform item is type chart');
-  if (h.type === 'chart' && free) {
-    I.drawBlockProblems(block, h.id).forEach(p => say(it, p));
-    I.drawScriptProblems(ownJs, h.id, block).forEach(p => say(it, p));
-    const size = Buffer.byteLength(I.printed(it));
-    if (size > I.FREE_LIMIT) say(it, `node support/item.js prints ${(size / 1024).toFixed(1)} KB for it; a freeform chart stays under ${I.FREE_LIMIT / 1024} KB (its draw function included)`);
+  /* The rule, every type (chart-scripts.md 14): you paste one thing, its top says where its data comes from, you edit it there.
+     Every box an item holds (a slide's chart, a masthead's period) passes the visual checks 2 to 4 on its sample. */
+  const boxes = visual ? [] : I.boxesOf(block, h.id).boxes;
+  boxes.forEach((b, k) => {
+    const where = `the box ${b.spot ? `in spot "${b.spot}"` : k + 1}`, src = b.id === h.id ? it : libItem(b.id);
+    if (!src) return say(it, `${where}: data-item="${b.id}" is not a library item; name the visual item whose script it holds`);
+    const xs = b.kids.filter(x => x.tag === 'script' && I.attr(x, 'type') === 'text/x-visual'), rs = b.kids.filter(x => x.tag === 'script' && I.attr(x, 'data-rows') !== null);
+    if (xs.length !== 1 || rs.length !== 1 || b.kids.length !== 2) say(it, `${where} holds exactly one <script type="text/x-visual"> and one <script type="application/json" data-rows>`);
+    I.boxProblems(b.script, b.rows, b.rowsError, src.h.data).problems.forEach(p => say(it, `${where}: ${p}`));
+    Object.values(I.CORE.header(b.script).columns).flatMap(c => [].concat(c == null ? [] : c)).forEach(c => { const w = fieldWord(String(c).toLowerCase()); if (w) say(it, `${where}: sample column ${c} is named after a field ("${w}"); name it for its role (group, measure_a, period ...)`); });
+  });
+  if (h.type !== 'theme') ruleProblems(it, block, boxes, visual, ownJs).forEach(p => say(it, p));
+  if (h.type === 'chart' && visual) {
     // the library it draws with is loaded, from its pinned urls (support/item.js LIBRARIES)
     const srcs = [...it.text.matchAll(/<script\b[^>]*\bsrc\s*=\s*"([^"]*)"/g)].map(m => m[1]);
     const own = [block, ownJs].join('\n');
@@ -127,17 +235,11 @@ all.forEach(it => {
       const lack = l.urls.filter(u => !srcs.includes(u));
       if (lack.length) say(it, `draws with ${l.name} but does not load it: add ${lack.map(u => `<script src="${u}"></script>`).join(' ')} in the head`);
     });
-  } else if (h.type === 'chart') {
-    I.chartBlockProblems(block).forEach(p => say(it, p));
-    const size = Buffer.byteLength(I.printed(it));
-    if (size > 6144) say(it, `node support/item.js prints ${(size / 1024).toFixed(1)} KB for it; a chart stays under 6 KB`);
   }
   if (h.type === 'slide') I.slideProblems(block).forEach(p => say(it, p));
   if (h.type === 'animation') {   // what it moves, where it fits, and its data note when it carries data (support/using-items.md, "Adding an animation")
     if (!h.attaches || !h.attaches.split(/,\s*/).every(w => /^(figure|chart|table|blocks|steps)$/.test(w))) say(it, 'no "attaches:" line, or not a list of figure, chart, table, blocks, steps');
     if (!/^(deck|report|deck, report|none: .+)$/.test(h.fits || '')) say(it, 'no "fits:" line: deck, report, "deck, report" or "none: <why>"');
-    if (h.data || I.markedSlots(block).size) I.slotProblems(h, block).forEach(p => say(it, p));
-    I.scriptEchoes(block, (it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1]).forEach(p => say(it, p));
   }
   if (h.recipe !== undefined && !h.data) say(it, 'a recipe without a data note');
   // text that reads and motion that does not bounce (style-checks.js): small mixed-case text, tight body lines, transition: all, overshoot easings
@@ -168,7 +270,9 @@ all.forEach(it => {
     if (v === S.ECHARTS || /^#/.test(v)) return;
     // a map the library ships (support/maps/<name>.js), loaded by an engine chart that draws it ("map": "<name>")
     const mp = m[1] && v.match(/^\.\.\/\.\.\/support\/maps\/([\w-]+)\.js$/);
-    if (mp && !free && h.type === 'chart') { if (!I.mapsOf(I.blockOf(it.text)).includes(mp[1])) say(it, `loads "${v}" but its chart draws no "map": "${mp[1]}", or support/maps/${mp[1]}.js is missing`); return; }
+    // the maps it draws: "map": "<name>" in an old chart's JSON, or map: "<name>" (any quoting) in a visual script
+    const drawn = visual ? I.mapsOfScript(I.visualParts(block).script) : I.mapsOf(block);
+    if (mp && !free && h.type === 'chart') { if (!drawn.includes(mp[1])) say(it, `loads "${v}" but its chart draws no map "${mp[1]}", or support/maps/${mp[1]}.js is missing`); return; }
     if (free && h.type === 'chart') { if (!(m[1] && I.LIBRARY_URLS.includes(v))) say(it, `loads "${v}" from outside the item; a freeform chart loads only the ECharts CDN and the pinned library files listed in support/item.js LIBRARIES (a new library: add its row there)`); }
     else say(it, `loads "${v}" from outside the item; only the ECharts CDN is allowed`);
   });
@@ -185,18 +289,17 @@ all.forEach(it => {
   if (named) say(it, `hard-coded colour "${named[1]}"; use a token`);
   const font = body.match(/font-family\s*:\s*([^;}"]*)/i) || body.match(/"fontFamily"\s*:\s*"([^"]*)"/);
   if (font && !/var\(--/.test(font[1])) say(it, `hard-coded font "${font[1].trim()}"; use var(--body-font) or var(--heading-font)`);
-  const cssOnly = free ? body.replace(/<script id="item-js">[\s\S]*?<\/script>/, '') : body;   // a draw function's `font: {...}` is code (its fonts: drawScriptProblems)
+  /* a draw function's `font: {...}` is code (its fonts: drawScriptProblems), and so is a visual script's text (its fonts:
+     visualProblems, which allows only h.theme fonts) */
+  let cssOnly = free ? body.replace(/<script id="item-js">[\s\S]*?<\/script>/, '') : body;
+  if (visual) cssOnly = cssOnly.replace(/<script type="text\/x-visual">[\s\S]*?<\/script>/g, '');
   const short = [...cssOnly.matchAll(/[{;\s]font\s*:\s*([^;}]*)/g)].find(m => !/var\(--[a-z-]*font\)/.test(m[1]) && m[1].trim() !== 'inherit');   // font: inherit is allowed
   if (short) say(it, `font shorthand without a font token: "${short[1].trim()}"`);
 
   // Saved items (not the hand-made originals): no dates, at most 6 points, no word from the project copied
-  if (originals.includes(h.id)) return;
+  if (originals.includes(h.id)) return out;
   let all = text.replace(/<style id="(tokens|deck-css|kit-css)">[\s\S]*?<\/style>/g, '').replace(/<script id="item-engine">[\s\S]*?<\/script>/, '').replace(S.ECHARTS, '');
-  if (free) {
-    I.LIBRARY_URLS.concat('http://www.w3.org/2000/svg').forEach(u => { all = all.split(u).join(''); });   // a pinned version number or the SVG namespace is not a date
-    let d = null; try { d = JSON.parse(I.drawSample(block) || 'null'); } catch (e) { /* the sample check reports it */ }
-    if (d && Array.isArray(d.rows) && d.rows.length > 6) say(it, `${d.rows.length} sample rows; sample data is 4 to 6 rows`);
-  }
+  if (free) I.LIBRARY_URLS.concat('http://www.w3.org/2000/svg').forEach(u => { all = all.split(u).join(''); });   // a pinned version number or the SVG namespace is not a date
   const date = all.match(/\b(?:19|20)\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+'?\d{2}\b/i);
   if (date) say(it, `date "${date[0]}": a saved item carries no dates; use plain month names or "Group A"`);
   for (const m of it.text.matchAll(/<script type="application\/json">([\s\S]*?)<\/script>/g)) {
@@ -215,7 +318,17 @@ all.forEach(it => {
     const hit = [...toks].find(t => !S.isCode(t) && words.includes(S.hash(t)));   // ECharts option names are never project words
     if (hit) say(it, `"${hit}" comes from the project it was copied from; replace it with neutral wording`);
   }
-});
+  return out;
+}
+
+module.exports = { itemProblems, context, fieldWord, sync };
+if (require.main === module) main();
+
+function main() {
+const synced = sync();
+const all = S.items(), ctx = context();
+const problems = [];
+all.forEach(it => problems.push(...itemProblems(it, ctx)));
 
 /* ---------- support/index.md ---------- */
 const order = Object.keys(S.TYPES);
@@ -235,7 +348,7 @@ const md = ['# Design library index', '',
   'One line per item: id, type, name, purpose, the drawing library it uses (`ECharts`, or `HTML/CSS` for none) and, for charts, tables and hero cards, the data it needs. One type alone: `support/index/<type folder>.md`.', '',
   '## Use (paths from the library folder)',
   '- An item is the file `items/<type folder>/<id>-<name>.html`; open only the one you need.',
-  '- Into a project: `node support/item.js <id>` prints its block, data note, recipe and own CSS (never the engine); `node support/item.js fill <id> --data <file> --slot <name>=<column>` puts real columns in.',
+  '- Into a project: `node support/item.js <id>` prints its block (or visual script), data note, recipe and own CSS (never the engine). A visual item (its block is a visual script, `support/chart-scripts.md`): `node support/item.js script <id> --file <source> --data <rows> --col <slot>=<column>` fills its header; `node support/item.js run <id|file.visual.js>` runs it. An item holding boxes (slides, layouts, mastheads): its html has each box emptied (`data-visual-file=""`) and `visuals` lists their scripts; `script <id> --spot <spot> ...` fills one. A swap: `script <new id> --from <old.visual.js>`.',
   '- `node support/item.js theme <TH id>` prints a theme\'s tokens; `node support/item.js shot <id>` takes a picture; `node support/item.js swap <slide id> <chart id>` puts a chart in a slide\'s chart spot.',
   '- The page carries `support/host.css` and `support/host-runtime.js` once, and `support/host-motion.js` when it has an animation.',
   '- A freeform chart (library `D3`, `Chart.js`, `SVG` ...) draws with its own draw function; `node support/item.js <id>` prints its `scripts:` (library files the page loads once). The skills add it like any chart.',
@@ -265,3 +378,4 @@ const skipped = problems.filter(p => skip.some(x => new RegExp(`/${x}-\\d+[^/]*:
 const failing = problems.filter(p => !skipped.includes(p));
 if (skipped.length) { console.log(`\n${skipped.length} in skipped items (${skip.join(', ')}), not failing the build:`); skipped.forEach(p => console.log('  - ' + p)); }
 if (failing.length) { console.log(`\n${failing.length} to fix:`); failing.forEach(p => console.log('  - ' + p)); process.exit(1); }
+}

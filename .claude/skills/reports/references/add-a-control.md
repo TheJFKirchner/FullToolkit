@@ -1,51 +1,38 @@
 # Add a reader input (a control)
 
-What this does
-1. Copies one control from the design library (a dropdown, multi-select, switch, toggle, search box, date range) into
-   the report as `controls/<name>.html`, under the masthead or inside a section.
-2. The control changes what is shown, never the data: a report is drawn once. Blocks you mark appear only while
-   the control has a matching value.
+- A control is copied from the library into `controls/<name>.html`, under the masthead or inside a section.
+- It changes what is shown, never the data. Its own file lists what each value shows (`data-shows`) and carries the script that does it.
 
-Step 1: pick the control
-  The library's `support/index/controls.md` lists them (CL-05 dropdown, CL-06 multi-select, CL-08 toggle ...).
+Pick one: the library's `support/index/controls.md` (CL-05 dropdown, CL-06 multi-select, CL-08 toggle ...).
 
-Step 2: add it (in the report folder)
-  python run.py add-control region --use CL-05                    under the masthead (the default)
-  python run.py add-control region --use CL-05 --in s2_trend      inside that section
-  -> prints the kind of value it sends, the values in the copy, a ready `data-when` example and any notes.
+Add it (in the report folder; needs Node.js)
+```
+python run.py add-control view --use CL-05 --shows month=s1_paid_by_month --shows type=s2_paid_by_type,summary
+python run.py add-control region --use CL-06 --in s3_table --rows s3_table
+```
+- `--shows <value>=<target>[,<target>]`: a target is a section (file id, name or number) or a text name.
+- `--rows <section>`: that section's table rows are matched by the control's value.
+- `--in <section>`: inside it; default under the masthead.
+- It prints the value it sends, the values in the copy and the list written.
+- The copy keeps the library's sample options: rewrite them (text and `data-value`) to the `--shows` values; a one-value control needs a starting value that lists every target (`"all": [...]`), or those targets start hidden.
 
-  | Part | Where it comes from |
-  | --- | --- |
-  | `region` | a short name you choose; marks use it |
-  | `CL-05` | the id from `support/index/controls.md` |
-  | `s2_trend` | a section's file name without `.py` (`python run.py list`) |
+The list, in the control's file
+```html
+<script type="application/json" data-shows>{"month": ["s1_paid_by_month"], "type": ["s2_paid_by_type", "summary"], "rows": ["s3_table"]}</script>
+```
+- Keys are the control's values (a toggle's: `true`, `false`); edit the options and the list together.
+- One value (dropdown, buttons, period switch, toggle): a listed target shows only while the current value lists it.
+- A list (multi-select, chips): a listed target shows when any chosen value lists it, or nothing is chosen.
+- A target listed nowhere is always shown. The starting value is applied when the page opens.
+- A hidden section also leaves the side menu or tabs.
 
-Step 3: set its options
-  Edit `controls/region.html`: the options in it are the values it sends.
-
-Step 4: mark what it drives
-  A whole section: in its file,  WHEN = "region=north|south"
-  Any block in a section's HTML:  data-when="region=north"   (several conditions: separate with `;`)
-  Table rows from the data:  data-slot="label@data-when-region"  on the row, so each row carries its own value
-  Ranges and dates: give the block a `data-value` (a number, or YYYY-MM or YYYY-MM-DD)
-  Search: blocks match on their text, or on `data-search`
-
-  | Control | Sends | A block shows when |
-  | --- | --- | --- |
-  | Dropdown, period switch, buttons | one value | its value is listed |
-  | Multi-select, chips | a list | any chosen value is listed, or nothing is chosen |
-  | Toggle | on or off | it matches (`name=true`, `name=false`) |
-  | Search box | text | its text contains the typed words |
-  | Range | low and high | its `data-value` lies between them |
-  | Date range | from and to | its `data-value` lies between them |
-
-  A hidden section also leaves the side menu or tabs. The starting state is applied when the page opens.
-
-Step 5: build and look
-  python run.py report
+Table rows (`rows`)
+- Each row is matched by its `data-value`: write it on the `<tr>` in the table's visual, `data-value="${r[label]}"`.
+- Range and date controls match a number or a `YYYY-MM` / `YYYY-MM-DD` value between their ends; search matches the row's text.
 
 If a part is missing
-  CL-02 and CL-03 work once per page: a second copy is refused.
-  Buttons that do something (download), and chips (a removed chip cannot come back): the command says so; wire them yourself.
-  Anything else: listen in your own script: `document.addEventListener('item:change', function (e) { /* e.detail.id, e.detail.value */ })`.
-  A report made before mastheads: `--under-masthead` stops and suggests `--in <section>`, which works.
+- `check:` a target that is not on the page, or a control with no list.
+- CL-02 and CL-03 work once per page: a second copy is refused.
+- Buttons that do something (download) and chips (a removed chip comes back only on reload): wire them yourself, `document.addEventListener('item:change', e => { /* e.detail.id, e.detail.value */ })`.
+
+Build and look: `python run.py report`.

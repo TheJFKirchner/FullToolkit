@@ -5,16 +5,16 @@ This is the toolkit's sample project, on made-up claims data: one report, one de
 ## Map
 - Project plan: [plan.md](plan.md)
 - Results: [results.md](results.md)
-- Refresh order: `python analytics/paid_claims.py`, then the deck `decks/claims-readout/`
+- Refresh order: `python analytics/paid_claims.py`, then the report, then the deck `decks/claims-readout/` (it reads both)
 
 | Folder or file | Holds |
 | --- | --- |
 | `inputs/` | `claims.csv`, a copy of the toolkit's made-up test data, 2026-11-30: claim lines paid 2024-10 to 2026-09 |
-| `reports/claims-review/` | Report: paid claims by month and claim type. Goal 1. Refresh: the reports skill, rerun-with-new-data.md |
-| `decks/claims-readout/` | Deck: five slides on paid claims by month and claim type. Goal 1. Refresh: the presentation skill, refresh-the-data.md |
-| `dashboard/` | Dashboard: two tabs, a claim type filter, one sample commentary unit (C1 on s2_paid_by_month, per claim_type, all and facility; hand-written sample). Goal 1. Refresh: `npm run pipeline`, then `npm run check` |
+| `reports/claims-review/` | Report: paid claims by month and claim type; each section's chart is its `sections/sN_<name>.visual.js`. Goal 1. Refresh: the reports skill, rerun-with-new-data.md |
+| `decks/claims-readout/` | Deck: five slides on paid claims by month and claim type; each visual is a `slides/NN-<name>.visual.js` (the month chart reads `data/paid_by_month.csv`, the claim type chart and tiles read the report's `paid_by_type` table). Goal 1. Refresh: the presentation skill, refresh-the-data.md |
+| `dashboard/` | Dashboard: two tabs, each chart a `Src/Sections/sN_<name>.visual.js`, a claim type filter, one sample commentary unit (C1 on s2_paid_by_month, per claim_type, all and facility; hand-written sample). Goal 1. Refresh: `npm run pipeline`, then `npm run check` |
 | `analytics/paid_claims.py` | Script: paid amount by month, one row per month. Goal 1. Refresh: `python analytics/paid_claims.py` |
-| `data/paid_by_month.csv` | Data table the deck's month slide is filled from: paid amount, one row per month. Goal 1. Refresh: written by `analytics/paid_claims.py` |
+| `data/paid_by_month.csv` | Data table the deck's month chart reads: paid amount, one row per month. Goal 1. Refresh: written by `analytics/paid_claims.py` |
 
 ## Try it
 Needs internet (charts load from a CDN), Node.js, and Python 3.10 or newer. Once per machine: `pip install pandas pyarrow fastapi uvicorn duckdb`. Run the commands from the repo root after `git clone` and checking out the branch. Open each printed address in a browser; Ctrl+C stops a server.

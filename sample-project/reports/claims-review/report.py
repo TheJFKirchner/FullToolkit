@@ -8,17 +8,8 @@ Brief
 - Assumptions:
 """
 
-TITLE = "Paid claims by month and claim type"
 QUESTION = "How did paid claims move by month and by claim type?"
 FOR = "toolkit testers"           # the reader (the brief; not shown on the page)
-
-# The page top (the masthead: `python run.py masthead MH-02` swaps it). Empty "" leaves a field out and the masthead
-# closes up round it. DESCRIPTION and PERIOD may hold placeholders: "Data through {section_name.last_month}".
-DESCRIPTION = "A sample report on made-up claims data."   # one or two lines under the title
-PREPARED_BY = "Toolkit sample project"          # who made it: a team or a name
-DATE = None               # None: the build date; or your own words ("Updated 3 July")
-PERIOD = "Data through September 2026"               # the data's period: "Data through June"
-LOGO = ""                 # an image file beside this report (.svg follows the theme's colours), or ""
 
 # name -> file, or a function returning a DataFrame. Paths are relative to this report folder.
 # Sections call src("name"). A .sql file needs run_query(sql) below.

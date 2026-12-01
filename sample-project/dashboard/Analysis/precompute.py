@@ -79,7 +79,7 @@ def plan(report: dict, card_ids: list[str], data_options: dict) -> tuple[dict, l
     rf = report.get("filters") or {}
     for n in rf:
         if n not in specs:
-            raise Problem(f'filter "{n}" is not defined in dashboard.config.json "filters" ({", ".join(specs)})')
+            raise Problem(f'filter "{n}" is not a filter (Src/Filters/<name>.filter.jsx; filters: {", ".join(specs)})')
         if n not in used:
             warn(f'filter "{n}" is not used by any included section; ignored')
     filters = {}

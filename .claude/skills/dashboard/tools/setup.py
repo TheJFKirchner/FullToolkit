@@ -1,22 +1,22 @@
 """Make a new dashboard from this skill's starter.
 
     python <skill>/tools/setup.py <new dashboard folder> --title "Claims dashboard" [--theme TH-02]
-        [--masthead MH-04] [--shell SH-03]   the page top and skeleton from the design library (these are the defaults)
-        [--description "..."] [--prepared-by "..."]   two of the masthead's fields (all of them live in the config)
+        [--masthead MH-04] [--shell SH-03]   the page frame from the design library (these are the defaults)
+        [--description "..."] [--prepared-by "..."]   typed into the masthead's spots in Src/Shell/frame.html
         [--library <folder>]  the design library, when it is not found by itself
         [--keep-examples]   keep the two example sections, their sample data, commentary and report (a first look)
         [--no-install]      skip npm install and the check
 
 What it does, and nothing else:
-  - copies starter/ and themes/ (as Themes/) into the folder, which must be new or empty
-    (dot-folders like .git or .claude are fine)
+  - copies starter/ into the folder, which must be new or empty (dot-folders like .git or .claude are fine)
   - finds the design library (--library; a project CLAUDE.md "Design library:" line; design-library beside
-    .claude; Toolkit Update/design-library; looking up from the new folder, then from this skill), takes the
-    theme from it (--theme, default TH-01) and its current page files (support/host.css, support/host-runtime.js),
-    and copies the masthead (--masthead, default MH-04 compact bar), the shell (--shell, default SH-03 tabs) and the
-    filter controls (CL-01, CL-02, CL-05 to CL-09) from it into Src/Shell/ and Src/Controls/Library/
-  - removes the example sections, their analytics, sample-data script and report (unless --keep-examples)
-  - writes dashboard.config.json: title, a free port for the analysis server, and the Python command to use
+    .claude; Toolkit Update/design-library; looking up from the new folder, then from this skill) and takes from it:
+    the theme as Src/theme.css (--theme, default TH-01), its current page files (support/host.css,
+    support/host-runtime.js), the page frame Src/Shell/frame.html (--shell, default SH-03 tabs, with --masthead,
+    default MH-04 compact bar; the title, description and prepared-by typed into its spots) and its period box
+    Src/Shell/masthead.visual.js, and the chips and slow-filter controls (CL-01, CL-05) in Src/Controls/Library/
+  - removes the example sections, their analytics, sample-data script, report and filter (unless --keep-examples)
+  - writes dashboard.config.json: a free port for the analysis server, the Python command, the source line
   - runs npm install, checks the Python packages, and runs npm run check
 
 After this the dashboard is self-contained: nothing in it runs from, imports from or looks up this skill folder.
@@ -36,14 +36,16 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
 STARTER = SKILL / "starter"
-THEMES = SKILL / "themes"
 EXAMPLES = [
     "Src/Sections/s1_summary.jsx",
+    "Src/Sections/s1_summary.visual.js",
     "Src/Sections/s2_revenue_trend.jsx",
+    "Src/Sections/s2_revenue_trend.visual.js",
     "Analysis/example.py",
     "Pipeline/example_sales_monthly.py",
     "Reports/example.json",
     "Reports/example.py",
+    "Src/Filters/region.filter.jsx",
 ]
 EXAMPLE_COMMENTARY = [
     {"id": "C1", "commentary": ["Revenue follows a December peak each year.", "Growth is steady across the window."],
@@ -178,9 +180,8 @@ def main() -> int:
     say(f"Setting up '{title}' in {dest}")
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copytree(STARTER, dest, ignore=IGNORE, dirs_exist_ok=True)
-    shutil.copytree(THEMES, dest / "Themes", ignore=IGNORE, dirs_exist_ok=True)
     (dest / "Data" / "Current").mkdir(parents=True, exist_ok=True)
-    say("  copied the starter and the theme")
+    say("  copied the starter")
 
     if a.keep_examples:
         (dest / "commentary.json").write_text(json.dumps(EXAMPLE_COMMENTARY, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -195,29 +196,14 @@ def main() -> int:
     cfg_path = dest / "dashboard.config.json"
     cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
     cfg["project"] = slug(dest.name)
-    cfg["title"] = title
     cfg["python"] = python
-    # the masthead's fields: date and period follow the data ({updated}: the day it was pulled, {asOf}: its latest date)
-    if not a.keep_examples:
-        cfg["description"] = ""
-    for key, value in (("description", a.description), ("preparedBy", a.prepared_by)):
-        if value is not None:
-            cfg[key] = value.strip()
-    cfg.setdefault("date", "{updated}")
-    cfg.setdefault("period", "Data through {asOf}")
-    cfg.setdefault("logo", "")
     if not a.keep_examples:
         cfg["dataSource"] = a.source.strip()
-        # the example's "region" filter belongs to the sample data; real filters are added once the data is known
-        cfg["filters"] = {"_note": "Fast filters: every value is already in the loaded tables, e.g. \"region\": {\"label\": \"Region\", \"column\": \"region\"}. "
-                                   "Each lives at one level: no tab/section = the whole dashboard (above the tabs); \"tab\": \"<tab id>\" = that tab; \"section\": \"<section id>\" = that section. "
-                                   "A filter whose data must be re-queried goes under parameters (slow, always dashboard-wide). "
-                                   "See the dashboard skill, references/add-data-and-filters.md."}
     port = free_port(8765)
     lib = find_library(a.library, dest)
     cfg.setdefault("server", {})["port"] = port
     cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8", newline="\n")
-    say(f"  title set; analysis server port {port}; python: {python}")
+    say(f"  analysis server port {port}; python: {python}")
 
     # ---- the design library: theme and page files
     problems = []
@@ -228,15 +214,25 @@ def main() -> int:
         say(f"  {text.strip().splitlines()[-1] if text.strip() else 'theme: no output'}")
         if code != 0:
             problems.append(f"theme {a.theme} not set: {text.strip().splitlines()[-1] if text.strip() else 'no output'}")
-        # the page's frame, copied from the library like a section copies an item (the starter's own copies are replaced)
-        for args, what in ((["masthead", a.masthead.upper()], "masthead"), (["shell", a.shell.upper()], "shell"), (["controls", "--refresh"], "controls")):
+        # the page frame, copied from the library like a section copies an item (the starter's own copy is replaced)
+        description = a.description if a.description is not None else ("" if not a.keep_examples else None)
+        frame = ["frame", "--shell", a.shell.upper(), "--masthead", a.masthead.upper(), "--title", title,
+                 "--prepared-by", (a.prepared_by or "").strip(), "--date", "", "--logo", ""]
+        if description is not None:
+            frame += ["--description", description.strip()]
+        for args, what in ((frame, "frame"), (["controls", "--refresh"], "controls")):
             code, text = run(["node", "Tools/frame.mjs", *args, "--library", str(lib)], dest)
             lines = [line for line in text.strip().splitlines() if line.strip() and not line.startswith("  ")]
             say(f"  {lines[-1] if lines else what + ': no output'}")
             if code != 0:
                 problems.append(f"{what} not copied: {lines[-1] if lines else 'no output'} (the starter's copy is kept)")
+        (dest / "Src" / "Shell" / "frame.html.old.txt").unlink(missing_ok=True)
     else:
-        problems.append("no design library found, so the dashboard has theme TH-01 and cannot add library items yet; "
+        frame = dest / "Src" / "Shell" / "frame.html"   # the starter's frame: its title typed
+        html = frame.read_text(encoding="utf-8")
+        esc = title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        frame.write_text(re.sub(r'(data-spot="title"[^>]*>)[^<]*(<)', lambda m: m.group(1) + esc + m.group(2), html, count=1), encoding="utf-8", newline="\n")
+        problems.append("no design library found, so the dashboard keeps the starter's theme (TH-01) and frame and cannot add library items yet; "
                         "run setup again with --library <folder>, or later in the dashboard: npm run theme -- TH-01 --library <folder>")
 
     # ---- install and check

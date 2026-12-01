@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, readJsonFile } from './py.mjs';
+import { dashboardTitle } from './headers.mjs';
 import { projectFolder, stamps } from './devcard.mjs';
 
 const CHECKED = path.join(ROOT, 'dev-checked.json');
@@ -161,7 +162,7 @@ function saveCommentary({ id, filters, commentary, base }) {
 /** What a copied reference names: the dashboard (its title, else its folder) and the folder as the project sees it. */
 function refInfo() {
   let title = '';
-  try { title = String(readJsonFile(path.join(ROOT, 'dashboard.config.json')).title ?? '').trim(); } catch { /* no config */ }
+  try { title = dashboardTitle(); } catch { /* no frame */ }
   const project = projectFolder();
   const rel = project ? path.relative(project, ROOT).split(path.sep).join('/') : '';
   return { name: title || path.basename(ROOT), base: rel || path.basename(ROOT) };

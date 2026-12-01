@@ -11,11 +11,12 @@ Creates <parent>/<name>/ with report.py, run.py, page.html and sections/_shared.
 --source: fill SOURCES (FILE as seen from where you run this; stored relative to the report folder).
 --map: add a row for the new folder to the "| Folder or file | Holds |" table in that file.
 --theme: a design-library theme for the page (needs Node.js); default the library's TH-01.
---masthead: the page top (default MH-03, a report cover); its fields are filled from report.py.
+--masthead: the page top (default MH-03, a report cover); the title, the question (as its description) and today's
+date are typed into it in page.html, where they are edited.
 --shell: the page frame (default SH-01, one column; SH-02 a side menu; SH-03 tabs), built round the sections.
 The design library (for --theme and later add-section) is found: --library; the map's `Design library:`
 line; design-library beside .claude; Toolkit Update/design-library (a library folder holds support/item.js).
-Its host files (support/host.css, host-runtime.js, host-motion.js) are copied into page.html.
+Its host files are copied in: host-runtime.js beside run.py, host.css and host-motion.js into page.html.
 """
 from __future__ import annotations
 
@@ -91,11 +92,14 @@ def find_library(given, claude_md):
 
 
 def dress_page(page: Path, lib, theme) -> str:
-    """The library's current host files into page.html, and the theme's tokens when one is given."""
+    """The library's current host files: host-runtime.js beside page.html (every build refreshes it and puts it in the page),
+    host.css and host-motion.js into page.html; then the theme's tokens when one is given."""
     if lib is None:
-        return "note: design library not found; page.html keeps the template's copy of its host files"
+        return ("note: design library not found; page.html keeps the template's copy of its host files, and the first "
+                "build needs the library (python run.py report --library <folder>) for host-runtime.js")
+    shutil.copy2(lib / "support" / "host-runtime.js", page.parent / "host-runtime.js")
     text = page.read_text(encoding="utf-8")
-    for tag, ident, f in (("style", "host-css", "host.css"), ("script", "host-runtime", "host-runtime.js"),
+    for tag, ident, f in (("style", "host-css", "host.css"),
                           ('script', 'host-motion" type="text/x-host-motion', "host-motion.js")):
         body = (lib / "support" / f).read_text(encoding="utf-8").strip()
         text = re.sub(rf'(<{tag} id="{ident}">\n)[\s\S]*?(\n</{tag}>)', lambda m: m.group(1) + body + m.group(2),
@@ -106,6 +110,17 @@ def dress_page(page: Path, lib, theme) -> str:
     r = subprocess.run([sys.executable, str(page.parent / "run.py"), "theme", theme, "--library", str(lib)],
                        capture_output=True, text=True, encoding="utf-8", cwd=page.parent)
     return r.stdout.strip()
+
+
+def type_masthead(page: Path, spots: dict):
+    """The template masthead's spots typed in (the title, description, date): its words live in page.html."""
+    import html
+    text = page.read_text(encoding="utf-8")
+    for spot, words in spots.items():
+        if words:
+            text = re.sub(r'(<(\w+)\b[^>]*\bdata-spot="' + spot + r'"[^>]*>)\s*(</\2>)',
+                          lambda m: m.group(1) + html.escape(words) + m.group(3), text, count=1)
+    page.write_text(text, encoding="utf-8")
 
 
 def frame_page(dest: Path, lib, masthead: str, shell: str) -> str:
@@ -179,8 +194,7 @@ def main(argv=None) -> int:
     norm = lambda s: re.sub(r"[^a-z0-9 ]", "", s.lower())  # noqa: E731
     same = difflib.SequenceMatcher(None, norm(args.title), norm(args.question)).ratio() >= 0.7
     text = (TEMPLATE / "report.py").read_text(encoding="utf-8")
-    text = (text.replace('"__DESCRIPTION__"', '""' if same else f'"{esc(args.question)}"')   # the question, unless it repeats the title
-                .replace('"__TITLE__"', f'"{esc(args.title)}"').replace('"__QUESTION__"', f'"{esc(args.question)}"')
+    text = (text.replace('"__QUESTION__"', f'"{esc(args.question)}"')
                 .replace('"__FOR__"', f'"{esc(args.reader)}"')
                 .replace("__TITLE__", one(args.title)).replace("__QUESTION__", one(args.question))
                 .replace("__FOR__", one(args.reader))
@@ -189,6 +203,9 @@ def main(argv=None) -> int:
                 .replace("__DATE__", dt.date.today().isoformat()))
     (dest / "report.py").write_text(text, encoding="utf-8")
 
+    today = dt.date.today()
+    type_masthead(dest / "page.html", {"title": one(args.title), "description": "" if same else one(args.question),
+                                       "date": f"{today.day} {today:%B %Y}"})   # the question, unless it repeats the title
     print(f"Created {dest}")
     said = dress_page(dest / "page.html", lib, args.theme)
     if said:

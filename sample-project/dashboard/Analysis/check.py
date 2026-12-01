@@ -95,7 +95,7 @@ def title_of(cid: str) -> str | None:
 
 
 def columns_of(data) -> list | None:
-    """The columns of a section's data rows (data = {"rows": [...]}), for checking its slots; None without rows."""
+    """The columns of a section's data rows (data = {"rows": [...]}), for checking its visual's columns; None without rows."""
     rows = data.get("rows") if isinstance(data, dict) else None
     if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
         return None
@@ -113,6 +113,15 @@ def ranges_of(data) -> dict | None:
             if isinstance(v, (int, float)) and not isinstance(v, bool):
                 out[k] = max(out.get(k, 0), abs(v))
     return out
+
+
+ROW_LIMIT = 10000   # a visual reads a prepared table (design-library/support/chart-scripts.md, section 8)
+
+
+def rows_list(data) -> list | None:
+    """A section's rows with every filter at All, for running its visual script (Tools/check.mjs); None over ROW_LIMIT."""
+    rows = data.get("rows") if isinstance(data, dict) else None
+    return rows if isinstance(rows, list) and len(rows) <= ROW_LIMIT else None
 
 
 def text_numbers(data) -> list:
@@ -180,7 +189,7 @@ def scenario_tables(section_ids: list[str], by: list[str], options: dict) -> dic
     name_of = {s.get("column", n): n for n, s in specs.items()}
     unknown = [c for c in by if c not in name_of]
     if unknown:
-        raise SystemExit(f"--by: {', '.join(unknown)} is not a filter column in dashboard.config.json "
+        raise SystemExit(f"--by: {', '.join(unknown)} is not a filter column (Src/Filters/*.filter.jsx) "
                          f"({', '.join(name_of) or 'none'})")
     out = {}
     for cid in section_ids:
@@ -279,6 +288,7 @@ def main() -> int:
             "columns": columns_of(result.get("data")),
             "ranges": ranges_of(result.get("data")),
             "rows": rows_of(result.get("data")),
+            "rowsData": rows_list(result.get("data")),
             "textNumbers": text_numbers(result.get("data")),
             "texts": text_values(result.get("data")),
             "error": result.get("error"),

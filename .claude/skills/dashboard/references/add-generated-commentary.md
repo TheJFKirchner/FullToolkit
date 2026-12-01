@@ -1,41 +1,12 @@
-# Add generated commentary
+# Generated commentary
 
-What this does
-1. `npm run tables` writes small summary tables for chosen sections, one set per filter value (a "scenario"),
-   with the notes the reader already sees, to a new file in `Data/.tables/`.
-2. The dashboard-commentary skill hands that file to the `commentary-generator` agent, which writes `commentary.json` in the
-   dashboard folder: items with an id (C1, C2 ...), the bullets, their source, the filter values they are for, and
-   when they were generated.
-3. A section shows an item when its `meta` names that id; the page picks the item matching the current filters
-   and shows nothing when none matches.
-Only for text across many filter values or on every refresh. Text like "cost was $X, up Y%" belongs in the
-section's own `note` (live figures), not here. Run commands in the dashboard folder.
+Only for text across many filter values or on every refresh. "Cost was $X, up Y%" belongs in the section's `note`. Run in the dashboard folder.
 
-Step 1: make the tables
-  npm run tables -- --sections s2_paid_by_month,s3_provider_table --by line_of_business
-  -> the path of the tables file (a new name each run)
-  | Part | Where it comes from |
-  | --- | --- |
-  | `--sections` | section ids from `npm run status` |
-  | `--by` | a filter's column from `dashboard.config.json`; one scenario per value, plus "all" |
+1. `npm run tables -- --sections s2_paid_by_month,s3_provider_table --by line_of_business`: summary tables per scenario (each value, plus all) to `Data/.tables/`; prints the path.
+2. The dashboard-commentary skill with that path writes `commentary.json`: `{ "id": "C1", "filters": { "line_of_business": "Medicare" }, "commentary": ["..."], "source": "...", "generated": "2026-11-29T14:05" }`.
+3. Show it: `commentary: 'C1'` in the section's `meta`. The page shows the item matching the filters, else nothing.
 
-Step 2: generate the text
-  Use the dashboard-commentary skill with that file's path; it writes `commentary.json`.
-
-Step 3: show it on the section
-  In the section file's `meta`, add the item's id:
-    id: 's2_paid_by_month', title: '...', tab: 'overview', use: 'CT-35', commentary: 'C1',
-  An item in `commentary.json` looks like:
-    { "id": "C1", "filters": { "line_of_business": "Medicare" }, "commentary": ["...", "..."], "source": "...", "generated": "2026-11-29T14:05" }
-  Hand edits go straight into `commentary.json`; leave "generated" as it is (a new value marks the item regenerated in dev mode).
-
-If something is missing
-  - `meta.commentary` names an id that is not in `commentary.json`: check warns; nothing shows until it is.
-  - A filter column in an item that is not a filter's column: check warns; that item only shows at "All".
-  - A "generated" that is not `YYYY-MM-DDTHH:MM`: check warns; the item still shows.
-
-Step 4: check and look
-  npm run check
-  npm run shot -- overview   -> the commentary box under the section (the tab's id; once, no filter states)
-  After each data refresh, regenerate (steps 1 and 2) and check again. Add "Commentary: C1 on <section>" to the
-  `dashboard/` row of the project's map.
+- Hand edits go into `commentary.json`; leave `generated` alone.
+- check warns on an unknown id, a filter column that is not a filter's, a bad `generated`.
+- After each refresh: steps 1 and 2 again, then `npm run check` and one `npm run shot -- <tab>`.
+- Add "Commentary: C1 on <section>" to the project map's `dashboard/` row.

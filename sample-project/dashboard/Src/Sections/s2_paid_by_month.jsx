@@ -1,7 +1,7 @@
-// Paid amount by month: CT-35 plain-line, copied from the design library. Change anything in this file.
-// The numbers are worked out in Python from the meta (tables, x, y, agg ...). At every draw the
-// data lists in the chart below are refilled; names, colours, labels and axis settings stay as written.
+// Paid amount by month: CT-35 plain-line.
+// Its visual is ./s2_paid_by_month.visual.js: edit it freely (converted by npm run convert).
 import Item from '../Components/Item.jsx';
+import visual from './s2_paid_by_month.visual.js?raw';
 import * as w from '../Lib/words.js';
 
 export const meta = {
@@ -9,11 +9,6 @@ export const meta = {
   description: 'Paid amount by month, summed, as plain-line',
   tables: ['claims_paid'], x: 'paid_date', period: 'month', y: ['paid_amount'], agg: 'sum',
 };
-
-// Which column fills which slot of the item; the words readers see for a column; number formats.
-export const slots = { label: 'paid_date', value: ['paid_amount'] };
-export const names = { paid_date: 'Month', paid_amount: 'Paid' };
-export const format = { paid_amount: '$short', paid_date: 'month' };
 
 // The heading readers see: the section's finding, in words that switch with the numbers. It starts as the title.
 // Make it say what the chart shows, as a template with {metric|format} parts or a function of the metrics (Src/Lib/words.js
@@ -31,34 +26,6 @@ export const note = `
 `;
 export const basis = 'Comes from sample claims data, October 2024 to September 2026; paid claims only';
 
-const chart = {
-  grid: { left: 8, right: 130, top: 20, bottom: 8, containLabel: true },
-  xAxis: {
-    slot: "label",
-    type: "category",
-    boundaryGap: false,
-    data: [
-      "Oct 24", "Nov 24", "Dec 24", "Jan 25", "Feb 25", "Mar 25", "Apr 25", "May 25", "Jun 25", "Jul 25",
-      "Aug 25", "Sep 25", "Oct 25", "Nov 25", "Dec 25", "Jan 26", "Feb 26", "Mar 26", "Apr 26", "May 26",
-      "Jun 26", "Jul 26", "Aug 26", "Sep 26",
-    ],
-  },
-  yAxis: { type: "value" },
-  series: [
-    {
-      slot: "value",
-      type: "line",
-      showSymbol: false,
-      endLabel: { show: true, formatter: "{a}" },
-      data: [
-        403435.61, 382317.28, 358446.85, 365715.7, 409200.85, 408278.86, 406685.83, 337369.68, 361605.81, 436998.35,
-        426590.22, 382484.33, 377113.86, 405328.2, 320472.39, 498947.94, 468809.55, 704721.99, 650316.71, 719392.8,
-        593330.12, 567252.74, 483612.78, 527868.93,
-      ],
-    },
-  ],
-};
-
 export default function Section({ data, metrics }) {
-  return <Item use="CT-35" chart={chart} basis={basis} rows={data.rows} slots={slots} names={names} format={format} metrics={metrics} />;
+  return <Item script={visual} use="CT-35" basis={basis} rows={data.rows} metrics={metrics} />;
 }

@@ -20,6 +20,8 @@ Worked out here in Python, on the filtered table, like any analytic:
 - shape 'rows': the table's rows as they are (x, keys and y columns, no adding up; points such as a capsule grid),
   at most 5,000; shape 'one': a single row (y columns added up, keys their first value), for an item made only of
   figures.
+- figures: columns read as one figure each (a reference line, a plan total): added up (averaged with agg mean) over
+  the filtered table and put on every row, unless the row already holds that column.
 - compare: 'service_date=2026-04,2026-05' (a column and two of its values; dates match by their start): with
   shape 'waterfall' a bridge from the A total through each group's change to the B total; with 'totals' rows for
   A, B and the change; otherwise one value column for A and one for B. (compare: 'year' or 'prev' is the change
@@ -88,7 +90,8 @@ def spec_from_jsx(src: str) -> dict | None:
     return {"between": between, "id": sid, "table": tables[0], "x": x, "y": ys[0] if len(ys) == 1 else (ys or None), "ys": ys or ["rows"],
             "agg": agg, "by": _get(body, "by"), "ignore": ignore, "compare": "prev" if between else raw.lower(),
             "period": (_get(body, "period") or "").lower() or None, "top": int(float(top)) if top else None,
-            "shape": shape, "sort": (_get(body, "sort") or "").lower() or None, "keys": _list(body, "keys")}
+            "shape": shape, "sort": (_get(body, "sort") or "").lower() or None, "keys": _list(body, "keys"),
+            "figures": _list(body, "figures")}
 
 
 def label_of(spec: dict) -> str:
@@ -173,7 +176,21 @@ def _between(t, spec: dict, df: pd.DataFrame) -> dict:
 
 
 def compute(t, spec: dict) -> dict:
-    """{data: {rows, x, series}, metrics} for a declared section, on the section's filtered table."""
+    """{data: {rows, x, series}, metrics} for a declared section, on the section's filtered table; each meta figures
+    column added up over the table and put on every row that lacks it."""
+    out = _compute(t, spec)
+    df = getattr(t, spec["table"])
+    for c in spec.get("figures") or []:
+        if c not in df.columns:
+            raise KeyError(f'meta figures: no column "{c}" in {spec["table"]} (columns: {", ".join(map(str, df.columns))})')
+        s = df[c]
+        v = _clean(float(s.mean() if spec["agg"] == "mean" else s.sum())) if pd.api.types.is_numeric_dtype(s) else (_clean(s.dropna().iloc[0]) if s.notna().any() else None)
+        for r in out["data"]["rows"]:
+            r.setdefault(c, v)
+    return out
+
+
+def _compute(t, spec: dict) -> dict:
     table, x, ys, agg, by, shape = spec["table"], spec["x"], spec["ys"], spec["agg"], spec["by"], spec.get("shape")
     df = getattr(t, table)
     for flag, c in [("x", x), ("by", by)] + [("y", c) for c in ys if c != "rows"]:

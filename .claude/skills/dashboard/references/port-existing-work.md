@@ -1,89 +1,41 @@
 # Move existing work into a dashboard
 
-For notebooks, scripts, SQL, spreadsheets, a Dash or Streamlit app, a finished report (reports skill) or an older
-dashboard of this kind. The old files are only read, never changed or moved.
+Notebooks, scripts, SQL, spreadsheets, a Dash or Streamlit app, a finished report. Old files are only read. An older dashboard of this kind: `older-dashboards.md`.
 
-What this does
-1. An inventory helper (a small read-only agent) runs `tools/peek.py` on the old folder, which lists the data files
-   and sorts the code into "Code to read" and "Code not needed", and writes `PLAN.md` in the new dashboard folder.
-2. You agree `PLAN.md` with the user, filter by filter.
-3. You load the data, then add one section per old visual, each from a library item fed the same numbers.
+1. Make the empty dashboard: `make-a-dashboard.md` steps 2 and 3.
+2. One inventory helper per old folder; send only this (`<skill>`: this skill's folder):
+   > Take stock of the existing work in `<old folder>` and write the plan for moving it into a dashboard. Read only: change, move, copy, install or run nothing, except the script below and writing one file.
+   > 1. Run `python "<skill>/tools/peek.py" "<old folder>"`. 2. Read any readme on the data first. 3. Open only the files under "Code to read", around the lines listed.
+   > 4. Find every filter and input (dropdowns, parameters, run arguments, values passed into queries, loops writing one output per segment, dates typed at the top): its column, where it is, which visuals change with it, whether it goes into the query.
+   > 5. Write `<dashboard>/PLAN.md`: `## Data` (Table, From, One row is, Columns), `## Tabs and sections` (Tab, Section, Answers, Shows (library item), Reads, Copy from), `## Filters` (Filter, Column, Applies to, Level, Fast / slow, Why), `## Rules to keep` (every threshold or fixed value). Guesses marked `?`; a loop per value is one section plus a filter.
+   > 6. Report in a few lines. Describe; design nothing new.
+3. Agree `PLAN.md` with the user, filter by filter (keep, level, fast or slow). Ask where any missing visual lives.
+4. Carry over:
 
-Step 1: make the empty dashboard
-  Follow `make-a-dashboard.md` steps 2 and 3 (folder rule: never inside OneDrive or another synced folder).
+| Old | Dashboard |
+| --- | --- |
+| Loading, cleaning | `Pipeline/sources.py` or `Pipeline/<table>.py` |
+| Prep code elsewhere | `df = outside("../analytics/prep.py", "claims_monthly")` in a pipeline script |
+| A chart, table, tile row | a section from a library item (`add-a-section.md`) |
+| A query making a chart's numbers | the section's function in `Analysis/<tab>.py` (add without `--slot`) |
+| A page, notebook, output file | a tab |
+| Dropdowns, inputs | one filter file each at its place (`npm run new-filter`) |
+| One file per region | a filter plus one offline report |
+| Coloured cells | a library table; the colour rule a status column from Python |
 
-Step 2: the inventory helper
-  One per folder of old work. Send only this text, with the `<...>` filled in (`<skill>`: the folder holding this
-  skill's `SKILL.md`):
-  > Take stock of the existing work in `<old folder>` and write the plan for moving it into a dashboard. Read only:
-  > change, move, copy, install or run nothing, except the script below and writing one file.
-  > 1. Run `python "<skill>/tools/peek.py" "<old folder>"`.
-  > 2. If there is a readme or index describing the data, read it first.
-  > 3. Open only the files under "Code to read", around the lines it lists.
-  > 4. Find every filter and input: dropdowns, request parameters, run arguments, values passed into queries, loops
-  >    that write one output per segment, dates typed in at the top. For each: its column, where it is, which
-  >    visuals change with it, and whether its value goes into the query.
-  > 5. Write `<dashboard>/PLAN.md` as below: one row per table, per section (a visual group) and per filter; tabs
-  >    follow the old pages or files; "Copy from" names the file and function or notebook cell; guess Level and
-  >    Fast/slow and mark each guess with `?`; a loop making one output per value is one section plus a filter;
-  >    under "Rules to keep" list every threshold or fixed value the old code applies.
-  > 6. Report in a few lines: what you found, the filters, anything unclear. Describe; design nothing new.
-  The shape of `PLAN.md`:
-  ```
-  # Plan: <title>
-  ## Data
-  | Table | From (file, query, script, or a report's source) | One row is | Columns |
-  ## Tabs and sections
-  | Tab | Section | Answers | Shows (library item) | Reads | Copy from |
-  ## Filters
-  | Filter | Column | Applies to | Level (dashboard, tab, section) | Fast / slow | Why |
-  ## Rules to keep
-  ```
+A finished report's analytics, live:
 
-Step 3: agree the plan
-  Go through each filter with the user: keep it or not; its level (all sections, one tab, one section); fast (a
-  column already in the loaded rows) or slow (its value goes into a query or picks a file). peek can miss a file:
-  if a visual they care about is missing, ask where it lives.
+```python
+from Shared.reuse import from_report
+@section("s4_paid_by_region", tables=["claims"])
+def paid_by_region(t):
+    r = from_report("../reports/claims-review", "s2_paid_by_region", t)
+    return {"data": {"rows": r["tables"]["by_region"]}, "metrics": r["metrics"]}
+```
 
-Step 4: carry each old thing over
-  | In the old work | In the dashboard |
-  | --- | --- |
-  | Loading and cleaning data | a line in `Pipeline/sources.py`, or a `Pipeline/<table>.py` script (`add-data-and-filters.md`) |
-  | Prep code that lives elsewhere in the project | in a pipeline script: `df = outside("../analytics/prep.py", "claims_monthly")`, then `write_dataset(...)` |
-  | A chart, table or tile row | one section from a library item (`add-a-section.md`); an image chart is redrawn the same way |
-  | A query or function that makes a chart's numbers | the section's function in `Analysis/<tab>.py` (add the section without `--slot`; the stub is made) |
-  | A page, notebook or output file | a tab |
-  | Dropdowns or inputs | filters at the level they applied |
-  | A loop writing one file per region | a filter, plus one offline report (`export-an-offline-report.md`) |
-  | Styled tables, coloured cells | a library table; the colour rule stays in Python as a status column |
-  | An older dashboard of this kind | copy its `Src/Sections/*.jsx`, `Analysis/<tab>.py`, `Pipeline/`, `Reports/`, `dashboard.config.json`; see `older-dashboards.md` |
+- Load the report's sources under the same names: `write_source("claims", report="../reports/claims-review", as_of_from="service_month")`.
+- Thresholds: the report's `sections/_shared.py` DEFAULTS; override with `"analyticsDefaults"` in the config. Never cache a report's finished tables.
 
-A finished report's analytics, live (one function serves the report and the dashboard)
-  1. Load the report's sources under the same names, in `Pipeline/sources.py`:
-     write_source("claims", report="../reports/claims-review", as_of_from="service_month")
-  2. Add the section without `--slot`; in its stub in `Analysis/<tab>.py`:
-     ```python
-     from Shared.reuse import from_report
-     @section("s4_paid_by_region", tables=["claims"])
-     def paid_by_region(t):
-         r = from_report("../reports/claims-review", "s2_paid_by_region", t)
-         return {"data": {"rows": r["tables"]["by_region"]}, "metrics": r["metrics"]}
-     ```
-  Filters act on it; unfiltered figures equal the report's. Thresholds come from the report's
-  `sections/_shared.py` DEFAULTS; override one for the dashboard with `"analyticsDefaults": {"material": 0.3}` in
-  `dashboard.config.json`. Never cache a report's finished tables: they have lost the filter columns.
+Many sections (about eight or more): data first, every section via `new-section`, then up to two helpers, one per tab. Give each its `PLAN.md` rows, the old code, the section and visual files, `references/change-a-section.md`, and: "copy the old logic and look; do not redesign; leave a part MANUAL and say why rather than invent numbers; run `npm run check` once at the end". They never touch `index.js`, the config, `Src/Shell/`, `Src/Filters/`, `Pipeline/`, `Data/`, `Src/Lib/`, `Src/Components/`.
 
-Many sections at once (about eight or more): up to two helpers
-  Data first, then every section made with `new-section`, then one helper per tab (never two on one file). Give
-  each only: its tab's rows of `PLAN.md`, the old code to copy, the section files, this skill's
-  `references/change-a-section.md`, and the rule "copy the old logic and look; do not redesign; leave a part on
-  sample data and say why rather than invent numbers; run `npm run check` once at the end". They never touch
-  `Src/Sections/index.js`, `dashboard.config.json`, `Pipeline/`, `Data/`, `Src/Lib/` or `Src/Components/`.
-
-If something is missing
-  - A visual whose numbers the old code cannot give: leave it out of the plan and tell the user.
-  - A part the add command could not fill: its MANUAL line says what to do.
-
-Step 5: check and look
-  npm run check, then npm run shot -- <tab> once for each tab (twice at most); compare with the old work's output, figure by figure,
-  with no filter. No pictures of filter states. Add the `dashboard/` row to the project's map.
+5. `npm run check`, `npm run shot -- <tab>` once per tab; compare with the old output figure by figure, no filter. Add the project map row.

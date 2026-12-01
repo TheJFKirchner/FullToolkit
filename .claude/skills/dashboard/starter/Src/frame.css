@@ -1,5 +1,5 @@
-/* How the library's masthead, shell and controls sit together on a dashboard page. Machinery: change looks in
-   Src/custom.css (it wins), or in the copies themselves (Src/Shell/*.jsx, Src/Controls/Library/*.jsx).
+/* How the frame (Src/Shell/frame.html), the filters and the sections sit together on a dashboard page. Machinery:
+   change looks in Src/custom.css (it wins), or in the copies themselves (Src/Shell/frame.html, Src/Filters/*.filter.jsx).
    Not layered, so it can line up the copies' own (unlayered) styles. */
 body { background: var(--wash, var(--paper)); }
 .shell { display: block; }
@@ -17,6 +17,8 @@ body { background: var(--wash, var(--paper)); }
 .sh-mast [data-masthead].lib-band { border-radius: 0; }          /* a band masthead runs edge to edge */
 .sh-mast [data-masthead] [data-chips]:empty { display: none; }   /* no filters in force: no gap for the chips */
 .sh-mast [data-masthead] [data-chips] [data-item="CL-01"] { gap: 0; }
+/* a box in the masthead (the period box) carries data-item, which host.css stacks as a column: keep its marker beside its words */
+.shell [data-spot="masthead"] [data-visual-file][data-item] { flex-direction: row; }
 
 /* the dashboard's own filters, chips and notices, under the masthead */
 .dash-top { background: var(--paper); border-bottom: 1px solid var(--rule); padding: 14px 32px; }
@@ -81,5 +83,5 @@ body { background: var(--wash, var(--paper)); }
 
 @media print {
   .dash-top .filter-bar { display: none; }
-  [data-shell] .sh-main > section[hidden] { display: block; }
+  [data-shell] .sh-main > section[hidden], [data-shell] .sh-main > section[data-tab-hidden] { display: block; }
 }

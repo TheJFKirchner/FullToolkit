@@ -1,9 +1,17 @@
-// CL-09 search box, copied from the design library: a search field with a magnifier and a clear button. The markup,
+// CL-09 search box, copied from the design library. Edit freely.
+const column = "COLUMN";           // the table column it filters
+const label  = "LABEL";            // the words above it
+const type   = "search";           // what it does (do not change)
+const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
+const within = null;               // a parent filter's name: picking a value here sets the parent
+const placeholder = null;               // the hint in the empty box
+
+// What it is: a search field with a magnifier and a clear button. The markup,
 // classes, ARIA and keys are the library item's (what is typed is sent after a short pause; Enter sends at once; Esc or
 // the clear button empties it and keeps the focus in the box), drawn by React and wired to the dashboard's filter
 // state (the trimmed text; "All" when empty). Change anything in this file; the CSS below is the item's own.
 import { useEffect, useId, useRef, useState } from 'react';
-import { ALL } from '../../Filters/kinds.js';
+import { ALL } from './kinds.js';
 
 export const use = 'CL-09';
 export const css = /* LIBRARY-CSS */ ``;

@@ -1,4 +1,4 @@
-// CL-01 filter chips, copied from the design library: one removable chip per filter in force. The markup, classes and
+// CL-01 filter-chips, copied from the design library: the page's own use (the chips, the slow filters).
 // ARIA are the library item's (each chip has its own remove button; after a removal the focus moves to the next chip's
 // button, or the previous one), drawn by React and wired to the dashboard's filter state: removing a chip sets that
 // filter back to All. Change anything in this file; the CSS below is the item's own plus the kit's .lib-chip.

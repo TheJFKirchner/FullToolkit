@@ -8,7 +8,7 @@
   var recs = [];
   function rec(el) { for (var i = 0; i < recs.length; i++) if (recs[i].el === el) return recs[i]; var r = { el: el, forced: false, started: false, replay: [] }; recs.push(r); return r; }
   function moving(r) { return r.started && !root.classList.contains('is-export') && (r.forced || !still); }
-  function show(el, v) { var d = +(el.getAttribute('data-decimals') || 0); el.textContent = (el.getAttribute('data-prefix') || '') + v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) + (el.getAttribute('data-suffix') || ''); }
+  function show(el, v) { var d = +(el.getAttribute('data-decimals') || 0), sign = /^\+/.test(el.getAttribute('data-tick-up') || '') && v > 0 ? '+' : ''; el.textContent = (el.getAttribute('data-prefix') || '') + sign + v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) + (el.getAttribute('data-suffix') || ''); }
   function tickUp(r) {
     Array.prototype.forEach.call(r.el.querySelectorAll('[data-tick-up]'), function (el) {
       var to = +el.getAttribute('data-tick-up'), from = to * 0.9, t0 = null;
@@ -23,8 +23,10 @@
     if (explicit) { r.forced = true; if (still) root.classList.add('forced'); }
     var go = moving(r);
     el.classList.remove('play');
-    if (go) { void el.offsetWidth; el.classList.add('play'); tickUp(r); }
+    if (go) { void el.offsetWidth; el.classList.add('play'); }
+    /* visual boxes are redrawn first (an HTML one rebuilds its figures), then the count-ups run on what is there */
     if (window.ItemHost) ItemHost.draw(function (box) { return go && el.contains(box); });
+    if (go) tickUp(r);
     var ev = new CustomEvent('item:replay', { detail: { explicit: !!explicit } });
     r.replay.forEach(function (fn) { fn(ev); });
   }
@@ -51,7 +53,8 @@
         motion: function () { return moving(r); },
         play: function () { play(el, true); },
         force: function () { r.started = true; r.forced = true; if (still) root.classList.add('forced'); el.classList.add('play'); },
-        chart: function (x) { return window.ItemHost ? ItemHost.chart(x || el.querySelector('.chart[data-echart]')) : null; },
+        chart: function (x) { return window.ItemHost ? ItemHost.chart(x || el) : null; },   /* the copy's chart: a visual box or a static chart */
+        rows: function (box) { return window.ItemHost ? ItemHost.rows(box || el.querySelector('[data-visual]')) : {}; },   /* the box's sources, as its script reads them */
         redraw: function () { if (window.ItemHost) ItemHost.draw(); }
       };
       fn.call(win, doc, win, eng, listen);

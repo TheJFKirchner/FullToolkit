@@ -8,17 +8,9 @@ Brief
 - Assumptions:
 """
 
-TITLE = "__TITLE__"
 QUESTION = "__QUESTION__"
 FOR = "__FOR__"           # the reader (the brief; not shown on the page)
-
-# The page top (the masthead: `python run.py masthead MH-02` swaps it). Empty "" leaves a field out and the masthead
-# closes up round it. DESCRIPTION and PERIOD may hold placeholders: "Data through {section_name.last_month}".
-DESCRIPTION = "__DESCRIPTION__"   # one or two lines under the title
-PREPARED_BY = ""          # who made it: a team or a name
-DATE = None               # None: the build date; or your own words ("Updated 3 July")
-PERIOD = ""               # the data's period: "Data through June"
-LOGO = ""                 # an image file beside this report (.svg follows the theme's colours), or ""
+# The page top (title, description, who, when, period, logo) is typed in page.html's masthead block.
 
 # name -> file, or a function returning a DataFrame. Paths are relative to this report folder.
 # Sections call src("name"). A .sql file needs run_query(sql) below.
@@ -40,11 +32,12 @@ ANSWER = {
 # Page look: `python run.py theme TH-02`; frame: `python run.py shell SH-02`; spacing: the top of page.html.
 SECTIONS = []
 
-# Reader inputs: control name -> "masthead" (under it) or a section id. `python run.py add-control` adds one.
+# Reader inputs: control name -> "masthead" (under it) or a section id. `python run.py add-control` adds one; what each
+# value shows is listed in the control's own file (data-shows).
 CONTROLS = {}
 
-# Summaries and notes: text name -> "masthead", "in <section id>" or "after <section id>". `python run.py add-text`
-# adds one. A summary under the masthead takes the answer box's place and its headline and basis from ANSWER.
+# Summaries and notes (texts/NAME.visual.js): text name -> "masthead", "in <section id>" or "after <section id>".
+# `python run.py add-text` adds one. A summary under the masthead takes the answer box's place.
 TEXTS = {}
 
 

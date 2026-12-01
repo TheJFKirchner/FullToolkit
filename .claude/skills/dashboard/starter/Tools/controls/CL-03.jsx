@@ -1,11 +1,20 @@
-// CL-03 range gate, copied from the design library: two sliders picking a low and a high bound, each with its value
+// CL-03 range gate, copied from the design library. Edit freely.
+const column = "COLUMN";           // the table column it filters
+const label  = "LABEL";            // the words above it
+const type   = "range";            // what it does (do not change)
+const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
+const measure = null;               // a per-row sum instead of the column: "paid / members"
+const step   = null;               // the sliders' step; null: worked out
+const format = null;               // "$" or "%" for the bounds
+
+// What it is: two sliders picking a low and a high bound, each with its value
 // written beside it. The markup and classes are the library item's (the gate's own look, .lib-gate, comes with the
 // page's host.css), drawn by React and wired to the dashboard's filter state: the value is sent when a slider is let
 // go (or moved with the keys), as "low..high" ("..250" with the low end at the bottom, "All" with both ends open).
 // Additions for a dashboard: the filter's label above, the bounds in the filter's "format" ($, %), and an "All"
 // button that opens both ends. Change anything in this file; the CSS below is the item's own.
 import { useEffect, useId, useRef, useState } from 'react';
-import { ALL, numberText, rangeOf, rangeValue } from '../../Filters/kinds.js';
+import { ALL, numberText, rangeOf, rangeValue } from './kinds.js';
 
 export const use = 'CL-03';
 export const css = /* LIBRARY-CSS */ `` + `

@@ -1,0 +1,5 @@
+/* CL-02 period-switch, copied from the design library. Edit freely. */
+/* on the coloured controls band: light text and borders, selected segment filled light */
+.sh-controls .lib-seg button { background: transparent; color: var(--on-band); border-color: var(--on-band); }
+.sh-controls .lib-seg button:hover { background: color-mix(in srgb, var(--on-band) 18%, var(--band)); }
+.sh-controls .lib-seg button[aria-pressed="true"] { background: var(--on-band); color: var(--band); }

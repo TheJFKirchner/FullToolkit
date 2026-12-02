@@ -1,6 +1,6 @@
 # Workspace instructions
 
-Read by every session and subagent in this repo. How the main conversation behaves (recording facts and findings, `braincite.md`, planning work and assigning it to sub-agents) is not here: it is the output style `.claude/output-styles/main-agent-instructions.md`, loaded at session start.
+Read by every session and subagent in this repo. How the main conversation behaves (recording facts and decisions, `braincite.md`, planning work and assigning it to sub-agents) is not here: it is the output style `.claude/output-styles/main-agent-instructions.md`, loaded at session start.
 
 ## Wikis
 - Team wiki: `test-wiki/team`
@@ -13,13 +13,13 @@ Read by every session and subagent in this repo. How the main conversation behav
 
 ## Terms
 - Fact: durable knowledge, true beyond this project.
-- Finding: a takeaway the work established that bears on this project's plan; not every figure a script prints.
+- Takeaway: what a figure means for the project. It lives in the report, deck, dashboard or export that shows it and is recorded nowhere else. "Note that" puts one line in the plan's Notes.
 - Built: a durable thing created or changed, and what it is for.
 - Decision: a choice made, and why.
 - An item can be more than one; routine activity and small changes are none of them.
 - Record little: a table supports one or two takeaways, never one per group, metric or combination.
 - A source note on a page is one line: what data, what period, what was left out ("Comes from claims data, January to December 2026; denied claims left out"). One per table or set of figures, never one per figure.
-- No finding numbers, project log ids, script names or file paths on any page.
+- No project log ids, script names or file paths on any page.
 
 ## Analysis toolkit
 
@@ -51,7 +51,7 @@ Folders appear only when they hold a file. Other names only if the user asks.
 | `data/` | Every table a script or query writes for something else to read: query results (parquet), a data asset, the tables a deck, report or dashboard is filled from |
 | `pipeline/` | Every script and query of a data asset, always here |
 | `analytics/` | Scripts, one per purpose, and code shared by more than one output |
-| `versions/` | Rerun projects only. One folder per period: that period's `results.md` and copies of what was handed out, named `<name>-<period>.<ext>`. Working copies stay in their own folders |
+| `versions/` | Rerun projects only. One folder per period: copies of what was handed out, named `<name>-<period>.<ext>`. Working copies stay in their own folders |
 
 - Never anywhere: an empty folder, query results that no kept script or query writes, intermediate tables, scratch files.
 - A file pulled once by hand and not rerun is an input: `inputs/`.
@@ -64,7 +64,7 @@ Folders appear only when they hold a file. Other names only if the user asks.
 - Code two scripts share goes in `analytics/` and both import it.
 - Name a script for its purpose.
 - A rerun project's script takes the period as an argument from the first build.
-- The script is the record of its figures. A figure a finding needs is one more metric in the kept script; no script is written just to record something.
+- The script is the record of its figures. A figure a page or a note needs is one more metric in the kept script; no script is written just to record something.
 - Line 1 of every script and query: a comment saying what it is for, 15 words at most. Reads, writes and how to run go on the lines under it.
 
 ### Project index

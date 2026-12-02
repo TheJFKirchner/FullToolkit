@@ -2,7 +2,6 @@
 const column = null;               // the table column it filters; null for a period switch
 const label  = "LABEL";            // the words above it
 const type   = "period";           // "period" (the time grain) or "choice" (a short list of the column's values)
-const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
 const options = ["m", "q", "y"];    // a period switch: the grains offered (m, q, y); a choice: null (the column's values)
 const labels = null;               // the words for each grain: {"m": "Month"}; null: Month, Quarter, Year
 const start  = null;               // the value it starts at; null: the first option

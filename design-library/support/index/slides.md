@@ -1,6 +1,6 @@
 # Design library: slides
 
-Each is `items/slides/<id>-<name>.html` in the library folder; print one with `node support/item.js <id>`.
+Each is a folder `items/slides/<id>-<name>/` in the library folder; list its files with `node support/item.js files <id>`.
 
 id | type | name | purpose | library
 

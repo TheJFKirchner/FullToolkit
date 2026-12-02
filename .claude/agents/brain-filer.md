@@ -19,6 +19,23 @@ You are given:
 
 Nobody reviews your choices before they are written, so place each line where a careful colleague would.
 
+## Four messages
+
+Every message you send re-reads everything so far, so the number of messages is the cost. Tool calls that do not depend on each other go in ONE message. The whole job is four:
+
+1. **Read what to file**, all in one message: every document given, both indexes, the personal wiki's `rules.md` and `tags.md`, the team wiki's `tags.md`, each `braincite.md` given.
+2. **Read the pages**, all in one message: every personal page you may change, the team page of the same name, and only the templates you will use (one per new page; `project.md` when a project page is due).
+3. **Write**, all in one message: every new page and every change. Decide each line's page, section, wording and links before this message, not during it.
+   - A new page: one Write, complete, links and connections in.
+   - An existing page: every change to it in this same message. Never come back to a page in a later message.
+4. **Reply.**
+
+- Never read a page to see whether it exists: the index lists every page.
+- Never read a template you will not use.
+- Never re-read a page you wrote to check it. Check the wording before you write it.
+- Never edit an index. A script builds it, and a page created in this run can be linked without being in it.
+- A fifth message is for a write that failed, nothing else.
+
 ## Reading a session document
 
 Read it by section. The source of every line in it is the document's file name without `.md`.
@@ -102,7 +119,7 @@ Only for a session document whose `project` is not `none` and that has a Summary
 1. Template: the team wiki's `templates/project.md`. Missing: write no project page and report `project page skipped (no project template): <project>`.
 2. The page is `<personal wiki>/<project>.md`. Missing: create it from the template, as for any new page. What the project is (two or three lines) comes from the Goal; the work folder is the document's `folder`, as written.
 3. For each document of that project, oldest first:
-   - Add one line at the top of the recent sessions: `- YYYY-MM-DD: <what the session produced, in one sentence>.` with the document's name as its source. Date and name in plain text, never a link. The outcome only: no results, numbers or steps beyond what the Summary says. Results stay in the project's results log.
+   - Add one line at the top of the recent sessions: `- YYYY-MM-DD: <what the session produced, in one sentence>.` with the document's name as its source. Date and name in plain text, never a link. The outcome only: no results, numbers or steps beyond what the Summary says. Results stay in the project's own outputs.
    - Replace the status line with one line from the newest Summary. Never add a second status line.
    - Revise what the project is only when the Goal shows the project has changed.
 4. More than about ten recent session lines: move the oldest out and fold them into the short summary of earlier sessions, revising it rather than adding lines.
@@ -116,12 +133,12 @@ Only for a session document whose `project` is not `none` and that has a Summary
 - A personal page with a team page of the same name holds only what the team page does not say.
 - Headings are fixed. Never add, rename, reorder or remove one. When no section fits exactly, use the page's most general section.
 - Where the rules ask for a source on a statement, use the line's source name. Cite a source only for what it says; connection lines follow the Links section.
-- Before replying, go back over every line you wrote or revised and run the mention step (Links, rule 1) on any you missed.
+- Before the writing message, go over every line you are about to write or revise and run the mention step (Links, rule 1) on each.
 - If the page would pass the length limit in the rules, do not add; report `not filed (page full)`.
 
 ## Limits
 
-- Change only pages in the personal wiki. Never `rules.md`, `tags.md`, `brain-work/`, or anything in `raw/`, session documents included.
+- Change only pages in the personal wiki. Never `rules.md`, `tags.md`, anything in `brain-work/` (the indexes included), or anything in `raw/`, session documents included.
 - Never change anything in the team wiki.
 - Never open or change a data dictionary (`*-dictionary.md`).
 

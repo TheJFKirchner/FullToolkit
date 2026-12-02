@@ -1,0 +1,36 @@
+/* TH-03 print-grey, copied from the design library. Edit freely. */
+:root {
+  --blue: #1A1A1A;
+  --navy: #000000;
+  --green: #6B6B6B;
+  --teal: #8C8C8C;
+  --orange: #404040;
+  --ink: #1A1A1A;
+  --muted: #5C5C5C;
+  --rule: #CFCFCF;
+  --wash: #F2F2F2;
+  --paper: #FFFFFF;
+  --chart-muted: #C2C2C2;
+  --chart-grid: #E6E6E6;
+  --heading-font: Georgia, "Times New Roman", serif;
+  --body-font: Arial, Helvetica, sans-serif;
+  --heading-weight: 700;
+  --good: #4D4D4D;
+  --bad: #000000;
+  --neutral: #8C8C8C;
+  --track: #E6E6E6;
+  --tint: #F2F2F2;
+  --shadow: #BFBFBF;
+  --band: #1A1A1A;
+  --on-band: #FFFFFF;
+  --menu: #FFFFFF;
+  --on-menu: #000000;
+  --radius: 0px;
+
+  /* the chart series, in order: each points at a colour above */
+  --series-1: var(--blue);
+  --series-2: var(--muted);
+  --series-3: var(--green);
+  --series-4: var(--teal);
+  --series-5: var(--orange);
+}

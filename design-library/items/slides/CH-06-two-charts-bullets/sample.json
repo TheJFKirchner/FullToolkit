@@ -1,0 +1,18 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"group":"2021","measure_a":14.6,"event":null},
+      {"group":"2022","measure_a":14.4,"event":null},
+      {"group":"2023","measure_a":14.3,"event":null},
+      {"group":"2024","measure_a":14.2,"event":null},
+      {"group":"2025","measure_a":14,"event":null}
+    ] },
+    "chart-2": { "sample": [
+      {"group":"2021","measure_a":4510,"event":null},
+      {"group":"2022","measure_a":4850,"event":null},
+      {"group":"2023","measure_a":5180,"event":null},
+      {"group":"2024","measure_a":5540,"event":null},
+      {"group":"2025","measure_a":5940,"event":null}
+    ] }
+  }
+}

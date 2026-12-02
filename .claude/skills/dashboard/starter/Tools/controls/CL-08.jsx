@@ -2,7 +2,6 @@
 const column = "COLUMN";           // the table column it filters
 const label  = "LABEL";            // the words above it
 const type   = "toggle";           // what it does (do not change)
-const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
 const value  = null;               // the column value kept when on; null: true, 1 or yes
 const text   = null;               // the words beside the switch; null: the label
 

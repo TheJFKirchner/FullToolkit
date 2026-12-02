@@ -3,7 +3,7 @@
     python Analysis/precompute.py --report Reports/example.json --out .export/precomputed.json
     python Analysis/precompute.py --report Reports/example.json --estimate        count + estimated size only
     ... [--cards s1_summary,s2_revenue_trend] the report's sections (export.mjs passes them; default: read from
-                                              the report: "sections", "reportTabs", or "tabs" via meta.tab)
+                                              the report: "sections", "reportTabs", or "tabs" via page-map.json)
     ... [--data Data/.export-pull]            read tables from this folder instead of Data/Current
 
 Combinations: every fast filter used by an included section is either fixed
@@ -57,14 +57,12 @@ def report_cards(report: dict, given: str | None) -> list[str]:
         return [c for c in given.split(",") if c]
     if isinstance(report.get("reportTabs"), list):
         return [cid for t in report["reportTabs"] for cid in (t.get("sections") or [])]
-    if isinstance(report.get("tabs"), list):
-        # registry order isn't known here (that's Src/Sections/index.js); file order by section number is close
-        found = []
-        for f in SECTIONS.glob("s*.jsx"):
-            m = re.search(r"\btab:\s*['\"]([^'\"]+)['\"]", f.read_text(encoding="utf-8"))
-            if m and m.group(1) in report["tabs"]:
-                found.append(f.stem)
-        return sorted(found, key=lambda s: int(re.match(r"s(\d+)", s).group(1)))
+    if isinstance(report.get("tabs"), list):   # the dashboard's tabs: their sections in page-map.json order
+        found: list[str] = []
+        for t in tables.page_map().get("tabs") or []:
+            if isinstance(t, dict) and t.get("id") in report["tabs"]:
+                found += [str(x) for x in t.get("sections") or [] if x not in found]
+        return found
     return list(report.get("sections") or [])
 
 

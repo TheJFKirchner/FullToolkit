@@ -1,0 +1,12 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"step":"Start","base":0,"total":50,"rise":null,"fall":null,"key":null},
+      {"step":"Cause A","base":50,"total":null,"rise":null,"fall":null,"key":10},
+      {"step":"Cause B","base":60,"total":null,"rise":6,"fall":null,"key":null},
+      {"step":"Cause C","base":66,"total":null,"rise":4,"fall":null,"key":null},
+      {"step":"Cause D","base":65,"total":null,"rise":null,"fall":5,"key":null},
+      {"step":"End","base":0,"total":65,"rise":null,"fall":null,"key":null}
+    ] }
+  }
+}

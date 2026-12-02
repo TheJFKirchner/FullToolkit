@@ -7,7 +7,9 @@
  *   node build-gallery.js [--out <file>]     by itself: writes the page (default <library>/gallery.html); nothing else is touched
  *   require('./build-gallery.js')({ S, items, order })   ->  { file, bytes }
  *     S      save-item.js (library folder, tokens, theme fonts, item.js as S.I)
- *     items  every item to show, in library order (type, then id): { file, rel, text, h }
+ *     items  every item to show, in library order (type, then id): { file, rel, text, h }. A folder item (themes, shells, mastheads,
+ *            controls, slides, layouts, text boxes) is its preview.html: rel and text are the preview's; folderRel names the folder;
+ *            a theme also carries theme ({ css, series }) and fonts (its theme-fonts.css).
  *     order  the type names, in the order the index lists them
  *
  * The page is a frame around true items: every card runs its item live (an iframe, in the chosen theme), but only
@@ -59,14 +61,14 @@ module.exports = function buildGallery({ S, items, order, out }) {
   /* A theme's embedded font is held once (themes that share a font share one copy) and sent with its tokens. */
   const FONTS = {};
   const themes = items.filter(i => i.h.type === 'theme').map(i => {
-    const f = S.fontsOf(i.h.id), key = f ? S.hash(f) : '';
+    const f = i.fonts !== undefined ? i.fonts.replace(/^\/\*[^\n]*\*\/\n/, '') : S.fontsOf(i.h.id), key = f ? S.hash(f) : '';
     if (f) FONTS[key] = f;
     return { id: i.h.id, name: i.h.name, purpose: i.h.purpose, font: key,
-      theme: JSON.parse(i.text.match(/<script type="application\/json" id="theme">([\s\S]*?)<\/script>/)[1]) };
+      theme: i.theme || JSON.parse(i.text.match(/<script type="application\/json" id="theme">([\s\S]*?)<\/script>/)[1]) };
   });
   const moves = i => i.h.type === 'animation' || /\bdata-animate\b/.test(i.text.replace(/<script id="item-engine">[\s\S]*?<\/script>/, ''));
   const data = items.map(i => {
-    const o = { id: i.h.id, name: i.h.name, type: i.h.type, from: i.h.from || '', purpose: i.h.purpose || '', rel: i.rel, library: I.libraryOf(i) };
+    const o = { id: i.h.id, name: i.h.name, type: i.h.type, from: i.h.from || '', purpose: i.h.purpose || '', rel: i.rel, folder: i.folderRel || '', library: I.libraryOf(i) };
     if (moves(i)) o.moves = 1;
     if (i.h.data) { o.data = i.h.data; o.slots = (I.parseNote(i.h.data) || []).filter(s => !s.bad); }
     if (i.h.recipe) o.recipe = i.h.recipe;
@@ -708,7 +710,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
       (it.fits ? '<dt>Fits</dt><dd>' + esc(it.fits) + '</dd>' : '') +
       '<dt>From</dt><dd>' + esc(it.from || '?') + '</dd>' +
       '<dt>Name</dt><dd><code>' + esc(it.name) + '</code></dd>' +
-      '<dt>File</dt><dd><code>' + esc(it.rel) + '</code></dd></dl></section>';
+      '<dt>' + (it.folder ? 'Folder' : 'File') + '</dt><dd><code>' + esc(it.folder || it.rel) + '</code></dd></dl></section>';
     if (it.moves && reduce.matches) h += '<p class="note">Motion is reduced on this device: previews show their end state; opening an item or pressing Replay plays it.</p>';
     h += '<p class="hint"><kbd>&larr;</kbd> <kbd>&rarr;</kbd> previous / next &middot; <kbd>Esc</kbd> close</p>';
     return h;
@@ -851,7 +853,12 @@ if (require.main === module) {
   const S = require('./save-item.js');
   const order = Object.keys(S.TYPES);
   const rank = id => { const g = S.GROUPS.indexOf(id.split('-')[0]); return (g === -1 ? 99 : g) * 1000 + Number(id.split('-')[1]); };
-  const all = S.items().filter(i => i.h.id);
+  const I = S.I;
+  /* a folder item is its preview.html (written by build-index.js; drawn here from its files if it is not there yet) */
+  const piece = p => { const text = fs.existsSync(p.file) ? fs.readFileSync(p.file, 'utf8') : I.previewOf(p);
+    return { file: p.file, rel: p.rel, folderRel: p.folderRel, text, h: p.h, piece: p,
+      theme: p.kind === 'theme' ? I.parseThemeCss(p.read('theme.css')) : null, fonts: p.kind === 'theme' && p.has('theme-fonts.css') ? p.read('theme-fonts.css') : '' }; };
+  const all = I.visualItems().filter(i => i.h.id).concat(I.pieces(true).map(piece));
   const items = order.flatMap(t => all.filter(i => i.h.type === t).sort((a, b) => rank(a.h.id) - rank(b.h.id) || a.h.id.localeCompare(b.h.id)));
   const k = process.argv.indexOf('--out');
   const g = module.exports({ S, items, order, out: k !== -1 && process.argv[k + 1] ? path.resolve(process.argv[k + 1]) : undefined });

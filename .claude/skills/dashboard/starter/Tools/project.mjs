@@ -1,5 +1,5 @@
 // Shared by check.mjs, status.mjs and export.mjs: load the project and validate it.
-//   JSX side:      Src/Sections/index.js via Tools/registry.mjs (Vite SSR in its own process): section meta, notes, tabs
+//   JSX side:      Src/Sections/index.js (reads page-map.json) via Tools/registry.mjs (Vite SSR in its own process): section meta, notes, tabs
 //   Analysis side: python Analysis/check.py: the analytics (filters, tables), their metrics with every
 //                  filter at "All", filter values in the data, slow parameters, the manifest
 //   commentary.json (optional): its items, so sections can be checked against their commentary ids
@@ -13,7 +13,9 @@ import { metaRow } from '../Src/Lib/dates.js';
 import { ROOT, pythonCommand, readJsonFile } from './py.mjs';
 import { itemModule, libraryOrNull, runtimeCore, themeTokens as visualTheme } from './library.mjs';
 import { TYPES, TYPE_CONTROLS, controlOf, typeOf, validValue, startValue } from '../Src/Filters/kinds.js';
-import { PLACES, frameText, readFilters, readTheme, spotText } from './headers.mjs';
+import { FRAME_FILE, MASTHEAD_FILE, PLACES, frameText, readFilters, readTheme } from './headers.mjs';
+import { FRAME_PLACES, fillPlaces, mastheadValues, placeNames } from '../Src/Lib/places.js';
+import { readMap, stripMetaTab } from './pagemap.mjs';
 
 export { ROOT };
 export const PYTHON = pythonCommand();
@@ -65,7 +67,7 @@ export function readCommentary() {
 
 /**
  * Everything check/status/export need:
- * { registry, tabs, format, commentaryItems, config, themes, analysis, manifest, cards, parameters, FILTERS, ALL, filterOptions(name) }
+ * { registry, tabs, map (page-map.json), format, commentaryItems, config, themes, analysis, manifest, cards, parameters, FILTERS, ALL, filterOptions(name) }
  *   analysis = check.py output; cards = analysis.cards ({id: {filters, tables, metrics, error}});
  *   FILTERS = the fast filters, one per Src/Filters/<name>.filter.jsx ({name: {label, column, place, options}}, options from the data).
  */
@@ -94,11 +96,12 @@ export async function loadProject({ analysis: runAnalysis = true, describe = fal
   const FILTERS = Object.fromEntries(
     Object.entries(files).map(([k, f]) => [k, { label: f.spec.label ?? k, column: f.spec.column ?? k, tab: f.spec.tab ?? null, section: f.spec.section ?? null,
       options: analysis.filters?.[k] ?? [ALL], type: typeOf(f.spec), control: controlOf(f.spec), spec: f.spec, place: f.place, file: f.file,
-      problems: f.problems, range: analysis.ranges?.[k] ?? null }]),
+      problems: f.problems, headerPlace: f.headerPlace, range: analysis.ranges?.[k] ?? null }]),
   );
   return {
     registry: registryModule.default,
     tabs: registryModule.tabs ?? [],
+    map: readMap(ROOT).map,
     format,
     commentaryItems: readCommentary(),
     config,
@@ -185,37 +188,60 @@ export function oldForms(config, root = ROOT) {
   if (keys.length) out.push(`dashboard.config.json still has ${keys.map((k) => `"${k}"`).join(', ')} (the masthead's text is typed in Src/Shell/frame.html, the theme is Src/theme.css, each filter is Src/Filters/<name>.filter.jsx): npm run convert`);
   for (const f of ['masthead.jsx', 'shell.jsx']) if (fs.existsSync(path.join(root, 'Src', 'Shell', f))) out.push(`Src/Shell/${f} is the old styling-only copy (the frame is now Src/Shell/frame.html): npm run convert`);
   if (fs.existsSync(path.join(root, 'Src', 'Components', 'Masthead.jsx'))) out.push('Src/Components/Masthead.jsx is the old masthead fill (the masthead text is typed in Src/Shell/frame.html): npm run convert');
+  const idx = path.join(root, 'Src', 'Sections', 'index.js');
+  if (fs.existsSync(idx) && /export\s+default\s+\[/.test(fs.readFileSync(idx, 'utf8'))) out.push('Src/Sections/index.js is the old hand-edited list (the tabs and their order are in page-map.json): run the dashboard skill Tools/convert.mjs on this folder (node <skill>/starter/Tools/convert.mjs <dashboard folder>)');
   const themes = path.join(root, 'Themes');
   if (fs.existsSync(themes) && fs.readdirSync(themes).some((t) => fs.existsSync(path.join(themes, t, 'tokens.json')))) out.push('Themes/<id>/tokens.json is the old theme form (the theme is the :root block in Src/theme.css): npm run convert');
   return out;
 }
 
-/** The page's frame (Src/Shell/frame.html and its period box), the theme (Src/theme.css) and the filter files. */
+/** The page's frame (the shell's files and the masthead's, as the page map names them, with the period box), the theme and the filter files. */
 function frameChecks(p, errors, warnings) {
+  if (!String(p.map?.title ?? '').trim()) errors.push('page-map.json: "title" is empty; type the dashboard\'s title in it');
   const html = frameText(ROOT);
-  if (!html) errors.push('Src/Shell/frame.html not found: npm run shell -- SH-03 writes one from the design library (npm run convert, for a dashboard of the old form)');
+  const frameName = path.relative(ROOT, FRAME_FILE(ROOT)).split(path.sep).join('/');
+  const mastFile = MASTHEAD_FILE(ROOT);
+  const mastName = path.relative(ROOT, mastFile).split(path.sep).join('/');
+  if (!html) errors.push(`${frameName} not found: npm run shell -- SH-03 copies one from the design library (npm run convert, for a dashboard of the old form)`);
   else {
-    if (!/data-shell="/.test(html)) errors.push('Src/Shell/frame.html: no element with data-shell (the shell block); npm run shell -- SH-03 writes it again');
-    for (const spot of ['masthead', 'sections']) if (!new RegExp(`data-spot="${spot}"`).test(html)) errors.push(`Src/Shell/frame.html: no ${spot} spot (data-spot="${spot}"); the page puts ${spot === 'sections' ? 'the tabs' : 'the filters under it'} there`);
-    if (!spotText(html, 'title')) errors.push('Src/Shell/frame.html: the title spot is empty; type the dashboard\'s title in it');
-    if (/\{(asOf|asOfMonth|updated|today|title|description)\}/.test(html)) warnings.push('Src/Shell/frame.html holds a {placeholder}; type the words, or show the data\'s date with the period box (masthead.visual.js)');
-    for (const m of html.matchAll(/data-visual-file="([^"]*)"/g)) {
-      const vf = m[1];
-      const file = path.join(ROOT, 'Src', 'Shell', vf);
-      if (!vf || !fs.existsSync(file)) { errors.push(`Src/Shell/frame.html: its box names ${vf ? `Src/Shell/${vf}, which is not there` : 'no file'} (npm run masthead -- <MH id> writes it)`); continue; }
-      const t = visualTools(p.config);
-      if (t.error) continue;
-      const text = fs.readFileSync(file, 'utf8');
-      const hd = t.core.header(text);
-      if (hd.file !== 'meta') errors.push(`check: Shell/${vf}: const file is "${hd.file}"; a frame box reads the data's dates: const file = "meta";`);
-      const asOf = Object.values(p.manifest?.tables ?? {}).map((x) => x.as_of).filter(Boolean).sort().at(-1) ?? null;
-      const row = metaRow(asOf, p.manifest?.generated_at);
-      const res = t.core.run(text, { meta: [row] }, t.theme, { words: t.words });
-      for (const c of res.checks) (/^column ".*" is not in |^the script failed: /.test(c) ? errors : warnings).push(`check: Shell/${vf}: ${c}`);
+    if (!/data-shell="/.test(html)) errors.push(`${frameName}: no element with data-shell (the shell block); npm run shell -- SH-03 copies it again`);
+    for (const spot of ['masthead', 'sections']) if (!new RegExp(`data-spot="${spot}"`).test(html)) errors.push(`${frameName}: no ${spot} spot (data-spot="${spot}"); the page puts ${spot === 'sections' ? 'the tabs' : 'the masthead'} there`);
+    for (const name of placeNames(html)) if (!FRAME_PLACES.includes(name)) errors.push(`${frameName}: {{${name}}} is left unfilled; the frame has ${FRAME_PLACES.map((x) => `{{${x}}}`).join(', ')}`);
+    let mast = null;
+    if (!html.includes('{{masthead}}')) {
+      errors.push(/data-masthead=|data-item="MH-/.test(html)
+        ? `${frameName} still holds the masthead inside it: npm run convert splits it into frame.html and masthead.html`
+        : `${frameName}: no {{masthead}} place for the masthead`);
+    } else if (!fs.existsSync(mastFile)) errors.push(`${mastName} not found: npm run masthead -- MH-04 copies one from the design library (the map's "masthead" line names it)`);
+    else {
+      mast = fs.readFileSync(mastFile, 'utf8');
+      const dir = path.dirname(mastFile);
+      const boxes = fs.readdirSync(dir).filter((f) => /\.visual\.js$/.test(f)).map((f) => f.replace('.visual.js', '')).map((n) => (n === 'masthead' ? 'period' : n));
+      const filled = fillPlaces(mast, mastheadValues(p.map, boxes));
+      for (const name of filled.unfilled) errors.push(`${mastName}: {{${name}}} is left unfilled (${name === 'period' ? 'Src/Shell/masthead.visual.js is not there: npm run masthead -- <MH id> --col value=as_of_month writes it' : `page-map.json has no word for it${/^[a-z_]+$/.test(name) ? ` and Src/Shell/${name}.visual.js is not there` : ''}`})`);
+      for (const m of filled.html.matchAll(/data-visual-file="([^"]*)"/g)) {
+        const vf = m[1];
+        const file = path.join(dir, vf);
+        if (!vf || !fs.existsSync(file)) { errors.push(`${mastName}: its box names ${vf ? `${path.relative(ROOT, file).split(path.sep).join('/')}, which is not there` : 'no file'} (npm run masthead -- <MH id> writes it)`); continue; }
+        const t = visualTools(p.config);
+        if (t.error) continue;
+        const text = fs.readFileSync(file, 'utf8');
+        const hd = t.core.header(text);
+        if (hd.file !== 'meta') {   // a section id: the box gets that section's rows (filtered like the section)
+          const ids = (Array.isArray(p.map?.tabs) ? p.map.tabs : []).flatMap((t) => (Array.isArray(t?.sections) ? t.sections : []));
+          if (!ids.includes(hd.file) || !fs.existsSync(path.join(ROOT, 'Src', 'Sections', `${hd.file}.jsx`))) errors.push(`check: Shell/${vf}: const file is "${hd.file}", which is not a section of page-map.json; use "meta" (the data's dates) or a section id (${ids.join(', ') || 'none yet'})`);
+          continue;
+        }
+        const asOf = Object.values(p.manifest?.tables ?? {}).map((x) => x.as_of).filter(Boolean).sort().at(-1) ?? null;
+        const row = metaRow(asOf, p.manifest?.generated_at);
+        const res = t.core.run(text, { meta: [row] }, t.theme, { words: t.words });
+        for (const c of res.checks) (/^column ".*" is not in |^the script failed: /.test(c) ? errors : warnings).push(`check: Shell/${vf}: ${c}`);
+      }
     }
   }
-  if (!p.theme) errors.push('Src/theme.css not found: npm run theme -- TH-01 writes it from the design library');
-  else if (!Object.keys(p.theme.vars).length) errors.push('Src/theme.css has no :root { ... } block of tokens: npm run theme -- TH-01 writes it again');
+  if (!p.theme) errors.push('the theme file (page-map.json "theme", Src/theme.css) not found: npm run theme -- TH-01 copies it from the design library');
+  else if (p.theme.oldSeries) errors.push(`the theme file is the old form (one --series line; the library's themes now list --series-1, --series-2 ...): npm run theme -- ${p.theme.id ?? 'TH-01'} copies it again`);
+  else if (!Object.keys(p.theme.vars).length) errors.push('the theme file has no :root { ... } block of tokens: npm run theme -- TH-01 copies it again');
   const lib = path.join(ROOT, 'Src', 'Controls', 'Library');
   for (const [name, f] of Object.entries(p.FILTERS)) {
     const where = `${f.file}`;
@@ -223,7 +249,9 @@ function frameChecks(p, errors, warnings) {
     for (const prob of f.problems ?? []) errors.push(`${where}: ${prob}`);
     if (s.type !== undefined && !TYPES.includes(String(s.type).toLowerCase())) errors.push(`${where}: type "${s.type}" is not one of ${TYPES.join(', ')}`);
     if (s.control !== undefined && !TYPE_CONTROLS[f.type].includes(String(s.control).toUpperCase())) warnings.push(`${where}: a copy of ${s.control}, which does not draw a ${f.type} filter (${TYPE_CONTROLS[f.type].join(' or ')})`);
-    if (typeof f.place !== 'string' || !PLACES.test(f.place)) errors.push(`${where}: place "${f.place}" is not "dashboard", "tab:<tab id>" or "section:<section id>"`);
+    if (f.place === null || f.place === undefined) errors.push(`${where}: no place in page-map.json "filters" (add "${name}": "dashboard", "tab:<tab id>" or "section:<section id>")`);
+    else if (!PLACES.test(f.place)) errors.push(`page-map.json: filter "${name}" has place "${f.place}", which is not "dashboard", "tab:<tab id>" or "section:<section id>"`);
+    if (f.headerPlace !== null && f.headerPlace !== undefined) warnings.push(`${where}: its header still has const place, which is ignored (the place is in page-map.json); npm run convert removes it`);
     if (f.type !== 'period' && !s.measure && p.manifest?.tables && !p.analysis?.error && !Object.values(p.manifest.tables).some((t) => t.columns?.[f.column])) {
       warnings.push(`check: ${where}: its column "${f.column}" is in no loaded table, so it narrows nothing`);
     }
@@ -356,6 +384,10 @@ export function validateProject(p) {
   const a = p.analysis;
   const samples = librarySamples((p.registry ?? []).map((m) => m?.meta?.use), p.config);
 
+  if (!p.map) {   // no page map: nothing else can be checked (the tabs, the order and the filter places are in it)
+    const why = readMap(ROOT).error;
+    return { errors: [why, ...oldForms(p.config)], warnings: [], cardErrors };
+  }
   for (const o of oldForms(p.config)) errors.push(o);
   frameChecks(p, errors, warnings);
   const noCardsYet = Array.isArray(p.registry) && !p.registry.length;
@@ -366,6 +398,12 @@ export function validateProject(p) {
   const commentaryIds = new Set(Array.isArray(items) ? items.map((it) => it?.id) : []);
   if (!Array.isArray(items)) warnings.push(`commentary.json: ${items.error}; no commentary will show`);
   else items.forEach((it, i) => {
+    if (typeof it?.commentary === 'string') {   // a hand-written note: one string, no filters, no generated
+      if (typeof it.id !== 'string' || !it.commentary.trim() || (it.source !== undefined && typeof it.source !== 'string') || it.filters !== undefined || it.generated !== undefined) {
+        warnings.push(`commentary.json item ${i + 1}: a note needs "id" (text), "commentary" (one text) and "source" (text), and no "filters" or "generated"; it is skipped`);
+      }
+      return;
+    }
     const bad = !it || typeof it.id !== 'string' || !Array.isArray(it.commentary) || (it.source !== undefined && typeof it.source !== 'string')
       || (it.filters !== undefined && (typeof it.filters !== 'object' || it.filters === null || Array.isArray(it.filters)));
     if (bad) warnings.push(`commentary.json item ${i + 1}: needs "id" (text), "commentary" (list of text), "source" (text), optional "filters" (object column: value); it is skipped`);
@@ -373,6 +411,27 @@ export function validateProject(p) {
       warnings.push(`commentary.json item ${i + 1}: "generated" is the date and time the generator wrote it, as YYYY-MM-DDTHH:MM (dev mode reads it)`);
     }
   });
+  // hand-written notes (commentary.json items with one string): ids unique across the file, [[C1]] tokens in the sections
+  if (Array.isArray(items)) {
+    const notes = items.filter((it) => it && typeof it.id === 'string' && typeof it.commentary === 'string');
+    const seen = new Set();
+    for (const n of notes) {
+      if (seen.has(n.id)) errors.push(`commentary.json: note id ${n.id} is used twice`);
+      seen.add(n.id);
+      if (items.some((it) => it && it.id === n.id && typeof it.commentary !== 'string')) errors.push(`commentary.json: id ${n.id} is both a note and a generated item; ids never repeat between the two`);
+      if (/\{[^{}]*\}/.test(n.commentary)) warnings.push(`commentary.json note ${n.id}: has a {...} in its words; a note holds words only (a figure goes in a {metric|format} sentence beside it)`);
+    }
+    const used = new Set();
+    const dir = path.join(ROOT, 'Src', 'Sections');
+    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+      if (!/\.(jsx|js)$/.test(f)) continue;
+      for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/\[\[(C\d+)\]\]/g)) {
+        used.add(m[1]);
+        if (!seen.has(m[1])) errors.push(`Src/Sections/${f}: [[${m[1]}]] has no note in commentary.json`);
+      }
+    }
+    for (const n of notes) if (!used.has(n.id)) warnings.push(`commentary.json note ${n.id}: no section shows it (add [[${n.id}]] to a section's note)`);
+  }
   const noData = !a.error && (!p.manifest?.tables || !Object.keys(p.manifest.tables).length);
   // a brand-new project (no cards yet) is fine: say what's next instead of failing
   if (noData) (noCards ? warnings : errors).push('Data/Current has no tables yet (add write_source lines to Pipeline/sources.py, then npm run pipeline)');
@@ -387,12 +446,23 @@ export function validateProject(p) {
     if (!knownColumns.has(col)) warnings.push(`commentary.json ${it.id}: filter column "${col}" is no filter's column (Src/Filters), so this item only shows when that is "All"`);
   }
   if (!Array.isArray(p.registry)) errors.push('Src/Sections/index.js must default-export an array of section modules');
+  // the page map: tabs, the sections they list, the filters' places, the files it names
   const tabIds = new Set();
-  for (const t of p.tabs ?? []) {
-    if (!/^[a-z][a-z0-9_-]*$/.test(t?.id ?? '') || !t.label) errors.push(`tabs: each tab needs { id: 'lowercase_id', label } (got ${JSON.stringify(t)})`);
-    if (tabIds.has(t?.id)) errors.push(`tabs: duplicate id "${t.id}"`);
+  const listedAt = new Map();
+  if (!Array.isArray(p.map.tabs)) errors.push('page-map.json: "tabs" must be a list of { "id", "label", "sections" }');
+  for (const t of Array.isArray(p.map.tabs) ? p.map.tabs : []) {
+    if (!/^[a-z][a-z0-9_-]*$/.test(t?.id ?? '') || !t.label) errors.push(`page-map.json tabs: each tab needs { "id": "lowercase_id", "label", "sections": [...] } (got ${JSON.stringify(t)})`);
+    if (tabIds.has(t?.id)) errors.push(`page-map.json tabs: duplicate id "${t.id}"`);
     tabIds.add(t?.id);
+    if (!Array.isArray(t?.sections)) errors.push(`page-map.json: tab "${t?.id}" needs "sections": [section ids]`);
+    for (const sid of Array.isArray(t?.sections) ? t.sections : []) {
+      if (!fs.existsSync(sectionPath(sid))) errors.push(`page-map.json: tab "${t.id}" lists ${sid}, which has no file Src/Sections/${sid}.jsx`);
+      if (listedAt.has(sid)) errors.push(`page-map.json: ${sid} is listed twice (tab "${listedAt.get(sid)}"${listedAt.get(sid) === t.id ? ' twice' : ` and tab "${t.id}"`}); list it once`);
+      else listedAt.set(sid, t.id);
+    }
   }
+  for (const name of Object.keys(p.map.filters ?? {})) if (!p.FILTERS[name]) errors.push(`page-map.json: filters lists "${name}", which has no file Src/Filters/${name}.filter.jsx`);
+  for (const k of ['theme', 'frame', 'masthead']) if (p.map[k] && !fs.existsSync(path.join(ROOT, String(p.map[k])))) errors.push(`page-map.json: "${k}" is ${p.map[k]}, which is not there`);
 
   for (const mod of p.registry ?? []) {
     const meta = mod?.meta;
@@ -418,11 +488,10 @@ export function validateProject(p) {
     if (!meta.description) warnings.push(`${where}: no meta.description (8 to 10 words on what it shows; npm run status lists it)`);
     // recommended: echarts; any other library is allowed (the dashboard skill, references/make-your-own-section.md)
     if (!/^[a-z][a-z0-9_-]*$/.test(meta.library ?? '')) err(`meta.library must name the chart library (e.g. ${LIBRARIES.join(', ')})`);
-    if (tabIds.size && !tabIds.has(meta.tab)) err(`meta.tab must be one of ${[...tabIds].join(', ')} (tabs are defined in Src/Sections/index.js)`);
-    if (!tabIds.size && meta.tab) err('meta.tab set but Src/Sections/index.js exports no tabs');
     for (const k of V1_META) if (k in meta) err(`meta.${k} is a leftover: tables, filters and metrics come from the section's analytic (@section in Analysis/<tab>.py); remove it`);
 
     const src = fs.existsSync(sectionPath(meta.id)) ? fs.readFileSync(sectionPath(meta.id), 'utf8') : '';
+    if (stripMetaTab(src).tab !== null) warnings.push(`${where}: its meta still has tab, which is ignored (the tab is in page-map.json); npm run convert removes it`);
     if (/\bfetch\s*\(|XMLHttpRequest|\/api\//.test(src)) err('fetches data; sections get { data, metrics } only via props (SectionFrame asks Src/Lib/source.js)');
     const dataImport = [...src.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)].map((m) => m[1])
       .find((s) => /(^|\/)Data\/|\.json$|\.parquet$|\.csv$|@precomputed|Lib\/(source|useSection)(\.js)?$/i.test(s));
@@ -500,7 +569,7 @@ export function validateProject(p) {
     }
   }
 
-  for (const id of Object.keys(p.cards)) if (!ids.has(id) && p.cards[id].module) warnings.push(`analytic for "${id}" (${p.cards[id].module === '(meta)' ? `Src/Sections/${id}.jsx meta` : `Analysis/${p.cards[id].module}.py`}) has no section in Src/Sections/index.js`);
+  for (const id of Object.keys(p.cards)) if (!ids.has(id) && p.cards[id].module) warnings.push(`analytic for "${id}" (${p.cards[id].module === '(meta)' ? `Src/Sections/${id}.jsx meta` : `Analysis/${p.cards[id].module}.py`}) has no section listed in page-map.json`);
   const dir = path.join(ROOT, 'Src', 'Sections');
   for (const f of fs.readdirSync(dir)) {
     if (f.endsWith('.md')) {
@@ -508,7 +577,7 @@ export function validateProject(p) {
       continue;
     }
     const m = f.match(/^(.+)\.jsx$/);
-    if (m && !ids.has(m[1])) warnings.push(`Src/Sections/${f}: not in the registry (Src/Sections/index.js)`);
+    if (m && !ids.has(m[1])) warnings.push(`Src/Sections/${f}: not listed by any tab in page-map.json (npm run status names these; add it to a tab's sections)`);
   }
   return { errors, warnings, cardErrors };
 }
@@ -672,7 +741,7 @@ export function validateReport(name, report, p) {
   if (!ids.length) E('needs a non-empty "sections", "tabs" or "reportTabs" list');
   if (new Set(ids).size !== ids.length) E('a section is listed twice');
   for (const id of ids) {
-    if (!byId.has(id)) E(`section "${id}" not in the registry (Src/Sections/index.js)`);
+    if (!byId.has(id)) E(`section "${id}" not listed by a tab in page-map.json`);
     else if (!p.analysis?.error && (!p.cards[id] || p.cards[id].module === null)) E(`section "${id}" has no analytic, so it can't be precomputed`);
   }
   if (report.inspect !== undefined && typeof report.inspect !== 'boolean') E('"inspect" must be true or false');

@@ -8,9 +8,9 @@
 node <skill>/scripts/deck.js own <deck> --data data/avg_paid_by_lob.csv --headline "Medicare pays the most per claim" --id avg-claim
 ```
 
-- Writes `slides/NN-avg-claim.html` (headline, chart spot, commentary, marked `WORD:`) and `slides/NN-avg-claim.visual.js`, line 1 `// own`: a plain bar chart on the data's first text and number columns.
+- Writes `slides/avg-claim.html` (headline, chart spot, commentary, marked `WORD:`) and `slides/avg-claim.visual.js`, line 1 `// own`, and the slide's line in `page-map.json`: a plain bar chart on the data's first text and number columns.
 - No `--data` or `--from`: `const file` is a placeholder with a `MANUAL:` line.
-- Options as for `add`: `--from`, `--after`, `--id`, `--section`, `--headline`, `--at`.
+- Options as for `add`: `--from`, `--after`, `--id`, `--section`, `--headline`, `--files-only`.
 
 ## Write the visual
 

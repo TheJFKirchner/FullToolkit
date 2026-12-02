@@ -1,11 +1,19 @@
 import { renderNote } from '../Lib/format.js';
+import { NOTES } from '../Lib/commentary.js';
+
+// [[C1]] -> a hand-written note's words (commentary.json), kept out of the {metric|format} filling
+const GATE = /(C\d+)/;
+const gate = (md) => String(md).replace(/\[\[(C\d+)\]\]/g, (m, id) => (NOTES[id] ? `${id}` : m));
 
 const Segments = ({ segments }) =>
-  segments.map((s, i) => (s.missing ? <mark key={i} className="missing">{s.text}</mark> : <span key={i}>{s.text}</span>));
+  segments.map((s, i) => {
+    if (s.missing) return <mark key={i} className="missing">{s.text}</mark>;
+    return <span key={i}>{String(s.text).split(/(C\d+)/).map((p, j) => { const m = GATE.exec(p); return m ? <span key={j}>{NOTES[m[1]].commentary}</span> : p; })}</span>;
+  });
 
 /** A section's note with live numbers: metrics = its analytic's "metrics" for the current filters. */
 export default function Note({ markdown, metrics }) {
-  const { blocks } = renderNote(markdown, metrics ?? {});
+  const { blocks } = renderNote(gate(markdown), metrics ?? {});
   return (
     <div className="note">
       {blocks.map((b, i) =>

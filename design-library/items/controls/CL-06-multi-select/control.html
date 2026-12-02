@@ -1,0 +1,14 @@
+<!-- CL-06 multi-select, copied from the design library. Edit freely. -->
+<div class="cl-multi" data-control="multiselect" data-name="{{name}}" data-all="All statuses">
+<span class="cl-label">{{label}}</span>
+<button type="button" class="cl-trigger" aria-expanded="false"><span class="cl-value">All statuses</span><svg class="cl-chev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg></button>
+<div class="cl-pop" role="group" hidden>
+<div class="cl-opts">
+<label class="cl-check"><input type="checkbox" value="open" checked><span>Open</span></label>
+<label class="cl-check"><input type="checkbox" value="pending" checked><span>Pending</span></label>
+<label class="cl-check"><input type="checkbox" value="closed"><span>Closed</span></label>
+<label class="cl-check"><input type="checkbox" value="on-hold"><span>On hold</span></label>
+</div>
+<div class="cl-popfoot"><span class="cl-n">0 chosen</span><button type="button" class="cl-clear">Clear all</button></div>
+</div>
+</div>

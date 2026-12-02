@@ -1,8 +1,8 @@
 # Start a new report
 
 What it makes
-- `reports/<name>/` under the folder it runs from: `report.py`, `run.py`, `page.html`, `host-runtime.js`, `sections/_shared.py`.
-- `report.py` filled with the title, question, reader, sources and where the library is.
+- `reports/<name>/` under the folder it runs from: `page-map.json`, `report.py`, `run.py`, `page/` (theme, frame, masthead, settings), `host-runtime.js`, `sections/_shared.py`.
+- `page-map.json` filled with the title and the three `page/` files; `report.py` with the question, reader, sources and where the library is.
 - With `--map`, one row for the folder in the project map (`## Map` in the project's `CLAUDE.md`); the main conversation completes the row; report it under `built:`.
 
 Step 1: agree what to build (one message, one yes)
@@ -31,7 +31,7 @@ Step 3: see the data
 
 Step 4: the answer and the sections
 - `report.py` `ANSWER`: `headline` (one sentence) and `basis` (which date, against what, data through when). Figures: `{section_name.metric:$short}`.
-- Page top: typed in `page.html`'s masthead block (title, description, prepared by, date, period, logo); `change-theme-or-layout.md`.
+- Page top: its words are in `page-map.json` (`title`, `description`, `prepared_by`, `date`, `logo`); a period from the data: `change-theme-or-layout.md`.
 - One section per point: `add-a-chart.md`. Words with figures: `change-a-section.md`.
 - The "How this was made" footer is written by the tool. Leave it.
 

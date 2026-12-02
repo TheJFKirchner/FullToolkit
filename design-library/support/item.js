@@ -13,16 +13,20 @@
  *   node support/item.js script <new id> --from <old.visual.js> [--spot <spot>] [--file <source>] [--data <rows>] [--col ...]
  *                                              a swap: keeps file and every *_file, carries the slots (and formats) the new item has
  *   node support/item.js run <id|file.visual.js> [<id> ...] [--spot <spot>] [--data <rows>] [--theme <TH id>]
- *                                              runs a visual script in Node: one line per script (per box of an item holding boxes), what it returned and its checks
- *   node support/item.js check <id> [<id> ...] build-index's checks for those items only; writes nothing
+ *                                              runs a visual script in Node: one line per script (per box of an item holding boxes; for a folder item each
+ *                                              <spot>.visual.js on its sample.json rows), what it returned and its checks
+ *   node support/item.js check <id> [<id> ...] build-index's checks for those items only; writes nothing (a folder item: its folder checks)
+ *   node support/item.js files <id> [--json]   a folder item's files a tool copies (all but item.md, sample.json, preview.html), as paths from the library folder
  *   node support/item.js swap <slide id> <chart id> [--spot chart-2] [--file NN-name.visual.js] [--json]
  *                                              the slide with that chart in its chart spot (a visual item: the empty box)
  *   node support/item.js shot <id> [--out <file.png>] [--theme <TH id>] [--browser <path>]
- *                                              a headless Chrome or Edge picture of the item, to look at
+ *                                              a headless Chrome or Edge picture of the item, to look at (a folder item: its preview.html, written by build-index.js)
  *   node support/item.js theme <TH id> [--json] [--fonts]
  *                                              the theme's tokens as a :root block (--fonts adds its embedded font)
  *
- * Also a module: require('<library>/support/item.js') gives get, items, themeOf, copyOf, scriptOf, runOne, loadRows, swap, parseNote, scopeCss, parse, serialize.
+ * Folder items (themes, shells, mastheads, controls, slides, layouts, text boxes) are read by pieces.js: `files`, `check`, `run`, `shot` and `theme` answer
+ * for them; every other command here (--json, script, swap) is for the one-file items, and for a folder item says so and names `files <id>`.
+ * Also a module: require('<library>/support/item.js') gives pieces, pieceOf, previewOf, filesOf, runPiece, visualItems and get, items, themeOf, copyOf, scriptOf, runOne, loadRows, swap, parseNote, scopeCss, parse, serialize.
  * A visual drawing with another library (D3 ...): --json gives scripts (the pinned library files a page loads once, from LIBRARIES below).
  */
 
@@ -30,9 +34,12 @@ const fs = require('fs');
 const path = require('path');
 const CORE = require('./host-runtime.js');   // the runtime's core (no DOM): header, run, checks, lint, format
 
-/* ---------- the library on disk: <library>/items/<type folder>/<id>-<name>.html ---------- */
+/* ---------- the library on disk: <library>/items/<type folder>/<id>-<name>.html (charts, tables, hero cards, animations),
+   <library>/items/<type folder>/<id>-<name>/ (the other six type folders: themes, shells, mastheads, controls, slides, layout;
+   support/pieces.js). Only the four one-file types are read by items() and get(). ---------- */
 const LIB = path.resolve(__dirname, '..');   // support/ sits inside the library folder
 const TYPES = { slide: 'slides', chart: 'charts', table: 'tables', 'hero card': 'hero-cards', animation: 'animations', layout: 'layout', masthead: 'mastheads', shell: 'shells', control: 'controls', theme: 'themes' };
+const FOLDER_DIRS = ['slides', 'layout', 'mastheads', 'shells', 'controls', 'themes'];
 const DEFAULT_THEME = 'TH-01';
 function readHeader(text) {
   const m = text.match(/<!-- ITEM\n([\s\S]*?)-->/);
@@ -41,29 +48,31 @@ function readHeader(text) {
   m[1].split('\n').forEach(l => { const k = l.match(/^(\w+):\s*(.*)$/); if (k) h[k[1]] = k[2].trim(); });
   return h;
 }
-/* Every item: { file, rel (from the library folder: items/<type folder>/<file>), text, h (its header) }. */
+/* Every one-file item: { file, rel (from the library folder: items/<type folder>/<file>), text, h (its header) }.
+   The folder types are not here: pieces() has them. */
 function items() {
   const out = [];
   Object.values(TYPES).forEach(dir => {
-    const d = path.join(LIB, 'items', dir);
+    if (FOLDER_DIRS.includes(dir)) return;
+    const base = `items/${dir}`, d = path.join(LIB, base);
     if (!fs.existsSync(d)) return;
     fs.readdirSync(d).filter(f => f.endsWith('.html')).sort().forEach(f => {
       const file = path.join(d, f);
       const text = fs.readFileSync(file, 'utf8').split('\r\n').join('\n');   // a git checkout may give CRLF
-      out.push({ file, rel: `items/${dir}/${f}`, text, h: readHeader(text) || {} });
+      out.push({ file, rel: `${base}/${f}`, text, h: readHeader(text) || {} });
     });
   });
   return out;
 }
-function themeOf(id = DEFAULT_THEME) {
-  const it = items().find(i => i.h.id === id);
-  if (!it) throw new Error(`no theme ${id}`);
-  return JSON.parse(it.text.match(/<script type="application\/json" id="theme">([\s\S]*?)<\/script>/)[1]);
+/* The charts, tables, hero cards and animations only: the one-file items the build still writes. */
+const visualItems = () => items().filter(i => !FOLDER_DIRS.includes(TYPES[i.h.type]));
+function themeOf(id = DEFAULT_THEME) {   // { css, series } from the theme folder's theme.css
+  return P.pieceTheme(id);
 }
 /* A theme's embedded font faces (the inside of its <style id="theme-fonts">), or '' when it has none. Held only in the theme item. */
 function fontsOf(id = DEFAULT_THEME) {
-  const it = items().find(i => i.h.id === id);
-  return it ? ((it.text.match(/<style id="theme-fonts">\n?([\s\S]*?)\n?<\/style>/) || [])[1] || '') : '';
+  const p = P.pieceOf(id);
+  return p && p.kind === 'theme' && p.has('theme-fonts.css') ? p.read('theme-fonts.css') : '';
 }
 const tokensBlock = theme => `<style id="tokens">:root {\n${Object.entries(theme.css).map(([k, v]) => `  ${k}: ${v};`).join('\n')}\n  --series: ${theme.series.join(' ')};\n}</style>`;
 const S = { items, themeOf, fontsOf, tokensBlock };
@@ -126,6 +135,7 @@ function parseNote(line) {
 const all = () => S.items();
 function get(id) {
   const it = all().find(i => i.h.id === id);
+  if (!it && P.pieceOf(id)) throw new Error(`${id} is a folder item (${P.pieceOf(id).folderRel}): node support/item.js files ${id} lists its files`);
   if (!it) throw new Error(`no item ${id}`);
   return it;
 }
@@ -410,7 +420,8 @@ function sampleTexts(it) {
   if (it.h.type === 'layout') CORE.stringsOf(body).forEach(s => s.text.replace(/<[^>]*>/g, '|').split('|').forEach(p => { const t = p.replace(/\s+/g, ' ').trim(); if (t.split(' ').length >= 3 && /[a-z]{2}/i.test(t)) out.add(t); }));
   return [...out];
 }
-const themeTokens = id => CORE.tokens(themeOf(id || DEFAULT_THEME));
+/* a theme's tokens for a run in Node: the theme folder's theme.css when there is one (series from its --series-N tokens), else the old item */
+const themeTokens = id => { let t = null; try { t = P.pieceTheme(id || DEFAULT_THEME); } catch (e) { t = null; } return CORE.tokens(t || themeOf(id || DEFAULT_THEME)); };
 
 /* ---------- script: a visual item's script with its header filled (chart-scripts.md, section 6) ---------- */
 const MONEY = /(paid|amount|cost|allowed|charge|spend|revenue|premium|price|dollar|pmpm|billed|payment|expense|sales|budget|reserve|ibnr)/i;
@@ -709,12 +720,15 @@ function text(c) {
 /* the checks build-index runs, for some items only: build-index.js beside the library (the maintenance skill), else this file's own */
 function checkItems(ids) {
   const bi = path.join(LIB, '..', '.claude', 'skills', 'design-library-maintenance', 'scripts', 'build-index.js');
-  const its = ids.map(get), out = [];
+  const pcs = ids.map(id => P.pieceOf(id)).filter(Boolean), out = [];
+  const its = ids.filter(id => !P.pieceOf(id)).map(get);   // a folder item is checked on its folder; the rest on their file
   if (fs.existsSync(bi)) {
-    const B = require(bi), others = all().filter(i => !ids.includes(i.h.id)), ctx = B.context(others);
+    const B = require(bi), others = visualItems().filter(i => !ids.includes(i.h.id)).concat(P.pieces().filter(p => !ids.includes(p.h.id))), ctx = B.context(others);
     its.forEach(it => out.push(...B.itemProblems(it, ctx)));
+    pcs.forEach(p => out.push(...B.pieceProblems(p, ctx)));
     return { problems: out, how: 'build-index checks' };
   }
+  pcs.forEach(p => P.runPiece(p).forEach(r => r.run.checks.filter(c => !/^warning: /.test(c)).forEach(c => out.push(`${p.folderRel}: ${r.label}: ${c}`))));
   its.forEach(it => {
     const b = blockOf(it.text), ps = isVisual(b) ? visualProblems(it, { basis: /^(chart|table|hero card|animation)$/.test(it.h.type) })
       : holdsBoxes(b) ? boxesOf(b, it.h.id).boxes.flatMap(x => { let src = it; try { if (x.id !== it.h.id) src = get(x.id); } catch (e) { return [`box ${x.spot || ''}: no item ${x.id}`]; } return boxProblems(x.script, x.rows, x.rowsError, src.h.data).problems.map(p => `box ${x.spot || ''}: ${p}`); })
@@ -732,8 +746,9 @@ function cli() {
   if (!args.length) stop('give an item id (see the top of support/item.js; ids are in support/index.md)');
   try {
     if (args[0] === 'theme') {
-      const id = args[1], it = get(id);
-      if (it.h.type !== 'theme') stop(`${id} is not a theme`);
+      const id = args[1], it = P.pieceOf(id);
+      if (!it) stop(`no theme ${id}`);
+      if (it.kind !== 'theme') stop(`${id} is not a theme`);
       const t = S.themeOf(id), fonts = S.fontsOf(id), lic = (fonts.match(/themes\/([\w.-]+\.txt)/) || [])[1] || '';
       const withFonts = args.includes('--fonts');
       // licence: the font's licence file, from the library folder (items/themes/<file>.txt)
@@ -759,12 +774,15 @@ function cli() {
       if (!targets.length) stop('run needs an item id or a .visual.js file');
       // an item that holds boxes runs each box (one line each), or the one in --spot
       const jobs = targets.flatMap(t => {
+        const pc = /^[A-Z]{2}-\d{2,}$/.test(t) ? P.pieceOf(t) : null;
+        if (pc) return pc.visuals.length ? pc.visuals.filter(v => !opt('--spot') || v.spot === opt('--spot')).map(v => [t, v.spot, pc]) : [[t, null, pc]];   // a folder item: each .visual.js on its sample
         if (!/^[A-Z]{2}-\d{2,}$/.test(t) || opt('--spot')) return [[t, opt('--spot')]];
         const c = copyOf(get(t));
         return c.script === undefined && (c.visuals || []).length ? boxesOf(blockOf(get(t).text), t).boxes.map(b => [t, b.spot]) : [[t, null]];
       });
-      jobs.forEach(([t, spot]) => {
-        const { label, run } = runOne(t, { data: opt('--data'), theme: opt('--theme'), spot });
+      jobs.forEach(([t, spot, pc]) => {
+        if (pc && !spot) return console.log(`${t}: no box to run (nothing in it shows data). checks: none`);
+        const { label, run } = pc ? P.runPiece(pc, { spot, theme: opt('--theme') })[0] : runOne(t, { data: opt('--data'), theme: opt('--theme'), spot });
         // warnings (too many series or points for a reader) are information, never a check that fails
         const warns = run.checks.filter(c => /^warning: /.test(c)), checks = run.checks.filter(c => !/^warning: /.test(c));
         console.log(`${label}: ${summary(run)}. checks: ${checks.length ? checks.length : 'none'}${warns.length ? ` (${warns.length} warning${warns.length === 1 ? '' : 's'})` : ''}`);
@@ -772,6 +790,12 @@ function cli() {
         warns.forEach(c => console.log(`${c.replace(/^warning: /, `warning: ${label}: `)}`));
       });
       return;
+    }
+    if (args[0] === 'files') {   // what a tool copies from a folder item: its files less item.md, sample.json and preview.html
+      const p = P.pieceOf(args[1]);
+      if (!p) stop(`${args[1] || 'files'}: no folder item with that id (files is for themes, shells, mastheads, controls, slides and layouts)`);
+      const list = P.filesOf(p).map(f => `items/${p.typeDir}/${p.folder}/${f}`);
+      return json ? say(list) : console.log(list.join('\n'));
     }
     if (args[0] === 'check') {
       const ids = args.slice(1).filter(a => /^[A-Z]{2}-\d{2,}$/.test(a));
@@ -783,11 +807,12 @@ function cli() {
     }
     if (args[0] === 'fill') stop('fill is gone: every chart, table, hero card and animation is a visual script. node support/item.js script <id> --file <source> --col <slot>=<column> ...');
     if (args[0] === 'shot') {   // a picture of the item as the library draws it, to look at (Chrome or Edge, headless)
-      const it = get(args[1]), os = require('os'), { spawnSync } = require('child_process');
+      const pc = P.pieceOf(args[1]), it = pc ? { h: pc.h, file: pc.file, text: '' } : get(args[1]), os = require('os'), { spawnSync } = require('child_process');
+      if (pc && !fs.existsSync(pc.file)) stop(`${pc.folderRel}/preview.html is not written yet: run build-index.js`);
       const out = path.resolve(opt('--out') || path.join(os.tmpdir(), `${it.h.id}.png`));
       const found = browsers(opt('--browser'));
       if (!found.length) stop('no Chrome or Edge found; pass --browser <path>');
-      const m = it.text.match(/\.fit\s*\{[^}]*?width:\s*(\d+)px;\s*height:\s*(\d+)px/), size = m ? `${m[1]},${m[2]}` : '960,540';   // the item's design size
+      const m = it.text.match(/\.fit\s*\{[^}]*?width:\s*(\d+)px;\s*height:\s*(\d+)px/), size = pc ? P.sizeOf(pc.kind) : m ? `${m[1]},${m[2]}` : '960,540';   // the item's design size
       const theme = opt('--theme') ? `&theme=${encodeURIComponent(JSON.stringify(S.themeOf(opt('--theme'))))}` : '';
       const url = 'file:///' + it.file.split(path.sep).join('/').replace(/^\//, '') + '#grid' + theme;
       /* reduced motion: the finished state, as the gallery's pictures show it. A browser that fails or writes nothing
@@ -818,9 +843,12 @@ function cli() {
 /* The text item.js prints for an item: build-index.js holds every chart to 6 KB of it. */
 const printed = it => text(copyOf(it));
 
-module.exports = { LIB, TYPES, DEFAULT_THEME, LIBRARIES, PLAIN_LIBRARY, libraryOf, readHeader, items, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, swap, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, SLOT, SPOT,
+module.exports = { LIB, TYPES, FOLDER_DIRS, DEFAULT_THEME, LIBRARIES, PLAIN_LIBRARY, libraryOf, readHeader, items, visualItems, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, swap, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, SLOT, SPOT,
   markSpots, slideProblems, printed,
   LIBRARY_URLS, scriptsOf, mapsOf, mapFile, MAPS_DIR, browsers,
   CORE, isVisual, visualParts, mapsOfScript, loadRows, columnsOf, ROW_LIMIT, sampleWords, sampleTexts, themeTokens, guessFormat, scriptOf, runOne, summary, visualProblems, VISUAL_LIMIT, checkItems,
   boxesOf, holdsBoxes, boxCopy, boxProblems, scriptBase };
+/* folder items (themes, shells, mastheads, controls, slides, layouts, text boxes): support/pieces.js */
+const P = require('./pieces.js')(module.exports);
+Object.assign(module.exports, P);
 if (require.main === module) cli();

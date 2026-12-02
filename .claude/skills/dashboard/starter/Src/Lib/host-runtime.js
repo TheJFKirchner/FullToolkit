@@ -198,12 +198,13 @@
     if (out && typeof out === 'object' && !Array.isArray(out)) return 'option';
     return 'none';
   }
+  var NODATA = 'const file is null: this box has no data yet; point it at its rows (const file = "<a data file, a report table or the section id>";)';
   function run(text, files, theme, opts) {
     var hd = header(text), res = { out: null, header: hd, checks: [], error: null, charts: [] };
     files = files || {};
-    var rows = files[hd.file];
+    var rows = files[hd.file], nodata = hd.consts.file === null;   /* const file = null: no data yet, one check (from header) */
     try {
-      if (hd.file == null) throw new Error('no const file');
+      if (hd.file == null) throw new Error(nodata ? 'no data yet (const file is null)' : 'no const file');
       if (!Array.isArray(rows)) throw new Error('no rows for "' + hd.file + '" (the sources given: ' + (Object.keys(files).join(', ') || 'none') + ')');
       var fn = compile(text), hh = helpers(theme);
       if (typeof fn !== 'function') throw new Error('export default is not a function: export default (rows, h, files) => ...');
@@ -214,7 +215,8 @@
       var at = lineOf(e);
       res.error = (e && e.message ? e.message : String(e)) + (at ? ' (line ' + at + ')' : '');
     }
-    res.checks = lint(text, files, opts, hd).concat(res.error ? ['the script failed: ' + res.error] : checks(res.out, rows, hd));
+    res.checks = lint(text, files, opts, hd).map(function (c) { return nodata && c === 'const file: a source is a "string"' ? NODATA : c; })
+      .concat(res.error ? (nodata ? [] : ['the script failed: ' + res.error]) : checks(res.out, rows, hd));
     if (!res.error) res.charts.forEach(function (o, i) { checks(o, null, hd).forEach(function (m) { var w = /^warning: /.test(m); res.checks.push((w ? 'warning: ' : '') + 'chart ' + (i + 1) + ' in the HTML: ' + m.replace(/^warning: /, '')); }); });
     return res;
   }
@@ -371,7 +373,14 @@
   /* ================= the page part ================= */
   var root = document.documentElement;
   function css(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
-  function series() { return css('--series').split(/\s+/).filter(Boolean).map(css); }
+  /* the chart colours in order: the tokens --series-1, --series-2 ... of a theme.css (each points at a colour token), else the older
+     --series list of token names (set by a theme message from the library page) */
+  function series() {
+    var list = css('--series').split(/\s+/).filter(Boolean);
+    if (list.length) return list.map(css);
+    for (var i = 1, out = []; css('--series-' + i); i++) out.push(css('--series-' + i));
+    return out;
+  }
   function resolve(o) {
     Object.keys(o).forEach(function (k) {
       var v = o[k];

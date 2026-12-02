@@ -1,0 +1,10 @@
+/* LY-10 summary-answer-findings, copied from the design library. Edit freely. */
+.xa { display: flex; flex-direction: column; gap: 6px; }
+.xa .xa-head { margin: 2px 0 0; font: var(--heading-weight) 26px/1.25 var(--heading-font); color: var(--navy); max-width: 46em; }
+.xa .xa-lede { margin: 4px 0 0; font-size: 16px; line-height: 1.5; color: var(--ink); max-width: 60em; }
+.xa .xa-list { list-style: none; counter-reset: xa; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px 24px; }
+.xa .xa-list li { flex-grow: 1; flex-basis: calc((560px - 100%) * 999); min-width: 0; counter-increment: xa; position: relative; padding: 12px 0 0 42px; border-top: 2px solid var(--rule); font-size: 15px; line-height: 1.45; color: var(--ink); }
+.xa .xa-list li::before { content: counter(xa); position: absolute; left: 0; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: var(--paper); font: 700 14px/28px var(--heading-font); text-align: center; }
+.xa .xa-list b { display: block; color: var(--navy); margin-bottom: 2px; }
+.xa .fg { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.xa .lib-source { margin-top: 12px; }

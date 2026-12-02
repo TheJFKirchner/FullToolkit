@@ -1,13 +1,13 @@
-// Section registry: the ONLY list of sections, in display order, plus the tabs they are grouped under.
-// Add a section: create Src/Sections/s<N>_<name>.jsx (next unused number), import it here, add it to the array.
-// Pages: list them in `tabs` and give each section a meta.tab. For a single page, leave `tabs` as [] and omit meta.tab.
-import * as s1_summary from './s1_summary.jsx';
-import * as s2_revenue_trend from './s2_revenue_trend.jsx';
+// Section list (machinery, never edited): reads page-map.json (the tabs and their sections in order) and the section files.
+// To add, move or drop a section: npm run new-section, or edit page-map.json. A section's file holds no tab.
+const files = import.meta.glob('./s*_*.jsx', { eager: true });
+const map = Object.values(import.meta.glob('../../page-map.json', { eager: true, import: 'default' }))[0] ?? {};
+const byId = Object.fromEntries(Object.entries(files).map(([f, m]) => [f.replace(/^\.\/|\.jsx$/g, ''), m]));
+const tabList = (Array.isArray(map.tabs) ? map.tabs : []).filter((t) => t && t.id);
 
-export const tabs = [
-  { id: 'overview', label: 'Overview' },
-];
+export const tabs = tabList.map((t) => ({ id: t.id, label: t.label ?? t.id }));
 
-export default [
-  s1_summary, s2_revenue_trend,
-];
+const seen = new Set();   // a section listed twice is shown once (npm run check says so)
+export default tabList.flatMap((t) => (Array.isArray(t.sections) ? t.sections : [])
+  .filter((id) => byId[id] && !seen.has(id) && seen.add(id))
+  .map((id) => ({ ...byId[id], meta: { ...byId[id].meta, tab: t.id } })));

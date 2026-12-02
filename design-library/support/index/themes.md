@@ -1,6 +1,6 @@
 # Design library: themes
 
-Each is `items/themes/<id>-<name>.html` in the library folder; print one with `node support/item.js <id>`.
+Each is a folder `items/themes/<id>-<name>/` in the library folder; list its files with `node support/item.js files <id>`.
 
 id | type | name | purpose | library
 

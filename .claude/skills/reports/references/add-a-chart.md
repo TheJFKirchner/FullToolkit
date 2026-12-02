@@ -3,7 +3,7 @@
 What it writes
 - `sections/sN_<name>.py`: the calculation (source to chart-ready table) and the words.
 - `sections/sN_<name>.visual.js`: the library item's visual script, its table and columns filled in at the top.
-- The section's id in `report.py` `SECTIONS`.
+- The section's id at the end of `sections` in `page-map.json` (`--after <section>` puts it after that one). Move it later by moving the line.
 - Needs Node.js. Building does not.
 
 Step 1: pick an item
@@ -72,6 +72,6 @@ A chart drawn with D3, Chart.js and the like
 - Same command. The script returns a draw function `(el) => { ... }`; its `// loads:` line lists the library files the page loads once.
 
 A layout round the chart, or a second box
-- `python run.py add-section paid_by_type --layout LY-04 --source claims --slot label=claim_type --slot value=paid_amount`: no `--use` takes the layout's own chart; `LAYOUT = "LY-04"` and its markup `FRAME` go in the `.py`.
+- `python run.py add-section paid_by_type --layout LY-04 --source claims --slot label=claim_type --slot value=paid_amount`: no `--use` takes the layout's own chart; `LAYOUT = "LY-04"` goes in the `.py` and the layout's markup in `sections/sN_<name>.frame.html`.
 - A layout with two boxes (LY-03): the second is `sN_<name>.visual-2.js`; its columns `--slot chart-2.label=paid_date --slot chart-2.value=allowed_amount`, else a `MANUAL:` line per slot.
 - Another item in a box later: `python run.py swap <section> <id> [--spot chart-2]` (`change-a-section.md`).

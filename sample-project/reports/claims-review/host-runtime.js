@@ -373,7 +373,14 @@
   /* ================= the page part ================= */
   var root = document.documentElement;
   function css(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
-  function series() { return css('--series').split(/\s+/).filter(Boolean).map(css); }
+  /* the chart colours in order: the tokens --series-1, --series-2 ... of a theme.css (each points at a colour token), else the older
+     --series list of token names (set by a theme message from the library page) */
+  function series() {
+    var list = css('--series').split(/\s+/).filter(Boolean);
+    if (list.length) return list.map(css);
+    for (var i = 1, out = []; css('--series-' + i); i++) out.push(css('--series-' + i));
+    return out;
+  }
   function resolve(o) {
     Object.keys(o).forEach(function (k) {
       var v = o[k];

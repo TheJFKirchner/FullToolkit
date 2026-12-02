@@ -7,7 +7,6 @@ export const meta = {
   id: 's1_summary',
   title: 'Summary',
   description: 'Trailing twelve months revenue and the latest month, as tiles',
-  tab: 'overview',
   use: 'HC-15',
   library: 'none',
 };

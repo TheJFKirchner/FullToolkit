@@ -6,13 +6,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { fileURLToPath } from 'node:url';
+import { pageFiles } from './Tools/pagefiles.mjs';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
 export default defineConfig({
   root: here('./.export'),
   publicDir: false,
-  plugins: [react(), viteSingleFile({ removeViteModuleLoader: true })],
+  plugins: [react(), pageFiles(here('.')), viteSingleFile({ removeViteModuleLoader: true })],
   resolve: { alias: { '@precomputed': here('./.export/precomputed.json') } },
   json: { stringify: true }, // results are plain data: JSON.parse is faster to load than an object literal
   build: {

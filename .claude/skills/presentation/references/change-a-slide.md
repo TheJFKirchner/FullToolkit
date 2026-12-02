@@ -6,10 +6,11 @@
 
 ```
 node <skill>/scripts/deck.js list <deck>
--> 2  slides/02-paid-by-month.html  S2 · paid-by-month  [CH-01 CT-35]  (has data, figures from data, chart left)
+-> 2  slides/paid-by-month.html  S2 · paid-by-month  [CH-01 CT-35]  (has data, figures from data, chart left)
 ```
 
-- Open only that slide's files: `02-paid-by-month.html` (words) and `02-paid-by-month.visual.js` (its visual). Never `presentation.html`.
+- The number is the slide's place in `page-map.json`.
+- Open only that slide's files: `paid-by-month.html` (words) and `paid-by-month.visual.js` (its visual). Never `presentation.html`.
 - A dev label (`S3`, `S3.chart`): match on the slide's name when the number differs.
 
 ## The parts
@@ -17,7 +18,7 @@ node <skill>/scripts/deck.js list <deck>
 ```html
 <section id="paid-by-month" data-section="Results" data-from="CH-01 CT-35">
   <h2 data-spot="headline">Paid claims peaked at {largest:$short} in {largest_label:month}</h2>
-  <div data-item="CT-35" data-visual-file="02-paid-by-month.visual.js" data-spot="chart"></div>
+  <div data-item="CT-35" data-visual-file="paid-by-month.visual.js" data-spot="chart"></div>
   <ul data-spot="bullets"><li>The latest month, {latest_label:month}, paid {latest:$short}.</li></ul>
   <div class="footnote" data-spot="footnote">Comes from claims data, October 2024 to September 2026</div>
 </section>
@@ -63,7 +64,7 @@ node <skill>/scripts/deck.js swap claims-readout 2 chart-2 TB-09 --slot value=pa
 - Keeps `const file` and every `*_file`; carries each slot (and its format) the new item also has.
 - Asks only for the new item's other slots: `--slot`, else a `MANUAL:` line in the header. It prints them.
 - Updates the spot's `data-item`, the slide's `data-from` and line 1 of the script; adds the new item's CSS.
-- The old script stays as `NN-<name>.visual.old.txt`; build lists it until deleted. A second swap of that box (to give `--slot`s) keeps the first backup.
+- The old script stays as `<name>.visual.old.txt`; build lists it until deleted. A second swap of that box (to give `--slot`s) keeps the first backup.
 - A library slide's own box (CH-06's `chart-2`) swaps the same way; a text box's format is its `figure` slot's (`--format figure=<spec>`).
 
 ## Placeholders
@@ -83,8 +84,8 @@ node <skill>/scripts/deck.js swap claims-readout 2 chart-2 TB-09 --slot value=pa
 
 ## Move, remove
 
-- Move: change the file's number (`03b-` sits between `03-` and `04-`); rename its `.visual.js` to match and the `data-visual-file` in the slide.
-- Remove: delete the slide file and its `.visual.js`.
+- Move: move the slide's line in `slides` in `page-map.json`, then build. Nothing is renamed.
+- Remove: delete its line from the map, then the slide file and its `.visual.js`.
 
 ## Several changes, or several workers
 
@@ -102,7 +103,7 @@ node <skill>/scripts/screenshot.js <deck>
 Problems (counted; `check` exits 1):
 - `WORD` lines, `MANUAL:` lines (slide or script header), sample wording, `wording:` (long dashes, listed phrases, unfilled text), placeholders left as written.
 - `slides/<name>.visual.js check: ...`: the visual's checks, run in Node on its data: a column not in the data, a header problem, a `MANUAL:` line, a typed figure in the script's text, sample wording, a format that does not suit the column, no rows, the script failing.
-- A source not found or not readable; a visual file no slide names.
+- A source not found or not readable; a visual file no slide names; a slide file the map does not list.
 
 Warnings (never counted):
 - `visual warning`: too many series or points in a visual (`check: warning: ...`).

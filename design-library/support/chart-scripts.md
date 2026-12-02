@@ -596,9 +596,11 @@ written by the same command.
 
 **Common rules.**
 
-- Anything in these types that shows a figure from data is a standard visual box (section 6): `[data-visual]`
-  holding one `text/x-visual` script and, in the library, its `data-rows` sample. In a project it is a
-  `.visual.js` file, placed as section 2 says.
+- Anything in these types that shows a figure from data is a box (section 6): a visual script with its sample
+  rows. In the library it is a `<spot>.visual.js` file beside the item's markup, its rows in `sample.json` under
+  the spot's name. In a project it is a `.visual.js` file, placed as section 2 says.
+- The library holds these types as folders (14.0). Themes, shells, mastheads, controls, slides and layouts (LY-02 to LY-05
+  and the text boxes LY-10 to LY-15) are one folder each: `items/<type folder>/<id>-<name>/`.
 - Two new report source forms, allowed in any report visual: `"<section id>::<table>"` (a table that section's
   calculation returns) and `"<section id>::metrics"` (that section's scalar metrics as **one row**, a column per
   metric). The deck gets the same through `reports/<r>::<section>::metrics`. The dashboard gets one reserved source,
@@ -606,7 +608,34 @@ written by the same command.
 - `item.js` gains three things. `item.js <id> --json` on an item that holds boxes gives `visuals: [{ spot, id,
   script, data }]`, and `html` with each box emptied to `<div data-spot=".." data-item=".." data-visual-file="">`.
   `item.js script <id> --spot <spot> ...` fills that one box's header. `item.js script <new id> --from <old.visual.js>
-  [--col ...]` is used for swaps (14.2).
+  [--col ...]` is used for swaps (14.2). These read the one-file form of the folder types, kept in `items/_old/`
+  until the tools read the folders; for a folder item use `item.js files <id>`, `check <id>`, `run <id>`, `shot <id>`.
+
+### 14.0 The folder shape
+
+One folder per item for themes, shells, mastheads, controls, slides and layouts (the exact files per type:
+`piece-folders.md` in the design-library-maintenance skill).
+
+```
+items/<type folder>/<id>-<name>/
+  item.md             id, type, name, purpose, from; data and recipe (a box of its own); boxes; places
+  <piece>.html .css .js   the item's own markup, styles, script (no engine, tokens or kit styles)
+  <spot>.visual.js    one per box that shows data: a visual script, file = "sample"
+  sample.json         { "places": { name: sample words }, "rows": { spot: { "sample": [...] } } }
+  preview.html        written by the build: the item drawn by itself; never edit, never copy
+```
+
+- Placing = copy the files and fill the `{{name}}` places. No tool cuts markup out of a page or builds HTML from strings.
+- A place is a piece of the page or a word from the page map, never a figure. A figure shows only through a box.
+- Line 1 of every file: `<id> <name>, copied from the design library. Edit freely.` as a comment.
+- Type files: theme `theme.css` (one `:root` block, the series as `--series-1: var(--navy)` ..., colours kept once; a font adds
+  `theme-fonts.css` and its licence `.txt`); shell `frame.html .css .js`; masthead `masthead.html .css`, `period.visual.js`;
+  control `control.html .css .js`; slide `slide.html`; layout `layout.html .css`; text box `text.visual.js`, `text.css`.
+- `item.md` lines a tool reads for a difference between items: `boxes: chart=CT-44; chart-2=TB-16` (the library visual each
+  box holds), `sits: top` (a summary), `once: true` (a control that works once per page).
+- `item.js files <id>` lists what a tool copies (all files less `item.md`, `sample.json`, `preview.html`).
+- The build writes `preview.html` in each folder, and `tokens.css`, `kit.css`, `deck.css`, `item-engine.js` in `support/`;
+  a preview loads those and holds none of them.
 
 ### 14.1 Text boxes (LY-10 to LY-15's note)
 
@@ -630,12 +659,12 @@ export default (rows, h) => h.html`
 
 | Output | File and place | Where its rows come from |
 | --- | --- | --- |
-| Library | The block is one standard box with a one-row sample (role-named columns) | Sample |
+| Library | The folder: `text.visual.js` (the script is the whole text box, its container too), `text.css`, one-row sample in `sample.json` (role-named columns) | Sample |
 | Report | `texts/<name>.visual.js`; `report.py` `TEXTS` keeps its place; `texts/<name>.html` goes | `<section>::metrics`, `<section>::<table>` or a `data/` path; one `*_file` per extra section |
 | Deck | `NN-<name>.visual.js` in a slide spot: `<div data-item="LY-14" data-visual-file=".." data-spot="text">` | A `data/` file a Python script writes (one row of figures), or `reports/<r>::<section>::metrics` |
 | Dashboard | A section like any other: `sN_<name>.jsx` + `.visual.js`, `file = "sN_<name>"` | The section's analytic returns one row: `{"data": {"rows": [{"largest_share": .., ...}]}}`, at the current filters |
 
-LY-15 holds two boxes: the chart (any visual, its own `data-item`) and the note. In a report the note is
+LY-15 holds two boxes: the chart (`chart.visual.js`, any visual) and the note (`text.visual.js`). In a report the note is
 `add-text --in <section>`. In a deck the two are `.visual.js` and `.visual-2.js`. In a dashboard they are
 `sN.visual.js` and `sN.visual-2.js`, and the note's figures are columns of the section's rows (the same on every row).
 
@@ -649,15 +678,14 @@ LY-15 holds two boxes: the chart (any visual, its own `data-item`) and the note.
 ### 14.2 Slides and layouts with a chart or table inside
 
 In the library, every chart or table spot (LY-03, LY-04, LY-05, LY-15; the 29 slides' 30 charts; the BD-08, CP-07
-and DE-04 tables) is a standard box carrying the spot and the id of the library visual whose script it holds:
+and DE-04 tables) is a box. A slide's spot names its script file and the id of the library visual whose script it holds;
+a layout's is a place `{{chart}}`, `{{chart-2}}`, and its `item.md` says `boxes: chart=CT-44; chart-2=TB-16`:
 
 ```html
-<div class="chart" data-spot="chart" data-item="CT-35" data-visual>
-<script type="text/x-visual">...CT-35's script, file "sample"...</script>
-<script type="application/json" data-rows>{"sample": [...]}</script>
-</div>
+<div class="chart" data-spot="chart" data-item="CT-35" data-visual-file="chart.visual.js"></div>
 ```
 
+`chart.visual.js` is CT-35's script (file "sample", line 1 naming CT-35); its rows are `sample.json` under `rows.chart`.
 No `[data-echart]` and no typed `<td>` figures remain. Where no library visual fits, a new CT or TB item is made
 first.
 
@@ -684,10 +712,13 @@ line, and it prints them. Its `carried` info line lists only what the new header
 
 ### 14.3 Mastheads
 
-The band keeps its text: every spot in the library block holds typed sample text. The `period` spot holds one small
-box (`data-item` the masthead's id, sample rows of one row). A masthead holds as many boxes as its design has: any
-other (MH-01's lead card and its trend chart) is a standard box in a spot of its own (`figure`, `chart`), naming the
-library visual whose script it holds, filled with `--spot` like a slide's:
+In the library a masthead is `masthead.html` with a `{{place}}` for each word: `{{title}}`, `{{description}}`,
+`{{prepared_by}}`, `{{date}}`, `{{logo}}`; `item.md` lists them, the sample words are in `sample.json`. Each optional place sits
+alone in its own element (a label is the element's `data-label`, shown by CSS), so a fill that removes the element when the
+place is empty leaves no gap, separator or label. `{{period}}` is a box: `period.visual.js` (the masthead's own script, one
+sample row). A masthead holds as many boxes as its design has: any other (MH-01's lead card and its trend chart) is a place of
+its own (`{{figure}}`, `{{chart}}`) with its own `.visual.js`, `item.md` naming the library visual it holds
+(`boxes: figure=HC-01; chart=CT-47`):
 
 ```js
 // MH-04 compact-bar, copied from the design library. Edit freely.
@@ -715,9 +746,10 @@ local `img src`.
 
 ### 14.4 Shells
 
-The library block stays as it is. Its js builds the menu or tabs from the `<section>` children of
-`[data-spot="sections"]`, rebuilds them on `item:layout` (a section shown, hidden or added), and on a tab change
-fires `item:tab` (`detail: { id }`) and calls `ItemHost.resize()`.
+In the library a shell is `frame.html` with the places `{{masthead}}`, `{{controls}}`, `{{sections}}`, `{{footer}}` (root
+`data-shell="<kind>"`), `frame.css` and, for a menu or tabs, `frame.js`. A menu or tabs is an empty `data-nav` element. The js
+builds it from the `<section>` children of `[data-spot="sections"]`, rebuilds it on `item:layout` (a section shown, hidden or
+added), and on a tab change fires `item:tab` (`detail: { id }`) and calls `ItemHost.resize()`. Tabs hide with `data-tab-hidden`.
 
 - **Report.** Unchanged (`page.html`). The build gives each section's `<section>` `id="<section id>"` and each text
   box's root `id="<text name>"`.
@@ -732,30 +764,30 @@ fires `item:tab` (`detail: { id }`) and calls `ItemHost.resize()`.
 
 ### 14.5 Controls in a report
 
-The control's own file lists what it shows and hides, and carries the code that does it. Sections lose `WHEN`;
-visuals lose `data-when`.
+The control's own files list what it shows and hides, and carry the code that does it. Sections lose `WHEN`;
+visuals lose `data-when`. In the library a control is `control.html` (the root `data-control="<kind>"
+data-name="{{name}}"`, the sample options, `{{label}}`), `control.css` and `control.js`. `control.js` opens with three consts,
+then the code that applies them on load and on each change (set `hidden`, fire `item:layout`, send `item:change`):
 
-```html
-<!-- CL-05 dropdown, copied from the design library. Edit freely. -->
-<div data-control="dropdown" data-name="region">
-  ...the options...
-  <script type="application/json" data-shows>{"north": ["s2_trend"], "south": ["s3_south", "south_note"]}</script>
-</div>
-<script>/* the item's js: sends item:change, then applies data-shows */</script>
+```js
+// CL-05 dropdown, copied from the design library. Edit freely.
+const name  = "region";
+const shows = {"north": ["s2_trend"], "south": ["s3_south", "south_note"]};
+const rows  = [];   // sections whose table rows are matched by each row's data-value
 ```
 
-`reports/<r>/controls/<name>.html`; `report.py` `CONTROLS` keeps its place. The `data-shows` keys are values and the
-targets are section ids or text names:
+Nothing else in `control.js` is specific to a report or a dashboard, so a tool never strips lines from it; a difference
+between controls is an `item.md` line (`once: true`). `reports/<r>/controls/<name>.html`; `report.py` `CONTROLS` keeps its
+place. The `shows` keys are values and the targets are section ids or text names:
 
 - One-value controls (CL-02, 04, 05, 08; a toggle's keys are `true`/`false`): a listed target shows only while the
   current value lists it.
 - List controls (CL-01, 06): a listed target shows when any chosen value lists it, or when nothing is chosen.
-- `"rows": ["s3_table"]` (any control): the rows (`tbody tr`) of those sections' tables are matched by each row's
+- `const rows = ["s3_table"]` (any control): the rows (`tbody tr`) of those sections' tables are matched by each row's
   `data-value` (choice, list, range, date) or by its text (search). The table visual writes
   `data-value="${r[col]}"` on its rows.
 - Targets listed nowhere are always shown. Applying the list sets `hidden` and fires `item:layout`, and the starting
-  state is applied on load. The library block holds `data-shows` with a sample map; its js ignores ids that are not
-  on the page.
+  state is applied on load. The library's `shows` holds a sample map; its js ignores ids that are not on the page.
 
 - **Add.** `run.py add-control <name> --use CL-05 [--in <s>] --shows <value>=<target>[,<target>] ... [--rows <s>]`.
 - **Convert.** Folds every `WHEN` and `data-when` into `data-shows`, turns `data-when-<name>` on rows into
@@ -787,8 +819,10 @@ columns and cascades. The JSX ports in the dashboard tool (`Tools/controls/CL-xx
 
 ### 14.7 Themes in a dashboard
 
-`dashboard/Src/theme.css` holds line 1 `/* TH-02 dark, copied from the design library. Edit freely. */`, then the
-`:root { ... }` block exactly as `node support/item.js theme TH-02` prints it, the same block a report and a deck
+In the library a theme is one `theme.css`: line 1 the copied-from comment, then one `:root` block with every token and the
+chart series order as `--series-1: var(--navy)`, `--series-2: var(--blue)` ... (colours kept once; the runtime reads the series
+from these tokens). `dashboard/Src/theme.css` holds line 1 `/* TH-02 dark, copied from the design library. Edit freely. */`,
+then the `:root { ... }` block exactly as `node support/item.js theme TH-02` prints it, the same block a report and a deck
 paste. `main.jsx` imports it. `Lib/theme.js` reads the tokens from the page's computed style, as the runtime does.
 `Themes/`, `tokens.json`, its `effects`, and config `theme` go. A `Reports/` file's `themeOverrides` are written as
 custom properties over the block.
@@ -803,12 +837,18 @@ custom properties over the block.
 
 | Type | Fails when |
 | --- | --- |
-| Text box (LY-10 to 14, LY-15's note) | Not exactly one standard box; a `figure-n` span, `{...}` placeholder or `WORD:` in the block; a typed figure in the script |
-| Slide, layout | Any `[data-echart]`; a chart or table spot that is not a box with `data-item` naming an existing visual item; a `<td>` holding a typed figure. Words in text, bullets, figure and headline spots are sample wording the author overwrites, figures included; a box's sample labels match them (`2023`, `Q1`: the no-dates rule is for librarian-saved items only) |
-| Masthead | An empty spot; a `{...}` placeholder; a typed `period` spot; a box other than the period not naming a library chart, table or hero card, or without a `data-spot` of its own |
-| Shell | No `masthead`, `sections` or `footer` spot (`nav` for side menu and tabs); js not handling `item:layout` or not firing `item:tab` |
-| Control | No `script[data-shows]` (a JSON object) inside the root; `data-when` anywhere in the library |
-| Theme | Unchanged |
+Every folder item first fails on the folder checks (`piece-folders.md`): a missing file, a place not in `item.md` (or listed
+but in no file), a figure in a place, a box script with no sample rows, a spot naming a script not in the folder, the shared
+engine, tokens or kit styles inside a file, a hard-coded colour or font, line 1 not the copied-from comment.
+
+| Type | Also fails when |
+| --- | --- |
+| Text box (LY-10 to 14, LY-15's note) | No `text.visual.js` of its own; a `figure-n` span or `WORD:` in it; a typed figure in the script |
+| Slide, layout | Any `[data-echart]`; a chart or table spot that is not a box naming an existing visual item (`data-item`, `<spot>.visual.js`); a `<td>` holding a typed figure. Words in text, bullets, figure and headline spots are sample wording the author overwrites, figures included; a box's sample labels match them (`2023`, `Q1`: the no-dates rule is for librarian-saved items only) |
+| Masthead | An optional place not alone in its own element; a typed `period` place (it is a box); a box other than the period not naming a library chart, table or hero card in `boxes:` |
+| Shell | No `{{masthead}}`, `{{controls}}`, `{{sections}}` or `{{footer}}` place; a `data-nav` element that is not empty; js not handling `item:layout` or not firing `item:tab` |
+| Control | `control.js` not opening with `const name`, `const shows`, `const rows`; naming a section or a tool; not applying `shows`; the root's `data-name` not `{{name}}`; `data-when` anywhere in the library |
+| Theme | A token of the default theme missing; a `--series-N` token that is not `var(--<colour token>)`; a colour repeated outside `theme.css`; a font file that is more than `@font-face` rules or has no licence `.txt` |
 
 **Each tool's build or check** stops, naming `convert`, on any old form: `texts/*.html`, the masthead settings in
 `report.py` or the config, `WHEN` or `data-when`, `Src/Shell/*.jsx`, config `filters`, `Themes/*/tokens.json`, or a

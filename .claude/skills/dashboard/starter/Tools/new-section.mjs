@@ -9,10 +9,10 @@ import path from 'node:path';
 import { ROOT, pythonCommand, readJsonFile } from './py.mjs';
 import { findLibrary, itemJs, itemModule, themeTokens } from './library.mjs';
 import { typeOf } from '../Src/Filters/kinds.js';
-import { readFilters } from './headers.mjs';
+import { readFilters, setConst } from './headers.mjs';
+import { MAP_FILE, mapText, readMap } from './pagemap.mjs';
 
 const SECTIONS = path.join(ROOT, 'Src', 'Sections');
-const INDEX = path.join(SECTIONS, 'index.js');
 const ANALYSIS = path.join(ROOT, 'Analysis');
 const MONEY = /paid|amount|cost|revenue|price|spend|allowed|charge|premium|sales|billed|usd|\$/i;
 const SHAPED = ['base', 'rise', 'fall', 'total', 'share'];
@@ -44,7 +44,7 @@ npm run new-section -- NAME --use <LY-10 to LY-14> --page <tab> --tables <table>
 npm run new-section -- NAME --use LY-15 [--chart <CT id>] --page <tab> --tables <table> --slot ... [--slot note.figure=COL]   a chart with a note beside it
 
 Writes Src/Sections/sN_NAME.jsx (meta, title, note, basis) and Src/Sections/sN_NAME.visual.js (the item's visual
-script, its columns those of the section's rows), and adds the section to Src/Sections/index.js. Prints the visual's
+script, its columns those of the section's rows), and adds the section's id to page-map.json (the tab's list). Prints the visual's
 header, the words to write and every MANUAL, info and check line. A column not in the table stops (nothing written).
 
   --slot SLOT=COL[,COL]   which column fills a slot (the item's data: line in the library index); the column "rows"
@@ -61,6 +61,9 @@ header, the words to write and every MANUAL, info and check line. A column not i
   --share                 adds a share column (% of all rows); --pareto COL: largest first with the running share
   waterfall (CT-06)       --slot step=GROUP --slot total=AMOUNT builds up to a total; add --compare for a bridge
   --size half, --title "...", --note "first bullet | second", --keep-filter, --report NAME, --library FOLDER
+  --page TAB              the tab (its id in page-map.json) the section goes on, at the end of its list; default the first tab
+  --new-tab "Label"       with --page <new id>: adds that tab to page-map.json, last
+  --files-only            writes the section's files only; page-map.json is not touched (list the id in a tab yourself)
   --top (no number)       puts the section first on its tab (a summary); --frame bare: no card around it
   Text boxes (LY-10 summary with findings, LY-11 change-why-act, LY-12 summary band, LY-13 findings list, LY-14
   callout): a visual script like a hero card's, reading one row of figures (figure, figure_2 ...). --slot figure=COL
@@ -99,6 +102,33 @@ const visualItem = (id, what) => {
   if (it.script === undefined) fail(`${id} ${it.name} has no visual script in the library yet, so it cannot be added in the new form${what ? ` (${what})` : ''}; pick a converted item (CT-34, CT-14, CT-38, TB-09, HC-15 ...: npm run show -- <id> says)`);
   return it;
 };
+// a text box is a piece folder (LY-10 to LY-15): text.visual.js (the script) and text.css; item.md says its data and where it sits
+const textItem = (id) => {
+  const p = LIB.pieceOf(id);
+  const v = p?.visuals?.find((x) => x.spot === 'text');
+  if (!p || !v) fail(`${id} is not a text box folder in the library (text.visual.js)`);
+  const dataLine = p.h.data ?? '';
+  return { id, type: 'layout', name: p.h.name, purpose: p.h.purpose, data: LIB.parseNote(dataLine) ?? [], dataLine, recipe: p.h.recipe ?? null, script: v.text, css: p.read('text.css') ?? '', sits: p.h.sits ?? null, maps: [], scripts: [] };
+};
+/** A text box's script with its header filled: file = the section id, each slot's const = its column (null: none given),
+ *  each given slot's format guessed from its values. Same words the library's script command prints. */
+function fillText(script, sectionId, cols, formats, rowList, slotList) {
+  let t = setConst(script, 'file', sectionId);
+  const has = (k) => new RegExp(`^const\\s+${k}\\s*=`, 'm').test(t);
+  const info = [];
+  for (const s of slotList) {
+    const k = s.name.replace(/-/g, '_');
+    const c = cols[s.name]?.[0] ?? null;
+    if (has(k)) t = setConst(t, k, c);
+    const fk = k === 'figure' ? 'format' : `${k}_format`;
+    if (c !== null && has(fk)) {
+      const g = formats[s.name] ? { spec: formats[s.name], why: 'given' } : LIB.guessFormat([c], rowList);
+      t = setConst(t, fk, g.spec);
+      if (g.why !== 'given') info.push(`${fk} for ${c}: "${g.spec}" (${g.why}); --format ${s.name}=<spec> to choose`);
+    }
+  }
+  return { script: t, manual: [], info, notes: [] };
+}
 if (val('own')) {
   if (!OWN[val('own')]) fail('--own takes chart or html');
   item = visualItem(OWN[val('own')]);
@@ -107,11 +137,10 @@ if (val('own')) {
   const id = val('use').toUpperCase();
   if (!/^(CT|TB|HC|LY)-\d\d$/.test(id)) fail(`--use takes a chart, table, hero card or text item id (CT-34, TB-09, HC-15, LY-10), not "${val('use')}"`);
   if (/^LY-/.test(id) && !TEXT_ITEMS.includes(id) && id !== 'LY-15') fail(`${id} is a page layout, not a section; the text items are ${TEXT_ITEMS.join(', ')} and LY-15 (a chart with words beside it)`);
-  item = id === 'LY-15' ? itemJs(lib, [id, '--json'])[0] : visualItem(id, TEXT_ITEMS.includes(id) ? 'a text box' : '');
+  item = id === 'LY-15' || TEXT_ITEMS.includes(id) ? textItem(id) : visualItem(id);
   if (!item) fail(`no item ${id} in the library`);
   if (id === 'LY-15') {   // a note beside a chart: the chart is an item of its own, the note LY-15's own box
     wrap = item;
-    if (!Array.isArray(wrap.visuals) || !wrap.visuals.some((v) => v.spot !== 'chart')) fail('LY-15 has no note box in the library yet (item.js gives no visuals for it), so it cannot be added in the new form');
     const c = val('chart')?.toUpperCase() ?? 'CT-34';
     if (!/^CT-\d\d$/.test(c)) fail(`--chart takes a chart id (CT-20 ...), not "${val('chart')}"`);
     item = visualItem(c, 'LY-15 wraps a chart');
@@ -406,8 +435,10 @@ const did = stub ? null : [
 
 // ---- existing sections, the id, the tab
 const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '') : '');
-const indexSrc = read(INDEX);
-if (!indexSrc) fail('Src/Sections/index.js not found (run this inside a dashboard folder)');
+const { map: pageMap, error: mapError } = readMap();
+if (!pageMap) fail(mapError);
+const mapBefore = fs.readFileSync(MAP_FILE(), 'utf8');
+const filesOnly = flag('files-only');
 const sectionFiles = fs.readdirSync(SECTIONS).filter((f) => /^s\d+_.*\.jsx$/.test(f));
 const analysisIds = fs.readdirSync(ANALYSIS).filter((f) => f.endsWith('.py')).flatMap((f) => [...read(path.join(ANALYSIS, f)).matchAll(/@(?:card|section)\(\s*["'](s\d+_[a-z0-9_]+)["']/g)].map((m) => m[1]));
 const usedIds = new Set([...sectionFiles.map((f) => f.replace(/\.jsx$/, '')), ...analysisIds]);
@@ -421,19 +452,17 @@ if (!/^s\d+_[a-z0-9_]+$/.test(id)) {
 if (usedIds.has(id)) fail(`${id} already exists`);
 if (usedNumbers.has(Number(/^s(\d+)_/.exec(id)[1]))) fail(`the number in ${id} is already used; leave the number off and one is picked`);
 const shortName = id.replace(/^s\d+_/, '');
-const fillBlock = (block, body) => block.slice(0, block.indexOf('[') + 1) + body + block.slice(block.lastIndexOf(']'));
-const tabsBlock = /export\s+const\s+tabs\s*=\s*\[([\s\S]*?)\]\s*;/.exec(indexSrc);
-const tabIds = tabsBlock ? [...tabsBlock[1].matchAll(/id\s*:\s*['"]([^'"]+)['"]/g)].map((m) => m[1]) : [];
-const defaultBlock = /export\s+default\s+\[([\s\S]*?)\]\s*;/.exec(indexSrc);
-const hasSections = defaultBlock ? /[A-Za-z_]/.test(defaultBlock[1].replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')) : sectionFiles.length > 0;
+const tabIds = (Array.isArray(pageMap.tabs) ? pageMap.tabs : []).map((t) => t?.id).filter(Boolean);
 const page = val('page') ? slug(val('page')) : null;
 let tab = null;
-let addTab = null;
-if (tabIds.length) {
-  tab = page ?? tabIds[0];
-  if (!tabIds.includes(tab) && !flag('new-tab')) fail(`no tab "${tab}" (tabs: ${tabIds.join(', ')}); add --new-tab to make it`);
-  if (!tabIds.includes(tab)) addTab = tab;
-} else if (page && !hasSections) (tab = page), (addTab = page);
+let addTab = null;   // { id, label }: a tab page-map.json does not have yet
+if (flag('page') && !page) fail('--page takes a tab id (tabs: ' + (tabIds.join(', ') || 'none yet') + ')');
+tab = page ?? tabIds[0] ?? null;
+if (tab && !tabIds.includes(tab) && !filesOnly) {
+  if (!val('new-tab')) fail(`no tab "${tab}" in page-map.json (tabs: ${tabIds.join(', ') || 'none'}); to make it add --new-tab "<Label>"`);
+  addTab = { id: tab, label: val('new-tab') };
+}
+if (!tab && !filesOnly) fail('page-map.json has no tabs yet: give --page <tab id> --new-tab "<Label>"');
 const analysisName = page ?? tab ?? 'overview';
 if (['server', 'check', 'precompute'].includes(analysisName) || analysisName.startsWith('_')) fail(`"${analysisName}" can't be a tab name (it's reserved)`);
 const filterFiles = readFilters();   // Src/Filters/<name>.filter.jsx
@@ -525,7 +554,7 @@ import '../Lib/maps/${n}.js';   // the map it draws, loaded once by the page`).j
 import * as w from '../Lib/words.js';
 
 export const meta = {
-  id: '${id}', title: ${q(title)}${tab ? `, tab: '${tab}'` : ''}, use: '${wrap ? wrap.id : item.id}', library: '${libName}'${val('size') === 'half' ? ", size: 'half'" : ''}${val('frame') === 'bare' || isTextItem ? ", frame: 'bare'" : ''},
+  id: '${id}', title: ${q(title)}, use: '${wrap ? wrap.id : item.id}', library: '${libName}'${val('size') === 'half' ? ", size: 'half'" : ''}${val('frame') === 'bare' || isTextItem ? ", frame: 'bare'" : ''},
   description: ${q(desc)},
   ${numbers},
 };
@@ -542,37 +571,18 @@ ${body}
 `;
 }
 
-// ---- the registry (index.js)
-const atTop = opts.top === 'true' || flag('first');
-let newIndex = null;
-if (defaultBlock) {
-  let src = indexSrc;
-  const importsFound = [...src.matchAll(/^import[^\n]*\n/gm)];
-  const lead = /^(?:\s*\/\/[^\n]*\n)*/.exec(src)[0].length;
-  const at = importsFound.length ? importsFound.at(-1).index + importsFound.at(-1)[0].length : lead;
-  src = `${src.slice(0, at)}import * as ${id} from './${id}.jsx';\n${src.slice(at)}`;
-  if (addTab) {
-    const tb = /export\s+const\s+tabs\s*=\s*\[([\s\S]*?)\]\s*;/.exec(src);
-    if (tb) {
-      const inner = tb[1].replace(/\s+$/, '');
-      const sep = inner.trim() && !inner.trim().endsWith(',') ? ',' : '';
-      src = src.slice(0, tb.index) + fillBlock(tb[0], `${inner}${sep}\n  { id: '${addTab}', label: '${human(addTab)}' },\n`) + src.slice(tb.index + tb[0].length);
-    }
-  }
-  const db = /export\s+default\s+\[([\s\S]*?)\]\s*;/.exec(src);
-  const inner = db[1].replace(/\s+$/, '');
-  const bare = inner.replace(/\/\/.*$/gm, '').trim();
-  if (atTop) {   // before the first section of its tab (or first of all on a page without tabs)
-    const listed = [...inner.matchAll(/^\s*(s\d+_[a-z0-9_]+)\s*,?\s*$/gm)].map((m) => m[1]);
-    const tabOfFile = (sid) => /\btab:\s*['"]([^'"]+)['"]/.exec(read(path.join(SECTIONS, `${sid}.jsx`)))?.[1] ?? null;
-    const before = listed.find((sid) => !tab || tabOfFile(sid) === tab);
-    const lines = inner.split('\n');
-    const at = before ? lines.findIndex((l) => new RegExp(`^\\s*${before}\\s*,?\\s*$`).test(l)) : -1;
-    if (at >= 0) lines.splice(at, 0, `  ${id},`);
-    else lines.push(`${bare && !bare.endsWith(',') ? ',' : ''}\n  ${id},`);
-    src = src.slice(0, db.index) + fillBlock(db[0], `${lines.join('\n')}\n`) + src.slice(db.index + db[0].length);
-  } else src = src.slice(0, db.index) + fillBlock(db[0], `${inner}${bare && !bare.endsWith(',') ? ',' : ''}\n  ${id},\n`) + src.slice(db.index + db[0].length);
-  newIndex = src;
+// ---- the page map (page-map.json): the id goes in its tab's list; --files-only leaves the map alone
+const atTop = opts.top === 'true' || flag('first') || (item.sits === 'top' && !val('top'));   // a summary (item.md "sits: top") goes first on its tab
+let newMap = null;
+if (!filesOnly) {
+  const next = JSON.parse(JSON.stringify(pageMap));
+  next.tabs ??= [];
+  if (addTab) next.tabs.push({ id: addTab.id, label: addTab.label, sections: [] });   // a new tab goes last
+  const t = next.tabs.find((x) => x.id === tab);
+  t.sections ??= [];
+  if (atTop) t.sections.unshift(id);
+  else t.sections.push(id);
+  newMap = mapText(next);
 }
 
 // ---- the analytic stub (no --slot)
@@ -625,12 +635,12 @@ function undo() {   // a stop after the first write: everything put back as it w
   fs.rmSync(jsxFile, { force: true });
   fs.rmSync(visualFile, { force: true });
   fs.rmSync(noteFile, { force: true });
-  if (newIndex) fs.writeFileSync(INDEX, indexSrc);
+  if (newMap) fs.writeFileSync(MAP_FILE(), mapBefore);
   if (stub) (analysisBefore === null ? fs.rmSync(analysisFile, { force: true }) : fs.writeFileSync(analysisFile, analysisBefore));
   if (reportFile) fs.writeFileSync(reportFile, reportBefore);
 }
 fs.writeFileSync(jsxFile, sectionFile([]));
-if (newIndex) fs.writeFileSync(INDEX, newIndex);
+if (newMap) fs.writeFileSync(MAP_FILE(), newMap);
 if (stub) fs.writeFileSync(analysisFile, analysisSrc);
 if (reportFile) {
   const rep = readJsonFile(reportFile);
@@ -672,7 +682,10 @@ if (isVisual) {
   if (ys.length && ys.every((c) => c === 'rows')) formats.value = ',';
   for (const s of note) if (s.kind === 'figure' && s.type === 'text' && cols[s.name]) formats[s.name] = 'text';   // a label figure shows as is
   try {
-    made2 = LIB.scriptOf(LIB.get(item.id), { file: id, rows: rows.length ? rows : null, cols, formats });
+    if (isTextItem) {   // a text box: its folder's script, header filled here
+      for (const c of Object.values(cols).flat()) if (rows.length && !rowCols.includes(c)) throw new Error(`column "${c}" is not in ${id} (its columns: ${rowCols.join(', ')})`);
+      made2 = fillText(item.script, id, cols, formats, rows, note);
+    } else made2 = LIB.scriptOf(LIB.get(item.id), { file: id, rows: rows.length ? rows : null, cols, formats });
   } catch (e) {
     undo();
     console.log(`STOP: ${e.message} (nothing was written)`);
@@ -684,23 +697,20 @@ if (isVisual) {
   fs.writeFileSync(visualFile, text);
   made2.script = text;
   let samples = [];
-  try { samples = LIB.sampleTexts(LIB.get(item.id)); } catch { samples = []; }
+  if (!isTextItem) { try { samples = LIB.sampleTexts(LIB.get(item.id)); } catch { samples = []; } }
   const run = LIB.CORE.run(text, { [id]: rows }, themeTokens(LIB.CORE), { words: LIB.sampleWords(), samples, basis });
   checks = run.checks.filter((c) => !/^MANUAL: /.test(c));
 }
-// LY-15's note: its own box's script (item.js script LY-15 --spot <note spot>), reading the same rows
+// LY-15's note: its folder's text.visual.js, header filled, reading the same rows
 let noteMade = null;
 if (wrap) {
-  const spot = wrap.visuals.find((v) => v.spot !== 'chart').spot;
-  const tmp = path.join(ROOT, 'Data', `.rows-${id}.json`);
-  fs.mkdirSync(path.dirname(tmp), { recursive: true });
-  fs.writeFileSync(tmp, JSON.stringify(rows));
-  const args = ['script', 'LY-15', '--spot', spot, '--file', id, '--data', tmp, ...Object.entries(noteSlots).flatMap(([k, v]) => ['--col', `${k}=${v.join(',')}`]), '--json'];
-  const nr = spawnSync(process.execPath, [path.join('support', 'item.js'), ...args], { cwd: lib, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  fs.rmSync(tmp, { force: true });
-  try { noteMade = JSON.parse(nr.stdout); } catch {
+  const rowCols = [...new Set(rows.slice(0, 200).flatMap((r) => (r && typeof r === 'object' ? Object.keys(r) : [])))];
+  try {
+    for (const c of Object.values(noteSlots).flat()) if (rows.length && !rowCols.includes(c)) throw new Error(`column "${c}" is not in ${id} (its columns: ${rowCols.join(', ')})`);
+    noteMade = fillText(wrap.script, id, noteSlots, {}, rows, wrap.data);
+  } catch (e) {
     undo();
-    console.log(`STOP: LY-15's note: ${(nr.stderr || nr.stdout || 'no output').trim().split('\n').slice(-2).join(' | ')} (nothing was written)`);
+    console.log(`STOP: LY-15's note: ${e.message} (nothing was written)`);
     process.exit(1);
   }
   fs.writeFileSync(noteFile, noteMade.script);
@@ -722,7 +732,7 @@ fs.writeFileSync(jsxFile, sectionFile(noteLines));
 // ---- what was written, the words to write, and every MANUAL, info, note and check line
 const say = (s) => console.log(s);
 const vrel = `Src/Sections/${id}.visual.js`;
-say(`${id}: Src/Sections/${id}.jsx and ${vrel}${wrap ? ` and Src/Sections/${id}.visual-2.js (the note)` : ''} (${item.id} ${item.name}${tab ? `, tab ${tab}` : ''}${addTab ? ', a new tab' : ''})`);
+say(`${id}: Src/Sections/${id}.jsx and ${vrel}${wrap ? ` and Src/Sections/${id}.visual-2.js (the note)` : ''} (${item.id} ${item.name}${tab ? `, tab ${tab}` : ''}${addTab ? ', a new tab' : ''}${filesOnly ? ', not listed in page-map.json' : ''})`);
 if (isTextItem && stub) say(`  its one row of figures: ${id}'s function in Analysis/${path.basename(analysisFile)} (figure, figure_2 ...: placeholders)`);
 else if (stub) say(`  write its numbers: ${path.basename(analysisFile)} in Analysis/ (rows with the columns ${Object.keys(slots).join(', ')})`);
 if (did) say(`  numbers: ${did}`);
@@ -751,4 +761,4 @@ for (const n of noteMade?.notes ?? []) say(`note: ${id}.visual-2.js: ${n}`);
 if (isTextItem || wrap) say(`MANUAL: the sentences are the library's sample wording - rewrite them in Src/Sections/${id}.visual${wrap ? '-2' : ''}.js, true for every filter choice; its figures come from the row (h.first(rows, figure)), never typed.`);
 if (isTextItem && stub) say(`MANUAL: the figures are placeholders (a total, a count, an average) - edit Analysis/${analysisName}.py: work out the ones the sentences need in ${id}'s function (the one row it returns).`);
 if (atTop) say(`  placed first on ${tab ? `tab ${tab}` : 'the page'}`);
-if (!defaultBlock) say(`  check: add ${id} to Src/Sections/index.js by hand`);
+if (filesOnly) say(`  page-map.json not touched: list ${id} in a tab's "sections", then npm run check`);

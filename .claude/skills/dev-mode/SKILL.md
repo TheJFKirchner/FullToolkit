@@ -11,7 +11,7 @@ description: Entry point for dev mode, the author's view of a report, deck or da
 | Deck | `node <skill>/scripts/deck.js dev <deck>` | `presentation/references/dev-mode.md` |
 | Dashboard | `npm run dev` (`?dev=1`) | `dashboard/references/dev-mode.md` |
 
-Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.config.json` = dashboard; else ask.
+Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.config.json` = dashboard; else ask. `page-map.json` is in all three: it does not tell them apart.
 
 | Label | Piece |
 | --- | --- |
@@ -30,18 +30,19 @@ Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.co
 | stronger green | calculated figure |
 | green corner count | every one of that kind checked |
 
-- A check goes back to red when a results row tied to its piece is added or checked, or a new period's log starts (the piece's findings stamp in `dev-checked.json`); generated commentary, each time it is regenerated
-- Source card on hover: Data, Findings and (reports) Whole report, finding numbers only; the rest under Details on the pinned card (click the label)
+- Generated commentary goes back to red each time it is regenerated
+- A note (`[[C1]]`, from the output's `commentary.json`): marked as written; hover shows `C1: <source>`; a click edits the note in `commentary.json`
+- Source card on hover: Data; the rest under Details on the pinned card (click the label)
 
 - Parts: `<label>.<part>` (`S5.chart`). A pasted reference line names the file: open it
-- `S5.chart` is the section's or slide spot's `.visual.js` (`sections/s5_<name>.visual.js`, `slides/NN-<name>.visual.js`, `Src/Sections/<id>.visual.js`): its header names the data and columns, its run checks show on the source card
+- `S5.chart` is the section's or slide spot's `.visual.js` (`sections/s5_<name>.visual.js`, `slides/<name>.visual.js`, `Src/Sections/<id>.visual.js`): its header names the data and columns, its run checks show on the source card
 - A figure typed in a visual script is marked stronger red (static check); every other figure in a visual comes from rows
 - Bare label: `python run.py list`, `deck.js list <deck>`, `npm run status`
-- Deck slide number moves: match on the name when they disagree, and say so
+- A deck slide's number is its place in `page-map.json`'s `slides`: it changes when the map does. Match on the name when they disagree, and say so
 
 Editing
 - Reports, decks: titles, bullets, text. Dashboards: generated commentary only. Figures locked, saved back as placeholders
-- Figure, chart or layout change: ask by label, make it through the tool's own skill
+- Figure, chart or layout change: ask by label, make it through the tool's own skill. Moving, adding or dropping a piece is an edit to `page-map.json`
 
 Rules
 - Before changing a piece named by label, say in one line what it is now

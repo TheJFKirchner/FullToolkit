@@ -6,7 +6,7 @@ description: Generated commentary for dashboards that need text across many filt
 # Dashboard commentary
 
 - For a dashboard that needs text across many filter scenarios or on each refresh, or when the user asks for generated commentary.
-- Not a default step. Reports and decks do not use it: the author writes bullets directly from the project log and the version's results.
+- Not a default step. Reports and decks do not use it: the author writes bullets directly from the figures the section's own data gives and the project log.
 - Templated text ("cost was $X, up Y%") belongs in the dashboard code, not here.
 
 ## Steps
@@ -14,9 +14,9 @@ description: Generated commentary for dashboards that need text across many filt
 1. **Agree the units with the user.** One unit per section: an id (C1, C2 ...), the question it answers (one plain sentence, no numbers), a length. Attach it to the section whose data it describes: `commentary: 'C1'` in that section's meta (one line in its `.jsx`). A summary unit, if wanted, is written last from the other units' commentary.
 2. **Agree the filters.** Per unit, pick the filters the commentary follows: one scenario per value, plus "all". For every other filter that reaches the section, either cover its values too or accept that the commentary hides when it is set, and tell the user which. A requested filter that does not reach the section: tell the user and write the "all" version only. More than about 50 scenarios per unit: narrow.
 3. **Make the tables.** In the dashboard folder: `npm run tables -- --sections <id,id> --by <column,column>`. It writes a new file each run; use the name it prints. Never write your own script against the engine. The tables must answer the question, not just copy the chart: a trend question needs a comparison period (for example first half against first half).
-4. **Gather the notes.** If the project map shows a project log, copy the findings that bear on each unit (definitions, basis, causes) into its Notes. Period figures come from the tables file (cited once per table, not per figure), not the project log; `results.md` holds takeaways only. Note the dashboard's number format.
+4. **Gather the notes.** If the project map shows a project log, take each unit's Notes (definitions, basis, causes) from the project's plan (Choices) and `project-log.md` only. Period figures come from the tables file (cited once per table, not per figure). Note the dashboard's number format.
 5. **Launch `commentary-generator` once** for all units and scenarios, with the brief below. Never write commentary in this conversation.
-6. **Check and show.** No scripts: read the tables file by eye. Per unit, check every number in one item, plus every bullet that compares scenarios; each source names its cells. A unit the tables cannot answer is not shipped: add the comparison to the section's analytic, or change the question with the user. If there is a project log or results log, check no bullet contradicts a finding; regenerate any unit that does. Open the dashboard with a filter set and check the text shows. Show the user each unit; ask keep, edit or regenerate. Hand edits go straight into `commentary.json`, or can be made in the dashboard's dev mode (`npm run dev`, address ending `?dev=1`: click a bullet; see the dashboard skill's `references/dev-mode.md`).
+6. **Check and show.** No scripts: read the tables file by eye. Per unit, check every number in one item, plus every bullet that compares scenarios; each source names its cells. A unit the tables cannot answer is not shipped: add the comparison to the section's analytic, or change the question with the user. Open the dashboard with a filter set and check the text shows. Show the user each unit; ask keep, edit or regenerate. Hand edits go straight into `commentary.json`, or can be made in the dashboard's dev mode (`npm run dev`, address ending `?dev=1`: click a bullet; see the dashboard skill's `references/dev-mode.md`).
 7. **Update the map.** Append to the `dashboard/` row of the project map in `CLAUDE.md`: "Commentary: `dashboard/commentary.json`. C1 on <section title> (<id>), per <filter>; C2 on ..., all only; hides when <other filter> is set. Regenerate with the commentary skill."
 
 Brief for the subagent:
@@ -27,7 +27,7 @@ Write to: <dashboard root>/commentary.json
 Generated: <date and time now, YYYY-MM-DDTHH:MM>
 Audience: <who reads it>          Tone: <optional line>
 Unit C1, section <section id>: <question> | Length: <n bullets or one paragraph>
-  Notes: <project log findings: definitions, basis, causes>
+  Notes: <from the plan's Choices and the project log: definitions, basis, causes>
   Format: <as the dashboard shows it, for example $804.6K, 14.1%>
   Scenarios: all; region=East; region=West ...
   Context: <optional: the "all" scenario, only if comparisons across scenarios are wanted>
@@ -49,6 +49,8 @@ In the dashboard project's root folder. A JSON list, one item per unit per scena
 An item shows only when its `filters` equal the filters currently set (other than All) among those that reach its section. No `filters`: shown only when none is set. No match: nothing shown.
 
 `commentary.json` stays as saved until regenerated on purpose.
+
+Hand-written notes share the file (the dashboard skill's "Notes"): `id`, `commentary` (one string), `source`; no `filters`, no `generated`. The subagent never changes or removes one, and never reuses its id: say so in the brief when the file holds any.
 
 ## Each refresh
 

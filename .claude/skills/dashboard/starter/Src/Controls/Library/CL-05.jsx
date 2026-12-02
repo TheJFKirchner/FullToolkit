@@ -7,24 +7,26 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 export const use = 'CL-05';
-export const css = `[data-item="CL-05"] .on-band :focus-visible { outline-color: var(--on-band); }
-[data-item="CL-05"] .cl-select { position: relative; display: flex; flex-direction: column; gap: 6px; width: 260px; max-width: 100%; }
-[data-item="CL-05"] .cl-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-[data-item="CL-05"] .cl-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px 8px 14px; font: inherit; font-size: 15px; font-weight: 600; text-align: left; color: var(--navy); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); cursor: pointer; transition: background .12s; }
-[data-item="CL-05"] .cl-trigger:hover { background: var(--tint); }
-[data-item="CL-05"] .cl-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-item="CL-05"] .cl-chev { flex: none; width: 12px; height: 8px; transition: transform .15s; }
-[data-item="CL-05"] .cl-trigger[aria-expanded="true"] .cl-chev { transform: rotate(180deg); }
-[data-item="CL-05"] .cl-pop { position: absolute; z-index: 30; top: 100%; left: 0; min-width: 100%; box-sizing: border-box; margin: 4px 0 0; background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-radius: var(--radius); box-shadow: 3px 3px 0 var(--shadow); }
-[data-item="CL-05"] .cl-pop[hidden] { display: none; }
-[data-item="CL-05"] .on-band .cl-label { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
-[data-item="CL-05"] .on-band .cl-trigger { color: var(--on-band); background: transparent; border-color: var(--on-band); }
-[data-item="CL-05"] .on-band .cl-trigger:hover { background: color-mix(in srgb, var(--on-band) 12%, transparent); }
-[data-item="CL-05"] .on-band .cl-pop :focus-visible { outline-color: var(--ink); }
-[data-item="CL-05"] .cl-list { max-height: 264px; overflow-y: auto; padding: 4px 0; list-style: none; }
-[data-item="CL-05"] .cl-list [role="option"] { position: relative; padding: 10px 14px 10px 38px; font-size: 15px; cursor: pointer; }
-[data-item="CL-05"] .cl-list [role="option"][aria-selected="true"] { font-weight: 600; color: var(--navy); }
-[data-item="CL-05"] .cl-list [role="option"][aria-selected="true"]::before { content: ""; position: absolute; left: 17px; top: 50%; width: 5px; height: 10px; margin-top: -7px; border: solid var(--blue); border-width: 0 2px 2px 0; transform: rotate(45deg); }`;
+export const css = `/* CL-05 dropdown, copied from the design library. Edit freely. */
+.on-band :focus-visible { outline-color: var(--on-band); }
+.cl-select { position: relative; display: flex; flex-direction: column; gap: 6px; width: 260px; max-width: 100%; }
+.cl-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cl-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px 8px 14px; font: inherit; font-size: 15px; font-weight: 600; text-align: left; color: var(--navy); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); cursor: pointer; transition: background .12s; }
+.cl-trigger:hover { background: var(--tint); }
+.cl-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-chev { flex: none; width: 12px; height: 8px; transition: transform .15s; }
+.cl-trigger[aria-expanded="true"] .cl-chev { transform: rotate(180deg); }
+.cl-pop { position: absolute; z-index: 30; top: 100%; left: 0; min-width: 100%; box-sizing: border-box; margin: 4px 0 0; background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-radius: var(--radius); box-shadow: 3px 3px 0 var(--shadow); }
+.cl-pop[hidden] { display: none; }
+.on-band .cl-label { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
+.on-band .cl-trigger { color: var(--on-band); background: transparent; border-color: var(--on-band); }
+.on-band .cl-trigger:hover { background: color-mix(in srgb, var(--on-band) 12%, transparent); }
+.on-band .cl-pop :focus-visible { outline-color: var(--ink); }
+.cl-list { max-height: 264px; overflow-y: auto; padding: 4px 0; list-style: none; }
+.cl-list [role="option"] { position: relative; padding: 10px 14px 10px 38px; font-size: 15px; cursor: pointer; }
+.cl-list [role="option"].is-active { color: var(--navy); background: var(--tint); }
+.cl-list [role="option"][aria-selected="true"] { font-weight: 600; color: var(--navy); }
+.cl-list [role="option"][aria-selected="true"]::before { content: ""; position: absolute; left: 17px; top: 50%; width: 5px; height: 10px; margin-top: -7px; border: solid var(--blue); border-width: 0 2px 2px 0; transform: rotate(45deg); }`;
 
 const pair = (o) => (o && typeof o === 'object' ? { value: String(o.value), label: String(o.label ?? o.value) } : { value: String(o), label: String(o) });
 

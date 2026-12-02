@@ -2,19 +2,22 @@
 
 `<skill>` = `.claude/skills/presentation`. `<deck>` = the deck's name or folder.
 
+Slide order and the deck's title: `page-map.json` (the skill's "The page map").
+
 ## Theme
 
 ```
 node <skill>/scripts/deck.js theme <deck> TH-04
 ```
 
-- Rewrites the THEME block of `styles.css`; no build needed. Never edit that block by hand.
+- Copies the theme to the deck's `theme.css` (the file the map's `theme` line names); the next build picks it up. The one before is kept as `theme.css.old.txt` (nothing reads it).
+- Line 1 names the library theme it came from. Edit a colour there freely; every visual follows (`"var(--blue)"` in scripts).
 - A theme with its own font (TH-04 to TH-07) copies its licence beside the deck; switching away removes it.
 - Ids: the library's `support/index/themes.md`. An unknown id stops.
 
 ## Spacing and sizes
 
-The first block of `styles.css`:
+`styles.css`:
 
 | Setting | Spaces |
 | --- | --- |
@@ -35,8 +38,6 @@ node <skill>/scripts/deck.js place <deck> paid-by-lob right   left, right, or fu
 
 ## Title
 
-```
-node <skill>/scripts/deck.js build <deck> --title "June claims review"    (30 characters at most)
-```
+`"title"` in `page-map.json` (30 characters at most), then build.
 
 Then `build`, `check`, the contact sheet (`add-a-slide.md`).

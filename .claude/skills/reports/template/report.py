@@ -10,7 +10,7 @@ Brief
 
 QUESTION = "__QUESTION__"
 FOR = "__FOR__"           # the reader (the brief; not shown on the page)
-# The page top (title, description, who, when, period, logo) is typed in page.html's masthead block.
+# The page top's words (title, description, prepared by, date, logo) are in page-map.json, with the order of the sections.
 
 # name -> file, or a function returning a DataFrame. Paths are relative to this report folder.
 # Sections call src("name"). A .sql file needs run_query(sql) below.
@@ -27,18 +27,6 @@ ANSWER = {
     "bullets": [],       # optional
     "kpis": [],           # optional: ("Label", "{section_name.metric:$short}", "optional note")
 }
-
-# The order of the sections; each one is a file in sections/. `python run.py add-section` adds one.
-# Page look: `python run.py theme TH-02`; frame: `python run.py shell SH-02`; spacing: the top of page.html.
-SECTIONS = []
-
-# Reader inputs: control name -> "masthead" (under it) or a section id. `python run.py add-control` adds one; what each
-# value shows is listed in the control's own file (data-shows).
-CONTROLS = {}
-
-# Summaries and notes (texts/NAME.visual.js): text name -> "masthead", "in <section id>" or "after <section id>".
-# `python run.py add-text` adds one. A summary under the masthead takes the answer box's place.
-TEXTS = {}
 
 
 # Only when a source is a .sql file. Must return a pandas DataFrame.

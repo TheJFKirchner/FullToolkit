@@ -19,7 +19,7 @@ node <skill>/scripts/screenshot.js <deck> --dev     the contact sheet of the dev
 
 | On the page | Means |
 | --- | --- |
-| `S3 · paid-by-month`, top right (on hover) | the slide's place, then its id. Hover: the source card. Click: copies `S3 · paid-by-month, deck <name>, file <path>` and pins the card |
+| `S3 · paid-by-month`, top right (on hover) | the slide's place in the map's `slides` list, then its id. Hover: the source card. Click: copies `S3 · paid-by-month, deck <name>, file <path>` and pins the card |
 | `Parts:` buttons (pinned card) | one per spot; click copies `S3.chart · paid-by-month, deck <name>, file <path>` |
 | `S3.headline`, `S3.chart`, `S3.text-2` ... | the spots, named on hover |
 | light red sentence | written by hand, no placeholder |
@@ -36,16 +36,13 @@ Not marked: the footnote, a chart's own text, the section name in the kicker.
 
 ## The source card
 
-- Hover lines, each left out when empty:
+- Hover line, left out when empty:
   - `Data:` each source the slide reads (its visuals' `const file`, its words' `data-file`): a file's name and last-changed date; a report table as `report <r>, section <s>, table <t>`; else `no data`.
-  - `Findings: 4, 8`: results rows tied to the slide. `Whole deck: 7`: rows naming only the deck.
 - Pinned, `Details`: File, Library item (`data-from`), Visual (each visual file: its source, columns, format, and its checks), Source line (the footnote), Figures (each placeholder: metric, format, value now), Built.
-- Findings: the project's `results.md` (or the latest `versions/<period>/results.md`). A row is tied to a slide when its Source cell names a file the slide reads (or the report and section), or the deck's folder and the slide's id. `Checks finding N` rows follow row N. Never matched on wording.
 
 ## Checked marks
 
-- In `dev-checked.json`, per slide file: `{"checked": [fingerprints], "findings": "<stamp>"}`. A fingerprint is the sentence's words, a placeholder counting as itself.
-- The stamp hashes the log's period and the rows tied to the slide. When it changes, the slide's checks show red; the first tick there resets them.
+- In `dev-checked.json`, per slide file: `{"checked": [fingerprints]}` (a stored `findings` field from earlier is ignored). A fingerprint is the sentence's words, a placeholder counting as itself.
 - A sentence whose words change is red again; new data never unchecks a formula sentence.
 - Each tick is merged into the file as it is then. An invalid file is never overwritten: fix or delete it.
 

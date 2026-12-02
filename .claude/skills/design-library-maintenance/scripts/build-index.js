@@ -3,9 +3,14 @@
 /**
  * Keeps every item's shared blocks in step, checks every item, and writes the library's gallery.html,
  * support/index.md, support/index/<type>.md and support/host.css. No dependencies.
- * Usage: node build-index.js [--library <folder>] [--skip MH,SH] [--no-gallery]   (default: design-library beside the .claude folder this skill sits in;
+ * Usage: node build-index.js [--library <folder>] [--skip MH,SH] [--no-gallery] [--sync]   (default: design-library beside the .claude folder this skill sits in;
  *   --skip: items with those id prefixes keep their shared blocks as they are, and their problems are listed without failing the build;
- *   --no-gallery: everything but gallery.html)
+ *   --no-gallery: everything but gallery.html;
+ *   --sync: also bring the shared blocks (tokens, kit styles, engine) inside the one-file items (charts, tables, hero cards, animations) in step.
+ *     Without it those files are left exactly as they are.)
+ * Folder items (themes, shells, mastheads, controls, slides, layouts, text boxes: items/<type folder>/<id>-<name>/) are checked by
+ * pieceProblems (references/piece-folders.md). The build writes preview.html in each folder, and in support/: tokens.css (the default theme's
+ * tokens), kit.css (the kit styles), deck.css (the deck styles), item-engine.js (the shared engine); a preview loads those, never embeds them.
  * Slot names are checked too: a slot named after a field (product, region, month ...: FIELD_WORDS below) fails; name it for its role.
  * gallery.html is written by build-gallery.js. Each index line carries the drawing library the item uses, detected
  * from the item (support/item.js, LIBRARIES): `- id | type | name | purpose | library: ECharts [| attaches | fits] [| data: ...]`.
@@ -44,7 +49,7 @@ const { styleProblems } = require('./style-checks.js');
 
 /* Run as a script: sync, check every item, write the indexes (main, below). Required as a module (support/item.js check):
    itemProblems(it, ctx) gives one item's problems and writes nothing; context(items) is the ctx for checking others against those. */
-const def = S.themeOf(S.DEFAULT_THEME);
+const defTheme = () => S.themeOf(S.DEFAULT_THEME);   // the one-file items' tokens (read only by --sync)
 /* --skip MH,SH (id prefixes, from the file name): items another session is still writing. Their shared blocks are left
    alone (no write races) and their problems are listed without failing the build. */
 const si = process.argv.indexOf('--skip'), skip = si !== -1 ? String(process.argv[si + 1] || '').split(',').filter(Boolean) : [];
@@ -52,9 +57,10 @@ const skips = file => skip.some(x => path.basename(file).startsWith(x + '-'));
 
 /* ---------- sync the shared blocks ---------- */
 function sync() {
-  const css = S.deckCss(def);
+  if (!process.argv.includes('--sync')) return 0;   // the one-file items are left as they are
+  const def = defTheme(), css = S.deckCss(def);
   let synced = 0;
-  S.items().forEach(it => {
+  I.visualItems().forEach(it => {
     if (skips(it.file)) return;
     let t = it.text;
     const own = it.h.type === 'theme' ? JSON.parse((t.match(/<script type="application\/json" id="theme">([\s\S]*?)<\/script>/) || [, '{}'])[1]) : def;
@@ -321,14 +327,235 @@ function itemProblems(it, ctx = context()) {
   return out;
 }
 
-module.exports = { itemProblems, context, fieldWord, sync };
+/* ---------- folder items: themes, shells, mastheads, controls, slides, layouts, text boxes (references/piece-folders.md) ----------
+   Each message names the fix. Written for item.js check as well (support/item.js calls pieceProblems). */
+const NEED = { theme: ['theme.css'], shell: ['frame.html', 'frame.css'], masthead: ['masthead.html', 'masthead.css'], control: ['control.html', 'control.css', 'control.js'],
+  slide: ['slide.html'], layout: ['layout.html', 'layout.css'], text: ['text.visual.js', 'text.css'] };
+const HTML_OF = { shell: 'frame.html', masthead: 'masthead.html', control: 'control.html', slide: 'slide.html', layout: 'layout.html' };
+const NEEDED_PLACES = { shell: ['masthead', 'controls', 'sections', 'footer'], masthead: ['title'], control: ['name', 'label'] };
+const stripComments = t => String(t || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"`])\/\/[^\n]*/g, '$1');
+const kitLines = () => S.KIT_CSS.split('\n').map(l => l.trim()).filter(l => l.length >= 60);
+const EMPTY_EL = n => !(n.children || []).some(c => (typeof c === 'string' ? c.trim() : true));
+function pieceProblems(p, ctx = context()) {
+  const out = [], h = p.h, say = m => out.push(`${p.folderRel}: ${m}`), kind = p.kind, seen = ctx.seen, names = ctx.names;
+  const dataLine = h.data || '';
+  // ---- the header (item.md)
+  if (!h.id) { say('item.md has no id'); return out; }
+  if (!/^[A-Z]{2}-\d{2,}$/.test(h.id)) say(`id "${h.id}" is not two letters, a hyphen and two digits`);
+  if (seen[h.id]) say(`id ${h.id} also used by ${seen[h.id]}`);
+  seen[h.id] = p.rel;
+  if (retired.includes(h.id)) say(`id ${h.id} is retired; ids are never reused`);
+  if (!S.TYPES[h.type] || !I.PIECE_TYPES.includes(h.type)) say(`type "${h.type}" is not one of ${I.PIECE_TYPES.join(', ')}`);
+  else if (p.typeDir !== S.TYPES[h.type]) say(`a ${h.type} belongs in items/${S.TYPES[h.type]}/`);
+  const prefix = h.id.split('-')[0];
+  if (h.type === 'slide' ? !S.GROUPS.includes(prefix) : S.PREFIX[h.type] !== prefix) say(`id prefix ${prefix} does not fit type ${h.type}`);
+  if (p.folder !== `${h.id}-${h.name}`) say(`the folder name must be <id>-<name>: ${h.id}-${h.name}`);
+  if (!h.name) say('no name');
+  else if (names[h.name]) say(`name "${h.name}" also used by ${names[h.name]}`);
+  names[h.name] = p.rel;
+  if (!h.purpose || /^WRITE/i.test(h.purpose)) say('no purpose sentence');
+  if (!h.from) say('no "from" (the skill it came from)');
+  if (h.recipe !== undefined && !h.data) say('a recipe without a data note');
+  if (h.sits !== undefined && h.sits !== 'top') say('sits: top is the only value');
+  if (h.once !== undefined && h.once !== 'true') say('once: true is the only value');
+  // ---- the files its type needs, and line 1 of each
+  (NEED[kind] || []).forEach(f => { if (!p.has(f)) say(`${f} is missing`); });
+  if (kind === 'shell' && /\bdata-nav\b/.test(p.read('frame.html') || '') && !p.has('frame.js')) say('frame.js is missing');
+  p.places.filter(x => x.bad).forEach(x => say(`places: "${x.bad}" is not "<name> (optional, box)"`));
+  const wantsSample = p.places.length || p.visuals.length;
+  if (wantsSample && !p.has('sample.json')) say('sample.json is missing');
+  if (p.sampleError) say(`sample.json does not parse (${p.sampleError})`);
+  const lineOne = { html: f => `<!-- ${h.id} ${h.name}, copied from the design library. Edit freely. -->`, css: f => `/* ${h.id} ${h.name}, copied from the design library. Edit freely. */`, js: f => `// ${h.id} ${h.name}, copied from the design library. Edit freely.` };
+  p.names.forEach(f => {
+    const ext = (f.match(/\.(html|css|js)$/) || [])[1];
+    if (!ext || f === 'preview.html') return;
+    const first = (p.read(f) || '').split('\n')[0].trim();
+    if (/\.visual\.js$/.test(f)) { if (!/^\/\/ [A-Z]{2}-\d{2,} \S+, copied from the design library\. Edit freely\.$/.test(first)) say(`line 1 of ${f} is not "// <id> <name>, copied from the design library. Edit freely."`); return; }
+    if (first !== lineOne[ext]()) say(`line 1 of ${f} is not "${lineOne[ext]().replace(/^(<!-- |\/\* |\/\/ )|( -->| \*\/)$/g, '')}" as a comment`);
+  });
+  // ---- no shared engine, tokens or kit styles in any file (preview.html loads them from support/)
+  const kit = kitLines();
+  p.names.filter(f => /\.(html|css|js)$/.test(f) && f !== 'preview.html' && f !== 'theme.css' && f !== 'theme-fonts.css').forEach(f => {
+    const t = p.read(f);
+    if (/id="item-engine"|ItemEngineInside|<style id="tokens"|<style id="kit-css"|--[a-z-]+\s*:\s*#[0-9a-fA-F]{3,8}\s*;/.test(t) || kit.some(l => t.includes(l))) say(`the shared engine, tokens or kit styles are in ${f}; delete them (preview.html loads them from support/)`);
+  });
+  // ---- places: the files and item.md say the same list
+  const htmlName = HTML_OF[kind], html = htmlName ? p.read(htmlName) || '' : '';
+  const inFiles = I.placesIn(html), listed = p.places.filter(x => x.name).map(x => x.name);
+  inFiles.filter(n => !listed.includes(n)).forEach(n => say(`place {{${n}}} is not listed in item.md`));
+  listed.filter(n => !inFiles.includes(n)).forEach(n => say(`place ${n} is listed but in no file`));
+  (NEEDED_PLACES[kind] || []).filter(n => !inFiles.includes(n)).forEach(n => say(`no {{${n}}} place in ${htmlName}`));
+  // a figure in a {{place}}: a figure shows only through a box
+  Object.entries(((p.sample || {}).places) || {}).forEach(([k, v]) => {
+    const f = typedFigure(String(v).replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' '));
+    if (f) say(`a figure in a {{place}}: {{${k}}} holds "${f}" in sample.json; show it through a box`);
+  });
+  Object.keys(((p.sample || {}).places) || {}).filter(k => !listed.includes(k)).forEach(k => say(`sample.json has a place "${k}" that item.md does not list`));
+  listed.filter(n => !p.places.find(x => x.name === n).box && !(n in ((p.sample || {}).places || {}))).forEach(n => say(`sample.json has no sample for place ${n}`));
+  // ---- boxes: one <spot>.visual.js each, with sample rows; the places, spots and item.md agree
+  const libBoxes = {};
+  (h.boxes || '').split(';').map(s => s.trim()).filter(Boolean).forEach(s => { const m = s.match(/^([\w-]+)=([A-Z]{2}-\d{2,})$/); if (m) libBoxes[m[1]] = m[2]; else say(`boxes: "${s}" is not "<spot>=<library id>"`); });
+  const slideSpots = kind === 'slide' ? [] : null;
+  if (kind === 'slide') I.walk(I.parse(html), n => { const f = I.attr(n, 'data-visual-file'); if (f !== null) slideSpots.push({ f, spot: I.attr(n, 'data-spot') || '', id: I.attr(n, 'data-item') }); });
+  p.visuals.forEach(v => {
+    const where = `the box in spot "${v.spot}" (${v.file})`;
+    const rows = (((p.sample || {}).rows) || {})[v.spot];
+    if (!rows || !Object.values(rows).some(r => Array.isArray(r) && r.length)) say(`${v.file} has no sample rows; add them to sample.json under rows.${v.spot}`);
+    let src = null;
+    if (v.own) src = { h };
+    else if (v.id) { try { src = I.get(v.id); } catch (e) { src = null; } if (!src || !I.isVisual(I.blockOf(src.text))) { say(`${where} names ${v.id}, not a library chart, table or hero card: name the visual item whose script it holds, or make one first`); src = null; } }
+    if (!v.id) src = null;
+    if (src) {
+      if (v.own && !dataLine) say(`${v.file}: no data note in item.md ("data: figure (number, figure)")`);
+      const b = I.boxProblems(v.text, rows || {}, null, src.h.data);
+      b.problems.forEach(m => say(`${where}: ${m}`));
+      Object.values(I.CORE.header(v.text).columns).flatMap(c => [].concat(c == null ? [] : c)).forEach(c => { const w = fieldWord(String(c).toLowerCase()); if (w) say(`${where}: sample column ${c} is named after a field ("${w}"); name it for its role (group, measure_a, period ...)`); });
+    }
+    if (!originals.includes(h.id)) Object.values(rows || {}).forEach(rs => { if (Array.isArray(rs) && rs.length > 6) say(`${v.file}: ${rs.length} sample rows; sample data is 4 to 6 rows`); });
+    // the box's place or spot
+    if (kind === 'masthead' || kind === 'layout') {
+      if (!listed.includes(v.spot)) say(`${v.file} has no {{${v.spot}}} place in ${htmlName}`);
+      else if (!p.places.find(x => x.name === v.spot).box) say(`place ${v.spot} has ${v.file}: mark it (box) in item.md`);
+      if (!v.own && libBoxes[v.spot] !== v.id) say(`item.md boxes: ${v.spot}=${v.id} is not listed (boxes: ${h.boxes || 'none'})`);
+    }
+    if (kind === 'slide' && !slideSpots.some(s => s.f === v.file)) say(`${v.file} is named by no spot in slide.html (data-visual-file="${v.file}")`);
+  });
+  p.places.filter(x => x.box).forEach(x => { if (!p.visuals.some(v => v.spot === x.name)) say(`${x.name === 'period' ? '{{period}} is a box: ' : `place ${x.name} is a box: `}add ${x.name}.visual.js`); });
+  if (kind === 'masthead' && inFiles.includes('period') && !p.visuals.some(v => v.spot === 'period')) say('the period place is typed text: {{period}} is a box (period.visual.js, the masthead\'s own script)');
+  Object.keys(libBoxes).forEach(s => { if (!p.visuals.some(v => v.spot === s)) say(`item.md boxes names ${s}, which has no ${s}.visual.js`); });
+  if (kind === 'slide' || kind === 'layout') slideSpots && slideSpots.forEach(s => { if (!p.has(s.f)) say(`a spot names ${s.f}, not in the folder`); });
+  if (kind === 'layout') I.walk(I.parse(html), n => { const f = I.attr(n, 'data-visual-file'); if (f !== null && !p.has(f)) say(`a spot names ${f}, not in the folder`); });
+  // ---- by type
+  if (kind === 'slide') {
+    const tree = I.parse(html);
+    if (!new RegExp(`<section id="${h.name}" data-component="${h.id}"`).test(html)) say('the slide\'s section needs id="<name>" data-component="<id>"');
+    I.slideProblems(html).forEach(m => say(m));
+    I.walk(tree, n => {
+      const spot = I.attr(n, 'data-spot');
+      if (spot && /^(chart|table)(-\d+)?$/.test(spot) && I.attr(n, 'data-visual-file') === null) { say(`spot "${spot}" is not a box: <div data-spot="${spot}" data-item="<visual id>" data-visual-file="${spot}.visual.js"></div>, that item's script as ${spot}.visual.js, its sample rows in sample.json`); return false; }
+      if (n.tag === 'td') { const f = typedFigure(I.textOf(n)); if (f) say(`typed figure "${f}" in a table cell: a table is a TB item's box, its figures from rows`); }
+    });
+    slideSpots.filter(s => /^(chart|table)(-\d+)?$/.test(s.spot)).forEach(s => {
+      let x = null; try { x = I.get(s.id); } catch (e) { x = null; }
+      if (!x || !I.isVisual(I.blockOf(x.text))) say(`the box in spot "${s.spot}" names data-item="${s.id}", not a library chart, table or hero card: name an existing visual item; none fits: make the CT or TB item first`);
+    });
+  }
+  if (kind === 'text') {
+    const t = p.read('text.visual.js') || '';
+    if (/class="[^"]*\bfigure-\d/.test(t)) say('a figure-n span: write the figure in the box\'s script, h.format(h.first(rows, figure), format)');
+    if (/WORD:/.test(t)) say('a WORD: marker: the script\'s sentences are the sample wording; delete the marker');
+    if (!p.visuals.some(v => v.spot === 'text' && v.own)) say('text.visual.js must be the item\'s own script (line 1 names this item\'s id)');
+    if (!dataLine) say('no data note in item.md ("data: figure (number, figure); figure_2 (text, figure)")');
+  }
+  if (kind === 'masthead') {
+    const tree = I.parse(html);
+    if (!/data-masthead="[^"]+"/.test(html)) say('no root carrying data-masthead="<kind>"');
+    p.places.filter(x => x.name && x.optional).forEach(x => {
+      let alone = false;
+      I.walk(tree, n => { if ((n.children || []).some(c => typeof c === 'string' && c.includes(`{{${x.name}}}`))) alone = (n.children || []).length === 1 && n.children[0].trim() === `{{${x.name}}}`; });
+      if (!alone) say(`place {{${x.name}}} must sit alone in its own element, so the fill can remove that element when the place is empty and no gap, separator or label is left`);
+    });
+    if (!h.data) say('no data note in item.md for the period box ("data: value (text, figure)")');
+  }
+  if (kind === 'shell') {
+    const js = stripComments(p.read('frame.js') || '');
+    if (!/data-shell="[^"]+"/.test(html)) say('no root carrying data-shell="<kind>"');
+    const nav = /\bdata-nav\b/.test(html), navKind = ((html.match(/data-shell="([^"]*)"/) || [])[1]) || '';
+    if (/^(side-menu|tabs)$/.test(navKind) && !nav) say('no data-nav element: add an empty element marked data-nav that the js fills from the shown sections');
+    if (nav) {
+      I.walk(I.parse(html), n => { if (I.attr(n, 'data-nav') !== null && !EMPTY_EL(n)) say('the data-nav element must be empty: the js fills it from the shown sections'); });
+      if (!/addEventListener\(\s*['"]item:layout['"]/.test(js)) say("its js does not rebuild on item:layout: document.addEventListener('item:layout', build)");
+      if (!/['"]item:tab['"]/.test(js)) say("its js does not fire item:tab: dispatch new CustomEvent('item:tab', { bubbles: true, detail: { id } }) on a tab change");
+    }
+  }
+  if (kind === 'control') {
+    const raw = p.read('control.js') || '', code = stripComments(raw);
+    const m = code.replace(/^\s+/, '').match(/^const\s+name\b[^;\n]*;\s*const\s+shows\b[^\n]*;\s*const\s+rows\b[^;\n]*;/);
+    if (!m) say('control.js does not open with name, shows, rows: const name = "..."; const shows = { value: [targets] }; const rows = [];');
+    else {
+      const rest = code.slice(code.indexOf(m[0]) + m[0].length);
+      if (/getElementById\(\s*['"`]|\bs\d+_\w+|\b(ItemHost|ItemEngine|itemRedraw|run\.py|deck\.js|report|dashboard)\b/i.test(rest)) say('control.js names a section or a tool: make it read only its consts (name, shows, rows)');
+      if (!/\bshows\b/.test(rest) || !/['"]item:layout['"]/.test(rest) || !/['"]item:change['"]/.test(rest)) say('its js does not apply shows: read shows, set hidden, fire item:layout, send item:change');
+    }
+    let root = null;
+    I.walk(I.parse(html), n => { if (!root && n.tag !== '#root' && I.attr(n, 'data-control') !== null) { root = n; return false; } });
+    if (!root) say('no root carrying data-control="<kind>" and data-name="{{name}}"');
+    else if (I.attr(root, 'data-name') !== '{{name}}') say('the root\'s data-name must be {{name}}');
+  }
+  if (kind === 'theme') {
+    const css = p.read('theme.css') || '', t = I.parseThemeCss(css);
+    const base = (() => { try { return I.pieceTheme(S.DEFAULT_THEME); } catch (e) { return null; } })();
+    if (!/:root\s*\{/.test(css)) say('theme.css holds no :root block');
+    if (base && p.h.id !== S.DEFAULT_THEME) Object.keys(base.css).filter(k => !(k in t.css)).forEach(k => say(`theme.css lacks the token ${k}`));
+    if (!t.series.length) say('theme.css has no --series-1 token: the chart series order is --series-1: var(--<colour>) ...');
+    const bad = (css.match(/--series-\d+\s*:\s*[^;]+/g) || []).filter(s => !/:\s*var\(--[\w-]+\)\s*$/.test(s));
+    bad.forEach(s => say(`${s.split(':')[0]} holds a colour: point it at a colour token (--series-1: var(--navy))`));
+    t.series.forEach((s, i) => { if (!(s in t.css)) say(`--series-${i + 1} points at ${s}, which is no token of the theme`); });
+    const nums = (css.match(/--series-(\d+)\s*:/g) || []).map(s => +s.match(/\d+/)[0]);
+    nums.forEach((n, i) => { if (n !== i + 1) say('the --series tokens must run 1, 2, 3 ... in order'); });
+    p.names.filter(f => !/^(theme\.css|theme-fonts\.css|item\.md|preview\.html)$/.test(f) && !/\.txt$/.test(f)).forEach(f => { if (/#[0-9a-fA-F]{6}\b|rgba?\(/.test(p.read(f) || '')) say(`theme: a colour repeated outside theme.css (in ${f}); keep it in theme.css only`); });
+    if (p.has('theme-fonts.css')) {
+      const fc = p.read('theme-fonts.css'), face = /@font-face\s*\{\s*font-family:\s*"[^"]+";(?:\s*[a-z-]+:\s*[^;{}()]+;)*\s*src:\s*url\(data:font\/woff2;base64,[A-Za-z0-9+/]+=*\)\s*format\("woff2"\);(?:\s*[a-z-]+:\s*[^;{}()]+;)*\s*\}/g;
+      if (fc.replace(/\/\*[\s\S]*?\*\//g, '').replace(face, '').trim()) say('theme-fonts.css may hold only @font-face rules with woff2 data: URIs');
+      const lic = (fc.match(/themes\/([\w.-]+\.txt)/) || [])[1];
+      if (!lic || !p.has(lic)) say('an embedded font needs its licence .txt in the theme folder, named in theme-fonts.css (themes/<file>.txt)');
+    }
+  }
+  // ---- the rule, any type: data only through a box; no old marks
+  p.names.filter(f => /\.(html|css|js)$/.test(f) && f !== 'preview.html' && f !== 'theme-fonts.css').forEach(f => {
+    const plain = (p.read(f) || '').replace(/<!--[\s\S]*?-->/g, '');
+    if (/\bdata-echart\b/.test(plain)) say(`${f}: a static chart ([data-echart]) shows data without a script: make it a box (a spot naming a library visual item and its .visual.js)`);
+    if (/\bdata-draw\b/.test(plain)) say(`${f}: an old freeform box ([data-draw]): a box whose script returns a draw function`);
+    if (/\bdata-when\b/.test(plain)) say(`${f}: data-when: a control's const shows lists what it shows; delete the mark`);
+    if (/<script type="text\/x-visual"|<script[^>]*data-rows/.test(plain)) say(`${f}: a box's script and rows are files (<spot>.visual.js, sample.json), not markup`);
+  });
+  // ---- colours and fonts only through tokens; nothing from outside; text and motion checks
+  const own = p.names.filter(f => /\.(html|css|js)$/.test(f) && !/\.visual\.js$/.test(f) && !['preview.html', 'theme.css', 'theme-fonts.css'].includes(f));
+  own.forEach(f => {
+    const body = (p.read(f) || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const hex = body.match(/(?<![&\w])#[0-9a-fA-F]{3,8}\b/);
+    if (hex) say(`${f}: hard-coded colour ${hex[0]}; use a token such as var(--blue)`);
+    if (/\b(?:rgba?|hsla?)\(/.test(body)) say(`${f}: hard-coded rgb()/hsl() colour; use a token`);
+    const named = body.match(NAMED);
+    if (named) say(`${f}: hard-coded colour "${named[1]}"; use a token`);
+    const font = body.match(/font-family\s*:\s*([^;}"]*)/i);
+    if (font && !/var\(--/.test(font[1])) say(`${f}: hard-coded font "${font[1].trim()}"; use var(--body-font) or var(--heading-font)`);
+    const short = [...body.matchAll(/[{;\s]font\s*:\s*([^;}]*)/g)].find(m => !/var\(--[a-z-]*font\)/.test(m[1]) && m[1].trim() !== 'inherit');
+    if (short && /\.(css)$/.test(f)) say(`${f}: font shorthand without a font token: "${short[1].trim()}"`);
+    const refs = [...body.matchAll(/\b(?:src|href)\s*=\s*"([^"]*)"|(?<![A-Za-z])url\(([^)]*)\)|@import|<link\b/g)].filter(m => !/^#/.test(m[1] || ''));
+    refs.forEach(m => say(`${f}: loads "${m[1] || m[2] || m[0]}" from outside the item`));
+  });
+  const css = own.filter(f => f.endsWith('.css')).map(f => p.read(f)).join('\n'), js = own.filter(f => f.endsWith('.js')).map(f => p.read(f)).join('\n');
+  styleProblems(`<style id="item-css">\n${css}\n</style>\n<script id="item-js">\n${js}\n</script>`, html).forEach(m => say(m));
+  (I.parseNote(h.data) || []).filter(s => s.name).forEach(s => { const w = fieldWord(s.name); if (w) say(`slot ${s.name} is named after a field ("${w}"); name it for the role the column plays`); });
+  return [...new Set(out)];
+}
+
+module.exports = { itemProblems, pieceProblems, context, fieldWord, sync };
 if (require.main === module) main();
 
 function main() {
 const synced = sync();
-const all = S.items(), ctx = context();
+const visual = I.visualItems(), ctx = context();
 const problems = [];
-all.forEach(it => problems.push(...itemProblems(it, ctx)));
+visual.forEach(it => problems.push(...itemProblems(it, ctx)));
+
+/* ---------- folder items: checked, then drawn by themselves in preview.html (from their files, loading support/ for the rest) ---------- */
+const SUPDIR = path.join(S.LIB, 'support');
+const th = I.pieceTheme(S.DEFAULT_THEME);
+const putSupport = (f, t) => fs.writeFileSync(path.join(SUPDIR, f), t.replace(/\n*$/, '\n'));
+putSupport('tokens.css', `/* tokens.css: the default theme's tokens, for the preview.html of every folder item. Written by build-index.js from the theme.css of the default theme (${S.DEFAULT_THEME}); do not edit. */\n` + I.pieceOf(S.DEFAULT_THEME).read('theme.css').replace(/^\/\*[^\n]*\*\/\n/, ''));
+putSupport('kit.css', `/* kit.css: the kit styles (cards, panels, tables, buttons ...), for the preview.html of every folder item. Written by build-index.js; do not edit. */\n${S.KIT_CSS}`);
+putSupport('deck.css', `/* deck.css: the deck styles, for the preview.html of every slide. Written by build-index.js from the presentation skill's base-styles.css; do not edit. */\n${S.deckCss(th)}`);
+putSupport('item-engine.js', `/* item-engine.js: the shared engine (host-runtime.js, fit to the frame, replay, theme messages), for the preview.html of every folder item. Written by build-index.js; do not edit. */\n${S.ENGINE}`);
+const pieceItems = I.pieces(true).map(p => {
+  problems.push(...pieceProblems(p, ctx));
+  const text = I.previewOf(p);
+  fs.writeFileSync(p.file, text);
+  return { file: p.file, rel: p.rel, folderRel: p.folderRel, text, h: p.h, piece: p,
+    theme: p.kind === 'theme' ? I.parseThemeCss(p.read('theme.css')) : null, fonts: p.kind === 'theme' && p.has('theme-fonts.css') ? p.read('theme-fonts.css') : '' };
+});
+const all = visual.concat(pieceItems);
 
 /* ---------- support/index.md ---------- */
 const order = Object.keys(S.TYPES);
@@ -347,7 +574,7 @@ const section = t => {
 const md = ['# Design library index', '',
   'One line per item: id, type, name, purpose, the drawing library it uses (`ECharts`, or `HTML/CSS` for none) and, for charts, tables and hero cards, the data it needs. One type alone: `support/index/<type folder>.md`.', '',
   '## Use (paths from the library folder)',
-  '- An item is the file `items/<type folder>/<id>-<name>.html`; open only the one you need.',
+  '- An item is a file `items/<type folder>/<id>-<name>.html` (charts, tables, hero cards, animations) or a folder `items/<type folder>/<id>-<name>/` (themes, shells, mastheads, controls, slides, layouts, text boxes); open only the one you need. A folder: `node support/item.js files <id>` lists the files a project copies; `check <id>`, `run <id>` and `shot <id>` work on it.',
   '- Into a project: `node support/item.js <id>` prints its block (or visual script), data note, recipe and own CSS (never the engine). A visual item (its block is a visual script, `support/chart-scripts.md`): `node support/item.js script <id> --file <source> --data <rows> --col <slot>=<column>` fills its header; `node support/item.js run <id|file.visual.js>` runs it. An item holding boxes (slides, layouts, mastheads): its html has each box emptied (`data-visual-file=""`) and `visuals` lists their scripts; `script <id> --spot <spot> ...` fills one. A swap: `script <new id> --from <old.visual.js>`.',
   '- `node support/item.js theme <TH id>` prints a theme\'s tokens; `node support/item.js shot <id>` takes a picture; `node support/item.js swap <slide id> <chart id>` puts a chart in a slide\'s chart spot.',
   '- The page carries `support/host.css` and `support/host-runtime.js` once, and `support/host-motion.js` when it has an animation.',
@@ -358,7 +585,7 @@ order.forEach(t => md.push(...section(t)));
 const SUP = path.join(S.LIB, 'support');
 fs.writeFileSync(path.join(SUP, 'index.md'), md.join('\n'));
 fs.mkdirSync(path.join(SUP, 'index'), { recursive: true });
-order.forEach(t => fs.writeFileSync(path.join(SUP, 'index', `${S.TYPES[t]}.md`), [`# Design library: ${t}s`, '', `Each is \`items/${S.TYPES[t]}/<id>-<name>.html\` in the library folder; print one with \`node support/item.js <id>\`.`, '', 'id | type | name | purpose | library' + (/^(chart|table|hero card)$/.test(t) ? ' | data it needs (support/using-items.md, "Adding an item to a project")' : t === 'animation' ? ' | what it moves | where it fits | data it needs, if any (support/using-items.md, "Adding an animation")' : ''), ''].concat(section(t).slice(2)).join('\n')));
+order.forEach(t => fs.writeFileSync(path.join(SUP, 'index', `${S.TYPES[t]}.md`), [`# Design library: ${t}s`, '', `Each is ${I.FOLDER_DIRS.includes(S.TYPES[t]) ? `a folder \`items/${S.TYPES[t]}/<id>-<name>/\`` : `\`items/${S.TYPES[t]}/<id>-<name>.html\``} in the library folder; ${I.FOLDER_DIRS.includes(S.TYPES[t]) ? 'list its files with `node support/item.js files <id>`' : 'print one with `node support/item.js <id>`'}.`, '', 'id | type | name | purpose | library' + (/^(chart|table|hero card)$/.test(t) ? ' | data it needs (support/using-items.md, "Adding an item to a project")' : t === 'animation' ? ' | what it moves | where it fits | data it needs, if any (support/using-items.md, "Adding an animation")' : ''), ''].concat(section(t).slice(2)).join('\n')));
 /* what a project's page carries once to draw copied items (support/host-runtime.js is the other half) */
 const hostCss = S.HOST_CSS();
 fs.writeFileSync(path.join(SUP, 'host.css'), hostCss);

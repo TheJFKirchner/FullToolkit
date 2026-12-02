@@ -23,7 +23,7 @@ write_dataset("claims_monthly", df, grain="month x region", as_of="2026-10-31", 
 
 ## Filters
 
-One file per filter, `Src/Filters/<name>.filter.jsx`: a library control whose header names what it filters. The page and the analysis server read which filters exist from the files present.
+One file per filter, `Src/Filters/<name>.filter.jsx`: a library control whose header names what it filters. Where it sits is its line in `page-map.json`, `filters`. The page and the analysis server read which filters exist from the map.
 
 ```
 npm run new-filter -- lob --column line_of_business [--use CL-06] [--type multi] [--place tab:overview] [--label "Line of business"]
@@ -34,13 +34,13 @@ npm run new-filter -- lob --column line_of_business [--use CL-06] [--type multi]
 const column = "line_of_business";
 const label  = "Line of business";
 const type   = "multi";        // choice, multi, dates, search, toggle, period, range
-const place  = "dashboard";    // "dashboard", "tab:<tab id>", "section:<section id>"
 const within = null;           // a parent filter's name
 ```
 
 - The column is checked against the loaded tables; a stop writes nothing.
-- Edit the header to change it; delete the file to drop the filter.
-- `place`: `dashboard` (under the masthead), `tab:<id>` (top of that tab), `section:<id>` (that section's header).
+- It writes the filter's line in the map: `"lob": "dashboard"` (`--place` chooses; default `dashboard`).
+- Edit the header to change what it filters. Move it: change its line in the map. Drop it: delete its line and the file.
+- Places: `dashboard` (under the masthead), `tab:<id>` (top of that tab), `section:<id>` (that section's header).
 - A filter narrows every section whose table has its column; a section comparing that column's values gets `ignore: ['lob']` in `meta` from new-section.
 - Rows reach each visual already filtered; a change redraws. A highlight that depends on a filter is a column from Python.
 - check warns "narrows no section": delete the name from a section's `ignore`, or the file. It also flags a column in no loaded table and two filters on one column at one place.

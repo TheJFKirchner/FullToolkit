@@ -8,7 +8,6 @@ export const meta = {
   id: 's2_revenue_trend',
   title: 'Monthly revenue',
   description: 'Revenue by month over two years, as a line',
-  tab: 'overview',
   use: 'CT-35',
   library: 'echarts',
   commentary: 'C1',

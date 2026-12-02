@@ -1,23 +1,13 @@
-// The sections in the order they appear, and the tabs if there are any.
-// npm run new-section -- <name> adds to these lists; editing by hand is fine too.
-// One page: leave `tabs` empty and give sections no meta.tab. Tabs: list them here and give each section a meta.tab.
-import * as s1_summary from './s1_summary.jsx';
-import * as s2_paid_by_month from './s2_paid_by_month.jsx';
-import * as s4_paid_by_type from './s4_paid_by_type.jsx';
-import * as s5_lines_by_status from './s5_lines_by_status.jsx';
-import * as s6_detail_summary from './s6_detail_summary.jsx';
+// Section list (machinery, never edited): reads page-map.json (the tabs and their sections in order) and the section files.
+// To add, move or drop a section: npm run new-section, or edit page-map.json. A section's file holds no tab.
+const files = import.meta.glob('./s*_*.jsx', { eager: true });
+const map = Object.values(import.meta.glob('../../page-map.json', { eager: true, import: 'default' }))[0] ?? {};
+const byId = Object.fromEntries(Object.entries(files).map(([f, m]) => [f.replace(/^\.\/|\.jsx$/g, ''), m]));
+const tabList = (Array.isArray(map.tabs) ? map.tabs : []).filter((t) => t && t.id);
 
-export const tabs = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'detail', label: 'Detail' },
-];
+export const tabs = tabList.map((t) => ({ id: t.id, label: t.label ?? t.id }));
 
-export default [
-
-  s1_summary,
-  s2_paid_by_month,
-
-  s6_detail_summary,
-  s4_paid_by_type,
-  s5_lines_by_status,
-];
+const seen = new Set();   // a section listed twice is shown once (npm run check says so)
+export default tabList.flatMap((t) => (Array.isArray(t.sections) ? t.sections : [])
+  .filter((id) => byId[id] && !seen.has(id) && seen.add(id))
+  .map((id) => ({ ...byId[id], meta: { ...byId[id].meta, tab: t.id } })));

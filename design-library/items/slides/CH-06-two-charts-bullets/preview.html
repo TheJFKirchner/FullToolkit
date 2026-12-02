@@ -1,0 +1,120 @@
+<!doctype html>
+<!-- CH-06 two-charts-bullets: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CH-06 two-charts-bullets</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<link rel="stylesheet" href="../../../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="two-charts-bullets" data-component="CH-06">
+        <p class="kicker" data-spot="kicker">Frequency and severity</p>
+        <h2 data-spot="headline">Cost per claim rose 7.1% a year while frequency fell 1.0%</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; gap: 18px 40px; min-height: 0; min-width: 0;">
+            <div style="display: flex; flex-direction: column; min-height: 0; min-width: 0;">
+              <h3 data-spot="text">Frequency: claims per 100 cars</h3>
+              <div class="chart" data-spot="chart" data-item="CT-47" data-visual>
+<script type="text/x-visual">
+// CT-47 line-lead, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one or more); event (figure, optional)
+// recipe: value: the line that matters first; event: the period label where the marker stands, the same on every row
+const file   = "sample";
+const label  = "group";
+const value  = ["measure_a"];   // the first line in blue, the rest grey; one line gets a label on every point
+const event  = null;                      // a figure: the label where a dashed marker stands, named by its column; null: none
+const format = ",.1";
+
+export default (rows, h) => {
+  const at = h.first(rows, event), solo = value.length === 1;
+  return {
+    grid:  { left: 8, right: solo ? 40 : 150, top: 30, bottom: 8, containLabel: true },
+    xAxis: { type: "category", boundaryGap: false, data: rows.map(r => r[label]) },
+    yAxis: { type: "value", scale: true, axisLabel: { formatter: h.fmt(format) } },
+    series: value.map((c, i) => ({
+      type: "line", name: h.title(c), data: rows.map(r => r[c]),
+      showSymbol: solo, symbolSize: 9,
+      itemStyle: { color: "var(--chart-muted)" },   // this panel is context: grey
+      lineStyle: { width: i === 0 ? 5 : 3 },
+      label: { show: solo, position: "top", color: "var(--muted)", formatter: h.fmt(format) },
+      endLabel: { show: !solo, color: "var(--muted)", formatter: p => h.title(c) + "  " + h.format(p.value, format) },
+      markLine: i === 0 && at != null ? { symbol: "none", silent: true,
+        lineStyle: { color: "var(--muted)", type: "dashed", width: 1.5 },
+        label: { formatter: h.title(event), color: "var(--muted)" }, data: [{ xAxis: at }] } : undefined,
+    })),
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"2021","measure_a":14.6,"event":null},{"group":"2022","measure_a":14.4,"event":null},{"group":"2023","measure_a":14.3,"event":null},{"group":"2024","measure_a":14.2,"event":null},{"group":"2025","measure_a":14,"event":null}]}</script>
+</div>
+            </div>
+            <div style="display: flex; flex-direction: column; min-height: 0; min-width: 0;">
+              <h3 data-spot="text-2">Severity: average cost per claim</h3>
+              <div class="chart" data-spot="chart-2" data-item="CT-47" data-visual>
+<script type="text/x-visual">
+// CT-47 line-lead, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one or more); event (figure, optional)
+// recipe: value: the line that matters first; event: the period label where the marker stands, the same on every row
+const file   = "sample";
+const label  = "group";
+const value  = ["measure_a"];   // the first line in blue, the rest grey; one line gets a label on every point
+const event  = null;                      // a figure: the label where a dashed marker stands, named by its column; null: none
+const format = "$,";
+
+export default (rows, h) => {
+  const at = h.first(rows, event), solo = value.length === 1;
+  return {
+    grid:  { left: 8, right: solo ? 40 : 150, top: 30, bottom: 8, containLabel: true },
+    xAxis: { type: "category", boundaryGap: false, data: rows.map(r => r[label]) },
+    yAxis: { type: "value", scale: true, axisLabel: { formatter: h.fmt(format) } },
+    series: value.map((c, i) => ({
+      type: "line", name: h.title(c), data: rows.map(r => r[c]),
+      showSymbol: solo, symbolSize: 9,
+      itemStyle: { color: i === 0 ? "var(--blue)" : "var(--chart-muted)" },
+      lineStyle: { width: i === 0 ? 5 : 3 },
+      label: { show: solo, position: "top", color: i === 0 ? "var(--blue)" : "var(--muted)", formatter: h.fmt(format) },
+      endLabel: { show: !solo, color: i === 0 ? "var(--blue)" : "var(--muted)", formatter: p => h.title(c) + "  " + h.format(p.value, format) },
+      markLine: i === 0 && at != null ? { symbol: "none", silent: true,
+        lineStyle: { color: "var(--muted)", type: "dashed", width: 1.5 },
+        label: { formatter: h.title(event), color: "var(--muted)" }, data: [{ xAxis: at }] } : undefined,
+    })),
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"2021","measure_a":4510,"event":null},{"group":"2022","measure_a":4850,"event":null},{"group":"2023","measure_a":5180,"event":null},{"group":"2024","measure_a":5540,"event":null},{"group":"2025","measure_a":5940,"event":null}]}</script>
+</div>
+            </div>
+            <div class="commentary" style="grid-column: 1 / -1;">
+              <ul style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px;" data-spot="bullets">
+                <li>Frequency drifted down from 14.6 to 14.0 claims per 100 cars over four years.</li>
+                <li>Severity rose every year, from $4,510 to $5,940 per claim.</li>
+                <li>Together they give the 6.0% loss cost trend. All of the increase comes from severity.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Frequency: reported claims per 100 insured car-years. Severity: incurred loss per claim. All coverages, accident years 2021 to 2025. Both charts are drawn to the same relative scale. Personal auto claims data as of December 2025.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

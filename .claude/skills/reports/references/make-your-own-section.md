@@ -1,6 +1,6 @@
 # Make your own section
 
-- For a visual the library lacks. Writes a working `sections/sN_<name>.py` (rows counted by the source's column with the fewest groups) and a `.visual.js` marked `// own`, and adds the section to `SECTIONS`.
+- For a visual the library lacks. Writes a working `sections/sN_<name>.py` (rows counted by the source's column with the fewest groups) and a `.visual.js` marked `// own`, and adds the section's line to `sections` in `page-map.json`.
 
 Step 1: make it (in the report folder)
 ```

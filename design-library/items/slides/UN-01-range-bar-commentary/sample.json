@@ -1,0 +1,7 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"group":"Range","low":1130,"range":200,"central_estimate":1212,"carried":1248,"over":null}
+    ] }
+  }
+}

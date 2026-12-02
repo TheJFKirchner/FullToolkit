@@ -1,0 +1,10 @@
+{
+  "rows": {
+    "table": { "sample": [
+      {"line":"Premium earned","plan":412,"actual":418.6,"difference":6.6,"flag":0},
+      {"line":"Claims incurred","plan":263.7,"actual":284.2,"difference":20.5,"flag":1},
+      {"line":"Expenses","plan":119.5,"actual":117.9,"difference":-1.6,"flag":0},
+      {"line":"Underwriting result","plan":28.8,"actual":16.5,"difference":-12.3,"flag":0}
+    ] }
+  }
+}

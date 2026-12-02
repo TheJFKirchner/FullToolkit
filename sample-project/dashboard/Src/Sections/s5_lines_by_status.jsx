@@ -5,7 +5,7 @@ import visual from './s5_lines_by_status.visual.js?raw';
 import * as w from '../Lib/words.js';
 
 export const meta = {
-  id: 's5_lines_by_status', title: 'Claims by status', tab: 'detail', use: 'CT-34', library: 'echarts',
+  id: 's5_lines_by_status', title: 'Claims by status', use: 'CT-34', library: 'echarts',
   description: 'Claims by status, summed, as plain-bars',
   tables: ['claims'], x: 'status', y: ['rows'], agg: 'sum',
 };
@@ -23,6 +23,7 @@ export const headline = '{largest_label|name} lines are the most common, at {lar
 export const note = `
 - {smallest_label|name} lines are the fewest, at {smallest|int}.
 - Pending lines have no paid date, so they are left out of the month chart.
+- [[C3]]
 `;
 export const basis = 'Comes from sample claims data, October 2024 to September 2026; all statuses included';
 

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, readJsonFile } from './py.mjs';
 import { dashboardTitle } from './headers.mjs';
-import { projectFolder, stamps } from './devcard.mjs';
+import { projectFolder } from './devcard.mjs';
 
 const CHECKED = path.join(ROOT, 'dev-checked.json');
 const COMMENTARY = path.join(ROOT, 'commentary.json');
@@ -31,12 +31,10 @@ const body = (req) => new Promise((resolve, reject) => {
   req.on('end', () => { try { resolve(JSON.parse(s)); } catch { reject(new Error('not JSON')); } });
 });
 
-// ---- checked marks: { "Src/Sections/s1_paid_by_type.jsx": { "checked": ["8-hex fingerprint", ...], "findings": "<stamp>" },
-// "commentary.json#C1": { ... } }, keyed by the piece's file, so a renumbered or renamed label keeps its checks. "findings":
-// the piece's findings stamp (Tools/devcard.mjs stamps(); "" when no finding is tied to it) when it was last ticked; the page
-// shows a piece's checks unchecked while its stored stamp differs from the current one, and the next tick on it drops them.
-// The earlier shape, a bare list per piece, is read as "stamp unknown" (its checks show) and stays a bare list until the
-// next tick on that piece. A file written with label keys (S1, C1) is read as the new keys; on the next write each old
+// ---- checked marks: { "Src/Sections/s1_paid_by_type.jsx": { "checked": ["8-hex fingerprint", ...] },
+// "commentary.json#C1": { ... } }, keyed by the piece's file, so a renumbered or renamed label keeps its checks. An entry
+// that still has a "findings" field (an earlier version wrote one) is read as checked: the field is ignored and dropped on the next write.
+// The earlier shape, a bare list per piece, is read as checked too. A file written with label keys (S1, C1) is read as the new keys; on the next write each old
 // entry moves to its new key when its label still resolves to a file, else it is left.
 // A tick on a section drops that section's fingerprints that are not on the page now (`present`, from the page), so old
 // words retyped do not bring an old check back; a commentary unit's checks go when their bullet is no longer in
@@ -52,29 +50,26 @@ function newKey(k) {
   if (/^C/.test(k) && fs.existsSync(COMMENTARY)) return `commentary.json#${k}`;
   return null;
 }
-/** the file (either shape) -> { key: { checked: [fp], findings: stamp, or null when unknown (the earlier shape) } } */
+/** the file (either shape) -> { key: { checked: [fp] } } */
 function cleanChecked(o) {
   const merged = {};
   for (const k of Object.keys(o && typeof o === 'object' ? o : {})) {
     const v = o[k];
-    const e = Array.isArray(v) ? { checked: v, findings: null }
-      : v && typeof v === 'object' && Array.isArray(v.checked) ? { checked: v.checked, findings: typeof v.findings === 'string' ? v.findings : null } : null;
+    const e = Array.isArray(v) ? { checked: v } : v && typeof v === 'object' && Array.isArray(v.checked) ? { checked: v.checked } : null;
     if (!e) continue;
     const key = SECTION_KEY.test(k) || COMMENTARY_KEY.test(k) ? k : OLD_KEY.test(k) ? (newKey(k) ?? k) : null;
-    if (key) merged[key] = { checked: [...(merged[key]?.checked ?? []), ...e.checked], findings: merged[key]?.findings ?? e.findings };
+    if (key) merged[key] = { checked: [...(merged[key]?.checked ?? []), ...e.checked] };
   }
   const out = {};
   for (const k of Object.keys(merged).sort()) {
     const fps = [...new Set(merged[k].checked.filter((f) => typeof f === 'string' && /^[0-9a-f]{8}$/.test(f)))].sort();
-    if (fps.length) out[k] = { checked: fps, findings: merged[k].findings };
+    if (fps.length) out[k] = { checked: fps };
   }
   return out;
 }
-/** as written to the file: an entry whose stamp is unknown keeps the earlier shape, a bare list */
-const fileShape = (o) => Object.fromEntries(Object.entries(o).map(([k, e]) => [k, e.findings === null ? e.checked : e]));
 const readChecked = () => { try { return cleanChecked(JSON.parse(fs.readFileSync(CHECKED, 'utf8'))); } catch { return {}; } };
-/** what the page gets: the file's entries and every piece's current findings stamp */
-const checkedReply = (o) => ({ checked: o, stamps: stamps() });
+/** what the page gets: the file's entries */
+const checkedReply = (o) => ({ checked: o });
 /** One check or uncheck applied to the file as it is now (so two open pages never undo each other's checks). */
 function toggleChecked({ key, fp, on, live, present }) {
   let o = {};
@@ -84,15 +79,12 @@ function toggleChecked({ key, fp, on, live, present }) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('not an object');
     o = cleanChecked(raw);
   } catch { return [409, { error: 'dev-checked.json is not as dev mode writes it (damaged by hand or by a merge?): fix it or delete it' }]; }
-  const now = stamps();
   if (typeof key === 'string' && (SECTION_KEY.test(key) || COMMENTARY_KEY.test(key)) && typeof fp === 'string') {
-    const stamp = now[key] ?? '';
-    const e = o[key];
-    // a stale stamp: its checks were made against other findings and are dropped; else the ones not on the page now go
-    let list = !e || (e.findings !== null && e.findings !== stamp) ? [] : e.checked;
+    // the checks not on the page now go
+    let list = o[key]?.checked ?? [];
     if (SECTION_KEY.test(key) && Array.isArray(present)) list = list.filter((f) => present.includes(f));
     list = list.filter((f) => f !== fp);
-    o[key] = { checked: on ? [...list, fp] : list, findings: stamp };
+    o[key] = { checked: on ? [...list, fp] : list };
   }
   if (live && typeof live === 'object') {
     for (const k of Object.keys(o)) {
@@ -102,8 +94,8 @@ function toggleChecked({ key, fp, on, live, present }) {
     }
   }
   const next = cleanChecked(o);
-  if (Object.keys(next).length || fs.existsSync(CHECKED)) fs.writeFileSync(CHECKED, `${JSON.stringify(fileShape(next), null, 2)}\n`);
-  return [200, { checked: next, stamps: now }];
+  if (Object.keys(next).length || fs.existsSync(CHECKED)) fs.writeFileSync(CHECKED, `${JSON.stringify(next, null, 2)}\n`);
+  return [200, { checked: next }];
 }
 
 // ---- commentary.json: find the byte span of one item's "commentary" list, replace only that
@@ -159,6 +151,23 @@ function saveCommentary({ id, filters, commentary, base }) {
   return [200, { ok: true }];
 }
 
+/** A hand-written note's words (a string, no filters, no generated): replace only that string in commentary.json. */
+function saveNote({ id, commentary, base }) {
+  if (typeof id !== 'string' || typeof commentary !== 'string' || !commentary.trim()) return [400, { error: 'bad request' }];
+  let text;
+  try { text = fs.readFileSync(COMMENTARY, 'utf8'); } catch { return [404, { error: 'commentary.json not found' }]; }
+  if (text !== base) return [409, { error: 'commentary.json changed on disk since the page read it' }];
+  const data = JSON.parse(text.replace(/^﻿/, ''));
+  const list = Array.isArray(data) ? data : data.items;
+  const root = scan(text);
+  const arr = Array.isArray(data) ? root : root.members.findLast((m) => m.key === 'items')?.v;
+  const at = list.findIndex((it) => it && it.id === id && typeof it.commentary === 'string' && !it.filters && !it.generated);
+  if (at < 0) return [404, { error: `no note ${id}` }];
+  const member = arr.items[at].members.findLast((m) => m.key === 'commentary');
+  fs.writeFileSync(COMMENTARY, text.slice(0, member.v.start) + JSON.stringify(commentary.replace(/\s*\n\s*/g, ' ').trim()) + text.slice(member.v.end));
+  return [200, { ok: true }];
+}
+
 /** What a copied reference names: the dashboard (its title, else its folder) and the folder as the project sees it. */
 function refInfo() {
   let title = '';
@@ -190,6 +199,7 @@ export function devEdit() {
       route(server, '/__dev/ref', (req, res) => send(res, 200, refInfo()), false);
       route(server, '/__dev/checked', (req, res) => send(res, 200, checkedReply(readChecked())), false);
       route(server, '/__dev/save-checked', async (req, res) => send(res, ...toggleChecked(await body(req))), true);
+      route(server, '/__dev/note', async (req, res) => { const [code, out] = saveNote(await body(req)); send(res, code, out); }, true);
       route(server, '/__dev/commentary', async (req, res) => { const [code, out] = saveCommentary(await body(req)); send(res, code, out); }, true);
     },
   };

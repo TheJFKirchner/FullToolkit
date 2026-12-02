@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme.css">
   <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -56,6 +57,7 @@ export default (rows, h) => ({
               <ul data-spot="bullets">
                 <li>The latest month, Sep 2026, paid $528K.</li>
                 <li>The lowest month was Dec 2025, at $320K.</li>
+                <li><span data-note="C1">The recent run of months looks steadier than the year before.</span></li>
               </ul>
               <p class="so-what" data-spot="text-2">Each claim is counted in the month it was paid.</p>
             </div>
@@ -112,6 +114,7 @@ export default (rows, h) => {
               <ul data-spot="bullets">
                 <li>Together the two types paid $11M.</li>
                 <li>Professional claims are about 80% of claim lines.</li>
+                <li><span data-note="C2">Professional claims are the type to watch most closely.</span></li>
               </ul>
               <p class="so-what" data-spot="text-2">Every line in the file is counted, whichever version it is.</p>
             </div>
@@ -226,7 +229,7 @@ export default (rows, h) => h.html`
          them in their end state until then, and in export and print. */
       function playMotion(slide) {
         if (!window.ItemMotion || !slide) return;
-        Array.prototype.forEach.call(slide.querySelectorAll('[data-item^="AN-"][data-trigger="manual"]'), function (el) { window.ItemMotion.play(el); });
+        Array.prototype.forEach.call(slide.querySelectorAll('[data-trigger="manual"][data-item]'), function (el) { window.ItemMotion.play(el); });
       }
       Reveal.on('ready', function () { placeBar(); buildBar(); updateBar(); if (window.ItemHost) window.ItemHost.draw(); playMotion(Reveal.getCurrentSlide()); });
       /* a visual draws to its box's size: size it again when its slide shows (hidden slides have no size) */
@@ -613,7 +616,14 @@ export default (rows, h) => h.html`
   /* ================= the page part ================= */
   var root = document.documentElement;
   function css(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
-  function series() { return css('--series').split(/\s+/).filter(Boolean).map(css); }
+  /* the chart colours in order: the tokens --series-1, --series-2 ... of a theme.css (each points at a colour token), else the older
+     --series list of token names (set by a theme message from the library page) */
+  function series() {
+    var list = css('--series').split(/\s+/).filter(Boolean);
+    if (list.length) return list.map(css);
+    for (var i = 1, out = []; css('--series-' + i); i++) out.push(css('--series-' + i));
+    return out;
+  }
   function resolve(o) {
     Object.keys(o).forEach(function (k) {
       var v = o[k];

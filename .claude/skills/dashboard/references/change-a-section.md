@@ -9,7 +9,7 @@ Run in the dashboard folder. `npm run status` lists each section's id, label (S5
 ```jsx
 import Item from '../Components/Item.jsx';
 import visual from './s1_paid_by_lob.visual.js?raw';
-export const meta = { id: 's1_paid_by_lob', title: 'Paid by line of business', tab: 'overview', use: 'CT-34', size: 'half',
+export const meta = { id: 's1_paid_by_lob', title: 'Paid by line of business', use: 'CT-34', size: 'half',
   tables: ['claims'], x: 'line_of_business', y: ['paid_amount'], agg: 'sum', ignore: ['lob'] };
 export const headline = '{largest_label|name} is paid most, {largest|compact}';
 export const note = `- {smallest_label|name} is paid least, {smallest|compact}.`;
@@ -51,6 +51,7 @@ export default (rows, h) => ({ ... });
 | A reference line, a total, a share | a column from Python (`meta` or `Analysis/<tab>.py`), read in the script; never worked out there |
 | Height | `height={300}` on `<Item>`; all charts: `--chart-height` in `Src/custom.css` |
 | Width | `size: 'half'` in `meta` |
+| Its tab, or its place on the tab | its line in `page-map.json`, never here |
 
 ## Formats (`format` consts)
 

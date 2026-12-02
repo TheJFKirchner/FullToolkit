@@ -1,0 +1,26 @@
+/* MH-02 executive-band, copied from the design library. Edit freely. */
+.xb { font-family: var(--body-font); display: flex; justify-content: space-between; align-items: flex-start; gap: 20px 48px; padding: 44px 56px 36px; background: var(--band); color: var(--on-band); border-bottom: 4px solid var(--blue); }
+.xb-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 860px; }
+.xb h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 38px; line-height: 1.1; letter-spacing: -.01em; color: var(--on-band); text-wrap: balance; }
+.xb-desc { margin: 0; max-width: 44em; font-size: 17px; line-height: 1.5; color: color-mix(in srgb, var(--on-band) 80%, var(--band)); }
+.xb .meta { margin-top: 14px; }
+
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 8px; margin: 0; }
+.meta .f { display: flex; align-items: baseline; gap: 8px; margin: 0; padding-right: 18px; }
+.meta .f ~ .f { padding-left: 18px; border-left: 1px solid color-mix(in srgb, var(--on-band) 30%, var(--band)); }
+.meta:not(:has(.f)) { display: none; }
+.meta .f::before { content: attr(data-label); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.meta .f { margin: 0; font-size: 14px; font-weight: 600; }
+.xb .meta .f::before { content: attr(data-label); color: color-mix(in srgb, var(--on-band) 66%, var(--band)); }
+.xb .meta .f { color: var(--on-band); }
+.xb-logo { flex: none; color: var(--on-band); }
+.xb-logo > * { display: block; width: auto; height: 44px; max-width: 200px; }
+.xb-logo:empty, .xb-desc:empty { display: none; }
+@media (max-width: 640px) {
+  .xb { gap: 16px; padding: 28px 20px 24px; }
+  .xb h1 { font-size: 27px; }
+  .xb-desc { font-size: 15px; }
+  .xb-logo > * { height: 32px; }
+  .meta { flex-direction: column; row-gap: 6px; }
+  .meta .f, .meta .f ~ .f { padding: 0; border-left: 0; }
+}

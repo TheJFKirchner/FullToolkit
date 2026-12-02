@@ -19,13 +19,19 @@ export const TYPE_CONTROLS = { choice: ['CL-05', 'CL-02'], multi: ['CL-06'], dat
 export const CONTROL_TYPE = { 'CL-05': 'choice', 'CL-06': 'multi', 'CL-07': 'dates', 'CL-08': 'toggle', 'CL-09': 'search', 'CL-02': 'period', 'CL-03': 'range' };
 /** every control a dashboard copies: the seven filter controls and the active-filter chips */
 export const CONTROLS = ['CL-01', 'CL-02', 'CL-03', 'CL-05', 'CL-06', 'CL-07', 'CL-08', 'CL-09'];
+/** What a control stands for beyond its default type, read by the page and the tools (no special case by id elsewhere):
+ *  withColumn: the type it takes when the filter names a column (a switch over a column's values is a choice);
+ *  clears: header consts its library copy carries for the other use, set to null when it is used for that type. */
+export const CONTROL_FACTS = { 'CL-02': { withColumn: 'choice', clears: { choice: ['options'] } } };
+/** The control that draws a slow filter (a pipeline parameter) and any filter with no file of its own. */
+export const SLOW_CONTROL = 'CL-05';
 export const PERIOD_LABELS = { m: 'Month', q: 'Quarter', y: 'Year' };
 
 export function typeOf(spec = {}) {
   const t = String(spec.type ?? '').toLowerCase();
   if (TYPES.includes(t)) return t;
   const c = String(spec.control ?? '').toUpperCase();
-  if (c === 'CL-02' && spec.column) return 'choice';   // a switch over a column's values; without a column, a period switch
+  if (CONTROL_FACTS[c]?.withColumn && spec.column) return CONTROL_FACTS[c].withColumn;   // without a column: the control's own type
   return CONTROL_TYPE[c] ?? 'choice';
 }
 

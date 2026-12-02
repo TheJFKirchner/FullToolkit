@@ -2,7 +2,6 @@
 const column = "COLUMN";           // the table column it filters
 const label  = "LABEL";            // the words above it
 const type   = "choice";           // "choice", or "period" for a grain dropdown
-const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
 const within = null;               // a parent filter's name: picking a value here sets the parent
 
 // What it is: one choice from a list. The markup, classes, ARIA and keys are the

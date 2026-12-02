@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ROOT } from './py.mjs';
+import { listedSections, mapTabs, readMap } from './pagemap.mjs';
 import { browsers, connect, devPage, pageErrors, sleep, stopDev } from './cdp.mjs';
 
 const SHOTS = path.join(os.tmpdir(), 'dashboard-shots', path.basename(ROOT));   // never kept with the dashboard
@@ -26,9 +27,13 @@ const only = target && /^s\d+_/.test(target) ? target : null; // a section id: t
 let tab = only ? null : target;
 
 // the tab or section must exist: a wrong one would only give a useless picture
-const indexSrc = fs.readFileSync(path.join(ROOT, 'Src', 'Sections', 'index.js'), 'utf8');
-const sectionIds = [...indexSrc.matchAll(/import\s+\*\s+as\s+(s\d+_\w+)\s+from/g)].map((m) => m[1]);
-const tabIds = [.../export\s+const\s+tabs\s*=\s*\[([\s\S]*?)\]/.exec(indexSrc)?.[1].matchAll(/id\s*:\s*['"]([^'"]+)['"]/g) ?? []].map((m) => m[1]);
+const { map: pageMap, error: mapError } = readMap();
+if (!pageMap) {
+  console.log(`shot: ${mapError}`);
+  process.exit(1);
+}
+const sectionIds = listedSections();
+const tabIds = mapTabs().map((t) => t.id);
 if (only && !sectionIds.includes(only)) {
   console.log(`shot: no section ${only} (sections: ${sectionIds.join(', ') || 'none'})`);
   process.exit(1);

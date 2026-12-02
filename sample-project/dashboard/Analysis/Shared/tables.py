@@ -87,7 +87,8 @@ _filter_cache: dict = {}
 def read_filter(text: str) -> dict:
     """A filter file's header (Src/Filters/<name>.filter.jsx) as its spec: every `const <name> = <JSON>;` line from the
     top (blank and // lines skipped) up to the first other line; line 1 names the library control it was copied from.
-    `place` ("dashboard", "tab:<id>", "section:<id>") becomes "tab" or "section"; `start` becomes "default"."""
+    `start` becomes "default". A leftover `place` line is ignored: a filter's place is its line in page-map.json
+    ("filters"), which filter_files() adds as "tab" or "section"; `npm run convert` removes the leftover."""
     lines = text.lstrip("﻿").splitlines()
     spec: dict = {}
     first = re.match(r"//\s*(CL-\d\d)\b", lines[0]) if lines else None
@@ -104,28 +105,57 @@ def read_filter(text: str) -> dict:
         except json.JSONDecodeError:
             break
         spec[m.group(1)] = value
-    place = spec.pop("place", None) or "dashboard"
+    spec.pop("place", None)
     if "start" in spec:
         spec["default"] = spec.pop("start")
     spec = {k: v for k, v in spec.items() if v is not None}
-    if isinstance(place, str) and place.startswith("tab:"):
-        spec["tab"] = place[4:]
-    elif isinstance(place, str) and place.startswith("section:"):
-        spec["section"] = place[8:]
     if first:
         spec["control"] = first.group(1)
     return spec
 
 
+PAGE_MAP = ROOT / "page-map.json"
+_map_cache: dict = {}
+
+
+def page_map() -> dict:
+    """page-map.json (title, filters, tabs with their sections in order), re-read when the file changes; {} when
+    it is missing or not valid JSON (npm run check says so)."""
+    try:
+        stamp = PAGE_MAP.stat().st_mtime
+    except OSError:
+        return {}
+    if _map_cache.get("stamp") != stamp:
+        try:
+            _map_cache["map"] = json.loads(PAGE_MAP.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            _map_cache["map"] = {}
+        _map_cache["stamp"] = stamp
+    return _map_cache["map"] if isinstance(_map_cache["map"], dict) else {}
+
+
 def filter_files() -> dict:
-    """Every Src/Filters/<name>.filter.jsx: {name: spec}. The filters that exist are the files present."""
+    """Every Src/Filters/<name>.filter.jsx: {name: spec}. The filters that exist are the files present; each one's
+    place is its line in page-map.json "filters" (no line: the whole dashboard)."""
     if not FILTERS.exists():
         return {}
     files = sorted(FILTERS.glob("*.filter.jsx"))
-    key = tuple((f.name, f.stat().st_mtime) for f in files)
+    places = page_map().get("filters")
+    places = places if isinstance(places, dict) else {}
+    key = (tuple((f.name, f.stat().st_mtime) for f in files), tuple(sorted((k, str(v)) for k, v in places.items())))
     if key not in _filter_cache:
         _filter_cache.clear()
-        _filter_cache[key] = {f.name[: -len(".filter.jsx")]: read_filter(f.read_text(encoding="utf-8")) for f in files}
+        out = {}
+        for f in files:
+            name = f.name[: -len(".filter.jsx")]
+            spec = read_filter(f.read_text(encoding="utf-8"))
+            place = places.get(name)
+            if isinstance(place, str) and place.startswith("tab:"):
+                spec["tab"] = place[4:]
+            elif isinstance(place, str) and place.startswith("section:"):
+                spec["section"] = place[8:]
+            out[name] = spec
+        _filter_cache[key] = out
     return _filter_cache[key]
 
 

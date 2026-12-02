@@ -7,16 +7,17 @@ Usage:
                 [--theme TH-02] [--masthead MH-03] [--shell SH-01] [--library <design library folder>]
 
 No parent folder: reports/<name>/ under the folder you run this from.
-Creates <parent>/<name>/ with report.py, run.py, page.html and sections/_shared.py.
+Creates <parent>/<name>/ with page-map.json, report.py, run.py, page/ and sections/_shared.py.
 --source: fill SOURCES (FILE as seen from where you run this; stored relative to the report folder).
 --map: add a row for the new folder to the "| Folder or file | Holds |" table in that file.
---theme: a design-library theme for the page (needs Node.js); default the library's TH-01.
+--theme: a design-library theme for the page; default the library's TH-01.
 --masthead: the page top (default MH-03, a report cover); the title, the question (as its description) and today's
-date are typed into it in page.html, where they are edited.
+date are written to page-map.json, where they are edited and filled into the masthead at every build.
 --shell: the page frame (default SH-01, one column; SH-02 a side menu; SH-03 tabs), built round the sections.
 The design library (for --theme and later add-section) is found: --library; the map's `Design library:`
 line; design-library beside .claude; Toolkit Update/design-library (a library folder holds support/item.js).
-Its host files are copied in: host-runtime.js beside run.py, host.css and host-motion.js into page.html.
+page/ holds the theme (default TH-01), masthead and shell copied from the library, and settings.css; host-runtime.js
+is copied beside run.py.
 """
 from __future__ import annotations
 
@@ -91,48 +92,27 @@ def find_library(given, claude_md):
     return next((c.resolve() for c in cands if (c / "support" / "item.js").is_file()), None)
 
 
-def dress_page(page: Path, lib, theme) -> str:
-    """The library's current host files: host-runtime.js beside page.html (every build refreshes it and puts it in the page),
-    host.css and host-motion.js into page.html; then the theme's tokens when one is given."""
-    if lib is None:
-        return ("note: design library not found; page.html keeps the template's copy of its host files, and the first "
-                "build needs the library (python run.py report --library <folder>) for host-runtime.js")
-    shutil.copy2(lib / "support" / "host-runtime.js", page.parent / "host-runtime.js")
-    text = page.read_text(encoding="utf-8")
-    for tag, ident, f in (("style", "host-css", "host.css"),
-                          ('script', 'host-motion" type="text/x-host-motion', "host-motion.js")):
-        body = (lib / "support" / f).read_text(encoding="utf-8").strip()
-        text = re.sub(rf'(<{tag} id="{ident}">\n)[\s\S]*?(\n</{tag}>)', lambda m: m.group(1) + body + m.group(2),
-                      text, count=1)
-    page.write_text(text, encoding="utf-8")
-    if not theme or theme.lower() == "default":
-        return ""
-    r = subprocess.run([sys.executable, str(page.parent / "run.py"), "theme", theme, "--library", str(lib)],
-                       capture_output=True, text=True, encoding="utf-8", cwd=page.parent)
-    return r.stdout.strip()
+def page_tool(dest: Path):
+    """The new folder's own run.py, loaded: its map writer and its settings.css text (one source for both)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("report_tool", dest / "run.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return tool
 
 
-def type_masthead(page: Path, spots: dict):
-    """The template masthead's spots typed in (the title, description, date): its words live in page.html."""
-    import html
-    text = page.read_text(encoding="utf-8")
-    for spot, words in spots.items():
-        if words:
-            text = re.sub(r'(<(\w+)\b[^>]*\bdata-spot="' + spot + r'"[^>]*>)\s*(</\2>)',
-                          lambda m: m.group(1) + html.escape(words) + m.group(3), text, count=1)
-    page.write_text(text, encoding="utf-8")
-
-
-def frame_page(dest: Path, lib, masthead: str, shell: str) -> str:
-    """The library's current shell and masthead into page.html (the template carries MH-03 in SH-01 for when the
-    library is not found)."""
-    if lib is None:
-        if (masthead, shell) != ("MH-03", "SH-01"):
-            return (f"note: design library not found, so page.html keeps the template's MH-03 and SH-01. Later: "
-                    f"python run.py shell {shell} and python run.py masthead {masthead} --library <folder>")
-        return ""
+def write_page(dest: Path, lib, words: dict, theme: str, masthead: str, shell: str) -> str:
+    """page-map.json with the masthead's words, then page/: settings.css, and the library's theme, masthead and shell copied in
+    by run.py's own commands (each writes its map line); host-runtime.js beside run.py."""
+    tool = page_tool(dest)
+    m = {k: words.get(k, "") for k in ("title", "description", "prepared_by", "date", "logo")}
+    m.update({"controls": {}, "sections": [], "inside": {}})
+    (dest / "page-map.json").write_text(tool.map_text(m), encoding="utf-8")
+    (dest / "page").mkdir()
+    (dest / "page" / "settings.css").write_text(tool.SETTINGS_CSS, encoding="utf-8")
+    shutil.copy2(lib / "support" / "host-runtime.js", dest / "host-runtime.js")
     out = []
-    for cmd, iid in (("masthead", masthead), ("shell", shell)):
+    for cmd, iid in (("theme", theme), ("masthead", masthead), ("shell", shell)):
         r = subprocess.run([sys.executable, str(dest / "run.py"), cmd, iid, "--library", str(lib)],
                            capture_output=True, text=True, encoding="utf-8", cwd=dest)
         said = r.stdout.strip().splitlines()
@@ -179,13 +159,15 @@ def main(argv=None) -> int:
             return 2
         sources[key] = Path(os.path.relpath(Path(path).resolve(), dest)).as_posix()
     lib = find_library(args.library, args.map)
+    if lib is None:
+        print("STOP: the design library is not found (it holds the theme, masthead and shell a report copies): give --library <folder>")
+        return 2
     try:
         rel_lib = Path(os.path.relpath(lib, dest)).as_posix() if lib else ""
     except ValueError:                                   # another drive: search for it each time instead
         rel_lib = ""
     dest.mkdir(parents=True)
-    for f in ("run.py", "page.html"):
-        shutil.copy2(TEMPLATE / f, dest / f)
+    shutil.copy2(TEMPLATE / "run.py", dest / "run.py")
     (dest / "sections").mkdir()
     shutil.copy2(TEMPLATE / "_shared.py", dest / "sections" / "_shared.py")
 
@@ -204,13 +186,10 @@ def main(argv=None) -> int:
     (dest / "report.py").write_text(text, encoding="utf-8")
 
     today = dt.date.today()
-    type_masthead(dest / "page.html", {"title": one(args.title), "description": "" if same else one(args.question),
-                                       "date": f"{today.day} {today:%B %Y}"})   # the question, unless it repeats the title
     print(f"Created {dest}")
-    said = dress_page(dest / "page.html", lib, args.theme)
-    if said:
-        print(said)
-    said = frame_page(dest, lib, args.masthead, args.shell)
+    said = write_page(dest, lib, {"title": one(args.title), "description": "" if same else one(args.question),
+                                  "date": f"{today.day} {today:%B %Y}"},   # the question, unless it repeats the title
+                      args.theme or "TH-01", args.masthead, args.shell)
     if said:
         print(said)
     if args.map:

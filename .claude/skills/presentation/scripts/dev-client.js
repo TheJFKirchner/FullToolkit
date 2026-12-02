@@ -36,7 +36,6 @@
     '#dev-tip{position:fixed;display:none;padding:4px 8px;max-width:420px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}',
     '#dev-tip.pinned{pointer-events:auto;user-select:text;-webkit-user-select:text;cursor:text}',
     '#dev-tip .dev-spotbtn{font:inherit;color:inherit;background:transparent;border:1px solid #5b7189;border-radius:3px;padding:0 5px;margin:2px 2px 0 0;cursor:pointer}#dev-tip .dev-spotbtn:hover{background:#1c3a63}',
-    '#dev-tip .dev-fbtn{font:inherit;color:#9fc5ff;background:transparent;border:1px solid #5b7189;border-radius:3px;padding:0 4px;cursor:pointer}#dev-tip .dev-fbtn:hover,#dev-tip .dev-fbtn.on{background:#1c3a63}',
     '#dev-tip summary{cursor:pointer;color:#9fc5ff}#dev-tip details{margin-top:3px}',
     '#dev-tip b{color:#9fc5ff;font-weight:600}',
     '#dev-tip .ln{margin-top:2px;word-break:break-word}',
@@ -53,10 +52,10 @@
   var FIG = /(?<![\w.$]|(?:19|20)\d\d[-\u2013/])\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?(?:K|M|B|bn|k|m)\b|%)?/g;
   /* a figure the data fills is an element with data-calc (its placeholder; the build writes it only into the dev page): its sentence is a formula sentence.
      Each character carries that element (or null) so the figure can be marked, named on hover and kept whole while editing. */
-  function flat(node, bold, out, calc) {
+  function flat(node, bold, out, calc, note) {
     Array.prototype.forEach.call(node.childNodes, function (c) {
-      if (c.nodeType === 3) { var s = c.nodeValue; for (var i = 0; i < s.length; i++) out.push([s[i], bold, calc || null]); }
-      else if (c.nodeType === 1) { if (c.tagName === 'BR') out.push([' ', bold, calc || null]); else flat(c, bold || c.tagName === 'STRONG' || c.tagName === 'B', out, calc || (c.hasAttribute('data-calc') ? c : null)); }
+      if (c.nodeType === 3) { var s = c.nodeValue; for (var i = 0; i < s.length; i++) out.push([s[i], bold, calc || null, note || null]); }
+      else if (c.nodeType === 1) { if (c.tagName === 'BR') out.push([' ', bold, calc || null, note || null]); else flat(c, bold || c.tagName === 'STRONG' || c.tagName === 'B', out, calc || (c.hasAttribute('data-calc') ? c : null), note || (c.hasAttribute('data-note') ? c : null)); }
     });
   }
   function calcOpen(c) { return '<span class="dev-k" data-calc="' + escA(c.getAttribute('data-calc')) + '" data-calc-metric="' + escA(c.getAttribute('data-calc-metric') || '') + '" data-calc-fmt="' + escA(c.getAttribute('data-calc-fmt') || '') + '">'; }
@@ -72,6 +71,14 @@
       var allBold = true; for (var c = segs[j][0]; c < segs[j][1]; c++) if (!out[c][1] && /\S/.test(txt[c])) { allBold = false; break; }
       if (allBold && segs[j][1] > segs[j][0]) segs.splice(j, 2, [segs[j][0], segs[j + 1][1]]);
     }
+    var pieces = [];   // a note (written by hand, kept in commentary.json) is a sentence of its own, whatever stands beside it
+    segs.forEach(function (sg) {
+      var a = sg[0];
+      for (var i = sg[0]; i <= sg[1]; i++) {
+        if (i === sg[1] || (i > a && out[i][3] !== out[i - 1][3])) { if (i > a && /\S/.test(txt.slice(a, i))) pieces.push([a, i, out[a][3] ? out[a][3].getAttribute('data-note') : null]); a = i; }
+      }
+    });
+    segs = pieces;
     var fig = []; while ((m = FIG.exec(txt))) {
       if (/^(19|20)\d\d$/.test(m[0])) continue;
       // a match that runs into a calculated figure is typed only when it adds a digit of its own; a "%" or "$" beside the figure is its unit
@@ -85,7 +92,7 @@
       html += esc(txt.slice(gap, sg[0]));
       var formula = false, typed = false; for (var q = sg[0]; q < sg[1]; q++) { if (out[q][2]) formula = true; else if (fig[q]) typed = true; }
       // what a tick can check (data-dev-u): a written sentence (w), and a formula sentence holding a typed figure (t)
-      html += '<span class="dev-s ' + (formula ? 'dev-f' + (typed ? ' dev-t' : '') : 'dev-w') + (sample ? ' dev-sample' : '') + '"' + (!formula ? ' data-dev-u="w"' : typed ? ' data-dev-u="t"' : '') + '>';
+      html += '<span class="dev-s ' + (formula ? 'dev-f' + (typed ? ' dev-t' : '') : 'dev-w') + (sample ? ' dev-sample' : '') + '"' + (sg[2] ? ' data-note-id="' + escA(sg[2]) + '"' : '') + (!formula ? ' data-dev-u="w"' : typed ? ' data-dev-u="t"' : '') + '>';
       var b = false, f = false, k = null;
       for (var i = sg[0]; i < sg[1]; i++) {
         var nb = out[i][1], nf = !!fig[i] && !out[i][2], nk = out[i][2];
@@ -104,7 +111,7 @@
   }
 
   /* ---- checked state: per slide file, a fingerprint of each checked sentence's words (kept in dev-checked.json through the dev server;
-     the server sends only the checks that still hold: a slide whose findings changed since its checks were made shows none) ---- */
+     the server sends the checks stored) ---- */
   function fpOf(s) { var h1 = 0xdeadbeef, h2 = 0x41c6ce57, c; for (var i = 0; i < s.length; i++) { c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return ('00000000' + (h2 >>> 0).toString(16)).slice(-8) + ('00000000' + (h1 >>> 0).toString(16)).slice(-8); }
   /* the words a fingerprint is taken over: the text, a calculated figure counting as its placeholder ({largest:$short}), so a check
      survives new data and goes when the words change. Text with no calculated figure gives its plain words, as before. */
@@ -149,7 +156,7 @@
         if (sp.editable && META.server) node.setAttribute('data-dev-edit', '1');
       });
       sec._sm = sm;
-      heroes(sec);
+      heroes(sec); visualNotes();
       stamp(sec, sm.file);
     });
   }
@@ -165,7 +172,9 @@
       });
     });
   }
-  window.addEventListener('item:draw', function () { Object.keys(sections).forEach(function (f) { heroes(sections[f]); }); });
+  /* a note a visual's text box shows: marked as written text (its hover names it; reword it in commentary.json) */
+  function visualNotes() { Array.prototype.forEach.call(document.querySelectorAll('[data-visual] [data-note]'), function (n) { n.classList.add('dev-w'); }); }
+  window.addEventListener('item:draw', function () { Object.keys(sections).forEach(function (f) { heroes(sections[f]); }); visualNotes(); });
 
   /* ---- scale: labels keep their size on screen whatever reveal.js scales the slide to ---- */
   function scale() { document.documentElement.style.setProperty('--dev-inv', String(1 / (Reveal.getScale() || 1))); }
@@ -181,24 +190,11 @@
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   }
   function refOf(sm, head) { return head + ', deck ' + sm.deck + ', file ' + sm.path; }
-  /* the source card: the slide's label as its heading, then Data and Findings (each left out when empty), every line "Key: value";
-     pinned, each finding number is a button that opens its row's sentence under the line ("finding N: ..."), several at once */
+  /* the source card: the slide's label as its heading, then Data (left out when empty), every line "Key: value" */
   function line(key, value) { var d = el('div', 'ln'); d.appendChild(el('b', '', key)); d.appendChild(document.createTextNode(': ' + value)); return d; }
   function cardLines(sm, pin) {
     var c = sm.card, h = el('div'); h.appendChild(el('b', '', sm.label)); tip.appendChild(h);
     if (c.data) tip.appendChild(line('Data', c.data));
-    // "Findings:" the slide's own rows, "Whole deck:" the deck-wide rows; each line left out when it has none
-    [['Findings', false], ['Whole deck', true]].forEach(function (k) {
-      var list = c.findings.filter(function (x) { return !!x.wide === k[1]; }); if (!list.length) return;
-      var f = line(k[0], ''), sents = el('div');
-      list.forEach(function (x, i) {
-        if (i) f.appendChild(document.createTextNode(', '));
-        if (!pin) { f.appendChild(document.createTextNode(x.n)); return; }
-        var b = el('button', 'dev-fbtn', x.n); b.type = 'button'; b.title = 'Show or hide this finding'; f.appendChild(b);
-        b._s = el('div', 'ln dev-fsent', 'finding ' + x.n + ': ' + x.text); b._s.style.display = 'none'; sents.appendChild(b._s);
-      });
-      tip.appendChild(f); if (pin) tip.appendChild(sents);
-    });
   }
   function showCard(sm) { tip.innerHTML = ''; cardLines(sm, false); tip.style.display = 'block'; }
   function flashText(node, text) {   // "copied" for a moment in place of a label or button's own words, at the same size
@@ -215,6 +211,8 @@
     var lines = [short(sec.dataset.devLabel) + '.' + spot.getAttribute('data-spot')];
     var kc = target.closest('.dev-k,.dev-kh,.dev-chip');
     if (kc) lines.push('calculated figure: ' + (kc.getAttribute('data-calc-metric') || '') + (kc.getAttribute('data-calc-fmt') !== null ? ', format ' + (kc.getAttribute('data-calc-fmt') || 'none (text)') : ''));
+    var nt = target.closest('[data-note-id],[data-note]');
+    if (nt) { var nid = nt.getAttribute('data-note-id') || nt.getAttribute('data-note'); lines.push(nid + ': ' + ((META.notes || {})[nid] || '')); }
     if (target.closest('.dev-n')) lines.push('typed figure: typed into the words, not tied to data' + (target.closest('.dev-c') ? ' (checked)' : ''));
     else if (target.closest('.dev-sample') || /^\s*WORD:/.test(spot.textContent)) lines.push('written sentence: sample wording');
     else if (target.closest('.dev-t')) lines.push('formula sentence with a typed figure: check the typed figure');
@@ -244,16 +242,13 @@
     var pill = t.closest('.dev-pill');
     var sb = t.closest('.dev-spotbtn');
     if (sb) { copy(sb._text); flashText(sb, 'copied'); e.stopPropagation(); return; }
-    var fb = t.closest('.dev-fbtn');
-    if (fb) {   // a finding number opens its row's sentence under the line; a second click closes it; several can be open
-      var open = fb._s.style.display === 'none'; fb._s.style.display = open ? 'block' : 'none'; fb.classList.toggle('on', open);
-      e.stopPropagation(); return;
-    }
     if (pill) { var sm0 = pill._slide; copy(refOf(sm0, sm0.label)); flashText(pill, 'copied'); tip.innerHTML = ''; cardLines(sm0, true); var sr = el('div', 'ln'); sr.appendChild(el('b', '', 'Parts')); sr.appendChild(document.createTextNode(': '));
       var seen = {}; sm0.spots.forEach(function (sp) { var k = sp.name + '#' + sp.nth; if (seen[k]) return; seen[k] = 1; var txt = refOf(sm0, short(sm0.label) + '.' + sp.name + ' \u00b7 ' + sm0.label.split(' \u00b7 ')[1]); var b = el('button', 'dev-spotbtn', sp.name + (sp.nth ? ' #' + (sp.nth + 1) : '')); b._text = txt; b.title = 'Copy ' + txt; sr.appendChild(b); sr.appendChild(document.createTextNode(' ')); });
       tip.appendChild(sr); details(sm0); tip.style.display = 'block';
       if (pinPill) pinPill.classList.remove('dev-pin'); pinned = true; pinPill = pill; pill.classList.add('dev-pin'); tip.classList.add('pinned'); place(e); e.stopPropagation(); return; }
     if (pinned && !t.closest('#dev-tip')) unpin();
+    var vn = t.closest('[data-visual] [data-note]');   // a note in a visual's text box: only the note is editable
+    if (vn && META.server && !editing && !document.body.classList.contains('dev-off')) { startNoteEdit(vn); e.preventDefault(); e.stopPropagation(); return; }
     var spot = t.closest('[data-dev-edit]');
     if (spot && !document.body.classList.contains('dev-off')) startEdit(spot, e);
   }, true);
@@ -304,7 +299,7 @@
     checked[file] = checked[file] || {}; if (to) checked[file][fp] = true; else delete checked[file][fp];
     applyChecked(sec, file); updateCounts();   // the same words twice on a slide go together (one fingerprint)
     // one tick is sent; the server merges it into the file as it is now (other tabs' marks kept), drops marks for words gone from this
-    // slide and, when the slide's findings changed since its checks were made, the stale checks; it answers with what now shows as checked
+    // slide; it answers with what now shows as checked
     var sm = META.slides.filter(function (s) { return s.file === file; })[0];
     postChecked({ file: file, version: sm && sm.version, fp: fp, on: to, live: Object.keys(liveFps(sec)) })
       .then(function () { say(''); })
@@ -320,14 +315,15 @@
     if (ev.key !== 'Escape' && ev.keyCode !== 27) return;
     if (editing && editing.sp.contains(ev.target)) return;   // the edited text's own handler cancels the edit and stops it there
     ev.preventDefault(); ev.stopImmediatePropagation();
-    if (editing) cancelEdit();   // focus outside the edited text (the Save bar): still cancels the edit
+    if (editing && !editing.note) cancelEdit();   // focus outside the edited text (the Save bar): still cancels the edit
   }, true);
   function ser(n) {
     var s = '';
     Array.prototype.forEach.call(n.childNodes, function (c) {
       if (c.nodeType === 3) s += esc(c.nodeValue.replace(/ /g, ' '));
       else if (c.nodeType === 1) {
-        if (c.hasAttribute('data-calc')) s += '{' + c.getAttribute('data-calc') + '}';   // a calculated figure goes back as its placeholder
+        if (c.hasAttribute('data-note')) s += '[[' + c.getAttribute('data-note') + ']]';   // a note goes back as its token: the slide file keeps the token
+        else if (c.hasAttribute('data-calc')) s += '{' + c.getAttribute('data-calc') + '}';   // a calculated figure goes back as its placeholder
         else if (c.tagName === 'BR') s += ' ';
         else { var inner = ser(c); if (c.tagName === 'STRONG' || c.tagName === 'B') { if (inner.trim()) s += '<strong>' + inner + '</strong>'; } else s += /^(DIV|P|LI|UL|OL|H[1-6])$/.test(c.tagName) ? ' ' + inner + ' ' : inner; }
       }
@@ -335,7 +331,9 @@
     return s;
   }
   function tidy(s) { return s.replace(/\s+/g, ' ').replace(/<\/strong><strong>/g, '').trim(); }
-  function serBlock(node) { return tidy(ser(node)); }
+  /* a block that was only a note: new words typed over the whole of it are the note's new words, and the block stays its token */
+  function wholeNote(node) { var m = node._clean !== undefined && cleanOf(node._clean).match(/^\[\[([A-Za-z][\w-]*)\]\]$/); return m ? m[1] : null; }
+  function serBlock(node) { var id = wholeNote(node), h = tidy(ser(node)); return id && h.indexOf('[[' + id + ']]') === -1 ? '[[' + id + ']]' : h; }
   function cleanOf(html) { var d = el('div'); d.innerHTML = html; return serBlock(d); }
   /* the bar stays inside the slide, no wider than the edited box, and goes where it covers the least of the other spots: below, else above */
   function placeBar(sp) {
@@ -360,7 +358,7 @@
   function setBar(msg) { bar.querySelector('.msg').textContent = msg || ''; }
   function startEdit(sp, e) {
     if (editing) { if (editing.sp === sp) return; return; }
-    var list = sp.dataset.devKind === 'list';
+    var list = sp.dataset.devKind === 'list', clickedLi = e && e.target && e.target.closest ? e.target.closest('li') : null;   // taken before the marks are removed: the clicked sentence's element leaves the page then
     editing = { sp: sp, list: list, marked: sp.innerHTML };
     sp.classList.add('dev-editing');
     var blocks = list ? Array.prototype.slice.call(sp.children) : [sp];
@@ -370,7 +368,7 @@
       Array.prototype.forEach.call(b.querySelectorAll('[data-calc]'), function (c) { c.className = 'dev-chip'; c.contentEditable = 'false'; c.title = 'calculated figure: ' + (c.getAttribute('data-calc-metric') || '') + ' (locked: delete it, or cut and paste it in this text)'; });   // a locked chip
     });
     editing.chips = chipCount(sp);
-    var first = blocks[0]; if (e && e.target.closest) { var li = e.target.closest('li'); if (list && li && sp.contains(li)) first = li; }
+    var first = blocks[0]; if (e && e.target.closest) { var li = clickedLi; if (list && li && sp.contains(li)) first = li; }
     first.focus(); var r = document.createRange(); r.selectNodeContents(first); r.collapse(false); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
     bar.innerHTML = '';
     var save = el('button', '', 'Save (Ctrl+Enter)'), cancel = el('button', '', 'Cancel (Esc)'), msg = el('span', 'msg');
@@ -378,6 +376,31 @@
     bar.appendChild(el('span', '', list ? 'Enter adds a bullet; an emptied bullet is removed' : '')); bar.appendChild(msg);
     bar.style.display = 'flex'; placeBar(sp); tip.style.display = 'none';
     sp.addEventListener('keydown', onKey, true); sp.addEventListener('paste', onPaste, true); sp.addEventListener('copy', onCopy, true); sp.addEventListener('cut', onCopy, true); sp.addEventListener('mousedown', onChipDown, true); sp.addEventListener('drop', function (ev) { ev.preventDefault(); }, true);
+  }
+  /* a note inside a visual's text box: the note's span alone is made editable and saved to commentary.json; the rest of the box is untouched */
+  function startNoteEdit(n) {
+    var was = n.textContent, id = n.getAttribute('data-note'), slide = n.closest('section[data-dev-file]');
+    editing = { sp: n, note: true };
+    n.classList.add('dev-editing'); n.contentEditable = 'true'; n.focus();
+    var r = document.createRange(); r.selectNodeContents(n); r.collapse(false); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    bar.innerHTML = '';
+    var save = el('button', '', 'Save (Ctrl+Enter)'), cancel = el('button', '', 'Cancel (Esc)'), msg = el('span', 'msg');
+    function stop() { n.removeEventListener('keydown', key, true); n.classList.remove('dev-editing'); n.removeAttribute('contenteditable'); bar.style.display = 'none'; editing = null; }
+    function cancelN() { n.textContent = was; stop(); }
+    function saveN() {
+      var now = n.textContent.replace(/\s+/g, ' ').trim();
+      if (!now) { msg.textContent = 'The note is empty: nothing saved.'; return; }
+      if (now === was.replace(/\s+/g, ' ').trim()) { cancelN(); return; }
+      msg.textContent = 'Saving...';
+      fetch('/note', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-Mode': '1' }, body: JSON.stringify({ id: id, commentary: now }) })
+        .then(function (r) { return r.json(); })
+        .then(function (r) { if (!r.ok) { msg.textContent = 'Not saved: ' + (r.error || 'unknown'); return; } sessionStorage.setItem('devSaved', JSON.stringify({ label: short(slide.dataset.devLabel) + '.' + id, file: slide.dataset.devFile, warnings: [] })); location.reload(); })
+        .catch(function (e) { msg.textContent = 'Not saved: ' + e.message; });
+    }
+    function key(ev) { ev.stopPropagation(); if (ev.key === 'Escape') { ev.preventDefault(); cancelN(); } else if (ev.key === 'Enter') { ev.preventDefault(); saveN(); } }
+    n.addEventListener('keydown', key, true);
+    save.onclick = saveN; cancel.onclick = cancelN; bar.appendChild(save); bar.appendChild(cancel); bar.appendChild(msg);
+    bar.style.display = 'flex'; placeBar(n); tip.style.display = 'none';
   }
   function endEdit() {
     var sp = editing.sp; sp.removeEventListener('keydown', onKey, true); sp.removeEventListener('paste', onPaste, true); sp.removeEventListener('copy', onCopy, true); sp.removeEventListener('cut', onCopy, true); sp.removeEventListener('mousedown', onChipDown, true); clip = null;
@@ -450,10 +473,28 @@
       body.html = serBlock(sp); changed = body.html !== cleanOf(sp._clean);
       if (!body.html) { setBar('The text is empty: nothing saved.'); return; }
     }
-    if (!changed) { cancelEdit(); return; }
+    var noteEdits = [], seenN = {};   // reworded notes: new words go to commentary.json
+    (editing.list ? Array.prototype.slice.call(sp.children) : [sp]).forEach(function (b) {
+      var o = el('div'); o.innerHTML = b._clean;
+      var wn = wholeNote(b);
+      if (wn && !b.querySelector('[data-note]') && o.querySelector('[data-note]')) {   // the span was typed over: the block's words are the note's words
+        var nw = b.textContent.replace(/\s+/g, ' ').trim(), ow = o.textContent.replace(/\s+/g, ' ').trim();
+        if (nw && nw !== ow && !seenN[wn]) { seenN[wn] = 1; noteEdits.push({ id: wn, commentary: nw }); }
+        return;
+      }
+      Array.prototype.forEach.call(b.querySelectorAll('[data-note]'), function (n) {
+        var id = n.getAttribute('data-note'), was = o.querySelector('[data-note="' + id + '"]'), now = n.textContent.replace(/\s+/g, ' ').trim();
+        if (!seenN[id] && was && now && now !== was.textContent.replace(/\s+/g, ' ').trim()) { seenN[id] = 1; noteEdits.push({ id: id, commentary: now }); }
+      });
+    });
+    if (!changed && !noteEdits.length) { cancelEdit(); return; }
     setBar('Saving...');
-    fetch('/save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-Mode': '1' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json(); })
+    var saveNotes = noteEdits.reduce(function (p, ne) {
+      return p.then(function () { return fetch('/note', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-Mode': '1' }, body: JSON.stringify(ne) }).then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.error || 'unknown'); }); });
+    }, Promise.resolve());
+    if (!changed) { saveNotes.then(function () { sessionStorage.setItem('devSaved', JSON.stringify({ label: short(slide.dataset.devLabel) + '.' + body.name, file: sm.file, warnings: [] })); location.reload(); }).catch(function (e) { setBar('Not saved: ' + e.message); }); return; }
+    saveNotes.then(function () { return fetch('/save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-Mode': '1' }, body: JSON.stringify(body) })
+    }).then(function (r) { return r.json(); })
       .then(function (r) {
         if (!r.ok) { setBar('Not saved: ' + (r.error || 'unknown')); return; }
         sessionStorage.setItem('devSaved', JSON.stringify({ label: short(slide.dataset.devLabel) + '.' + body.name, file: sm.file, warnings: r.warnings }));

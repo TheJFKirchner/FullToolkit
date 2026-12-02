@@ -19,7 +19,7 @@ npm run new-section -- paid_by_type --use CT-34 --page overview --tables claims 
 | --- | --- |
 | `paid_by_type` | a short name; files become `sN_paid_by_type.jsx` and `.visual.js` |
 | `--use` | the item id |
-| `--page` | a tab id (`npm run status`); the first section makes the tab |
+| `--page` | a tab id in `page-map.json` (`npm run status`); a new id needs `--new-tab "Trend"` (its label): the tab is added last in the map |
 | `--tables` | a table (`npm run status`) |
 | `--slot <slot>=<column>[,<column>]` | a table column per slot; `rows` counts rows |
 
@@ -28,7 +28,7 @@ Shaping options: `--agg mean|count`, `--by <col>` (one series per value), `--mon
 Writes:
 - `sN_<name>.jsx`: `meta` (tables, x, y, agg ...: Python's instructions), `headline`, `note`, `basis`, and `<Item use=... script={visual} rows={data.rows} ... />`.
 - `sN_<name>.visual.js`: the item's script; header `file` = the section id, each slot const = the column of the section's rows.
-- The section into `Src/Sections/index.js`.
+- The section's id at the end of that tab's `sections` in `page-map.json` (`--top`: first). Move it later by moving the line.
 
 Prints: the visual's header, the words to write (title, note, basis, column words), then every `check:`, `note:`, `info:` and `MANUAL:` line.
 

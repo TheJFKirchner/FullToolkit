@@ -5,7 +5,7 @@ import visual from './s2_paid_by_month.visual.js?raw';
 import * as w from '../Lib/words.js';
 
 export const meta = {
-  id: 's2_paid_by_month', title: 'Paid amount by month', tab: 'overview', use: 'CT-35', commentary: 'C1', library: 'echarts',
+  id: 's2_paid_by_month', title: 'Paid amount by month', use: 'CT-35', commentary: 'C1', library: 'echarts',
   description: 'Paid amount by month, summed, as plain-line',
   tables: ['claims_paid'], x: 'paid_date', period: 'month', y: ['paid_amount'], agg: 'sum',
 };

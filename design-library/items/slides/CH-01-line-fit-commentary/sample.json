@@ -1,0 +1,18 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"period":"Mar 23","actual":709,"fitted":706,"estimate":null,"rate":0.06},
+      {"period":"Jun 23","actual":713,"fitted":717,"estimate":null,"rate":0.06},
+      {"period":"Sep 23","actual":731,"fitted":727,"estimate":null,"rate":0.06},
+      {"period":"Dec 23","actual":740,"fitted":738,"estimate":null,"rate":0.06},
+      {"period":"Mar 24","actual":745,"fitted":749,"estimate":null,"rate":0.06},
+      {"period":"Jun 24","actual":763,"fitted":760,"estimate":null,"rate":0.06},
+      {"period":"Sep 24","actual":768,"fitted":771,"estimate":null,"rate":0.06},
+      {"period":"Dec 24","actual":786,"fitted":782,"estimate":null,"rate":0.06},
+      {"period":"Mar 25","actual":790,"fitted":793,"estimate":null,"rate":0.06},
+      {"period":"Jun 25","actual":808,"fitted":805,"estimate":null,"rate":0.06},
+      {"period":"Sep 25","actual":814,"fitted":817,"estimate":null,"rate":0.06},
+      {"period":"Dec 25","actual":832,"fitted":829,"estimate":null,"rate":0.06}
+    ] }
+  }
+}

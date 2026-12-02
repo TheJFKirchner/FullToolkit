@@ -42,7 +42,7 @@ html:not(.dv-off) [data-dev-part]:hover::after {
   font: 400 12px/1.45 ui-monospace, Consolas, monospace; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); overflow-y: auto; box-sizing: border-box;
 }
 .dv-card.pinned { pointer-events: auto; user-select: text; outline: 1px solid #64748b; }
-/* a pinned section card keeps its width, so a finding's sentence or Details opening never moves a button under the mouse */
+/* a pinned section card keeps its width, so Details opening never moves a button under the mouse */
 .dv-card.pinned.section-card { width: min(460px, 90vw); box-sizing: border-box; }
 /* the piece's label; the pinned note never wraps the heading line (cut short when there is no room) */
 .dv-card-head { display: flex; gap: 6px; align-items: baseline; white-space: nowrap; font-weight: 700; margin-bottom: 4px; }
@@ -59,10 +59,6 @@ html:not(.dv-off) [data-dev-part]:hover::after {
 .dv-parts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; pointer-events: auto; }
 .dv-part { border: 0; border-radius: 8px; padding: 0 7px; background: #334155; color: #e5e7eb; font: inherit; cursor: pointer; min-height: 0; }
 .dv-part:hover { background: #475569; }
-/* a finding number on the pinned card: a click shows its sentence under the line */
-.dv-fnum { border: 0; border-radius: 6px; padding: 0 5px; background: #334155; color: #e5e7eb; font: inherit; cursor: pointer; min-height: 0; }
-.dv-fnum:hover, .dv-fnum.on { background: #475569; }
-.dv-fsay { padding-left: 10px; color: #cbd5e1; }
 .dv-details { margin-top: 4px; }
 .dv-details > summary { cursor: pointer; color: #93c5fd; font-weight: 600; }
 .dv-edit { width: 100%; box-sizing: border-box; resize: none; field-sizing: content; min-height: 1.6em; font: inherit; color: inherit; border: 1px solid #94a3b8; border-radius: 3px; padding: 1px 4px; background: #fff; }

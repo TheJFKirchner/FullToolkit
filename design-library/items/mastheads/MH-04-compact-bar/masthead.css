@@ -1,0 +1,20 @@
+/* MH-04 compact-bar, copied from the design library. Edit freely. */
+.cb { font-family: var(--body-font); display: flex; justify-content: space-between; align-items: center; gap: 8px 28px; min-height: 60px; box-sizing: border-box; padding: 8px 24px; background: var(--paper); color: var(--ink); border-bottom: 1px solid var(--rule); }
+.cb-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.cb-logo { flex: none; color: var(--navy); }
+.cb-logo > * { display: block; width: auto; height: 28px; max-width: 140px; }
+.cb h1 { flex: none; margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 19px; line-height: 1.2; color: var(--navy); white-space: nowrap; }
+.cb-desc { min-width: 0; margin: 0; padding-left: 14px; border-left: 1px solid var(--rule); font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-meta { flex: none; display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.cb-meta:not(:has(*)) { display: none; }
+.cb-period { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; font-weight: 600; color: var(--navy); background: var(--wash); border: 1px solid var(--rule); border-radius: var(--radius); }
+.cb-period::before { content: ""; width: 7px; height: 7px; background: var(--blue); border-radius: var(--radius); }
+.cb-f { display: inline-flex; align-items: baseline; gap: 6px; }
+.cb-f { font-weight: 600; color: var(--ink); } .cb-f::before { content: attr(data-label); font-weight: 400; color: var(--muted); } .cb-f ~ .cb-f { padding-left: 14px; border-left: 1px solid var(--rule); }
+.cb-logo:empty, .cb-desc:empty, .cb-period:empty { display: none; }
+@media (max-width: 720px) {
+  .cb { flex-wrap: wrap; padding: 10px 16px; }
+  .cb h1 { font-size: 17px; white-space: normal; }
+  .cb-desc { display: none; }
+  .cb-meta { flex-wrap: wrap; gap: 6px 14px; white-space: normal; }
+}

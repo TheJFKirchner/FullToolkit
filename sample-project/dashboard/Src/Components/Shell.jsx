@@ -1,5 +1,5 @@
 // The fixed mount for the page frame, Src/Shell/frame.html (the dashboard's own copy of a library shell and masthead:
-// edit that file, not this one). It puts the frame in once, adds one <section id data-label> per tab to the sections
+// edit that file, not this one; the masthead's words come from page-map.json). It puts the frame in once, adds one <section id data-label> per tab to the sections
 // spot and a place for the filters just under the masthead, then runs the frame's own script, which builds the tabs or
 // the menu from those sections. React fills them through portals: the dashboard-level filters, each tab's sections,
 // the footer's source line, the filter chips (a masthead with a data-chips place). It fires item:layout after they
@@ -8,28 +8,36 @@
 // pages: [{ id, label, bar (the page's own filters), render() (its sections) }].
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import frameHtml from '../Shell/frame.html?raw';
+import { pageMap as words, frameHtml, frameCss, frameJs, mastheadHtml, mastheadCss } from 'virtual:page-files';
+import { fillPlaces, mastheadValues } from '../Lib/places.js';
 import { metaRow } from '../Lib/dates.js';
+import { giveEcharts } from './Item.jsx';
 
+// The page's files come from the page map (Tools/pagefiles.mjs): the frame (frame.html, .css, .js) and the masthead
+// (masthead.html, .css). The masthead's places are filled from the map's words; an empty optional place closes up.
 const visuals = import.meta.glob('../Shell/*.visual.js', { eager: true, query: '?raw', import: 'default' });
-const STYLE = /<style\b[^>]*>([\s\S]*?)<\/style>/g;
-const SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
-const css = [...frameHtml.matchAll(STYLE)].map((m) => m[1]).join('\n');
-const scripts = [...frameHtml.matchAll(SCRIPT)].map((m) => m[1]);
-const markup = frameHtml.replace(/^\s*<!--[\s\S]*?-->/, '').replace(STYLE, '').replace(SCRIPT, '').trim();
+const boxes = Object.keys(visuals).map((k) => /([\w-]+)\.visual\.js$/.exec(k)?.[1]).filter(Boolean).map((n) => (n === 'masthead' ? 'period' : n));
+const mast = fillPlaces(mastheadHtml, mastheadValues(words, boxes)).html.replace(/^\s*<!--[\s\S]*?-->/, '').trim();
+const css = [frameCss, mastheadCss].filter(Boolean).join('\n');
+const scripts = [frameJs].filter(Boolean);
+const markup = frameHtml.replace(/^\s*<!--[\s\S]*?-->/, '').trim()
+  .split('{{masthead}}').join(mast).split('{{controls}}').join('<div class="dash-top"></div>').split('{{sections}}').join('').split('{{footer}}').join('');
 const decode = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
-/** The title typed in the frame's title spot. */
-export const frameTitle = decode(/<(\w+)[^>]*\bdata-spot="title"[^>]*>([\s\S]*?)<\/\1>/.exec(markup)?.[2] ?? '');
+/** The dashboard's title: page-map.json's. */
+export const frameTitle = String(words.title ?? '').trim();
 /** The shell's kind (tabs, readout, side-menu). */
 export const shellKind = /data-shell="([\w-]+)"/.exec(markup)?.[1] ?? 'tabs';
-export const hasChipsPlace = /data-chips/.test(markup);
+export const hasChipsPlace = /data-chips|lib-chips/.test(markup);
 const pageId = (id) => `page-${id}`;
 /** A tab the frame's script is not showing (tabs shells mark it data-tab-hidden; older ones hidden). */
 const off = (s) => s.hidden || s.hasAttribute('data-tab-hidden');
 
 /** props: top (filters and notices under the masthead), pages, active, onActive(id), footer, chips, meta ({ as_of,
  *  updated, as_of_date, updated_date, as_of_month }: the period box's row, Lib/dates.js metaRow), title / description (an offline report's own, typed over the frame's). */
-export default function Shell({ top, pages, active, onActive, footer, chips, meta, title, description }) {
+/** The section ids the masthead's boxes name in their header (const file = "<section id>"); "meta" is the period box's. */
+export const boxSections = [...new Set(Object.values(visuals).map((t) => /^\s*const\s+file\s*=\s*["']([^"']+)["']/m.exec(t)?.[1]).filter((f) => f && f !== 'meta'))];
+
+export default function Shell({ top, pages, active, onActive, footer, chips, meta, title, description, boxRows = {} }) {
   const host = useRef(null);
   const [parts, setParts] = useState(null);   // { top, sections: {id: el}, footer, chips }
   const [shown, setShown] = useState(() => new Set([active]));
@@ -44,7 +52,7 @@ export default function Shell({ top, pages, active, onActive, footer, chips, met
     if (!document.getElementById('frame-css')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'frame-css', textContent: css }));
     el.innerHTML = markup;
     const holder = el.querySelector('[data-spot="sections"]');
-    const mast = el.querySelector('[data-spot="masthead"]');
+    const mastEl = el.querySelector('[data-spot="masthead"]');
     const sections = {};
     for (const p of pages) {
       const s = document.createElement('section');
@@ -53,10 +61,15 @@ export default function Shell({ top, pages, active, onActive, footer, chips, met
       holder?.appendChild(s);
       sections[p.id] = s;
     }
-    const place = document.createElement('div');
-    place.className = 'dash-top';
-    if (mast) mast.after(place);
-    else el.querySelector('[data-shell]')?.prepend(place);
+    let place = el.querySelector('.dash-top');   // the frame's {{controls}} place; a frame without one gets it under the masthead
+    if (!place) {
+      place = document.createElement('div');
+      place.className = 'dash-top';
+      if (mastEl) mastEl.after(place);
+      else el.querySelector('[data-shell]')?.prepend(place);
+    }
+    const chipsEl = el.querySelector('[data-chips], .lib-chips');   // the masthead's own chips place: the page draws its chips there
+    if (chipsEl) chipsEl.textContent = '';
     if (title) el.querySelectorAll('[data-spot="title"]').forEach((t) => { t.textContent = title; });
     if (description !== undefined && description !== null) el.querySelectorAll('[data-spot="description"]').forEach((t) => { t.textContent = description; });
     document.title = decode(el.querySelector('[data-spot="title"]')?.innerHTML ?? '') || frameTitle || document.title;
@@ -64,7 +77,7 @@ export default function Shell({ top, pages, active, onActive, footer, chips, met
     const H = window.ItemHost;
     if (H?.resize) window.itemRedraw = () => H.resize();
     for (const js of scripts) {
-      try { new Function(js)(); } catch (e) { console.warn(`Src/Shell/frame.html: its script failed: ${e.message}`); }   // eslint-disable-line no-new-func
+      try { new Function(js)(); } catch (e) { console.warn(`the frame's script (frame.js) failed: ${e.message}`); }   // eslint-disable-line no-new-func
     }
     const visible = () => pages.find((p) => !off(sections[p.id]))?.id ?? pages[0]?.id;
     const follow = () => {
@@ -78,7 +91,7 @@ export default function Shell({ top, pages, active, onActive, footer, chips, met
     window.addEventListener('item:tab', onTab);
     const all = () => setShown(new Set(pages.map((p) => p.id)));   // print has every page
     window.addEventListener('beforeprint', all);
-    setParts({ top: place, sections, footer: el.querySelector('[data-spot="footer"]'), chips: el.querySelector('[data-chips]') });
+    setParts({ top: place, sections, footer: el.querySelector('[data-spot="footer"]'), chips: chipsEl });
     if (active && sections[active] && off(sections[active])) (document.getElementById(`${pageId(active)}-tab`) ?? el.querySelector(`[aria-controls="${pageId(active)}"]`))?.click();
     follow();
     return () => { mo.disconnect(); window.removeEventListener('item:tab', onTab); window.removeEventListener('beforeprint', all); };
@@ -102,13 +115,21 @@ export default function Shell({ top, pages, active, onActive, footer, chips, met
     for (const box of host.current.querySelectorAll('[data-visual-file]')) {
       const text = visuals[`../Shell/${box.getAttribute('data-visual-file')}`];
       if (typeof text !== 'string') {
-        console.warn(`Src/Shell/frame.html: no Src/Shell/${box.getAttribute('data-visual-file')} for its box`);
+        console.warn(`the masthead names Src/Shell/${box.getAttribute('data-visual-file')} for a box; it is not there`);
         continue;
       }
       box.setAttribute('data-visual', '');
-      H.drawVisual(box, text, { meta: [meta ?? metaRow(null, null)] });
+      const file = H.header ? H.header(text).file : 'meta';
+      if (file !== 'meta') {   // a section's rows, filtered like the section; drawn again when they change
+        if (!Array.isArray(boxRows[file])) continue;
+        giveEcharts(H);   // sets the host's ECharts
+        const pre = H.run(text, { [file]: boxRows[file] });
+        const kind = pre.error ? 'fail' : H.core.kindOf(pre.out);
+        box.classList.toggle('chart', kind === 'option' || kind === 'draw');   // as a section's box: a chart gets its room
+        H.drawVisual(box, text, { [file]: boxRows[file] });
+      } else H.drawVisual(box, text, { meta: [meta ?? metaRow(null, null)] });
     }
-  }, [parts, meta?.as_of, meta?.updated]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [parts, meta?.as_of, meta?.updated, boxRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const many = pages.length > 1 && shellKind !== 'tabs';
   return (

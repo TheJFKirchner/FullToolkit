@@ -23,7 +23,7 @@ The author's view of the page: every section, filter and commentary unit labelle
 
 ## Source card (a section)
 
-Hover: Data (each table's input file, its date, the table), Findings (results log rows tied to the section), Whole dashboard (rows naming no section). Pinned: those, each finding number a button showing its sentence, the part buttons, and Details:
+Hover: Data (each table's input file, its date, the table). Pinned: that, the part buttons, and Details:
 
 | Line | Is |
 | --- | --- |
@@ -35,8 +35,6 @@ Hover: Data (each table's input file, its date, the table), Findings (results lo
 | Built | when the data was last loaded |
 | Visual | the `.visual.js` and the columns its header names |
 | Checks | the visual's checks as the runtime found them (its `data-checks`) |
-
-- Findings: from `results.md` beside the project's `CLAUDE.md` (else the latest `versions/<period>/results.md`), matched by the Source cell only: the dashboard folder, a section id or file as a whole word. `Checks finding N` rows follow row N. A pipe in a cell is `\|`.
 
 ## Marks (title, note, summary and text sections; never the visuals)
 
@@ -56,8 +54,7 @@ Hover: Data (each table's input file, its date, the table), Findings (results lo
 ## Checking text
 
 - Hover a red sentence or bullet: a tick at its end; click: orange; again: red.
-- Kept in `dev-checked.json` (via `/__dev/checked`, `/__dev/save-checked`; this machine only), keyed by file (`Src/Sections/s1_paid_by_type.jsx`, `commentary.json#C1`); per piece `{"checked": [<fingerprints>], "findings": "<stamp>"}`. A sentence whose words change is red again; a bullet's fingerprint holds its filters and `generated`.
-- Findings stamp: a hash of the log's period and the section's tied rows; whole-dashboard rows count for summary sections (LY-10, LY-11, LY-12). A new tied row or period turns the section's checks red.
+- Kept in `dev-checked.json` (via `/__dev/checked`, `/__dev/save-checked`; this machine only), keyed by file (`Src/Sections/s1_paid_by_type.jsx`, `commentary.json#C1`); per piece `{"checked": [<fingerprints>]}`. A sentence whose words change is red again; a bullet's fingerprint holds its filters and `generated`.
 - A new `generated` value turns that item's bullets red. A damaged file is never overwritten.
 
 ## Editing generated commentary (the only edit in the page)

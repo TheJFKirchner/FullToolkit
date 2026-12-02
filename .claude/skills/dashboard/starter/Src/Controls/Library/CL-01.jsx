@@ -5,7 +5,7 @@
 import { useEffect, useRef } from 'react';
 
 export const use = 'CL-01';
-export const css = ``;
+export const css = `/* CL-01 filter-chips, copied from the design library. Edit freely. */`;
 
 /** chips: [{ key, label ("Region: East"), name (for the button's words), onRemove }]. onBand: on the band. */
 export default function Chips({ chips = [], name = 'filters', onBand }) {

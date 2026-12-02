@@ -13,9 +13,9 @@ What a file "is" comes from the file itself, never from a hand-kept list:
 Anything else is listed by path and size alone.
 Each folder directly under versions/ (a rerun project's periods) is one line: its name and its file names.
 
-It also counts the rows of the project's records and prints one VOLUME WARNING line
-to the terminal (never into index.md) per file over its limit below:
-  project-log.md and each results.md (root and versions/*/)   table rows, header excluded
+It also counts the rows of the project log and prints one VOLUME WARNING line
+to the terminal (never into index.md) when it is over its limit:
+  project-log.md   table rows, header excluded
 Choices in plan.md are not counted.
 All under their limits: nothing extra is printed.
 
@@ -27,7 +27,6 @@ import re
 import sys
 import zipfile
 
-MAX_RESULTS = 10                # results rows in one version's results.md
 MAX_PROJECT_LOG = 10            # rows in project-log.md
 WORDS = 15                     # longest description, in words
 PER_FOLDER = 40                 # files listed per folder before "and N more"
@@ -179,12 +178,7 @@ def table_rows(path):
 
 def volume_warnings(root):
     """One line per record file over its limit, for the terminal only."""
-    checks = [("project-log.md", table_rows, MAX_PROJECT_LOG, "project log rows"),
-              ("results.md", table_rows, MAX_RESULTS, "results rows")]
-    versions = os.path.join(root, VERSIONS)
-    if os.path.isdir(versions):
-        for name in sorted(os.listdir(versions)):
-            checks.append((VERSIONS + "/" + name + "/results.md", table_rows, MAX_RESULTS, "results rows"))
+    checks = [("project-log.md", table_rows, MAX_PROJECT_LOG, "project log rows")]
     lines = []
     for rel, counter, limit, what in checks:
         path = os.path.join(root, rel)

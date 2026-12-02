@@ -1,0 +1,25 @@
+{
+  "places": {
+    "logo": "<svg viewBox=\"0 0 40 40\" width=\"40\" height=\"40\" role=\"img\" aria-label=\"Sample logo\"><rect x=\"1.5\" y=\"1.5\" width=\"37\" height=\"37\" rx=\"3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"></rect><rect x=\"10\" y=\"21\" width=\"5\" height=\"10\" fill=\"currentColor\"></rect><rect x=\"17.5\" y=\"15\" width=\"5\" height=\"16\" fill=\"currentColor\"></rect><rect x=\"25\" y=\"9\" width=\"5\" height=\"22\" fill=\"currentColor\"></rect></svg>",
+    "title": "Measure A is ahead of plan for the third month",
+    "description": "Monthly results for the six regions, against plan and last year.",
+    "date": "Month year",
+    "prepared_by": "Planning and Analysis"
+  },
+  "rows": {
+    "period": { "sample": [
+      {"through":"June"}
+    ] },
+    "figure": { "sample": [
+      {"measure":"Measure A","figure":"84%","status":"good","actual_bar":84,"plan_bar":80,"verdict":"4 points better than plan.","plan":"Plan 80%"}
+    ] },
+    "chart": { "sample": [
+      {"group":"Jan","current":44,"prior":40},
+      {"group":"Feb","current":47,"prior":42},
+      {"group":"Mar","current":52,"prior":45},
+      {"group":"Apr","current":55,"prior":44},
+      {"group":"May","current":58,"prior":47},
+      {"group":"Jun","current":62,"prior":48}
+    ] }
+  }
+}

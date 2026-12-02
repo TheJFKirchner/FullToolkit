@@ -2,19 +2,16 @@
   "01-title.html": {
     "checked": [
       "7961dfa36aa057aa"
-    ],
-    "findings": ""
+    ]
   },
   "02-paid-by-month.html": {
     "checked": [
       "173905519cd2325e"
-    ],
-    "findings": "99f3f668aa89"
+    ]
   },
   "03-paid-by-type.html": {
     "checked": [
       "78eb7ddd1bc043d2"
-    ],
-    "findings": ""
+    ]
   }
 }

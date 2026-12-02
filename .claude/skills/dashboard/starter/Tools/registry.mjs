@@ -1,4 +1,4 @@
-// Prints the section registry (Src/Sections/index.js) as one JSON line: { sections: [{ meta, note, hasDefault,
+// Prints the section registry (Src/Sections/index.js, which reads page-map.json) as one JSON line: { sections: [{ meta, note, hasDefault,
 // oldCommentary, words }], tabs } or { error }. Used by project.mjs, which runs it as its own process: loading JSX needs a
 // Vite dev server, and that must not share a process with the export build (Vite would mark the build as dev).
 //   node Tools/registry.mjs [--metrics <file.json>]   with { <section id>: metrics }, each section's words are worked

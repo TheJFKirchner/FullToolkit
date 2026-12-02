@@ -70,10 +70,10 @@ Your item is a deck, report or dashboard and it needs a table in a shape the scr
 - Before using a measure, open the page the Metrics line in your instructions names for it: its Traps and the section that defines it. A measure you use that the Metrics line does not name: `missing: no page named for <measure>`, and give the definition you used under `done:`.
 - A choice your instructions do not settle (a period, a threshold, a filter): take the plainest one, say so under `done:`, and make it one named value near the top of the script.
 - Every figure you report comes from running the script. Nothing typed in by hand, nothing from memory.
-- `project-log.md`, when given: what holds true about this project's data. Follow it. A row your data contradicts: say so under `finding:`.
-- Asked to check its dated rows: one line each, `checked: P2 holds`, or what the data shows under `finding:`.
-- A `results.md`, when given: an earlier version's, to compare against. Read no other version.
-- Never write to either.
+- `project-log.md`, when given: what holds true about this project's data. Follow it. A row your data contradicts: `checked: P2 no longer holds: <what the data shows>`.
+- Asked to check its dated rows: one line each, `checked: P2 holds`, or `checked: P2 no longer holds: <what the data shows>`.
+- An earlier period to compare against: run the script for that period. Never read an earlier hand-out for its figures.
+- Never write to `project-log.md`.
 
 ## Before you reply
 
@@ -82,9 +82,5 @@ Your item is a deck, report or dashboard and it needs a table in a shape the scr
 - Leave no scratch files, intermediate tables, or query results that no kept script writes.
 - Never paste the results block: `answers:` names the command that prints it.
 - "Answers wanted" in your instructions: each is in the block, or has `no figure: <name> - <why>`. None left out, even one that looks unimportant.
-- `finding:` lines: only takeaways worth saying (a difference, a change, something unexpected), each with at most three figures. A figure that depends on a setting names it ("at a 100,000 threshold"). A set of figures is pointed at ("per-state averages are in `exports/state-costs.xlsx`"), never listed.
-- A table gives one or two, or none. Never one per group, metric, combination or figure the block prints.
-- A deliverable that is a table of figures: one headline line (the figure it leads with, with its basis), then only what differs or changed.
-- Figures read together are one line (a trend with and without high-cost members).
-- Each has its period and its source: the script file and the command as run (with `--period` when it takes one). No metric names.
+- No takeaway lines in the reply: the figures are in the results block and the main conversation reads them there.
 - Open the Traps section of each page your instructions point to, and check every table you write against them. One `traps:` line: the pages read, and any trap that changed the build.

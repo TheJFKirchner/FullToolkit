@@ -2,7 +2,6 @@
 const column = "COLUMN";           // the table column it filters
 const label  = "LABEL";            // the words above it
 const type   = "dates";            // what it does (do not change)
-const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
 const preset = null;               // the range it starts at: "3", "6", "12" or "ytd"; null: every date
 
 // What it is: a from and to date with quick ranges counted back in whole months

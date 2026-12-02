@@ -1,0 +1,10 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"group":"Bodily injury","measure_a":0.075},
+      {"group":"Comprehensive","measure_a":0.056},
+      {"group":"Collision","measure_a":0.05},
+      {"group":"Property damage","measure_a":0.049}
+    ] }
+  }
+}

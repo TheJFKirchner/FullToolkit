@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- LY-05 note-and-source: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LY-05 note-and-source</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; flex-direction: column; gap: 14px; }
+.chart { position: relative; flex: 1; min-height: 0; }
+.source { display: none; }
+.fit > p.basis { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.pv-beside { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: stretch; }
+.pv-beside > .chart { flex: 2 1 380px; min-width: 0; min-height: 260px; }
+</style>
+<style id="item-css">
+/* LY-05 note-and-source, copied from the design library. Edit freely. */
+.lib-panel { flex: 1; display: flex; flex-direction: column; } .chart { min-height: 260px; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit">
+<!-- ITEM:START -->
+<section class="lib-panel"><h2>This year runs above last year from March</h2><p class="cap">Value by month</p>
+<div class="chart" data-spot="chart" data-item="CT-47" data-visual>
+<script type="text/x-visual">
+// CT-47 line-lead, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one or more); event (figure, optional)
+// recipe: value: the line that matters first; event: the period label where the marker stands, the same on every row
+const file   = "sample";
+const label  = "group";
+const value  = ["current", "prior"];             // the first line in blue, the rest grey; one line gets a label on every point
+const event  = null;                          // a figure: the label where a dashed marker stands, named by its column; null: none
+const format = "${v}K";
+
+export default (rows, h) => {
+  const at = h.first(rows, event), solo = value.length === 1;
+  return {
+    grid:  { left: 8, right: solo ? 40 : 150, top: 30, bottom: 8, containLabel: true },
+    xAxis: { type: "category", boundaryGap: false, data: rows.map(r => r[label]) },
+    yAxis: { type: "value", scale: true, axisLabel: { formatter: h.fmt(format) } },
+    series: value.map((c, i) => ({
+      type: "line", name: h.title(c), data: rows.map(r => r[c]),
+      showSymbol: solo, symbolSize: 9,
+      itemStyle: { color: i === 0 ? "var(--blue)" : "var(--chart-muted)" },
+      lineStyle: { width: i === 0 ? 4 : 2, type: i === 0 ? "solid" : "dashed" },
+      label: { show: solo, position: "top", color: i === 0 ? "var(--blue)" : "var(--muted)", formatter: h.fmt(format) },
+      endLabel: { show: !solo, color: i === 0 ? "var(--blue)" : "var(--muted)", formatter: p => h.title(c) + "  " + h.format(p.value, format) },
+      markLine: i === 0 && at != null ? { symbol: "none", silent: true,
+        lineStyle: { color: "var(--muted)", type: "dashed", width: 1.5 },
+        label: { formatter: h.title(event), color: "var(--muted)" }, data: [{ xAxis: at }] } : undefined,
+    })),
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"Jan","current":44,"prior":40},{"group":"Feb","current":47,"prior":42},{"group":"Mar","current":52,"prior":45},{"group":"Apr","current":55,"prior":44},{"group":"May","current":58,"prior":47},{"group":"Jun","current":62,"prior":48}]}</script>
+</div>
+<p class="lib-note">The gap opened in March and has widened each month since, to its largest in June.</p>
+<p class="lib-source">Data through June · month the value was recorded · sample data</p></section>
+
+<!-- ITEM:END -->
+</div>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

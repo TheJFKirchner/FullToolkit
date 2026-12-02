@@ -1,7 +1,7 @@
 # Add a summary or a note
 
 - A text box is a script, `texts/<name>.visual.js`, like a hero card: its header names one row of figures, its function returns the sentences, figures included, as `h.html`.
-- Its place is in `report.py` `TEXTS`; its own styles in `texts/<name>.css`.
+- Its place is in `page-map.json`: `"text: <name>"` in `sections` (full width, at that place), or a line in `inside` (within a section). Its own styles: `texts/<name>.css`.
 
 Pick one (the library's `support/index/layout.md`)
 - Summaries: LY-10 answer and three findings, LY-11 what changed, why, what to look at next, LY-12 a compact band.
@@ -14,6 +14,7 @@ python run.py add-text notes --use LY-13 --after s1_trend --slot figure=latest  
 python run.py add-text caveat --use LY-14 --in s3_table --slot figure=share                      in that section's text column
 python run.py add-text aside --use LY-15 --in s2_bars --slot figure=largest                      beside that section's visual
 ```
+- Each writes the text's line in the map: none of `--after` / `--in` puts `"text: summary"` first in `sections`; `--after s1_trend` puts `"text: notes"` after that section; `--in` adds `"caveat": "s3_table"` to `inside`. Move a text later by moving its line.
 - `--slot figure=<metric>`: the slots are `figure`, `figure_2`, ...; each names a column of the row it reads.
 - The row: `<section>::metrics` of the section it is in or after (the first section under the masthead). Another: `--file s2_paid_by_type::metrics`, `--file s2_paid_by_type::by_claim_type`, `--file data/figures.csv`.
 - It prints the header, the row it reads, and any `MANUAL:` / `info:` / `note:` line.
@@ -38,9 +39,9 @@ export default (rows, h) => h.html`
 - A claim the figures do not show stays off the page. "What to do" only when the data supports a recommendation.
 
 Placement rules
-- A summary under the masthead (LY-10, 11, 12) takes the answer box's place; one per page. `report.py` `ANSWER` is not shown beside it.
+- A summary listed first in the map's `sections` (LY-10, 11, 12) sits under the masthead in the answer box's place; one per page. `report.py` `ANSWER` is not shown beside it.
 - LY-15 only `--in` a section with a visual.
-- The text's root carries `id="<name>"`: a control's `data-shows` can name it.
+- The text's root carries `id="<name>"`: a control's `shows` can name it.
 
 Change the visual in it: `python run.py swap <name> <id>` (`change-a-section.md`).
 

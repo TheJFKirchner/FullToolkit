@@ -1,0 +1,36 @@
+/* TH-07 evernorth-dark, copied from the design library. Edit freely. */
+:root {
+  --blue: #3FC2C6;
+  --navy: #FFFFFF;
+  --green: #CDEDED;
+  --teal: #8FD6D6;
+  --orange: #5FE3C8;
+  --ink: #E3F4F3;
+  --muted: #A9C8C9;
+  --rule: #24595F;
+  --wash: #062C31;
+  --paper: #0A3C43;
+  --chart-muted: #3F6C71;
+  --chart-grid: #174A50;
+  --heading-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --body-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --heading-weight: 700;
+  --good: #4FD68E;
+  --bad: #FFA24D;
+  --neutral: #8FA6A8;
+  --track: #174A50;
+  --tint: #12515A;
+  --shadow: #021619;
+  --band: #007F8C;
+  --on-band: #FFFFFF;
+  --menu: #007F8C;
+  --on-menu: #FFFFFF;
+  --radius: 14px;
+
+  /* the chart series, in order: each points at a colour above */
+  --series-1: var(--blue);
+  --series-2: var(--teal);
+  --series-3: var(--green);
+  --series-4: var(--orange);
+  --series-5: var(--muted);
+}

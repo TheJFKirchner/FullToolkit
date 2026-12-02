@@ -3,10 +3,10 @@
 //     recompute sections, slow parameters (e.g. "Data as of") re-run the pipeline after a confirmation
 //   report mode (.export/entry.jsx): chosen sections, results precomputed for the report's filter combinations,
 //     header + footer stamp, plus the report's own settings: theme overrides, hidden parts, a notice line, text tabs
-// Tabs: sections with meta.tab are grouped under the tabs defined in Src/Sections/index.js: the shell's pages.
+// Tabs: the tabs of page-map.json, each with its sections in order (Src/Sections/index.js reads the map and sets each section's meta.tab): the shell's pages.
 // The page's frame is the dashboard's own copy, Src/Shell/frame.html (a library shell with a library masthead, its words
-// typed in), put in by Src/Components/Shell.jsx. The theme is Src/theme.css (imported by main.jsx). Each filter is its
-// own file, Src/Filters/<name>.filter.jsx, and sits at its place: the whole dashboard, one tab, or one section.
+// words from page-map.json), put in by Src/Components/Shell.jsx. The theme is Src/theme.css (imported by main.jsx). Each filter is its
+// own file, Src/Filters/<name>.filter.jsx, and sits at its place in page-map.json: the whole dashboard, one tab, or one section.
 // The current tab and the reader's fast filter choices live in the URL hash (#tab=<id>&region=East), so links
 // and reloads keep them, in exports too (Src/Lib/hash.js).
 // Text above a section: its note (live numbers) and its commentary (commentary.json, by meta.commentary id).
@@ -23,7 +23,8 @@ import { startValue, validValue } from './Filters/kinds.js';
 import FilterBar, { ActiveChips, FilterNotice } from './Controls/FilterBar.jsx';
 import SectionFrame from './Components/SectionFrame.jsx';
 import { devKit } from './Lib/devkit.js';   // the author's dev page only
-import Shell, { frameTitle, hasChipsPlace, shellKind } from './Components/Shell.jsx';
+import Shell, { boxSections, frameTitle, hasChipsPlace, shellKind } from './Components/Shell.jsx';
+import { useSection } from './Lib/useSection.js';
 import './styles.css';
 import './host.css'; // the design library's page styles for copied items (copied verbatim; never edited)
 import './Lib/host-runtime.js'; // the design library's drawing rules for copied items (copied verbatim)
@@ -88,6 +89,16 @@ function TextTab({ text }) {
   );
 }
 
+/** A masthead box that names a section (const file = "<section id>" in Src/Shell/<spot>.visual.js): that section's rows at
+ *  the current filters, the same as the section gets them (useSection), given to onRows; nothing is drawn here. */
+function BoxFeed({ id, info, version, onRows }) {
+  const { values } = useFilters();
+  const { result } = useSection(id, info?.filters ?? [], values, version);
+  const rows = result && !result.error ? result.data?.rows : null;
+  useEffect(() => { onRows(id, Array.isArray(rows) ? rows : null); }, [id, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 /** Slow-parameter confirmation, pipeline progress and pipeline failure, above the sections. */
 function PipelineBanner({ pending, status, lastSeconds, onConfirm, onCancel, onDismiss }) {
   if (status?.state === 'running') {
@@ -127,6 +138,7 @@ function App({ sections, tabs = [], notes, report = null }) {
   const [only] = useState(() => readHash().only ?? null); // #only=<section id>: that section alone (npm run shot)
   const [pending, setPending] = useState(null); // slow parameter change waiting for confirmation
   const [status, setStatus] = useState(null); // pipeline run status (live dashboard only)
+  const [boxRows, setBoxRows] = useState({});   // the rows of each section a masthead box names
 
   const reload = () =>
     getMeta().then(
@@ -302,7 +314,9 @@ function App({ sections, tabs = [], notes, report = null }) {
   return (
     <FilterProvider initial={initial} cascade={cascade}>
       <HashSync tab={shellKind === 'tabs' && tabList.length > 1 ? activeTab : null} names={changeable} valid={validChoice} onTab={setTab} starts={starts} />
+      {boxSections.filter((id) => cardInfo(id)).map((id) => <BoxFeed key={id} id={id} info={cardInfo(id)} version={meta.version} onRows={(i, r) => setBoxRows((b) => (b[i] === r ? b : { ...b, [i]: r }))} />)}
       <Shell
+        boxRows={boxRows}
         top={top}
         pages={pages}
         active={pages.some((p) => p.id === activeTab) ? activeTab : pages[0].id}

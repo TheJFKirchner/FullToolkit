@@ -9,6 +9,7 @@ import path from 'node:path';
 import { filterLabel, sectionLabel } from '../Src/Lib/labels.js';   // the labels the dev page shows
 import { ROOT, dependentFilters, loadProject, readJson, reportSectionIds, validateProject } from './project.mjs';
 import { dashboardTitle, readTheme } from './headers.mjs';
+import { unlistedSections } from './pagemap.mjs';
 
 const asJson = process.argv.includes('--json');
 const problems = [];
@@ -25,7 +26,7 @@ let p = null;
 try {
   p = await loadProject({ describe: true });
 } catch (e) {
-  problems.push(`could not load the sections (Src/Sections/index.js): ${e.message}`);
+  problems.push(`could not load the sections (Src/Sections/index.js, page-map.json): ${e.message}`);
 }
 
 const render = (note, metrics) => p.format.renderNote(note.trim(), metrics).blocks
@@ -66,7 +67,7 @@ if (Object.keys(said).length && fs.existsSync(path.join(ROOT, 'Data'))) fs.write
 
 if (asJson) {
   console.log(JSON.stringify({ title: dashboardTitle(), tabs: p?.tabs ?? [], sections, tables: described, filters: p?.FILTERS ?? {},
-    dependentFilters: p ? dependentFilters(p) : null, reports, changed, check: result, problems }, null, 2));
+    unlisted: unlistedSections(), dependentFilters: p ? dependentFilters(p) : null, reports, changed, check: result, problems }, null, 2));
   process.exit(0);
 }
 
@@ -87,6 +88,11 @@ for (const [head, list] of groups) {
     line(`      ${s.analytic}; filters ${s.filters.join(', ') || 'none'}; metrics ${s.metrics.join(', ') || 'none'}`);
     if (s.says) line(`      says: ${s.says}`);
   }
+}
+const unlisted = unlistedSections();
+if (unlisted.length) {
+  line();
+  line(`Section files no tab lists: ${unlisted.join(', ')}  (not on the page; add each to a tab's "sections" in page-map.json)`);
 }
 line();
 line('Tables');

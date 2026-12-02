@@ -19,7 +19,7 @@ New project or rescope. Show the plan; on yes write `plan.md`, the map and the i
 
 - Rerun:
   - `no`: built once.
-  - `in place`: rebuilt when inputs arrive, nothing handed out per period. No `versions/`, no results log by default.
+  - `in place`: rebuilt when inputs arrive, nothing handed out per period. No `versions/`.
   - `yes`: each period's hand-outs kept in `versions/`. Period, window and naming come from the project.
 - Scope: what defines the project (population, line of business, client, what is out), and a rule on what may not be shown that changes no figure, with who and when. Never also a Choice.
 - A Choice: a pick between real alternatives that changes a figure someone reads or what an output means, and that For, Making, Scope, Rerun and Goals do not already say.
@@ -32,9 +32,10 @@ New project or rescope. Show the plan; on yes write `plan.md`, the map and the i
   - Unconfirmed: ends `(assumed)`.
   - A threshold or filter: only when it ends up in a kept table's column or a hand-out's figure. One line, rewritten in place.
   - A quick-check number: only inside the reason it explains.
-  - The finding an output leads with: `- lead with finding 2` (add `, because <reason>` only when one was given).
+  - What an output leads with: `- lead with the like-for-like figure` (add `, because <reason>` only when one was given).
   - Not Choices: the request restated, how files are organised, a layout or order, a default nobody would do differently, scope.
-- No finding numbers or P ids anywhere in the plan except inside Choices.
+- No P ids anywhere in the plan except inside Choices.
+- `## Notes`, last, only once it has a line (`recording.md`, "Notes"). Takeaways and figures are not kept in the plan.
 
 ## Folders
 
@@ -58,7 +59,6 @@ The `## Map` section of the project's `CLAUDE.md` (create the file as `# <plan t
 ## Map
 - Project plan: [plan.md](plan.md)
 - Project log: [project-log.md](project-log.md)
-- Results: [results.md](results.md)
 - Refresh order: `python pipeline/build.py`, then `python analytics/monthly.py`
 
 | Folder or file | Holds |
@@ -68,7 +68,7 @@ The `## Map` section of the project's `CLAUDE.md` (create the file as `# <plan t
 | `exports/monthly.xlsx` | Export: sales, one row per month. Goal 1. Refresh: written by `analytics/monthly.py` |
 ```
 
-- Lines above the table: each only once its file exists. A rerun project's Results line: `- Results: versions/<period>/results.md. Latest: <period>`.
+- Lines above the table: each only once its file exists. A rerun project adds `- Latest version: <period>`.
 - A row is added when a file is made, from the builder's `built:` line, without judgement.
 - One row per thing run or handed out; a folder row for the rest. A row: what it is, a table's grain (not columns), its goal, then `Refresh: <one command or step>` when it is run again.
 - `inputs/` row: each file's source, date it came, the window it covers.

@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- LY-02 rail-menu: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LY-02 rail-menu</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; flex-direction: column; gap: 14px; }
+.chart { position: relative; flex: 1; min-height: 0; }
+.source { display: none; }
+.fit > p.basis { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.pv-beside { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: stretch; }
+.pv-beside > .chart { flex: 2 1 380px; min-width: 0; min-height: 260px; }
+</style>
+<style id="item-css">
+/* LY-02 rail-menu, copied from the design library. Edit freely. */
+.shell { display: grid; grid-template-columns: 230px 1fr; flex: 1; min-height: 0; border: 1.5px solid var(--navy); border-radius: var(--radius); overflow: hidden; }
+.main { padding: 22px; display: flex; flex-direction: column; gap: 12px; background: var(--wash); }
+.lib-rail .sub { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; padding: 0 12px 14px; margin-top: -10px; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit">
+<!-- ITEM:START -->
+<div class="shell">
+<nav class="lib-rail" aria-label="Sections"><div class="brand">Report name</div><div class="sub">Sample menu</div>
+<a href="#overview" aria-current="page">Overview</a><a href="#trend">Trend</a><a href="#groups">Groups</a><a href="#detail">Detail</a><a href="#notes">Notes</a></nav>
+<div class="main"><div class="lib-panel"><h2>Page content goes here</h2><p class="cap">The rail stays on the left; the page scrolls beside it.</p></div></div>
+</div>
+
+<!-- ITEM:END -->
+</div>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

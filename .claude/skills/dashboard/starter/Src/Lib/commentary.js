@@ -11,6 +11,15 @@ const raw = Object.values(found)[0];
 const list = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : [];
 export const ITEMS = list.filter((it) => it && typeof it.id === 'string' && Array.isArray(it.commentary));
 
+// Hand-written notes share the file: { id, commentary: "one string", source }, no filters, no generated. A section shows one
+// with [[C1]] as a line of its note or among a text section's sentences; the same words under every filter, the source never.
+export const NOTES = Object.fromEntries(
+  list.filter((it) => it && typeof it.id === 'string' && typeof it.commentary === 'string' && !it.filters && !it.generated).map((it) => [it.id, it]),
+);
+export const NOTE_TOKEN = /\[\[(C\d+)\]\]/g;
+/** text with each [[C1]] replaced by that note's words (a token with no note stays as typed) */
+export const fillNotes = (t) => String(t ?? '').replace(NOTE_TOKEN, (m, id) => NOTES[id]?.commentary ?? m);
+
 const setOnly = (filters) =>
   Object.fromEntries(Object.entries(filters ?? {}).filter(([, v]) => String(v) !== ALL).map(([k, v]) => [k, String(v)]));
 const same = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);

@@ -1,0 +1,36 @@
+/* TH-05 cigna-dark, copied from the design library. Edit freely. */
+:root {
+  --blue: #7D96FF;
+  --navy: #FFFFFF;
+  --green: #D0D9FF;
+  --teal: #A9BBFF;
+  --orange: #03CC54;
+  --ink: #E6ECFF;
+  --muted: #AEB9D9;
+  --rule: #2E4483;
+  --wash: #08163F;
+  --paper: #0E2160;
+  --chart-muted: #4E62A0;
+  --chart-grid: #1E3473;
+  --heading-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --body-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --heading-weight: 700;
+  --good: #3FD98A;
+  --bad: #FFA24D;
+  --neutral: #8D99B8;
+  --track: #1E3473;
+  --tint: #1A3280;
+  --shadow: #020818;
+  --band: #0033FF;
+  --on-band: #FFFFFF;
+  --menu: #0033FF;
+  --on-menu: #FFFFFF;
+  --radius: 14px;
+
+  /* the chart series, in order: each points at a colour above */
+  --series-1: var(--blue);
+  --series-2: var(--teal);
+  --series-3: var(--green);
+  --series-4: var(--orange);
+  --series-5: var(--muted);
+}

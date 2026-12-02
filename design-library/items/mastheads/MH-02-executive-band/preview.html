@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- MH-02 executive-band: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MH-02 executive-band</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 1200px; height: 675px; transform-origin: 0 0; box-sizing: border-box; display: flex; flex-direction: column; }
+.chart { position: relative; flex: 1; min-height: 0; }
+.source { display: none; }
+</style>
+<style id="item-css">
+/* MH-02 executive-band, copied from the design library. Edit freely. */
+.xb { font-family: var(--body-font); display: flex; justify-content: space-between; align-items: flex-start; gap: 20px 48px; padding: 44px 56px 36px; background: var(--band); color: var(--on-band); border-bottom: 4px solid var(--blue); }
+.xb-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 860px; }
+.xb h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 38px; line-height: 1.1; letter-spacing: -.01em; color: var(--on-band); text-wrap: balance; }
+.xb-desc { margin: 0; max-width: 44em; font-size: 17px; line-height: 1.5; color: color-mix(in srgb, var(--on-band) 80%, var(--band)); }
+.xb .meta { margin-top: 14px; }
+
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 8px; margin: 0; }
+.meta .f { display: flex; align-items: baseline; gap: 8px; margin: 0; padding-right: 18px; }
+.meta .f ~ .f { padding-left: 18px; border-left: 1px solid color-mix(in srgb, var(--on-band) 30%, var(--band)); }
+.meta:not(:has(.f)) { display: none; }
+.meta .f::before { content: attr(data-label); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.meta .f { margin: 0; font-size: 14px; font-weight: 600; }
+.xb .meta .f::before { content: attr(data-label); color: color-mix(in srgb, var(--on-band) 66%, var(--band)); }
+.xb .meta .f { color: var(--on-band); }
+.xb-logo { flex: none; color: var(--on-band); }
+.xb-logo > * { display: block; width: auto; height: 44px; max-width: 200px; }
+.xb-logo:empty, .xb-desc:empty { display: none; }
+@media (max-width: 640px) {
+  .xb { gap: 16px; padding: 28px 20px 24px; }
+  .xb h1 { font-size: 27px; }
+  .xb-desc { font-size: 15px; }
+  .xb-logo > * { height: 32px; }
+  .meta { flex-direction: column; row-gap: 6px; }
+  .meta .f, .meta .f ~ .f { padding: 0; border-left: 0; }
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit">
+<!-- ITEM:START -->
+<header class="xb" data-masthead="executive-band">
+<div class="xb-main">
+<h1 data-spot="title">Half-year performance review</h1>
+<p class="xb-desc" data-spot="description">How the four regions tracked against plan, and where the second half needs attention.</p>
+<div class="meta">
+<div class="f" data-spot="period" data-label="Period"><span data-item="MH-02" data-visual>
+<script type="text/x-visual">
+// MH-02 executive-band, copied from the design library. Edit freely.
+// data: value (text, figure)
+const file   = "sample";
+const value  = "through";
+const format = "text";
+
+export default (rows, h) => h.html`Data through ${h.format(h.first(rows, value), format)}`;
+</script>
+<script type="application/json" data-rows>{"sample":[{"through":"June"}]}</script>
+</span></div>
+<div class="f" data-spot="prepared-by" data-label="Prepared by">Planning and Analysis</div>
+<div class="f" data-spot="date" data-label="Published">Month year</div>
+</div>
+</div>
+<div class="xb-logo" data-spot="logo"><svg viewBox="0 0 40 40" width="40" height="40" role="img" aria-label="Sample logo"><rect x="1.5" y="1.5" width="37" height="37" rx="3" fill="none" stroke="currentColor" stroke-width="3"></rect><rect x="10" y="21" width="5" height="10" fill="currentColor"></rect><rect x="17.5" y="15" width="5" height="16" fill="currentColor"></rect><rect x="25" y="9" width="5" height="22" fill="currentColor"></rect></svg></div>
+</header>
+
+<!-- ITEM:END -->
+</div>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

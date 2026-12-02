@@ -2,7 +2,6 @@
 const column = "COLUMN";           // the table column it filters
 const label  = "LABEL";            // the words above it
 const type   = "range";            // what it does (do not change)
-const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
 const measure = null;               // a per-row sum instead of the column: "paid / members"
 const step   = null;               // the sliders' step; null: worked out
 const format = null;               // "$" or "%" for the bounds

@@ -1,0 +1,11 @@
+/* LY-14 note-callout, copied from the design library. Edit freely. */
+.nb { display: flex; gap: 14px; max-width: 62em; background: var(--paper); border: 1px solid var(--rule); border-left: 5px solid var(--bad); border-radius: var(--radius); padding: 14px 18px; }
+.nb.implication { border-left-color: var(--blue); background: var(--tint); border-color: var(--tint); }
+.nb .nb-mark { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--bad); color: var(--paper); font: 700 16px/26px var(--heading-font); text-align: center; }
+.nb.implication .nb-mark { background: var(--blue); }
+.nb .nb-body { min-width: 0; }
+.nb .lib-lab { color: var(--bad); }
+.nb.implication .lib-lab { color: var(--blue); }
+.nb .nb-text { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink); }
+.nb .nb-text + .nb-text { color: var(--muted); font-size: 14px; }
+.nb .fg { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }

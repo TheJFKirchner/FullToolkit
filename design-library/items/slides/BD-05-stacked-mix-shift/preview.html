@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- BD-05 stacked-mix-shift: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BD-05 stacked-mix-shift</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<link rel="stylesheet" href="../../../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="stacked-mix-shift" data-component="BD-05">
+        <p class="kicker" data-spot="kicker">Book of business</p>
+        <h2 data-spot="headline">Commercial lines grew from 18% to 27% of written premium in four years</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-rows: 1fr auto; gap: 18px; min-height: 0; min-width: 0;">
+            <div class="chart" data-spot="chart" data-item="CT-45" data-visual>
+<script type="text/x-visual">
+// CT-45 stacked-rows, copied from the design library. Edit freely.
+// data: label (text, one); part (number, one or more)
+// recipe: One column per part; the part that matters first
+const file   = "sample";
+const label  = "group";
+const part   = ["commercial", "personal_auto", "homeowners", "other"];   // the first part in blue, the rest grey
+const format = ".0%";
+
+export default (rows, h) => ({
+  grid:  { left: 8, right: 8, top: 4, bottom: 4, containLabel: true },
+  xAxis: { type: "value", show: false },
+  yAxis: { type: "category", inverse: true, data: rows.map(r => r[label]) },
+  series: part.map((c, i) => ({
+    type: "bar", name: h.title(c), stack: "total", barWidth: "62%",
+    itemStyle: { color: i === 0 ? "var(--blue)" : "var(--chart-muted)", borderColor: "var(--paper)", borderWidth: 2 },
+    label: { show: true, position: "inside", lineHeight: 22, fontWeight: i === 0 ? 600 : 400,
+      color: i === 0 ? "var(--paper)" : "var(--ink)", formatter: p => p.seriesName + "\n" + h.format(p.value, format) },
+    data: rows.map(r => r[c]),
+  })),
+});
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"Start","commercial":0.2,"personal_auto":0.45,"homeowners":0.25,"other":0.1},{"group":"End","commercial":0.3,"personal_auto":0.35,"homeowners":0.25,"other":0.1}]}</script>
+</div>
+            <div style="display: grid; grid-template-columns: 3fr 2fr; gap: 36px; align-items: center;">
+              <div class="commentary">
+                <ul data-spot="bullets">
+                  <li>Commercial premium almost doubled, from $256m to $502m.</li>
+                  <li>Personal auto lost 8 points of share while its premium still grew 8%.</li>
+                </ul>
+              </div>
+              <div class="callout" style="padding: 16px 22px;">
+                <p data-spot="text">Commercial claims take longer to settle, so more of the reserve now rests on long-range estimates.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Share of gross written premium by line of business, 2021 ($1.42bn) and 2025 ($1.86bn). Other is marine, surety and specialty. Policy system.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

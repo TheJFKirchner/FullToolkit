@@ -43,7 +43,7 @@ export function fillHtml(markup, rows, wiring, text = null) {
     const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (n.parentElement?.closest('script, style')) continue;
-      if (/\{[^{}|]+\|[^{}]+\}/.test(n.nodeValue)) n.nodeValue = text(n.nodeValue);
+      if (/\{[^{}|]+\|[^{}]+\}|\[\[C\d+\]\]/.test(n.nodeValue)) n.nodeValue = text(n.nodeValue);
     }
   }
   const div = document.createElement('div');

@@ -85,3 +85,4 @@ body { background: var(--wash, var(--paper)); }
   .dash-top .filter-bar { display: none; }
   [data-shell] .sh-main > section[hidden], [data-shell] .sh-main > section[data-tab-hidden] { display: block; }
 }
+.shell [data-spot="masthead"] .chart[data-visual] { position: relative; flex: 1 1 auto; height: var(--chart-height, 200px); min-height: 200px; min-width: 0; }   /* a masthead box that draws a chart */

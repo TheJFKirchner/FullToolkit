@@ -1,0 +1,19 @@
+{
+  "title": "Paid claims by month and claim type",
+  "description": "A sample report on made-up claims data.",
+  "prepared_by": "Toolkit sample project",
+  "date": "30 November 2026",
+  "logo": "",
+  "theme": "page/theme.css",
+  "frame": "page/frame.html",
+  "masthead": "page/masthead.html",
+  "controls": {
+    "view": "masthead"
+  },
+  "sections": [
+    "s1_paid_by_month",
+    "s2_paid_by_type",
+    "text: summary"
+  ],
+  "inside": {}
+}

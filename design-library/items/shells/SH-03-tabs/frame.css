@@ -1,0 +1,58 @@
+/* SH-03 tabs, copied from the design library. Edit freely. */
+.sh { background: var(--wash); color: var(--ink); font-family: var(--body-font); }
+.mh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 28px; padding: 18px 32px; background: var(--band); color: var(--on-band); }
+.mh h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 22px; line-height: 1.2; color: var(--on-band); }
+.mh-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 13px; color: color-mix(in srgb, var(--on-band) 80%, var(--band)); }
+.mh-pill { padding: 4px 10px; font-weight: 600; color: var(--on-band); border: 1px solid color-mix(in srgb, var(--on-band) 40%, var(--band)); border-radius: var(--radius); }
+.sh-tabbar { position: sticky; top: 0; z-index: 3; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.sh-tablist { display: flex; gap: 4px; padding: 0 24px; overflow-x: auto; }
+.sh-tablist [role="tab"] { flex: none; min-height: 50px; margin-bottom: -1px; padding: 14px 16px 11px; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; color: var(--muted); background: transparent; border: 0; border-bottom: 3px solid transparent; cursor: pointer; transition: color .12s, background .12s; }
+.sh-tablist [role="tab"]:hover { color: var(--navy); background: var(--tint); }
+.sh-tablist [role="tab"][aria-selected="true"] { color: var(--navy); border-bottom-color: var(--blue); }
+.sh-tablist [role="tab"]:focus-visible { outline-offset: -3px; }
+.sh-main { padding: 32px 32px 0; }
+.sh-main > [hidden], .sh-main > [data-tab-hidden] { display: none; }
+.sh-main > section:focus { outline: none; }
+.sh-main > section:focus-visible { outline: 3px solid var(--ink); outline-offset: 6px; }
+.sh-foot { margin-left: 32px; margin-right: 32px; }
+.stack { display: grid; gap: 16px; }
+
+.sec h2 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 22px; line-height: 1.25; color: var(--navy); }
+.sec .cap { margin: 4px 0 18px; font-size: 15px; line-height: 1.45; color: var(--muted); }
+
+.ph { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); padding: 22px 24px; }
+.ph-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; padding: 0; background: transparent; border: 0; }
+.ph-tiles i { display: flex; flex-direction: column; justify-content: center; gap: 14px; height: 112px; padding: 0 22px; box-sizing: border-box; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); }
+.ph-tiles i::before { content: ""; width: 40%; height: 8px; background: var(--track); }
+.ph-tiles i::after { content: ""; width: 56%; height: 26px; background: color-mix(in srgb, var(--chart-muted) 55%, transparent); }
+.ph-bars { display: flex; align-items: flex-end; gap: 14px; height: 180px; padding: 0 4px; border-bottom: 1px solid var(--rule); }
+.ph-bars span { flex: 1; background: var(--track); }
+.ph-bars span.on { background: color-mix(in srgb, var(--chart-muted) 70%, transparent); }
+.ph-key { display: flex; gap: 18px; margin-bottom: 18px; }
+.ph-key i { width: 72px; height: 8px; background: var(--track); }
+.ph-rows i { display: flex; justify-content: space-between; align-items: center; height: 42px; border-bottom: 1px solid var(--rule); }
+.ph-rows i::before { content: ""; width: 30%; height: 8px; background: var(--track); }
+.ph-rows i::after { content: ""; width: 12%; height: 8px; background: var(--track); }
+.ph-rows i:first-child { border-bottom: 2px solid var(--chart-muted); }
+.ph-rows i:first-child::before { width: 16%; } .ph-rows i:last-child { border-bottom: 0; }
+.ph-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ph-pair .ph-bars { height: 140px; }
+@media (max-width: 640px) { .ph-pair { grid-template-columns: 1fr; } .ph-tiles i { height: 88px; padding: 0 16px; } }
+
+.sh-foot { display: flex; flex-wrap: wrap; row-gap: 4px; margin-top: 56px; padding: 16px 0 28px; border-top: 1px solid var(--rule); font-size: 12px; line-height: 1.5; color: var(--muted); }
+.sh-foot > * { padding-right: 14px; }
+.sh-foot > :not(:empty) ~ :not(:empty) { padding-left: 14px; border-left: 1px solid var(--rule); }
+.sh-foot > :empty, .sh-foot:empty { display: none; }
+@media (max-width: 640px) {
+  .mh { padding: 14px 16px; }
+  .mh h1 { font-size: 19px; }
+  .sh-tablist { padding: 0 8px; }
+  .sh-tablist [role="tab"] { padding: 12px 12px 9px; font-size: 14px; }
+  .sh-main { padding: 22px 16px 0; }
+  .sh-foot { margin-left: 16px; margin-right: 16px; }
+}
+@media print { .sh-tabbar { display: none; } .sh-main > section[data-tab-hidden] { display: block; } .sh-main > section + section { margin-top: 40px; } .sh { background: transparent; } }
+/* the controls band under the masthead: full width, content centred by the shell's own column, one rule below */
+.sh-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; padding: 16px 32px; border-bottom: 1px solid var(--rule); }
+@media (max-width: 640px) { .sh-controls { padding: 14px 16px; } }
+.sh-controls:empty { display: none; }

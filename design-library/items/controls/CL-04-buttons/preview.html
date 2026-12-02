@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- CL-04 buttons: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CL-04 buttons</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; flex-direction: column; gap: 14px; }
+.chart { position: relative; flex: 1; min-height: 0; }
+.source { display: none; }
+.fit > p.basis { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.pv-beside { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: stretch; }
+.pv-beside > .chart { flex: 2 1 380px; min-width: 0; min-height: 260px; }
+</style>
+<style id="item-css">
+/* CL-04 buttons, copied from the design library. Edit freely. */
+/* on the coloured controls band: same look as the solid and line buttons, no class swap */
+.sh-controls .lib-btn.pri { background: var(--on-band); color: var(--band); border-color: var(--on-band); }
+.sh-controls .lib-btn.pri:hover { background: var(--tint); border-color: var(--tint); }
+.sh-controls .lib-btn.sec, .sh-controls .lib-mini { background: transparent; color: var(--on-band); border-color: var(--on-band); }
+.sh-controls .lib-btn.sec:hover, .sh-controls .lib-mini:hover { background: var(--tint); color: var(--navy); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit">
+<!-- ITEM:START -->
+<div class="lib-panel">
+<div class="lib-btnrow" data-control="buttons" data-name="actions" aria-label="Actions"><button type="button" class="lib-btn pri" data-value="primary">Primary action</button><button type="button" class="lib-btn sec" data-value="secondary">Secondary</button><button type="button" class="lib-mini" data-value="csv">CSV</button></div>
+
+</div>
+<!-- ITEM:END -->
+</div>
+<script id="item-js">
+// CL-04 buttons, copied from the design library. Edit freely.
+const name  = "actions";
+const shows = {"primary":["s2_detail"],"secondary":["s3_summary"]};   // value: [the section ids or text names it shows]; a target listed here shows only for its value
+const rows  = [];   // sections whose table rows (tbody tr) are matched by each row's data-value
+
+/* A press sends one bubbling event from the row ([data-control="buttons"]), value = the button's data-value, then the row
+   applies its shows (a one-value control: nothing pressed yet shows none of its listed targets). */
+(function () {
+  /* shows: what this control shows and hides, from the consts at the top. Keys are values; targets are section ids
+     or text names; rows lists sections whose table rows (tbody tr) are matched by each row's data-value (by its text for a
+     search). how: 'one' (a listed target shows only while the value lists it), 'list' (while any chosen value lists it, or
+     nothing is chosen), 'range', 'dates', 'search' (rows only). A target listed nowhere is always shown; an id not on the page
+     is skipped. Sets hidden; when anything changed, fires item:layout from the control. */
+  function itemShows(root, value, how) {
+    var map = shows, changed = false, n = { shown: 0, total: 0 };
+    var vals = value == null || value === '' || typeof value === 'object' && !Array.isArray(value) ? [] : [].concat(value).map(String), on = {}, listed = {};
+    function set(el, hide) { if (el.hidden !== hide) { el.hidden = hide; changed = true; } }
+    if (how === 'one' || how === 'list') Object.keys(map).forEach(function (k) {
+      [].concat(map[k]).forEach(function (t) { listed[t] = 1; if (vals.indexOf(k) !== -1 || (how === 'list' && !vals.length)) on[t] = 1; });
+    });
+    Object.keys(listed).forEach(function (t) { var el = document.getElementById(t); if (el) set(el, !on[t]); });
+    [].concat(rows).forEach(function (t) {
+      var el = document.getElementById(t);
+      if (el) Array.prototype.forEach.call(el.querySelectorAll('tbody tr'), function (tr) {
+        var v = tr.getAttribute('data-value'), show = true;
+        if (how === 'search') show = !vals.length || tr.textContent.toLowerCase().indexOf(vals[0].toLowerCase()) !== -1;
+        else if (v == null) show = true;
+        else if (how === 'range') show = +v >= value.low && +v <= value.high;
+        else if (how === 'dates') show = v >= String(value.from).slice(0, v.length) && v <= String(value.to).slice(0, v.length);
+        else show = !vals.length || vals.indexOf(v) !== -1;
+        set(tr, !show); n.total++; if (show) n.shown++;
+      });
+    });
+    if (changed) {
+      root.dispatchEvent(new CustomEvent('item:layout', { bubbles: true }));
+    }
+    return n;
+  }
+  function fire(root, value) {   /* how a host wires the control: one bubbling event from its root */
+    root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || root.getAttribute('data-control'), value: value } }));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-control][data-name="' + name + '"]:not([data-ready])'), function (row) {
+    row.setAttribute('data-ready', '');
+    row.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-value]');
+      if (b && row.contains(b)) fire(row, b.getAttribute('data-value'));
+    });
+    row.addEventListener('item:change', function (e) { itemShows(row, e.detail.value, 'one'); });
+    itemShows(row, null, 'one');
+  });
+})();
+</script>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

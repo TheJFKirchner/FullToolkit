@@ -9,7 +9,7 @@ For a new dashboard, or a change to a dashboard's tabs, sections or filters. Sav
 - Questions: <what it answers, one line each or a short list>
 - Units: <how money, rates and counts are shown: "$ and $K/$M; PMPM in $; trends in % to one decimal">
 - Source line: <where the data comes from, in a few words; shown at the bottom of the page: "Claims extract; months are paid months">
-- Page top and layout: <the masthead and shell the user picked, by id: "MH-04 compact bar, SH-03 tabs"; left blank, the dashboard takes those two>
+- Page top and layout: <the masthead and shell the user picked, by id: "MH-04 compact bar, SH-03 tabs"; left blank, the dashboard takes those two. The build writes tabs, section order and filter places to the dashboard's `page-map.json`>
 
 ## Data
 | Table | From (file, query or script, by path) | One row is | Columns |

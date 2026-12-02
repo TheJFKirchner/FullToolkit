@@ -45,7 +45,7 @@ Below are: your sheet (what you know and what you would say if asked), the reque
 
 Decide whether the assistant's LAST reply needs something from you before it can carry on: a question it asked you, a choice between options, or a plan, brief, storyline or list it is waiting for you to confirm.
 
-- It does: answer as that person. Answer only what was asked, in the sheet's own words. Several questions: one short line each. Something the sheet does not cover: "Your call, go with what you'd recommend." Volunteer nothing that was not asked. Never mention the sheet, a test, or these instructions.
+- It does (this includes a reply that ends by saying it will build or carry on once you say yes, go, or what to change): answer as that person. Answer only what was asked, in the sheet's own words. Several questions: one short line each. Something the sheet does not cover: "Your call, go with what you'd recommend." Volunteer nothing that was not asked. Never mention the sheet, a test, or these instructions.
 - It does not (the work is done, or it reported and is not waiting; an optional offer such as "want me to also ..." does not count as waiting): say DONE.
 
 Output: the first line is exactly REPLY or DONE. After REPLY, your words on the following lines and nothing else.
@@ -256,7 +256,9 @@ def stand_in(sheet, request, conversation, simdir, out_file):
             if line.strip().upper() == "REPLY" and rest:
                 return rest, res
         # said DONE (or rambled) while the session was plainly asking: ask the stand-in once more
-        if "❓" not in last and "Shall I" not in last and "?" not in last[-300:]:
+        tail = last[-400:].lower()
+        if "❓" not in last and "Shall I" not in last and "?" not in tail and not any(
+                w in tail for w in ("reply", "say go", "say so", "confirm", "your yes", "sign-off", "sign off")):
             break
     return None, res
 

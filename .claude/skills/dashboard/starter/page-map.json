@@ -1,0 +1,11 @@
+{
+  "title": "Example dashboard",
+  "description": "Monthly revenue by region, made-up data", "prepared_by": "", "date": "", "logo": "",
+  "theme": "Src/theme.css",
+  "frame": "Src/Shell/frame.html",
+  "masthead": "Src/Shell/masthead.html",
+  "filters": { "region": "dashboard" },
+  "tabs": [
+    { "id": "overview", "label": "Overview", "sections": ["s1_summary", "s2_revenue_trend"] }
+  ]
+}

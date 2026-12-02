@@ -11,7 +11,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, readJsonFile } from './py.mjs';
-import { THEME_FILE, readTheme, themeCss } from './headers.mjs';
+import { THEME_FILE, readTheme } from './headers.mjs';
+import { copyKeeping, pieceFiles, pieceInfo } from './pieces.mjs';
+import { setMapLine } from './pagemap.mjs';
 
 /** The library's support/item.js as a module (scriptOf, runOne, loadRows, get, CORE, sampleWords, sampleTexts ...). */
 export const itemModule = (lib) => createRequire(import.meta.url)(path.join(lib, 'support', 'item.js'));
@@ -74,13 +76,20 @@ export function findLibrary(given) {
   process.exit(1);
 }
 
+/** Remembers a library given with --library in dashboard.config.json, only as a path relative to this dashboard and only
+ *  when it is near (at most three folders up): the file is shared through git, so a path on one computer never goes in it.
+ *  The default design-library beside a .claude folder is found again by itself and is not saved. An absolute path an
+ *  earlier version saved is taken out. */
 function save(dir) {
   const cfg = readJsonFile(CONFIG);
   const rel = path.relative(ROOT, dir);
-  const near = rel && !path.isAbsolute(rel) && rel.split(path.sep).filter((x) => x === '..').length <= 3;   // a near folder moves with the project
-  const value = (near ? rel : dir).split(path.sep).join('/');
-  if (cfg.library === value) return;
-  cfg.library = value;
+  const near = Boolean(rel) && !path.isAbsolute(rel) && rel.split(path.sep).filter((x) => x === '..').length <= 3;
+  const beside = path.basename(dir) === 'design-library' && fs.existsSync(path.join(path.dirname(dir), '.claude'));
+  const value = near && !beside ? rel.split(path.sep).join('/') : undefined;
+  if (cfg.library === value || (value === undefined && cfg.library === undefined)) return;
+  if (value === undefined && !path.isAbsolute(String(cfg.library))) return;   // a relative line the author wrote stays
+  if (value === undefined) delete cfg.library;
+  else cfg.library = value;
   fs.writeFileSync(CONFIG, `${JSON.stringify(cfg, null, 2)}\n`);
 }
 
@@ -94,14 +103,26 @@ export function itemJs(lib, args) {
   return args.includes('--json') ? JSON.parse(r.stdout) : r.stdout;
 }
 
-/** Writes Src/theme.css: line 1 names the theme, then the :root block exactly as item.js theme <id> prints it (a theme
- *  with an embedded font: its @font-face after the block, its licence file beside it). Returns the theme's JSON. */
+/** Copies a theme's files from its folder: theme.css as the dashboard's theme (the map's "theme" line names it), and for a
+ *  theme with its own font theme-fonts.css and the licence beside it. A file already there that differs is kept as
+ *  <file>.old.txt. Returns { id, name, done: [paths] }. */
 export function writeTheme(lib, id, root = ROOT) {
-  const th = itemJs(lib, ['theme', id, '--json', '--fonts']);
-  const printed = itemJs(lib, ['theme', th.id]);
-  fs.writeFileSync(THEME_FILE(root), themeCss(printed, th.id, th.name, th.hasFonts ? th.fonts : ''));
-  if (th.hasFonts && th.licence && fs.existsSync(path.join(lib, th.licence))) fs.copyFileSync(path.join(lib, th.licence), path.join(root, 'Src', path.basename(th.licence)));
-  return th;
+  const files = pieceFiles(lib, id, 'theme');
+  const info = pieceInfo(lib, id, 'theme');
+  const dest = THEME_FILE(root);
+  const dir = path.dirname(dest);
+  const done = [];
+  const put = (to, text) => { if (copyKeeping(to, text) !== 'same') done.push(path.relative(root, to).split(path.sep).join('/')); };
+  const css = files.find((f) => f.name === 'theme.css');
+  if (!css) throw new Error(`${id} has no theme.css`);
+  put(dest, css.text);
+  const fonts = files.find((f) => f.name === 'theme-fonts.css');
+  const fontsDest = path.join(dir, 'theme-fonts.css');
+  if (fonts) put(fontsDest, fonts.text);
+  else if (fs.existsSync(fontsDest)) { fs.renameSync(fontsDest, `${fontsDest}.old.txt`); done.push(`${path.relative(root, fontsDest).split(path.sep).join('/')} (${id} has no font; the old one kept as .old.txt)`); }
+  for (const f of files.filter((x) => /\.txt$/.test(x.name))) put(path.join(dir, f.name), f.text);   // the font's licence
+  setMapLine('theme', path.relative(root, dest), root);
+  return { id: info.id, name: info.name, done };
 }
 
 /** The library's current page files, copied over this dashboard's (the page draws every visual with them; the copies

@@ -1,0 +1,15 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"group":"Jan","trend":0.045,"plan":0.035},
+      {"group":"Feb","trend":0.05,"plan":0.035},
+      {"group":"Mar","trend":0.065,"plan":0.035},
+      {"group":"Apr","trend":0.07,"plan":0.035},
+      {"group":"May","trend":0.075,"plan":0.035},
+      {"group":"Jun","trend":0.065,"plan":0.035}
+    ] },
+    "text": { "sample": [
+      {"figure":3,"figure_2":0.035,"figure_3":0.065}
+    ] }
+  }
+}

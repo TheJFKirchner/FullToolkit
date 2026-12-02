@@ -5,7 +5,7 @@ import visual from './s4_paid_by_type.visual.js?raw';
 import * as w from '../Lib/words.js';
 
 export const meta = {
-  id: 's4_paid_by_type', title: 'Paid amount by claim type', tab: 'detail', use: 'CT-34', library: 'echarts',
+  id: 's4_paid_by_type', title: 'Paid amount by claim type', use: 'CT-34', library: 'echarts',
   description: 'Paid amount by claim type, summed, as plain-bars',
   tables: ['claims_paid'], x: 'claim_type', y: ['paid_amount'], agg: 'sum', ignore: ['claim_type'],
 };
@@ -23,6 +23,7 @@ export const headline = '{largest_label|name} claims paid {largest|compact}, {la
 export const note = `
 - {smallest_label|name} claims paid {smallest|compact}.
 - Every paid claim line is counted, whichever version it is.
+- [[C2]]
 `;
 export const basis = 'Comes from sample claims data, October 2024 to September 2026; paid claims only';
 

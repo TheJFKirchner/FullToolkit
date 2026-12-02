@@ -9,8 +9,10 @@
  *   node save-item.js chart             --deck <deck folder> --slide <NN-name | NN-name.visual.js | NN>      (a deck's visual; .visual-2.js too)
  *   node save-item.js dashboard-section --dashboard <dashboard folder> --section <section id or file>
  *   node save-item.js slide             --deck <deck.html> --slide <id|n> --group <FR|EX|LV|CH|CP|BD|UN|DE|BK>
- *   node save-item.js theme             --from <theme item id> --name <name>        (a copy to edit)
- *   node save-item.js new <chart|table|hero-card|animation|layout|masthead|shell|control|slide> --name <name> [--group XX]
+ *   node save-item.js theme             --from <theme item id> --name <name>        (a copy to edit: a theme folder)
+ *   node save-item.js new <chart|table|hero-card|animation|layout|text|masthead|shell|control|slide|theme> --name <name> [--group XX]
+ *     charts, tables, hero cards and animations are one file; layouts, text boxes, mastheads, shells, controls, slides and themes are a
+ *     folder (items/<type folder>/<id>-<name>/, design-library/support/pieces.js, references/piece-folders.md)
  *   node save-item.js new chart --freeform [d3|chartjs|plotly|vega-lite|svg] --name <name>
  *   node save-item.js purpose <id> "<one sentence>" | recipe <id> "<one line>" | rename <id> <new-name>
  *   any save: --name <neutral-name> (default: the library item the script was copied from; never a project word)
@@ -68,10 +70,10 @@ const readHeader = I.readHeader;
 const header = h => `<!-- ITEM\nid: ${h.id}\ntype: ${h.type}\nname: ${h.name}\npurpose: ${h.purpose}\nfrom: ${h.from}\n${h.data ? `data: ${h.data}\n` : ''}${h.recipe ? `recipe: ${h.recipe}\n` : ''}${h.attaches ? `attaches: ${h.attaches}\n` : ''}${h.fits ? `fits: ${h.fits}\n` : ''}-->`;
 
 /* ---------- items on disk (support/item.js reads them) ---------- */
-const items = I.items;
+const items = I.items;   // every one-file item (the old form of the folder types too, in items/_old/); the folder items are I.pieces()
 
 function nextId(prefix) {
-  const used = items().map(i => i.h.id).filter(id => id && id.startsWith(prefix + '-')).map(id => Number(id.split('-')[1]));
+  const used = I.visualItems().concat(I.pieces()).map(i => i.h.id).filter(id => id && id.startsWith(prefix + '-')).map(id => Number(id.split('-')[1]));
   const retired = fs.existsSync(path.join(SKILL, 'retired-ids.txt')) ? fs.readFileSync(path.join(SKILL, 'retired-ids.txt'), 'utf8') : '';
   let n = used.length ? Math.max(...used) + 1 : 1;
   while (retired.includes(`${prefix}-${String(n).padStart(2, '0')}`)) n++;
@@ -91,7 +93,7 @@ function deckCss(theme) {
   const skillCss = [path.join(SKILL, '..', ...ref.slice(1)), path.join(LIB, '..', '.claude', ...ref), path.join(LIB, '..', '..', '.claude', ...ref), path.join(LIB, '..', 'claude', ...ref)].find(p => fs.existsSync(p));
   if (!skillCss) {
     // a copy of the library without the skill beside it: reuse the stylesheet a slide item already carries
-    const one = items().find(i => i.h.type === 'slide');
+    const one = I.items().find(i => i.h.type === 'slide');
     if (!one) throw new Error('no presentation skill beside the library and no slide item to take the stylesheet from');
     return one.text.match(/<style id="deck-css">\n([\s\S]*?)\n<\/style>/)[1];
   }
@@ -833,7 +835,7 @@ const wordsOf = s => String(s).toLowerCase().match(/[a-z][a-z0-9]{2,}/g) || [];
 /* the words the library's own visual scripts use (code, kit classes, placeholders), plus ECharts' option names. A word typed
    in a saved script outside it came from the project. */
 const libWords = () => LIBWORDS || (LIBWORDS = new Set([...echartsWords()].concat(
-  items().filter(i => I.isVisual(I.blockOf(i.text))).flatMap(i => wordsOf(I.visualParts(I.blockOf(i.text)).script)),
+  I.items().filter(i => I.isVisual(I.blockOf(i.text))).flatMap(i => wordsOf(I.visualParts(I.blockOf(i.text)).script)),
   [T_CHART, T_TABLE, T_HERO, T_ANIM, FREE_HEAD].concat(Object.values(FREEFORM).map(f => f.body)).flatMap(wordsOf),
   wordsOf('const let var return function export default if else for while new this true false null undefined typeof Math Object Array String Number Date JSON map filter reduce forEach find some every includes slice sort indexOf join split push keys values entries flat flatMap max min abs round floor ceil toFixed length style width height'))));
 /* The data note of a script's header: the `// data:` line when it has one, else guessed from the consts. */
@@ -937,7 +939,7 @@ function echartsWords() {
     'inside insideTop insideBottom insideLeft insideRight insideTopLeft insideTopRight insideBottomLeft insideBottomRight insideStart insideEnd insideMiddle insideEndTop insideEndBottom ' +
     'start middle end auto center horizontal vertical piecewise continuous axis item shadow cross break truncate inherit transparent linear cubicOut cubicInOut slot').toLowerCase().split(/\s+/));
   const walk = x => { if (Array.isArray(x)) return x.forEach(walk); if (!x || typeof x !== 'object') return; Object.keys(x).forEach(k => { w.add(k.toLowerCase()); const v = x[k]; if (typeof v === 'string' && /^[a-zA-Z][\w-]*$/.test(v)) w.add(v.toLowerCase()); walk(v); }); };
-  items().forEach(i => { for (const m of i.text.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) { try { walk(JSON.parse(m[1])); } catch (e) { /* not JSON */ } } });
+  I.items().forEach(i => { for (const m of i.text.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) { try { walk(JSON.parse(m[1])); } catch (e) { /* not JSON */ } } });
   return (ECHARTS_WORDS = w);
 }
 const isCode = v => echartsWords().has(String(v).trim().toLowerCase()) || /^[a-z]+[A-Z][A-Za-z]*$/.test(String(v).trim());   // camelCase is code
@@ -953,6 +955,177 @@ function recordWords(id, words) {
   fs.writeFileSync(f, JSON.stringify(d, null, 1) + '\n');
 }
 
+/* ---------- folder items: themes, shells, mastheads, controls, slides, layouts, text boxes (references/piece-folders.md) ----------
+   One folder items/<type folder>/<id>-<name>/ with item.md, the piece's .html .css .js, one <spot>.visual.js per box and sample.json.
+   preview.html is written by build-index.js. */
+const stopTop = m => { console.error('STOP: ' + m); process.exit(1); };
+const FNOTE = h => `${h.id} ${h.name}, copied from the design library. Edit freely.`;
+const FH = (h, t) => `<!-- ${FNOTE(h)} -->\n${t.trim()}\n`;
+const FC = (h, t) => `/* ${FNOTE(h)} */\n${t.trim()}\n`;
+const FJ = (h, t) => `// ${FNOTE(h)}\n${t.trim()}\n`;
+const mdText = (h, extra = {}) => ['id', 'type', 'name', 'purpose', 'from'].map(k => `${k}: ${h[k]}`)
+  .concat(Object.keys(extra).filter(k => extra[k] !== undefined && extra[k] !== '').map(k => `${k}: ${extra[k]}`)).join('\n') + '\n';
+const rowsPretty = obj => `{ ${Object.keys(obj).map(k => `${JSON.stringify(k)}: [\n${obj[k].map(r => `      ${JSON.stringify(r)}`).join(',\n')}\n    ]`).join(', ')} }`;
+function sampleJson(places, rows) {
+  const out = [];
+  if (places && Object.keys(places).length) out.push(`  "places": {\n${Object.keys(places).map(k => `    ${JSON.stringify(k)}: ${JSON.stringify(places[k])}`).join(',\n')}\n  }`);
+  if (rows && Object.keys(rows).length) out.push(`  "rows": {\n${Object.keys(rows).map(s => `    ${JSON.stringify(s)}: ${rowsPretty(rows[s])}`).join(',\n')}\n  }`);
+  return out.length ? `{\n${out.join(',\n')}\n}\n` : null;
+}
+const catalog = () => I.visualItems().concat(I.pieces(true));   // every item: for ids and names
+/* a library visual's script as a folder's <spot>.visual.js (lines 1 and 2 name it and its data note) and its sample rows */
+function libVisual(id) {
+  const it = I.get(id), v = I.visualParts(I.blockOf(it.text));
+  return { text: `// ${id} ${it.h.name}, copied from the design library. Edit freely.\n// data: ${it.h.data}\n${v.script}`, rows: v.rows };
+}
+/* A section or block with boxes in it (data-visual) becomes the html with each box emptied (data-visual-file) plus the scripts and sample rows.
+   mode 'spot': <div data-spot data-item data-visual-file="<spot>.visual.js"></div> (a slide); a place {{spot}} (a layout). */
+function splitBoxes(h, html, mode) {
+  const { tree, boxes } = I.boxesOf(html, h.id), files = {}, rows = {}, libs = [];
+  boxes.forEach(b => {
+    const spot = b.ownSpot;
+    if (!spot) stopTop(`a box on ${h.id} has no data-spot of its own`);
+    files[`${spot}.visual.js`] = I.boxCopy(b, { h }).script.replace(/\n*$/, '\n');
+    rows[spot] = b.rows;
+    libs.push(`${spot}=${b.id}`);
+    if (mode === 'spot') {
+      const cls = I.attr(b.node, 'class');
+      b.node.attrs = [].concat(cls !== null ? [['class', cls]] : [], [['data-spot', spot], ['data-item', b.id], ['data-visual-file', `${spot}.visual.js`]]);
+      b.node.children = [];
+    }
+  });
+  if (mode === 'place') {
+    const swap = n => { (n.children || []).forEach((c, i) => { if (typeof c !== 'object' || c.comment) return; if (I.attr(c, 'data-visual') !== null) n.children[i] = `{{${I.attr(c, 'data-spot')}}}`; else swap(c); }); };
+    swap(tree);
+  }
+  return { html: I.serialize(tree), files, rows, libs };
+}
+/* Writes the folder: files = { name: text }; prints what a person needs next. */
+function writeFolder(h, files, o = {}) {
+  const dir = path.join(LIB, 'items', TYPES[h.type], `${h.id}-${h.name}`);
+  if (fs.existsSync(dir)) stopTop(`${dir} exists`);
+  fs.mkdirSync(dir, { recursive: true });
+  Object.keys(files).forEach(f => { if (files[f] !== null && files[f] !== undefined) fs.writeFileSync(path.join(dir, f), String(files[f]).replace(/\n*$/, '\n')); });
+  if (o.words && o.words.length) recordWords(h.id, o.words);
+  console.log(`Saved ${h.id} (${h.type}) as ${path.relative(process.cwd(), dir).split(path.sep).join('/')}/ (${Object.keys(files).filter(f => files[f] != null).join(', ')}).`);
+  if (o.preview && o.preview.length) console.log('Preview:\n' + o.preview.map(l => '  - ' + l).join('\n'));
+  if (o.verify) {
+    const { spawnSync } = require('child_process'), itemJs = path.join(LIB, 'support', 'item.js');
+    ['check', 'run'].forEach(c => {
+      const r = spawnSync(process.execPath, [itemJs, c, h.id], { encoding: 'utf8' });
+      const out = (r.stdout + r.stderr).trim();
+      console.log(`item.js ${c} ${h.id}:\n${out.split('\n').map(l => '  ' + l).join('\n')}`);
+      const left = out.split('\n').filter(l => /^\s+- /.test(l) && !/no purpose sentence$/.test(l));
+      if (r.status && (c === 'run' || left.length)) process.exitCode = 1;
+    });
+  }
+  console.log(`Next: ${cmd('save-item.js')} purpose ${h.id} "<one sentence: what it shows and when to use it>", then ${cmd('build-index.js')}.`);
+}
+/* a theme folder copied from another, to edit */
+function themeFolder(fromId, h) {
+  const src = I.pieceOf(fromId);
+  if (!src || src.kind !== 'theme') stopTop(`no theme ${fromId}`);
+  const files = { 'item.md': mdText(h) };
+  files['theme.css'] = src.read('theme.css').replace(/^\/\*[^\n]*\*\/\n/, `/* ${FNOTE(h)} */\n`);
+  if (src.has('theme-fonts.css')) {
+    files['theme-fonts.css'] = src.read('theme-fonts.css').replace(/^\/\*[^\n]*\*\/\n/, `/* ${FNOTE(h)} */\n`);
+    src.names.filter(f => f.endsWith('.txt')).forEach(f => { files[f] = src.read(f); });
+  }
+  return { files, fonts: src.has('theme-fonts.css') };
+}
+
+/* ---- the starting folders `new` writes: every file its type needs, in the rule's form, passing item.js check once the purpose is written ---- */
+const FT_SHELL_CSS = `${SH_CSS}\n.sh-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; padding: 16px 0; border-bottom: 1px solid var(--rule); }\n.sh-controls:empty { display: none; }`;
+const FT_MH_CSS = `.mh { display: flex; flex-direction: column; gap: 8px; padding: 28px 32px; background: var(--band); color: var(--on-band); }
+.mh h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 30px; line-height: 1.15; color: var(--on-band); }
+.mh-desc { margin: 0; font-size: 16px; line-height: 1.45; }
+.mh-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 0; font-size: 13px; line-height: 1.4; font-weight: 600; }
+.mh-meta:not(:has(*)) { display: none; }
+.mh-f[data-label]::before { content: attr(data-label); margin-right: 6px; font-weight: 400; }`;
+const FT_CONTROL_JS = `const name  = "choice";
+const shows = {"a": ["s2_option_a"], "b": ["s2_option_b"]};   // value: [the section ids or text names it shows]; a target listed here shows only for its value
+const rows  = [];   // sections whose table rows (tbody tr) are matched by each row's data-value
+
+/* A press sends item:change from the row ([data-control="buttons"]) with the button's data-value, then the row shows
+   what shows lists for that value and hides the rest. Sets hidden; when anything changed, fires item:layout. */
+(function () {
+  function itemShows(root, value) {
+    var changed = false, on = {}, listed = {};
+    function set(el, hide) { if (el.hidden !== hide) { el.hidden = hide; changed = true; } }
+    Object.keys(shows).forEach(function (k) {
+      [].concat(shows[k]).forEach(function (t) { listed[t] = 1; if (String(value) === k) on[t] = 1; });
+    });
+    Object.keys(listed).forEach(function (t) { var el = document.getElementById(t); if (el) set(el, !on[t]); });
+    [].concat(rows).forEach(function (t) {
+      var el = document.getElementById(t);
+      if (el) Array.prototype.forEach.call(el.querySelectorAll('tbody tr'), function (tr) { var v = tr.getAttribute('data-value'); set(tr, !(v == null || value == null || String(value) === v)); });
+    });
+    if (changed) root.dispatchEvent(new CustomEvent('item:layout', { bubbles: true }));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-control][data-name="' + name + '"]:not([data-ready])'), function (root) {
+    root.setAttribute('data-ready', '');
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-value]');
+      if (b && root.contains(b)) root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: name, value: b.getAttribute('data-value') } }));
+    });
+    root.addEventListener('item:change', function (e) { itemShows(root, e.detail.value); });
+    itemShows(root, null);
+  });
+})();`;
+function newFolder(type, h, o) {
+  const five = BASE.map((v, i) => ({ group: `Group ${LETTERS[i]}`, measure_a: v }));
+  const ct = () => libVisual('CT-34');
+  if (type === 'theme') { const t = themeFolder(o.from || DEFAULT_THEME, h); return { files: t.files, preview: [`theme: a copy of ${o.from || DEFAULT_THEME}'s tokens and series order${t.fonts ? ', with its embedded font' : ''}, to edit`] }; }
+  if (type === 'shell') return { files: { 'item.md': mdText(h, { places: 'masthead; controls (optional); sections; footer (optional)' }),
+    'frame.html': FH(h, `<div class="sh" data-shell="readout">\n<div class="sh-mast" data-spot="masthead">{{masthead}}</div>\n<div class="sh-controls" data-spot="controls">{{controls}}</div>\n<main class="sh-main" data-spot="sections">{{sections}}</main>\n<footer class="sh-foot" data-spot="footer">{{footer}}</footer>\n</div>`),
+    'frame.css': FC(h, FT_SHELL_CSS),
+    'sample.json': sampleJson({ masthead: '<header class="lib-panel"><h1>Page title goes here</h1></header>', controls: '',
+      sections: '<section id="overview"><h2>Overview</h2><p class="cap">One line saying what this section shows.</p></section>\n<section id="detail"><h2>Detail</h2><p class="cap">One line saying what this section shows.</p></section>',
+      footer: '<span>Source: sample data</span>' }) }, preview: ['shell: masthead, controls, sections and footer places in one column, no menu'] };
+  if (type === 'masthead') return { files: { 'item.md': mdText(h, { data: 'value (text, figure)', places: 'title; description (optional); prepared_by (optional); date (optional); period (optional, box)' }),
+    'masthead.html': FH(h, `<header class="mh" data-masthead="band">\n<h1 data-spot="title">{{title}}</h1>\n<p class="mh-desc" data-spot="description">{{description}}</p>\n<div class="mh-meta">\n<span class="mh-f" data-spot="period">{{period}}</span>\n<span class="mh-f" data-spot="date" data-label="Updated">{{date}}</span>\n<span class="mh-f" data-spot="prepared-by" data-label="By">{{prepared_by}}</span>\n</div>\n</header>`),
+    'masthead.css': FC(h, FT_MH_CSS),
+    'period.visual.js': `// ${FNOTE(h)}\n// data: value (text, figure)\n${T_PERIOD}\n`,
+    'sample.json': sampleJson({ title: 'Page title: what the page answers', description: 'One or two lines saying what the page answers and for whom.', date: 'Month year', prepared_by: 'Planning and Analysis' }, { period: { sample: [{ through: 'June' }] } }) },
+    preview: ['masthead: title, description and a meta row with the period box, date and author; each optional place alone in its element'] };
+  if (type === 'control') return { files: { 'item.md': mdText(h, { places: 'name; label' }),
+    'control.html': FH(h, `<div class="lib-btnrow" data-control="buttons" data-name="{{name}}" aria-label="{{label}}"><button type="button" class="lib-btn sec" data-value="a">Option A</button><button type="button" class="lib-btn sec" data-value="b">Option B</button></div>`),
+    'control.css': FC(h, `[data-control="buttons"] { margin: 0; }`), 'control.js': FJ(h, FT_CONTROL_JS),
+    'sample.json': sampleJson({ name: 'choice', label: 'Choice' }) }, preview: ['control: two buttons; the consts at the top of control.js say what each shows'] };
+  if (type === 'slide') {
+    const g = o.group, html = I.markSpots(`<section id="${h.name}" data-component="${h.id}">\n  <p class="kicker">Section</p>\n  <h2>Headline: the point as a sentence, with its number</h2>\n  <div class="content">\n    ${libBox('CT-34', 'chart')}\n  </div>\n  <div class="footnote">What is measured, the period, the source.</div>\n</section>`);
+    const sp = splitBoxes(h, html, 'spot');
+    return { files: Object.assign({ 'item.md': mdText(h), 'slide.html': FH(h, sp.html), 'sample.json': sampleJson(null, sp.rows) }, sp.files), preview: [`slide, group ${g}: kicker, headline, a chart spot holding CT-34, footnote`] };
+  }
+  if (type === 'layout') { const c = ct(); return { files: { 'item.md': mdText(h, { boxes: 'chart=CT-34', places: 'chart (box)' }),
+    'layout.html': FH(h, `<section class="lib-panel"><h2>Heading: what the chart shows</h2><p class="cap">Caption: the measure and the period</p>{{chart}}\n<p class="lib-note">Note: what to read from it.</p></section>`),
+    'layout.css': FC(h, `.lib-panel { flex: 1; display: flex; flex-direction: column; } .chart { min-height: 260px; }`),
+    'chart.visual.js': c.text, 'sample.json': sampleJson(null, { chart: c.rows }) }, preview: ['layout: a panel with a heading, a chart place holding CT-34 and a note'] }; }
+  if (type === 'text') return { files: { 'item.md': mdText(h, { data: 'figure (number, figure); figure_2 (text, figure)' }),
+    'text.visual.js': `// ${FNOTE(h)}\n// data: figure (number, figure); figure_2 (text, figure)\n${T_TEXT}\n`, 'text.css': FC(h, `.lib-panel p { margin: 0 0 6px; }`),
+    'sample.json': sampleJson(null, { text: { sample: [{ measure_a: 1200, group: 'Group A' }] } }) }, preview: ['text box: one box whose script writes the sentences, its figures from a one-row sample; rewrite the sentences'] };
+  return null;
+}
+const setMdLine = (p, key, val, after) => {
+  const t = p.read('item.md'), re = new RegExp(`^${key}:.*$`, 'm');
+  const next = re.test(t) ? t.replace(re, () => `${key}: ${val}`) : after && new RegExp(`^${after}:.*$`, 'm').test(t) ? t.replace(new RegExp(`^(${after}:.*)$`, 'm'), (m, a) => `${a}\n${key}: ${val}`) : t.replace(/\n*$/, `\n${key}: ${val}\n`);
+  fs.writeFileSync(path.join(p.dir, 'item.md'), next);
+};
+function renameFolder(p, n) {
+  const id = p.h.id, old = p.h.name, esc = old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  p.names.forEach(f => {
+    if (f === 'preview.html' || !/\.(md|html|css|js)$/.test(f)) return;
+    let t = p.read(f);
+    if (f === 'item.md') t = t.replace(/^name:.*$/m, `name: ${n}`);
+    else t = t.replace(new RegExp(`^(<!-- |/\\* |// )${id} ${esc},`), `$1${id} ${n},`);
+    if (f === 'slide.html') t = t.replace(`<section id="${old}" data-component="${id}"`, `<section id="${n}" data-component="${id}"`);
+    fs.writeFileSync(path.join(p.dir, f), t);
+  });
+  const to = path.join(path.dirname(p.dir), `${id}-${n}`);
+  fs.renameSync(p.dir, to);
+  return to;
+}
+
 /* ---------- CLI ---------- */
 function cli() {
   const args = process.argv.slice(2);
@@ -963,7 +1136,7 @@ function cli() {
   const stop = m => { console.error('STOP: ' + m); process.exit(1); };
   const theme = themeOf();
   const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
-  const names = items().map(i => i.h.name);
+  const names = catalog().map(i => i.h.name);
   /* A name says the visual's kind and shape; never a name already in the library. */
   const nameFor = auto => {
     if (opt('--name')) {
@@ -1080,7 +1253,8 @@ function cli() {
     const kept = (html.match(/<script type="application\/json">([\s\S]*?)<\/script>/) || [])[1];
     const said = describeSlide(html, g, kept ? JSON.parse(kept) : null, layout);
     boxed.ids.forEach(id => said.push(`a box holding ${id} ${I.get(id).h.name}, on its library sample (the project's rows not copied)`));
-    return write(h, slideItem(h, theme, html), words, said);
+    const sp = splitBoxes(h, html, 'spot');
+    return writeFolder(h, Object.assign({ 'item.md': mdText(h), 'slide.html': FH(h, sp.html), 'sample.json': sampleJson(null, sp.rows) }, sp.files), { words, preview: said });
   }
 
   /* a deck's visual: slides/NN-name.visual.js (or .visual-2.js) */
@@ -1107,9 +1281,20 @@ function cli() {
      original-samples.txt: exempt from the saved-item rules, held to the hand-made rule instead. */
   if (kind === 'new') {
     const t = String(args[1] || '').replace(/-/g, ' ');
-    const type = { chart: 'chart', table: 'table', 'hero card': 'hero card', hero: 'hero card', animation: 'animation', layout: 'layout', masthead: 'masthead', shell: 'shell', control: 'control', slide: 'slide' }[t];
-    if (!type) stop('new <chart|table|hero-card|animation|layout|masthead|shell|control|slide> --name <name> [--group XX for a slide] [--freeform d3|chartjs|plotly|vega-lite|svg for a chart in any library]');
+    const asked = { chart: 'chart', table: 'table', 'hero card': 'hero card', hero: 'hero card', animation: 'animation', layout: 'layout', text: 'text', masthead: 'masthead', shell: 'shell', control: 'control', slide: 'slide', theme: 'theme' }[t];
+    if (!asked) stop('new <chart|table|hero-card|animation|layout|text|masthead|shell|control|slide|theme> --name <name> [--group XX for a slide] [--freeform d3|chartjs|plotly|vega-lite|svg for a chart in any library]');
     if (!opt('--name')) stop('new needs --name <short-descriptive-name>, such as bars-by-group-highlight');
+    if (['layout', 'text', 'masthead', 'shell', 'control', 'slide', 'theme'].includes(asked)) {   // a folder item
+      const ftype = asked === 'text' ? 'layout' : asked;
+      let fid;
+      if (asked === 'slide') { const g = (opt('--group') || '').toUpperCase(); if (!GROUPS.includes(g)) stop(`a slide needs --group ${GROUPS.join('|')}`); fid = nextId(g); } else fid = nextId(PREFIX[ftype]);
+      const fh = { id: fid, type: ftype, name: nameFor(), purpose: 'WRITE one sentence: what it shows and when to use it', from: asked === 'slide' ? 'presentation' : 'design-library' };
+      const made = newFolder(asked, fh, { group: (opt('--group') || '').toUpperCase(), from: opt('--from') });
+      const f = path.join(SKILL, 'original-samples.txt');
+      fs.writeFileSync(f, (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trimEnd() : '# Hand-made items') + ` ${fid}\n`);
+      return writeFolder(fh, made.files, { preview: made.preview, verify: asked !== 'theme' });
+    }
+    const type = asked;
     let id;
     if (type === 'slide') { const g = (opt('--group') || '').toUpperCase(); if (!GROUPS.includes(g)) stop(`a slide needs --group ${GROUPS.join('|')}`); id = nextId(g); }
     else id = nextId(PREFIX[type]);
@@ -1160,18 +1345,22 @@ function cli() {
   }
 
   if (kind === 'theme') {
-    const t = themeOf(opt('--from') || DEFAULT_THEME);
     const h = Object.assign({}, base, { id: nextId('TH'), type: 'theme', name: nameFor('new-theme'), from: 'design-library' });
-    const fonts = fontsOf(opt('--from') || DEFAULT_THEME);
-    return write(h, themeItem(h, t, fonts), [], [`theme: a copy of ${opt('--from') || DEFAULT_THEME}'s tokens and series order${fonts ? ', with its embedded font' : ''}, to edit`]);
+    const made = newFolder('theme', h, { from: opt('--from') || DEFAULT_THEME });
+    const f = path.join(SKILL, 'original-samples.txt');
+    fs.writeFileSync(f, (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trimEnd() : '# Hand-made items') + ` ${h.id}\n`);
+    console.log(`New theme ${h.id} (${h.name}) is in items/themes/${h.id}-${h.name}/theme.css: edit its tokens there; a series token points at a colour token (--series-1: var(--navy)).`);
+    return writeFolder(h, made.files, { preview: made.preview });
   }
 
 
   /* The purpose line of a saved item, set without opening the file. Only the header line changes. Hand-made items are refused. */
   if (kind === 'purpose') {
     const id = args[1], text = String(args[2] || '').trim();
-    const it = items().find(i => i.h.id === id);
+    const it = catalog().find(i => i.h.id === id);
     if (!it) stop(`no item ${id}`);
+    if (!text || /[\r\n]|-->/.test(text) || /^WRITE/.test(text) || !/[.!?]$/.test(text)) stop('give one sentence in quotes, ending with a full stop');
+    if (it.isPiece) { setMdLine(it, 'purpose', text); return console.log(`${id} purpose set. Next: ${cmd('build-index.js')}.`); }
     const orig = fs.existsSync(path.join(SKILL, 'original-samples.txt')) ? fs.readFileSync(path.join(SKILL, 'original-samples.txt'), 'utf8') : '';
     if (new RegExp(`(^|\\s)${id}(\\s|$)`).test(orig.split('\n').filter(l => !l.startsWith('#')).join(' '))) stop(`${id} is hand-made; its purpose is edited by hand`);
     if (!text || /[\r\n]|-->/.test(text) || /^WRITE/.test(text) || !/[.!?]$/.test(text)) stop('give one sentence in quotes, ending with a full stop');
@@ -1184,10 +1373,11 @@ function cli() {
   /* The recipe line of a saved chart, table or hero card: how to shape the data before it fills the slots. */
   if (kind === 'recipe') {
     const id = args[1], text = String(args[2] || '').trim();
-    const it = items().find(i => i.h.id === id);
+    const it = catalog().find(i => i.h.id === id);
     if (!it) stop(`no item ${id}`);
     if (!it.h.data) stop(`${id} has no data note, so no recipe`);
     if (!text || /[\r\n]|-->/.test(text)) stop('give the recipe as one line in quotes');
+    if (it.isPiece) { setMdLine(it, 'recipe', text, 'data'); return console.log(`${id} recipe set. Next: ${cmd('build-index.js')}.`); }
     const raw = fs.readFileSync(it.file, 'utf8').split('\r\n').join('\n');
     // function replacers: a recipe holding "$1" or "$&" ("$0 to $1,200K") is written as typed, never as a regex group
     const next = /\nrecipe:[^\n]*/.test(raw.split('-->')[0]) ? raw.replace(/\nrecipe:[^\n]*/, () => `\nrecipe: ${text}`) : raw.replace(/(\ndata:[^\n]*)/, (m, a) => `${a}\nrecipe: ${text}`);
@@ -1196,11 +1386,12 @@ function cli() {
   }
   /* A saved item's name, when the script's guess is wrong: the header, the file name, the title and a slide's section id. */
   if (kind === 'rename') {
-    const id = args[1], it = items().find(i => i.h.id === id);
+    const id = args[1], it = catalog().find(i => i.h.id === id);
     if (!it || !args[2]) stop('rename <id> <new-name>');
     const n = slug(args[2]);
     if (n === it.h.name) return console.log(`${id} is already ${n}.`);
     if (names.includes(n)) stop(`the name "${n}" is already used in the library`);
+    if (it.isPiece) { const to = renameFolder(it, n); return console.log(`${id} renamed to ${n} (${path.basename(to)}/). Next: ${cmd('build-index.js')}.`); }
     let t = fs.readFileSync(it.file, 'utf8');
     t = t.replace(/(<!-- ITEM\r?\n(?:[^\n]*\n)*?)name:[^\r\n]*/, (m, a) => `${a}name: ${n}`).replace(`<title>${id} ${it.h.name}</title>`, `<title>${id} ${n}</title>`);
     if (it.h.type === 'slide') t = t.replace(`<section id="${it.h.name}" data-component="${id}"`, `<section id="${n}" data-component="${id}"`);
@@ -1211,6 +1402,6 @@ function cli() {
   }
   stop('first argument: slide | chart (--deck) | report-section | dashboard-section | theme | new | purpose | recipe | rename (see the top of this file)');
 }
-module.exports = { LIB, SKILL, I, TYPES, PREFIX, GROUPS, DEFAULT_THEME, ECHARTS, ENGINE, KIT_CSS, CHART_CSS, CHART_BLOCK, WRAP_CSS, HOST_CSS, PERIOD, readHeader, header, items, nextId, themeOf, fontsOf, tokensBlock, deckCss,
+module.exports = { LIB, SKILL, I, TYPES, PREFIX, GROUPS, DEFAULT_THEME, ECHARTS, ENGINE, KIT_CSS, CHART_CSS, CHART_BLOCK, WRAP_CSS, HOST_CSS, PERIOD, readHeader, header, items, catalog, nextId, themeOf, fontsOf, tokensBlock, deckCss,
   slideItem, kitItem, visualItem, libraryForm, themeItem, neutralChart, neutralHtml, hash, isCode, echartsWords, CSV_JS };
 if (require.main === module) cli();

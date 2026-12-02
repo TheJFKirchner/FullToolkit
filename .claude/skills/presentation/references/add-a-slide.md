@@ -4,8 +4,8 @@
 
 ## What add writes
 
-- `slides/NN-<name>.html`: the library slide (or a plain slide) with its spot `<div data-item="CT-34" data-visual-file="NN-<name>.visual.js" data-spot="chart"></div>`.
-- `slides/NN-<name>.visual.js`: the item's visual script, header filled:
+- `slides/<name>.html`: the library slide (or a plain slide) with its spot `<div data-item="CT-34" data-visual-file="<name>.visual.js" data-spot="chart"></div>`.
+- `slides/<name>.visual.js`: the item's visual script, header filled:
   ```js
   // CT-34 plain-bars, copied from the design library. Edit freely.
   // data: label (text, one); value (number, one or more)
@@ -14,8 +14,8 @@
   const value  = ["paid_amount"];
   const format = "$short";
   ```
-- One script per box: a slide with two (CH-06) gets `NN-<name>.visual.js` (spot `chart`) and `NN-<name>.visual-2.js` (spot `chart-2`).
-- Renumbers the slides (visual scripts move with their slide) and rebuilds.
+- One script per box: a slide with two (CH-06) gets `<name>.visual.js` (spot `chart`) and `<name>.visual-2.js` (spot `chart-2`).
+- The slide's name into `slides` in `page-map.json` (at the end, or where `--after` says), then rebuilds. No file is renamed.
 - Prints each header, `MANUAL:`, `info:` and `note:` lines, every placeholder the words can use, and the `WORD:` lines to write.
 
 | You give | You get |
@@ -58,9 +58,9 @@
 | `--slot <spot>.<slot>=<col>` | a slot of that box |
 | `--format <spec>`, `--format <slot>=<spec>`, `--format <spot>.<slot>=<spec>` | number format: `,` `$,` `$cents` `short` `$short` `.1%` `month` `text` `{v} days`, `+` before any; default guessed (an `info:` line says why) |
 | `--spot chart-2` | which spot the item goes in |
-| `--after 3` | after slide 3 (number or id; `0` first) |
-| `--id <name>`, `--section <name>`, `--headline "..."` | file name, bottom-bar section, headline |
-| `--at 5` | written as slide 5; nothing renumbered, no build (parallel workers) |
+| `--after 3` | its line goes after slide 3 in the map (place number or name; `0` first); default: last |
+| `--id <name>`, `--section <name>`, `--headline "..."` | file name (also its name in the map), bottom-bar section, headline |
+| `--files-only` | writes the slide's files and nothing else: the map is not touched, no build (parallel workers, each with its own `--id`; it still prints the placeholders, and each worker words its slide; whoever assigned the slides lists them in the map in order, then builds once) |
 
 ## If a part is missing
 

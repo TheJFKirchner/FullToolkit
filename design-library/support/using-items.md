@@ -103,13 +103,24 @@ What a host does:
 4. Until it plays, and in print, `html.is-export` or a static screenshot, a copy shows its end state: motion lives only under its wrapper's `.play` class, count-ups are written as their final value, charts draw finished.
 5. Reduced motion: nothing autoplays; Replay and the item's own buttons still play.
 
+## Folder items: themes, shells, mastheads, controls, slides, layouts, text boxes
+
+These seven types are one folder each (`items/<type folder>/<id>-<name>/`; files per type: `support/chart-scripts.md` 14.0).
+
+- `node support/item.js files <id>` lists the files a project copies (every file less `item.md`, `sample.json`, `preview.html`). Copy them, then fill the `{{name}}` places.
+- A place is a piece of the page or a word from the page map (`{{title}}`, `{{sections}}`, `{{name}}`), never a figure; a figure shows only through a box (`<spot>.visual.js`, its rows in `sample.json`).
+- `item.md` carries the header and the lines a tool reads: `places`, `boxes` (the library visual each box holds), `sits: top`, `once: true`.
+- `node support/item.js check <id>`, `run <id>` (each box on its sample), `shot <id>` (a picture of `preview.html`).
+- `preview.html` in each folder is written by the build for the gallery; never edit it, never copy it.
+- Today `node support/item.js <id> --json`, `script`, `theme` and `swap` still read the one-file form of these types in `items/_old/`; the bullets below describe those outputs.
+
 ## Mastheads, shells, controls and text boxes
 
 Each follows the rule above: words are typed where they show; a figure from data is a box (`support/chart-scripts.md` 14.1 to 14.5).
 
 ### Mastheads (MH)
 
-The top of a report or dashboard page. The root carries `data-masthead="<kind>"`. Each field is a `data-spot`, holding typed text:
+The top of a report or dashboard page. The root carries `data-masthead="<kind>"`. In the folder each field is a `{{place}}` (the spot names below, `prepared-by` written `{{prepared_by}}`), sample words in `sample.json`:
 
 | Spot | Holds |
 | --- | --- |
@@ -121,12 +132,12 @@ The top of a report or dashboard page. The root carries `data-masthead="<kind>"`
 | `logo` | An `<img src="<file beside the page>">` or an `<svg>`, or nothing |
 | `figure`, `chart` | MH-01 only: its lead card (HC-01's box) and trend (CT-47's box), each a standard box naming its library visual; filled with `--spot figure`, `--spot chart` |
 
-- Every spot but `title` may be emptied or removed: the masthead closes up, with no gap, separator or empty label left.
+- Every spot but `title` may be emptied or removed: the masthead closes up, with no gap, separator or empty label left. In the folder each optional place sits alone in its own element (a label is that element's `data-label`), so removing the element when the place is empty leaves nothing behind.
 - `node support/item.js MH-xx --json`: `html` with every box emptied (`data-visual-file=""`), `visuals` their scripts. Report: `reports/<r>/masthead.visual.js`; dashboard: `Src/Shell/masthead.visual.js` (`file = "meta"`, `value = "as_of"`). With no source the period is its sample words as plain text.
 
 ### Shells (SH)
 
-The page skeleton. The root carries `data-shell="<kind>"`. Spots: `masthead` (swap in any masthead's block), `nav` (side menu and tabs only), `sections`, `footer`. Each section is a `<section>` child of the `sections` spot; the menu links or tabs are built from them (a section's `data-label`, else its first heading), so a host fills only the sections.
+The page skeleton. The root carries `data-shell="<kind>"`. Places in `frame.html`: `{{masthead}}` (any masthead's markup), `{{controls}}`, `{{sections}}`, `{{footer}}`; a side menu or tabs has an empty `data-nav` element its js fills. Each section is a `<section>` child of the `sections` spot; the menu links or tabs are built from them (a section's `data-label`, else its first heading), so a host fills only the sections.
 
 - Rebuilt on `item:layout` (fire it on `document` or any element after a section is shown, hidden or added); a section with `hidden` gets no link or tab.
 - A tab change (tabs), or a new section in view (side menu), fires `item:tab` from the shell with `detail: { id }`; the tabs shell then calls `ItemHost.resize()`.
@@ -136,12 +147,12 @@ The page skeleton. The root carries `data-shell="<kind>"`. Spots: `masthead` (sw
 
 Reader inputs. The root carries `data-control="<kind>"` and `data-name="<name>"`; give each copy on a page its own name.
 
-- What it shows and hides is in its own root: `<script type="application/json" data-shows>{"north": ["s2_trend"], "south": ["s3_south", "south_note"]}</script>`. Keys are values; targets are section ids or text names. The library's map is a sample.
+- What it shows and hides is in the three consts that open its `control.js`: `const name = "region"; const shows = {"north": ["s2_trend"], "south": ["s3_south", "south_note"]}; const rows = [];`. Keys are values; targets are section ids or text names. The library's map is a sample. The root's `data-name` is `{{name}}`, its label `{{label}}`.
 - One-value controls (CL-02, 04, 05, 08; a toggle's keys `true` and `false`): a listed target shows only while the current value lists it. List controls (CL-01, 06): while any chosen value lists it, or nothing is chosen.
-- `"rows": ["s3_table"]` (any control): those sections' table rows (`tbody tr`) are matched by each row's `data-value` (choice, list, range, date) or by its text (search); a table visual writes `data-value="${r[col]}"` on its rows.
-- A target listed nowhere is always shown; an id not on the page is skipped. The item's js sets `hidden`, fires `item:layout` and resizes the charts; the starting state is applied on load.
+- `const rows = ["s3_table"]` (any control): those sections' table rows (`tbody tr`) are matched by each row's `data-value` (choice, list, range, date) or by its text (search); a table visual writes `data-value="${r[col]}"` on its rows.
+- A target listed nowhere is always shown; an id not on the page is skipped. The item's js sets `hidden` and fires `item:layout` (the page resizes its charts on it); the starting state is applied on load.
 - On a change it also sends a bubbling `item:change` from its root, `detail: { id: <data-name>, value }`, for a page that wants it.
-- On a band of the host's own, add the class `on-band` to the root. The "Showing ..." line in a block is the item's own demonstration; delete it in a copy.
+- On a band of the host's own, add the class `on-band` to the root. A control's folder holds only the control: no demonstration readout to delete.
 
 | Control | `detail.value` |
 | --- | --- |
@@ -175,4 +186,4 @@ Summaries (LY-10, LY-11, LY-12) and notes (LY-13, LY-14, LY-15) are a hero card:
 
 ## Tokens
 
-`--blue` primary and highlight · `--navy` headings, strong text, borders · `--green` `--teal` `--orange` accents (orange also focus) · `--ink` body text · `--muted` notes, axes · `--rule` lines · `--wash` page ground · `--paper` cards · `--chart-muted` context marks, last year · `--chart-grid` gridlines · `--good` `--bad` `--neutral` status · `--track` meter and tick background · `--tint` lead card, lead row, hover · `--shadow` hover shadow (`3px 3px 0 var(--shadow)`, nothing moves) · `--band` `--on-band` header band and its text · `--menu` `--on-menu` side menu · `--radius` corners · `--heading-font` `--body-font` `--heading-weight` · `--series` chart colour order (token names).
+`--blue` primary and highlight · `--navy` headings, strong text, borders · `--green` `--teal` `--orange` accents (orange also focus) · `--ink` body text · `--muted` notes, axes · `--rule` lines · `--wash` page ground · `--paper` cards · `--chart-muted` context marks, last year · `--chart-grid` gridlines · `--good` `--bad` `--neutral` status · `--track` meter and tick background · `--tint` lead card, lead row, hover · `--shadow` hover shadow (`3px 3px 0 var(--shadow)`, nothing moves) · `--band` `--on-band` header band and its text · `--menu` `--on-menu` side menu · `--radius` corners · `--heading-font` `--body-font` `--heading-weight` · `--series-1`, `--series-2` ... chart colour order, each `var(--<colour token>)` in a theme's `theme.css` (an older page may carry `--series`, a list of token names; the runtime reads either).

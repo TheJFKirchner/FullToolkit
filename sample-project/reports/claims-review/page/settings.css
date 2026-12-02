@@ -1,0 +1,125 @@
+/* Page settings and the report's own look: change them freely, then python run.py report. Only the theme's tokens are used,
+   so a theme change restyles it. */
+  /* Page settings: change these freely, then python run.py report. */
+  :root {
+    --section-gap: 40px;     /* space between sections */
+    --text-share: 5fr;       /* side by side: width of the text ... */
+    --visual-share: 7fr;     /* ... and of the visual */
+    --page-width: 1120px;
+    --chart-height: 340px;   /* every chart; one section: HEIGHT = 420 in its file */
+  }
+
+  /* The report's own look. Uses only the theme's tokens, so a theme change restyles it. */
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--body-font);
+         font-variant-numeric: lining-nums; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-size: .92em; background: var(--wash); border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; }
+  .label { font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--blue); }
+  h1, h2, h3 { font-family: var(--heading-font); }
+
+  /* the frame: how the report sits in the shell and under the masthead (by the shell's kind, so any shell fits) */
+  [data-shell] { background: var(--paper); }
+  [data-shell="readout"] .sh-col { width: min(calc(var(--page-width) - 80px), calc(100% - 80px)); }
+  [data-shell="readout"] > [data-spot="masthead"] [data-masthead] {
+    padding-left: max(40px, calc((100% - var(--page-width)) / 2 + 40px));
+    padding-right: max(40px, calc((100% - var(--page-width)) / 2 + 40px)); }
+  [data-spot="sections"] > .sec + .sec { margin-top: calc(var(--section-gap) * .8); }
+  [data-spot="sections"] > .answer { margin-bottom: 8px; }
+  [data-shell="tabs"] [data-spot="sections"] > section { margin-top: 0; padding-top: 4px; border-top: 0; }
+  html.is-export [data-shell="tabs"] [data-spot="sections"] > section[data-tab-hidden]:not([hidden]),
+  html.all-tabs [data-shell="tabs"] [data-spot="sections"] > section[data-tab-hidden]:not([hidden]) { display: block; }
+  html.is-export [data-shell="tabs"] [data-spot="sections"] > section + section,
+  html.all-tabs [data-shell="tabs"] [data-spot="sections"] > section + section { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--rule); }
+  [data-spot="footer"] > .foot-body { flex: 1 1 100%; }
+
+  /* the masthead's period box (masthead.visual.js) sits in its line of text */
+  [data-masthead] [data-visual], [data-masthead] [data-visual] > .visual-out { display: inline; }
+
+  /* controls: under the masthead sit in the shell's own band (.sh-controls); at the top of a section, here */
+  .sec-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; margin: 0 0 22px; }
+
+  /* the answer */
+  .answer { background: var(--paper); border: 1px solid var(--rule); border-left: 5px solid var(--blue);
+            border-radius: var(--radius); padding: 22px 28px 22px 26px; }
+  .answer .headline { font-size: 22px; line-height: 1.35; font-weight: 600; color: var(--navy); margin: 6px 0; max-width: 40em; }
+  .answer .basis { font-size: 13px; color: var(--muted); margin: 0; max-width: 60em; }
+  .answer .bullets { margin-top: 16px; font-size: 15.5px; max-width: 56em; }
+
+  /* figures in the answer: one row, equal width */
+  .kpis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 250px); gap: 0; }
+  .answer .kpis { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--rule); }
+  .kpi { border-left: 3px solid var(--rule); padding: 2px 16px 2px 14px; }
+  .kpi:first-child { border-left-color: var(--blue); }
+  .kpi-value { font-size: 30px; line-height: 1.1; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kpi-label { font-size: 13px; color: var(--ink); margin-top: 4px; font-weight: 600; }
+  .kpi-note { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+  .sec > .kpis { margin: 4px 0 22px; }
+
+  /* bullets */
+  .bullets { list-style: none; margin: 0; padding: 0; max-width: 46em; }
+  .bullets li { position: relative; padding-left: 20px; margin: 0 0 10px; }
+  .bullets li:last-child { margin-bottom: 0; }
+  .bullets li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 7px; height: 7px; background: var(--blue); }
+  .bullets strong { color: var(--navy); }
+  .bullets.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 24px; max-width: none; }
+  .bullets.cols li { padding: 12px 0 0; margin: 0; border-top: 2px solid var(--navy); }
+  .bullets.cols li::before { display: none; }
+
+  /* contents */
+  .contents { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 32px;
+              padding: 20px 0 22px; border-bottom: 1px solid var(--rule); font-size: 14px; line-height: 1.4; }
+  .contents .label { grid-column: 1 / -1; color: var(--muted); }
+  .contents a { color: var(--ink); display: grid; grid-template-columns: 30px minmax(0, 1fr); }
+  .contents .num { color: var(--blue); font-weight: 700; }
+
+  /* sections: LAYOUT in a section file is side, flip, above or below */
+  .sec { padding: var(--section-gap) 0 8px; }
+  .sec + .sec { border-top: 1px solid var(--rule); margin-top: calc(var(--section-gap) * .8); }
+  .sec-head { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: start; margin-bottom: 20px; }
+  .sec-head .num { font-size: 26px; line-height: 1.1; font-weight: 300; color: var(--blue); font-variant-numeric: tabular-nums; }
+  h2 { font-size: 22px; line-height: 1.3; margin: 0; color: var(--navy); font-weight: var(--heading-weight); max-width: 38em; }
+  .body { display: grid; gap: 22px 40px; align-items: start; }
+  .body .text { grid-area: text; min-width: 0; padding-top: 6px; font-size: 15.5px; }
+  .body .visual { grid-area: visual; min-width: 0; }
+  .lay-side { grid-template-columns: minmax(0, var(--text-share)) minmax(0, var(--visual-share)); grid-template-areas: "text visual"; }
+  .lay-flip { grid-template-columns: minmax(0, var(--visual-share)) minmax(0, var(--text-share)); grid-template-areas: "visual text"; }
+  .lay-above { grid-template-areas: "visual" "text"; }
+  .lay-below { grid-template-areas: "text" "visual"; }
+  .lay-one { grid-template-columns: minmax(0, 1fr); }
+  .body.lay-one > .text, .body.lay-one > .visual { grid-area: auto; }
+  .chart-error { color: var(--muted); font-style: italic; padding: 24px 0; }
+  .export { font-size: 13px; color: var(--muted); margin: 14px 0 0; }
+
+  /* footer */
+  footer h3 { font-size: 11.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--navy); margin: 0 0 14px; }
+  footer h4 { font-size: 12.5px; color: var(--ink); margin: 0 0 4px; }
+  footer ul { margin: 0 0 14px; padding-left: 18px; }
+  footer li { margin: 2px 0; }
+  footer p { margin: 0 0 12px; }
+  .foot-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 36px; }
+  .foot-line { border-top: 1px solid var(--rule); padding-top: 12px; margin-top: 4px; }
+
+  @media screen and (max-width: 640px) {
+    [data-shell="readout"] .sh-col { width: calc(100% - 32px); }
+    [data-shell="readout"] > [data-spot="masthead"] [data-masthead] { padding-left: 16px; padding-right: 16px; }
+  }
+  @media screen and (max-width: 820px) {
+    .lay-side, .lay-flip { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "visual"; }
+    .foot-grid { grid-template-columns: 1fr; gap: 22px; }
+    .kpis { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+    .sec-head { grid-template-columns: 40px minmax(0, 1fr); }
+  }
+  @media print {
+    @page { margin: 14mm 12mm; }
+    body { font-size: 10.5pt; }
+    [data-shell="readout"] .sh-col { width: auto; margin-left: 14px; margin-right: 14px; }
+    [data-shell="readout"] > [data-spot="masthead"] [data-masthead] { padding-left: 14px; padding-right: 14px; }
+    .contents { display: none; }
+    .sec { padding-top: 22px; }
+    .sec-head, h2 { break-after: avoid; }
+    .body, .answer, .kpis, .sec-controls, [data-item] { break-inside: avoid; }
+    footer { break-inside: avoid; }
+  }

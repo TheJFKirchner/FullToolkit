@@ -7,7 +7,7 @@ import { filterLabel, sectionLabel, shortLabel } from '../Lib/labels.js';
 import { parseBlocks, parseRefs, renderTemplate } from '../Lib/format.js';
 import Commentary from '../Components/Commentary.jsx';
 import { trackWords } from '../Lib/words.js';
-import { ITEMS } from '../Lib/commentary.js';
+import { ITEMS, NOTES, NOTE_TOKEN } from '../Lib/commentary.js';
 import { fingerprint, markBlock, splitMarkers, strip, stripTags } from './marks.js';
 import './dev.css';
 
@@ -46,7 +46,7 @@ const loadRef = fetch('/__dev/ref').then((r) => r.json()).then((r) => { if (r?.n
 const refLine = (head, file) => `${head}, dashboard ${refInfo.name}, file ${refInfo.base ? `${refInfo.base}/` : ''}${file}`;
 const partHead = (label, part) => { const [short, ...rest] = label.split(' · '); return `${short}.${part}${rest.length ? ` · ${rest.join(' · ')}` : ''}`; };
 
-/** The label pill, top-right of its piece. lines(): the card's [name, text] rows, or a section's { lines, findings, details } (async);
+/** The label pill, top-right of its piece. lines(): the card's [name, text] rows, or a section's { lines, details } (async);
  *  file: the piece's file inside the dashboard folder; parts(): its part names, shown as buttons on the pinned card. */
 let hover = null;   // the label under the mouse: a card whose lines arrive after the mouse has left is dropped
 function Pill({ label, lines, file, parts }) {
@@ -70,38 +70,18 @@ function Pill({ label, lines, file, parts }) {
   );
 }
 
-/** A section card's Findings line (rows tied to the section) and Whole dashboard line (rows naming no section), each
- *  left out when empty; on the pinned card each number is a button that shows its row's sentence (a second click hides it). */
-function Findings({ f, pinned, open, setOpen }) {
-  const rows = [...f.piece, ...f.whole];
-  const num = (r) => (pinned
-    ? <button type="button" key={r.n} className={`dv-fnum${open.includes(r.n) ? ' on' : ''}`} title="Show this finding's sentence"
-      onClick={(e) => { e.stopPropagation(); setOpen((o) => (o.includes(r.n) ? o.filter((x) => x !== r.n) : [...o, r.n])); }}>{r.n}</button>
-    : <span key={r.n}>{r.n}</span>);
-  const list = (rs) => rs.flatMap((r, i) => (i ? [<span key={`c${i}`}>, </span>, num(r)] : [num(r)]));
-  return (
-    <>
-      {f.piece.length > 0 && <div className="dv-card-row"><b>Findings:</b> <span>{list(f.piece)}</span></div>}
-      {f.whole.length > 0 && <div className="dv-card-row"><b>Whole dashboard:</b> <span>{list(f.whole)}</span></div>}
-      {pinned && rows.filter((r) => open.includes(r.n)).map((r) => <div className="dv-card-row dv-fsay" key={r.n}>finding {r.n}: {r.finding}</div>)}
-    </>
-  );
-}
-
 function Card() {
   const c = useCard();
   const [done, setDone] = useState('');
-  const [open, setOpen] = useState([]);   // finding numbers whose sentence shows
   const box = useRef(null);
   useEffect(() => { if (done) { const t = setTimeout(() => setDone(''), 900); return () => clearTimeout(t); } return undefined; }, [done]);
-  useEffect(() => { setOpen([]); }, [c?.label, c?.pinned]);
   useEffect(() => {
     const away = (e) => { if (store.card?.pinned && !e.target.closest?.('.dv-card, .dv-pill')) setCard(null); };
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, []);
   // the card stays on screen and above the corner's counts: moved up when it would run off the bottom (also when Details
-  // or a finding's sentence opens), and scrolling inside itself when it is taller than the room there is
+  // opens), and scrolling inside itself when it is taller than the room there is
   useLayoutEffect(() => {
     const el = box.current;
     if (!el || !c) return undefined;
@@ -120,16 +100,14 @@ function Card() {
   if (!c) return null;
   const right = c.x > window.innerWidth * 0.5;
   const style = right ? { right: window.innerWidth - c.x + 16 } : { left: c.x + 16 };   // top: set above
-  // a section's card: { lines (Data), findings, details }; a filter's or commentary unit's: a plain list of rows
+  // a section's card: { lines (Data), details }; a filter's or commentary unit's: a plain list of rows
   const card = Array.isArray(c.lines) ? { lines: c.lines } : c.lines;
-  const f = card.findings && (card.findings.piece.length || card.findings.whole.length) ? card.findings : null;
   const row = ([k, v], i) => <div className="dv-card-row" key={i}><b>{k}:</b> <span>{v}</span></div>;
   return (
     <div ref={box} className={`dv-card${c.pinned ? ' pinned' : ''}${Array.isArray(c.lines) ? '' : ' section-card'}`} style={style}>
       <div className="dv-card-head"><span>{c.label}</span>{c.pinned && <span className="dv-card-note">(pinned, click elsewhere to close)</span>}</div>
-      {card.lines.length === 0 && !f && <div className="dv-card-row">nothing to show</div>}
+      {card.lines.length === 0 && <div className="dv-card-row">nothing to show</div>}
       {card.lines.map(row)}
-      {f && <Findings f={f} pinned={c.pinned} open={open} setOpen={setOpen} />}
       {c.pinned && c.parts?.length > 0 && (
         <div className="dv-card-row dv-parts"><b>Parts:</b>
           {c.parts.map((p) => (
@@ -188,12 +166,49 @@ function Title({ headline, metrics, values, title, fallback, label }) {
   return <h2 data-dev-part={`${shortLabel(label)}.title`}><Pieces pieces={pieces} /></h2>;
 }
 
+/** A hand-written note inside a section's note: click to reword; Enter or Ctrl+Enter saves, Esc cancels. */
+function WrittenNote({ note }) {
+  const [draft, setDraft] = useState(null);
+  const [msg, setMsg] = useState('');
+  const on = useOn();
+  const save = async () => {
+    const words = draft.replace(/\s*\n\s*/g, ' ').trim();
+    if (!words) { setMsg('A note cannot be empty'); return; }
+    if (words === note.commentary) { setDraft(null); return; }
+    try {
+      const r = await fetch('/__dev/note', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: note.id, commentary: words, base: RAW }) });
+      if (r.ok) { setMsg('Saved. The page reloads with the new words.'); setTimeout(() => window.location.reload(), 1500); }
+      else setMsg(`Not saved: ${(await r.json().catch(() => ({}))).error ?? r.status}`);
+    } catch (e) { setMsg(`Not saved: ${e.message}`); }
+  };
+  if (draft !== null && on) {
+    return (
+      <span className="dv-note-edit">
+        <textarea className="dv-edit" rows={2} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setDraft(null); setMsg(''); } else if (e.key === 'Enter') { e.preventDefault(); save(); } }} />
+        <span className="dv-edit-bar"><button type="button" onClick={save}>Save</button><button type="button" onClick={() => { setDraft(null); setMsg(''); }}>Cancel</button></span>
+        {msg && <span className="dv-edit-msg">{msg}</span>}
+      </span>
+    );
+  }
+  return (
+    <span className="dv-w dv-bullet dv-note" data-dv-note={note.id} title={`${note.id}: ${note.source ?? ''}`} onClick={() => { if (sw.on) { setMsg(''); setDraft(note.commentary); } }}>
+      {note.commentary}{msg && <span className="dv-edit-msg"> {msg}</span>}
+    </span>
+  );
+}
+
 function Note({ markdown, metrics, code, label }) {
   const blocks = parseBlocks(markdown);
-  const one = (text) => {
+  const plain = (text) => {
     const segs = withMarkers(tracked(text, metrics ?? {}).segments, code);   // a note made by code may hold placeholders too
     return <Pieces pieces={markBlock([segs])[0]} />;
   };
+  // [[C1]]: a hand-written note, marked as written (red), hover C1: source, click to reword (saved to commentary.json)
+  const one = (text) => text.split(/(\[\[C\d+\]\])/).map((p, k) => {
+    const id = /^\[\[(C\d+)\]\]$/.exec(p)?.[1];
+    return id && NOTES[id] ? <WrittenNote key={k} note={NOTES[id]} /> : p ? <span key={k}>{plain(p)}</span> : null;
+  });
   return (
     <div className="note" data-dev-part={`${shortLabel(label)}.note`}>
       {blocks.map((b, i) => (b.type === 'list'
@@ -211,8 +226,71 @@ function markFilled(filled) {
   const t = document.createElement('template');
   t.innerHTML = filled.html;
   markHtml(t.content);
+  markNotes(t.content);
   return { ...filled, html: t.innerHTML };
 }
+// [[C2]] among a text item's sentences: fillNotes' words arrive between two private characters; marked as in a section's note
+const NOTE_OPEN = '', NOTE_CLOSE = '';
+const noteMarked = (t) => String(t ?? '').replace(NOTE_TOKEN, (m, id) => (NOTES[id] ? `${NOTE_OPEN}${id}${NOTE_CLOSE}${NOTES[id].commentary}${NOTE_OPEN}${NOTE_CLOSE}` : m));
+// a text node holding [[C2]] (from a visual script's HTML): the token becomes the note's words, marked as above
+function markNotesIn(node) {
+  const t = document.createElement('template');
+  t.content.append(node.nodeValue);
+  const w = document.createTreeWalker(t.content, NodeFilter.SHOW_TEXT);
+  w.nextNode().nodeValue = noteMarked(node.nodeValue);
+  markNotes(t.content);
+  node.replaceWith(t.content);
+}
+function markNotes(root) {
+  const re = new RegExp(`${NOTE_OPEN}(C[0-9]+)${NOTE_CLOSE}([^]*?)${NOTE_OPEN}${NOTE_CLOSE}`, 'g');
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue.includes(NOTE_OPEN)) hits.push(n);
+  for (const n of hits) {
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    const v = n.nodeValue;
+    for (const m of v.matchAll(re)) {
+      if (m.index > last) frag.append(v.slice(last, m.index));
+      const s = document.createElement('span');
+      s.className = 'dv-w dv-bullet dv-note'; s.setAttribute('data-dv-w', ''); s.setAttribute('data-dv-note', m[1]);
+      s.title = `${m[1]}: ${NOTES[m[1]]?.source ?? ''}`; s.textContent = m[2];
+      frag.append(s);
+      last = m.index + m[0].length;
+    }
+    frag.append(v.slice(last));
+    n.replaceWith(frag);
+  }
+  const w2 = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);   // marks left over (a note split by a tag)
+  for (let n = w2.nextNode(); n; n = w2.nextNode()) if (/[]/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/[]/g, '');
+}
+// a click on a note in a text item (drawn as markup, outside React): reword in place, saved to commentary.json
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    const el = e.target?.closest?.('[data-dv-note]');
+    if (!el || !sw.on || el.querySelector('textarea') || el.closest('.note')) return;
+    const id = el.getAttribute('data-dv-note'), was = el.textContent;
+    el.textContent = '';
+    const ta = document.createElement('textarea');
+    ta.className = 'dv-edit'; ta.rows = 2; ta.value = was;
+    const msg = document.createElement('span'); msg.className = 'dv-edit-msg';
+    const close = () => { el.textContent = was; };
+    const save = async () => {
+      const words = ta.value.replace(/\s*[\r\n]\s*/g, ' ').trim();
+      if (!words) { msg.textContent = 'A note cannot be empty'; return; }
+      if (words === was) { close(); return; }
+      try {
+        const r = await fetch('/__dev/note', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, commentary: words, base: RAW }) });
+        if (r.ok) { msg.textContent = 'Saved. The page reloads with the new words.'; setTimeout(() => window.location.reload(), 1500); }
+        else msg.textContent = `Not saved: ${(await r.json().catch(() => ({}))).error ?? r.status}`;
+      } catch (err) { msg.textContent = `Not saved: ${err.message}`; }
+    };
+    ta.addEventListener('keydown', (k) => { if (k.key === 'Escape') { k.preventDefault(); close(); } else if (k.key === 'Enter') { k.preventDefault(); save(); } });
+    el.append(ta, msg);
+    ta.focus();
+  });
+}
+
 function markHtml(root) {
   const blocks = [...root.querySelectorAll('[data-spot^="headline"], [data-spot^="text"], [data-spot^="lede"], [data-spot="bullets"] li')];
   for (const block of blocks) {
@@ -261,7 +339,7 @@ const localTime = (s) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-// ---- the source card for a section: { lines: [Data], findings: { piece, whole } (rows { n, finding }), details: [rows
+// ---- the source card for a section: { lines: [Data], details: [rows
 // shown on the pinned card behind a closed "Details"] }
 async function sectionLines({ meta, metrics, values, noteText, headline, note, filterMeta, filterNames }) {
   let info = {};
@@ -312,22 +390,16 @@ async function sectionLines({ meta, metrics, values, noteText, headline, note, f
   if (info.visual) lines.push(['Visual', `${info.visual}${info.columns ? ` (columns: ${info.columns})` : ''}`]);
   const vchecks = document.getElementById(meta.id)?.querySelector('[data-visual]')?.dataset.checks;
   if (vchecks) lines.push(['Checks', vchecks.split('\n').join('; ')]);
-  // rows that name no section are the whole dashboard's: on every section's card
-  return { lines: short, findings: { piece: info.findings ?? [], whole: info.dashboardFindings ?? [] }, details: lines, visual: info.visual ?? null };
+  return { lines: short, details: lines, visual: info.visual ?? null };
 }
 
 // ---- checked marks: dev-checked.json, kept through the dev server. The server sends its entries
-// { "Src/Sections/s1_x.jsx": { checked: [fingerprint, ...], findings: stamp (null: not known, the earlier shape) }, ... }
-// and each section's findings stamp now (Tools/devcard.mjs). A stored stamp that differs shows the piece's checks unchecked.
+// { "Src/Sections/s1_x.jsx": { checked: [fingerprint, ...] }, ... }
 let checked = {};
-let stampsNow = {};
 const takeChecked = (o) => {
   checked = o?.checked && typeof o.checked === 'object' ? o.checked : {};
-  stampsNow = o?.stamps && typeof o.stamps === 'object' ? o.stamps : {};
 };
-/** the piece's checks were made against findings that have changed since */
-const stale = (label) => { const e = checked[label]; return !!e && e.findings !== null && e.findings !== (stampsNow[label] ?? ''); };
-const isChecked = (label, fp) => !stale(label) && !!checked[label]?.checked?.includes(fp);
+const isChecked = (label, fp) => !!checked[label]?.checked?.includes(fp);
 const loadChecked = fetch('/__dev/checked').then((r) => r.json()).then(takeChecked).catch(() => { /* the dev server only */ });
 const canon = (filters) => Object.entries(filters ?? {}).filter(([, v]) => String(v) !== 'All').map(([k, v]) => `${k}=${v}`).sort().join('&');
 /** A commentary bullet's fingerprint: its scenario's filters, the item's "generated" stamp when it has one (so a regenerated
@@ -341,7 +413,7 @@ const liveBullets = () => {
   return out;
 };
 let saving = Promise.resolve();
-/** one check or uncheck, applied by the server to the file as it is now; the reply is the whole file and the stamps.
+/** one check or uncheck, applied by the server to the file as it is now; the reply is the whole file.
  *  present: the piece's fingerprints on the page now (a section's others are dropped). */
 const saveChecked = (label, fp, on, present) => {
   saving = saving.then(() => fetch('/__dev/save-checked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: label, fp, on, present, live: liveBullets() }) })
@@ -467,11 +539,11 @@ function Layer() {
   const toggle = () => {
     const { label, fp } = tick;
     const on = !isChecked(label, fp);
-    // as the server does it: stale checks go; a section's fingerprints not on the page now go
+    // as the server does it: a section's fingerprints not on the page now go
     const present = presentFps(label);
-    const keep = stale(label) ? [] : (checked[label]?.checked ?? []);
+    const keep = checked[label]?.checked ?? [];
     const list = keep.filter((f) => f !== fp && (!label.startsWith('Src/') || present.includes(f)));
-    checked = { ...checked, [label]: { checked: on ? [...list, fp] : list, findings: stampsNow[label] ?? '' } };   // shown at once; the server's reply then replaces it
+    checked = { ...checked, [label]: { checked: on ? [...list, fp] : list } };   // shown at once; the server's reply then replaces it
     runNow.current();
     redraw((n) => n + 1);
     saveChecked(label, fp, on, present).then(() => { runNow.current(); redraw((n) => n + 1); });
@@ -643,6 +715,8 @@ export default {
   Title,
   Note,
   markFilled,
+  noteMarked,
+  markNotesIn,
   text,
   textMarkup,
   track,

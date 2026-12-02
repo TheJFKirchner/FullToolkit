@@ -19,6 +19,7 @@ export default (rows, h, files) => h.html`
 <li><b>Month to month.</b> Paid ran from <span data-spot="figure">${h.format(h.first(rows, figure), format)}</span> in ${h.first(rows, figure_2)} to <span data-spot="figure-2">${h.format(h.first(rows, figure_3), figure_3_format)}</span> in ${h.first(rows, figure_4)}.</li>
 <li><b>By claim type.</b> ${h.first(files[paid_by_type_file], figure_5)} claims were <span data-spot="figure-3">${h.format(h.first(files[paid_by_type_file], figure_6), figure_6_format)}</span> of what was paid.</li>
 <li><b>Read with care.</b> This is made-up data, so none of it says anything about real claims.</li>
+<li>[[C2]]</li>
 </ul>
 <p class="lib-source" data-spot="footnote">Comes from sample claims data, October 2024 to September 2026; paid claims only</p>
 </section>`;

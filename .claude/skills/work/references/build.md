@@ -13,10 +13,9 @@ Every message you send re-reads the whole conversation, so a build is three mess
    - Write the session document
    - Agent: every builder that waits on nothing
 2. **When the builders have reported: ONE message, all of these together.**
-   - Write or Edit `results.md`
    - Edit the map rows
    - Edit the session document
-   - Edit `plan.md`, only if a Choice changed
+   - Edit `plan.md`, only if a Choice changed or a Notes line is due
 3. **Reply to the user.**
 
 - Writing one file, waiting, then writing the next is the failure. So is launching the builder in a message of its own.
@@ -54,15 +53,15 @@ Paths, not contents. Never paste a skill's text or a file. Exceptions: what the 
 
 ## Recording
 
-Learned: project log or results log. Decided: a Choice. Made: a map row. Nothing else.
+Learned about the data: project log. Decided: a Choice. Made: a map row. Takeaways and figures: told to the user, recorded nowhere.
 
 - Proportion check first: a simple ask leaves a handful of rows.
 - A small change (a reworded bullet, a label, a column, a layout) records nothing. One that makes a map row wrong: correct that row.
-- `finding:`: keep it only when it answers a plan goal or changes what someone says or does. True on next period's data and not a figure: `project-log.md`. Otherwise this version's `results.md`.
+- The `results:` block: give the user the takeaways in your reply. They live in what was built; write none down. "Note that", or nothing was built that shows the answer: one line in the plan's `## Notes` (`recording.md`).
 - `decision:`: a Choice only when it changes what an output means or would apply again. Changes what the user signed off: ask first.
 - `built:`: its map row, as given.
 - `fact:`: the session document.
-- A rerun, corrected data, a changed setting, an overturned rule, a contradicted finding: `recording.md` first.
+- A rerun, corrected data or a changed setting: tell the user which headline figures moved, old to new; record nothing. An overturned rule: `recording.md` first.
 
 ## Done
 

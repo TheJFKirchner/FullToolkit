@@ -26,5 +26,11 @@
   --menu: #FFFFFF;
   --on-menu: #002D72;
   --radius: 2px;
-  --series: --blue --navy --green --teal --muted;
+
+  /* the chart series, in order: each points at a colour above */
+  --series-1: var(--blue);
+  --series-2: var(--navy);
+  --series-3: var(--green);
+  --series-4: var(--teal);
+  --series-5: var(--muted);
 }

@@ -1,6 +1,6 @@
 # Design library: layouts
 
-Each is `items/layout/<id>-<name>.html` in the library folder; print one with `node support/item.js <id>`.
+Each is a folder `items/layout/<id>-<name>/` in the library folder; list its files with `node support/item.js files <id>`.
 
 id | type | name | purpose | library
 
@@ -13,4 +13,4 @@ id | type | name | purpose | library
 - LY-12 | layout | summary-band-figures | A one-band executive summary: one sentence with its figures inline and two or three supporting figures beside it (below it when narrow); pick it for dashboards and short pages where the summary must take little height. | library: HTML/CSS | data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure); figure_4 (number, figure); figure_5 (number, figure); figure_6 (number, figure); figure_7 (number, figure); figure_8 (number, figure)
 - LY-13 | layout | note-findings-list | Body notes as a short findings list under a heading, each bullet a bold lead-in and one sentence with its figure; pick it for the regular commentary under a section or chart. | library: HTML/CSS | data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure); figure_4 (number, figure); figure_5 (number, figure)
 - LY-14 | layout | note-callout | A callout that sets one caveat or implication apart from the body text, with an accent bar and a short label (class "implication" turns the amber caveat blue); pick it when one point must not be missed, never for routine notes. | library: HTML/CSS | data: figure (number, figure); figure_2 (text, figure)
-- LY-15 | layout | note-beside-chart | A note panel to sit beside any chart (a label, a short heading, two or three sentences with their figures, a source line), dropping below the chart when narrow; its chart is a sample for the preview, so a host puts its own chart in the chart spot or takes the note alone (the element marked data-part="note", kept inside the item wrapper with the item's CSS) beside a chart it already has; pick it when the words explain one chart rather than the whole section. | library: ECharts | data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure)
+- LY-15 | layout | note-beside-chart | A note panel to sit beside any chart (a label, a short heading, two or three sentences with their figures, a source line), dropping below the chart when narrow; its chart is a sample for the preview, so a host puts its own chart beside the note or takes the note alone; pick it when the words explain one chart rather than the whole section. | library: ECharts | data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure)

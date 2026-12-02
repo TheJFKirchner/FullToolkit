@@ -1,0 +1,21 @@
+/* CL-07 date-range, copied from the design library. Edit freely. */
+.on-band :focus-visible { outline-color: var(--on-band); }
+.cl-dates { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cl-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cl-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.cl-quick button { min-height: 36px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--navy); background: var(--paper); border: 1.5px solid var(--rule); border-radius: var(--radius); cursor: pointer; transition: background .12s, border-color .12s; }
+.cl-quick button:hover { border-color: var(--navy); }
+.cl-quick button[aria-pressed="true"] { color: var(--paper); background: var(--navy); border-color: var(--navy); }
+.cl-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; }
+.cl-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.cl-field input { min-height: 44px; box-sizing: border-box; padding: 6px 10px; font: inherit; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--navy); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); }
+.cl-field input[aria-invalid="true"] { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+.cl-dash { padding-bottom: 12px; font-size: 13px; color: var(--muted); }
+.cl-err { margin: 0; font-size: 13px; font-weight: 600; color: var(--bad); }
+.cl-err:empty { display: none; }
+.on-band .cl-label, .on-band .cl-field, .on-band .cl-dash { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
+.on-band .cl-quick button { color: var(--on-band); background: transparent; border-color: color-mix(in srgb, var(--on-band) 45%, var(--band)); }
+.on-band .cl-quick button:hover { border-color: var(--on-band); }
+.on-band .cl-quick button[aria-pressed="true"] { color: var(--band); background: var(--on-band); border-color: var(--on-band); }
+.on-band .cl-field input { color: var(--on-band); background: transparent; border-color: var(--on-band); }
+.on-band .cl-err { color: var(--on-band); }

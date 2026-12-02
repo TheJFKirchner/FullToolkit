@@ -1,0 +1,10 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"group":"Central estimate","measure_a":42},
+      {"group":"Large claims settle lower","measure_a":32},
+      {"group":"Auto costs grow 11%","measure_a":56},
+      {"group":"11% and slower courts","measure_a":64}
+    ] }
+  }
+}

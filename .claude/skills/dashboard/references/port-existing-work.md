@@ -18,7 +18,7 @@ Notebooks, scripts, SQL, spreadsheets, a Dash or Streamlit app, a finished repor
 | Prep code elsewhere | `df = outside("../analytics/prep.py", "claims_monthly")` in a pipeline script |
 | A chart, table, tile row | a section from a library item (`add-a-section.md`) |
 | A query making a chart's numbers | the section's function in `Analysis/<tab>.py` (add without `--slot`) |
-| A page, notebook, output file | a tab |
+| A page, notebook, output file | a tab (an entry in `page-map.json`) |
 | Dropdowns, inputs | one filter file each at its place (`npm run new-filter`) |
 | One file per region | a filter plus one offline report |
 | Coloured cells | a library table; the colour rule a status column from Python |
@@ -36,6 +36,6 @@ def paid_by_region(t):
 - Load the report's sources under the same names: `write_source("claims", report="../reports/claims-review", as_of_from="service_month")`.
 - Thresholds: the report's `sections/_shared.py` DEFAULTS; override with `"analyticsDefaults"` in the config. Never cache a report's finished tables.
 
-Many sections (about eight or more): data first, every section via `new-section`, then up to two helpers, one per tab. Give each its `PLAN.md` rows, the old code, the section and visual files, `references/change-a-section.md`, and: "copy the old logic and look; do not redesign; leave a part MANUAL and say why rather than invent numbers; run `npm run check` once at the end". They never touch `index.js`, the config, `Src/Shell/`, `Src/Filters/`, `Pipeline/`, `Data/`, `Src/Lib/`, `Src/Components/`.
+Many sections (about eight or more): data first, every section via `new-section`, then up to two helpers, one per tab. Give each its `PLAN.md` rows, the old code, the section and visual files, `references/change-a-section.md`, and: "copy the old logic and look; do not redesign; leave a part MANUAL and say why rather than invent numbers; run `npm run check` once at the end". They never touch `page-map.json`, the config, `Src/Shell/`, `Src/Filters/`, `Pipeline/`, `Data/`, `Src/Lib/`, `Src/Components/`.
 
 5. `npm run check`, `npm run shot -- <tab>` once per tab; compare with the old output figure by figure, no filter. Add the project map row.

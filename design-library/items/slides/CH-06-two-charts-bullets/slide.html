@@ -1,0 +1,25 @@
+<!-- CH-06 two-charts-bullets, copied from the design library. Edit freely. -->
+<section id="two-charts-bullets" data-component="CH-06">
+        <p class="kicker" data-spot="kicker">Frequency and severity</p>
+        <h2 data-spot="headline">Cost per claim rose 7.1% a year while frequency fell 1.0%</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; gap: 18px 40px; min-height: 0; min-width: 0;">
+            <div style="display: flex; flex-direction: column; min-height: 0; min-width: 0;">
+              <h3 data-spot="text">Frequency: claims per 100 cars</h3>
+              <div class="chart" data-spot="chart" data-item="CT-47" data-visual-file="chart.visual.js"></div>
+            </div>
+            <div style="display: flex; flex-direction: column; min-height: 0; min-width: 0;">
+              <h3 data-spot="text-2">Severity: average cost per claim</h3>
+              <div class="chart" data-spot="chart-2" data-item="CT-47" data-visual-file="chart-2.visual.js"></div>
+            </div>
+            <div class="commentary" style="grid-column: 1 / -1;">
+              <ul style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px;" data-spot="bullets">
+                <li>Frequency drifted down from 14.6 to 14.0 claims per 100 cars over four years.</li>
+                <li>Severity rose every year, from $4,510 to $5,940 per claim.</li>
+                <li>Together they give the 6.0% loss cost trend. All of the increase comes from severity.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Frequency: reported claims per 100 insured car-years. Severity: incurred loss per claim. All coverages, accident years 2021 to 2025. Both charts are drawn to the same relative scale. Personal auto claims data as of December 2025.</div>
+      </section>

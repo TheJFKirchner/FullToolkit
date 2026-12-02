@@ -1,0 +1,36 @@
+/* TH-06 evernorth-light, copied from the design library. Edit freely. */
+:root {
+  --blue: #007F8C;
+  --navy: #06363D;
+  --green: #4D7F1D;
+  --teal: #00806F;
+  --orange: #FFB020;
+  --ink: #06363D;
+  --muted: #3F5A5E;
+  --rule: #D2E0E1;
+  --wash: #EEF6F6;
+  --paper: #FFFFFF;
+  --chart-muted: #B5CFD1;
+  --chart-grid: #D9E6E7;
+  --heading-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --body-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --heading-weight: 700;
+  --good: #00703C;
+  --bad: #A84D00;
+  --neutral: #8FA6A8;
+  --track: #DFEBEC;
+  --tint: #E3F4F3;
+  --shadow: #B5CFD1;
+  --band: #007F8C;
+  --on-band: #FFFFFF;
+  --menu: #FFFFFF;
+  --on-menu: #06363D;
+  --radius: 14px;
+
+  /* the chart series, in order: each points at a colour above */
+  --series-1: var(--navy);
+  --series-2: var(--blue);
+  --series-3: var(--teal);
+  --series-4: var(--green);
+  --series-5: var(--muted);
+}

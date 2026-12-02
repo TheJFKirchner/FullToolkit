@@ -1,0 +1,2 @@
+/* LY-03 panel-pair, copied from the design library. Edit freely. */
+.lib-pair { flex: 1; min-height: 0; } .lib-panel { display: flex; flex-direction: column; } .chart { min-height: 220px; }

@@ -13,7 +13,6 @@ Step 1: read what the rerun rests on
   - `plan.md`: the Rerun line, the Scope line, and each Choice that is a setting (a period, a threshold, a filter)
   - the top of each script in the Refresh order: its opening comment and its named values, down to the first function
   - in the report folder: `report.py` (SOURCES, PARAMS, KEEP, ANSWER) and `sections/_shared.py` (DEFAULTS)
-  - the latest `results.md`, only to see how a period is named
   No project (a report made from a file handed over): the report folder alone.
 
 Step 2: write `production-guide.md` in this form
@@ -46,7 +45,7 @@ Step 2: write `production-guide.md` in this form
   - <one line each: what could make this run differ from the last, and what to do about it>
 
   ## After the run
-  - <what is recorded and where: the version folder, the results log, the map's Latest>
+  - <what is recorded and where: the version folder, the map's Latest>
   ```
 
 Step 3: fill "Watch for" from what you read, not from habit

@@ -1,0 +1,13 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"group":"2019","measure_a":14.9,"left_out_of_the_fit":0,"normal":14.4},
+      {"group":"2020","measure_a":11.3,"left_out_of_the_fit":1,"normal":14.4},
+      {"group":"2021","measure_a":14.6,"left_out_of_the_fit":0,"normal":14.4},
+      {"group":"2022","measure_a":14.4,"left_out_of_the_fit":0,"normal":14.4},
+      {"group":"2023","measure_a":14.3,"left_out_of_the_fit":0,"normal":14.4},
+      {"group":"2024","measure_a":14.2,"left_out_of_the_fit":0,"normal":14.4},
+      {"group":"2025","measure_a":14,"left_out_of_the_fit":0,"normal":14.4}
+    ] }
+  }
+}

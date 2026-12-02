@@ -1,0 +1,5 @@
+id: CH-07
+type: slide
+name: change-cards-bars
+purpose: Three stacked cards, each a change with its size and direction, beside a bar chart of the total at each review; for saying what is different since the audience last saw this, or listing a few changes with their sizes alongside the overall movement.
+from: presentation

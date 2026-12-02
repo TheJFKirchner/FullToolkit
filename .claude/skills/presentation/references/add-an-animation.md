@@ -19,7 +19,7 @@ node <skill>/scripts/deck.js animate <deck> plan-figures AN-10 --data data/trend
 ```
 
 - Goes into the spot that holds what it moves (figure, chart, table); `--spot` to choose.
-- Its script: `slides/NN-<name>.visual.js`, or `.visual-2.js` when the slide has one; a visual it replaced stays on disk and build lists it until deleted.
+- Its script: `slides/<name>.visual.js`, or `.visual-2.js` when the slide has one; a visual it replaced stays on disk and build lists it until deleted.
 - No fitting spot: a slide of its own after it, with a `MANUAL:` line.
 
 ## Then

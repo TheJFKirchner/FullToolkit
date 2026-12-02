@@ -19,6 +19,7 @@ import {
 import { LabelLayout } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
 import { fillHtml } from '../Lib/fill.js';
+import { fillNotes, NOTES, NOTE_TOKEN } from '../Lib/commentary.js';
 import { renderTemplate } from '../Lib/format.js';
 import { devKit } from '../Lib/devkit.js';
 import { currentTheme } from '../Lib/theme.js';
@@ -41,7 +42,40 @@ function registerMaps() {
   for (const [name, geo] of Object.entries(all)) if (!mapsDone.has(name)) { echarts.registerMap(name, geo); mapsDone.add(name); }
 }
 
-const text = (t, metrics) => renderTemplate(String(t ?? ''), metrics ?? {}).segments.map((s) => s.text).join('');
+/** [[C2]] among the sentences a visual script returned as HTML: replaced by that note's words, wrapped in data-note
+ *  (dev mode: marked red, hover id: source, click to reword). A token with no note stays as typed. */
+function fillVisualNotes(root) {
+  const K = import.meta.env.DEV ? devKit() : null;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (/\[\[C\d+\]\]/.test(n.nodeValue) && !n.parentElement?.closest('script, style')) hits.push(n);
+  for (const n of hits) {
+    if (K?.markNotesIn) { K.markNotesIn(n); continue; }
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    const v = n.nodeValue;
+    for (const m of v.matchAll(NOTE_TOKEN)) {
+      if (m.index > last) frag.append(v.slice(last, m.index));
+      if (NOTES[m[1]]) {
+        const sp = document.createElement('span');
+        sp.setAttribute('data-note', m[1]);
+        sp.textContent = NOTES[m[1]].commentary;
+        frag.append(sp);
+      } else frag.append(m[0]);
+      last = m.index + m[0].length;
+    }
+    frag.append(v.slice(last));
+    n.replaceWith(frag);
+  }
+}
+
+/** A chart drawn outside a section (a masthead box that names a section): the page's ECharts and maps given to the host. */
+export function giveEcharts(H) {
+  H.echarts = echarts;
+  registerMaps();
+}
+
+const text = (t, metrics) => fillNotes(renderTemplate(String(t ?? ''), metrics ?? {}).segments.map((s) => s.text).join(''));
 
 /** A freeform visual's library (its header's // loads: urls), loaded once per page, in order. */
 const loading = {};
@@ -290,6 +324,7 @@ export default function Item({ use, script, file: fileName, rows, css, js, keyHt
       if (kind !== 'html' && kind !== 'fail' && !el.clientWidth) { state.current.waiting = true; return; }   // a hidden tab: drawn once shown
       state.current.waiting = false;
       H.drawVisual(el, script, files);
+      if (kind === 'html') fillVisualNotes(el);
       el.dataset.rows = String(rows.length);
       el.dataset.drawn = String(Number(el.dataset.drawn ?? 0) + 1);
       if (js && !state.current.ran) {
@@ -334,7 +369,7 @@ export default function Item({ use, script, file: fileName, rows, css, js, keyHt
   const filled = useMemo(() => {   // a text item
     if (!html || missing) return null;
     const K = import.meta.env.DEV && /^LY-/.test(use) ? devKit() : null;
-    if (K) return K.markFilled(fillHtml(K.textMarkup(html, metrics ?? {}), rows, {}, (t) => K.text(t, metrics)));
+    if (K) return K.markFilled(fillHtml(K.textMarkup(html, metrics ?? {}), rows, {}, (t) => K.noteMarked(K.text(t, metrics))));
     return fillHtml(typeof html === 'function' ? html(metrics ?? {}) : html, rows, {}, (t) => text(t, metrics));
   }, [html, rows, metrics, missing]); // eslint-disable-line react-hooks/exhaustive-deps
 

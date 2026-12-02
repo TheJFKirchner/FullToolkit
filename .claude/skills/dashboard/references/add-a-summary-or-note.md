@@ -19,7 +19,7 @@ npm run new-section -- caveat --use LY-14 --page overview --tables claims --slot
 npm run new-section -- trend_note --use LY-15 --chart CT-35 --page overview --tables claims --slot label=paid_date --slot value=paid_amount --slot note.figure=paid_amount
 ```
 
-- `--top`: first on its tab.
+- `--page`: the tab's id in `page-map.json`. `--top`: the section's line goes first in that tab's `sections`.
 - No `--slot`: a stub analytic in `Analysis/<tab>.py` returns one row (`figure`, `figure_2` ...: placeholders) and the same values as metrics. Work out the real figures there.
 - `--slot figure=<col>`: the column added up over the filtered table, one row. A text column (a label) is its first value, `format = "text"`; which value it is (the largest, the latest) is the analytic's job: check it.
 - Writes `sN_<name>.visual.js`: `file` = the section id, one `figure`, `figure_2` ... const per figure (a column, its first value used), `format` / `figure_2_format`.

@@ -1,0 +1,16 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"group":"Jun 21","actual":4650,"long_fit":4938,"short_fit":null},
+      {"group":"Dec 21","actual":5020,"long_fit":5144,"short_fit":null},
+      {"group":"Jun 22","actual":5480,"long_fit":5359,"short_fit":null},
+      {"group":"Dec 22","actual":5790,"long_fit":5583,"short_fit":null},
+      {"group":"Jun 23","actual":6060,"long_fit":5816,"short_fit":null},
+      {"group":"Dec 23","actual":6270,"long_fit":6059,"short_fit":null},
+      {"group":"Jun 24","actual":6420,"long_fit":6312,"short_fit":6419},
+      {"group":"Dec 24","actual":6560,"long_fit":6576,"short_fit":6559},
+      {"group":"Jun 25","actual":6700,"long_fit":6850,"short_fit":6702},
+      {"group":"Dec 25","actual":6850,"long_fit":7136,"short_fit":6848}
+    ] }
+  }
+}

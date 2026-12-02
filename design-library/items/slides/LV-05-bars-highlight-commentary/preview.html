@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- LV-05 bars-highlight-commentary: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LV-05 bars-highlight-commentary</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<link rel="stylesheet" href="../../../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="bars-highlight-commentary" data-component="LV-05">
+        <p class="kicker" data-spot="kicker">Results</p>
+        <h2 data-spot="headline">The West region kept the most new customers after the change</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 2fr 1fr; gap: 36px; min-height: 0; min-width: 0;">
+          <div class="chart" data-spot="chart" data-item="CT-44" data-visual>
+<script type="text/x-visual">
+// CT-44 highlight-bars, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one); highlight (number, optional); reference (figure, optional)
+// recipe: highlight: 1 on the bars to stand out, 0 on the rest; reference: the figure the bars are read against, the same on every row
+const file      = "sample";
+const label     = "group";
+const value     = "measure_a";
+const highlight = "flag";      // 1 marks the bars that stand out, 0 the rest; null: none
+const reference = null;    // a figure: its first value draws a dashed line, named by its column; null: none
+const format    = ".0%";
+
+export default (rows, h) => {
+  const ref = h.first(rows, reference);
+  return {
+    grid:  { left: 8, right: ref == null ? 8 : 150, top: 36, bottom: 8, containLabel: true },
+    xAxis: { type: "category", data: rows.map(r => r[label]) },
+    yAxis: { type: "value", show: false },
+    series: [{
+      type: "bar", name: h.title(value), barWidth: "56%",
+      label: { show: true, position: "top", fontWeight: 600, formatter: h.fmt(format) },
+      data: rows.map(r => ({ value: r[value],
+        itemStyle: { color: highlight && r[highlight] ? "var(--blue)" : "var(--chart-muted)" },
+        label: { position: r[value] < 0 ? "bottom" : "top", color: highlight && r[highlight] ? "var(--blue)" : "var(--ink)" } })),
+      markLine: ref == null ? undefined : { symbol: "none", silent: true,
+        lineStyle: { color: "var(--navy)", type: "dashed", width: 1.5 },
+        label: { position: "end", color: "var(--navy)", formatter: h.title(reference) + " " + h.format(ref, format) },
+        data: [{ yAxis: ref }] },
+    }],
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"North","measure_a":0.81,"flag":0},{"group":"South","measure_a":0.79,"flag":0},{"group":"East","measure_a":0.84,"flag":0},{"group":"West","measure_a":0.91,"flag":1}]}</script>
+</div>
+          <div class="commentary">
+            <h3 data-spot="text">90-day retention by region, Q3</h3>
+            <ul data-spot="bullets">
+              <li>West kept 91% of new customers, 7 points above East, the next best region.</li>
+              <li>West was also the first region where every new customer got a setup call in week one.</li>
+              <li>North and South are still on the old checklist and sit near 80%.</li>
+            </ul>
+            <p class="so-what" data-spot="text-2">The gap is the size of the prize for the two remaining regions.</p>
+          </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Share of new customers still active 90 days after joining, for customers who joined in Q3. West is 7 points above any other region. Customer accounts data.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

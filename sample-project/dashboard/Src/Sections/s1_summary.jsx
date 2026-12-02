@@ -5,7 +5,7 @@ import visual from './s1_summary.visual.js?raw';
 import * as w from '../Lib/words.js';
 
 export const meta = {
-  id: 's1_summary', title: 'Summary', tab: 'overview', use: 'LY-12', library: 'none', frame: 'bare',
+  id: 's1_summary', title: 'Summary', use: 'LY-12', library: 'none', frame: 'bare',
   description: 'Summary: summary-band-figures, its figures from its analytic',
   tables: ['claims_paid'],
 };

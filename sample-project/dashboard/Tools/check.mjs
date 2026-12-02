@@ -1,6 +1,7 @@
 // npm run check (also runs first in npm run build). No server needed.
 // First copies the library's current host-runtime.js and host.css in (Tools/library.mjs).
-// Fails on: bad section meta, sections without an analytic, analytics that
+// Fails on: no page-map.json (npm run convert), a name in it with no file, a section listed twice, a filter file with
+// no place in it, bad section meta, sections without an analytic, analytics that
 // fail with every filter at "All", note refs that render as [missing: ...], sections that load data; an old-form
 // section (npm run convert); a visual script whose file is not its section id, that names a second source, names a
 // column its rows lack, or fails. Warns on every other check of the visual (run in Node on the rows at All).
@@ -21,7 +22,7 @@ let p;
 try {
   p = await loadProject();
 } catch (e) {
-  console.log(`ERROR could not load the sections (Src/Sections/index.js): ${e.message}`);
+  console.log(`ERROR could not load the sections (Src/Sections/index.js, page-map.json): ${e.message}`);
   console.log('check FAILED');
   process.exit(1);
 }

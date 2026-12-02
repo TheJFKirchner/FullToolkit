@@ -1,6 +1,8 @@
 # Recording: the full rules
 
-The main instructions hold the everyday rules. Read this for: a rerun, corrected data, a changed setting, an overturned rule, a contradicted or repeated finding, "note that", a volume warning.
+The main instructions hold the everyday rules. Read this for: an overturned rule, a threshold tried along the way, "note that", a volume warning.
+
+Takeaways and figures are not recorded. They live in what was built (the report, deck, dashboard or export) and in the script's results block. Tell the user; write nothing.
 
 ## Choices
 
@@ -11,7 +13,7 @@ The main instructions hold the everyday rules. Read this for: a rerun, corrected
 - What the user tells you is taken as true unless data later contradicts it. Never set out to test it; when a later result contradicts it, say so then.
 - A rule that limits what may be shown: when a cut would reveal it indirectly (a group of one, the gap between two figures shown), say so to the user before it is built.
 - Form: `- <choice>, because <reason>`, citing the project log row it rests on: `- count each claim's latest version, because claims repeat per adjustment (P1)`.
-- A rule the user set: `(<their name>, <date>)`, else `(the requester, <date>)`. A relayed rule: `(<name>, <date>)`; no name: ask once, else `(who: not given)`.
+- A rule the user set: `(<their name>, <date>)`, else `(the requester, <date>)`. A relayed rule: `(<name>, <date>)`; no name: ask once, else `(who: not given)`. Credit a rule or a fact only to the person the user said it came from.
 - A quick-check number is kept only inside the reason of the Choice it explains: `- report on product X only, because it is 70% of claims (quick check, November 2026)`. No list of checked numbers.
 - A threshold or filter is a Choice only when it ends up in something kept: a column of a saved table, a figure in a hand-out. One line each, rewritten in place, never a second. Values tried along the way: nothing.
 - Not a Choice: what a page or table shows, or its layout (which months, which rows, an order).
@@ -20,21 +22,9 @@ The main instructions hold the everyday rules. Read this for: a rerun, corrected
   - `- until 2026-08: reversals left out`
   - The project log row stays.
 
-## Project log and results log
+## Project log
 
-No approval asked. **Volume is the sign of failure**: write only what leads to a takeaway, a material result or a usable asset, never a copy of a script's output.
-
-- **Proportion check**, before writing to a log: what is recorded against the size of the ask. A simple ask leaves a handful of rows. A row per group, metric or combination is the failure: merge into the one or two takeaways the table supports, or record none. Twenty takeaways from a forty-row table missed the point. Not a cap; a larger project earns more. Choices too.
-- Wherever the index refresh prints a volume warning (project log or a results log; Choices are not counted): tell the user in that reply, then merge or cut project log rows. Results rows are append-only: stop adding.
-- **Small changes record nothing**: a reworded bullet, a label, an added column, a layout change, a later script tweak. Write only when a change gives a takeaway or changes what an output means (a Choice, such as a threshold behind a new column).
-- A change that makes a map row wrong (a total row added, a new grain): correct only that row, and any Choice whose wording names the old grain. No History line, and no results row unless a noted finding changes.
-- A table or script the user had replaced: it is removed and its map row dropped. Say so.
-- **History:** the plan's `## History` gets one line of a few words per change to goals or deliverables. Never a paragraph; nothing else.
-- **Source note on a page** (report, deck, dashboard, summary): one line: what data, what period, what was left out. "Comes from claims data, January to December 2026; denied claims left out." One per table or set of figures, never one per cell or figure.
-- No finding numbers, P ids, script names or file paths on any page. The logs keep their Source cells.
-- Each log file appears with its first row (title, header, row), then gets its map line (`work`'s `outputs/project-plan.md`, "Map").
-
-### Project log
+No approval asked. **Volume is the sign of failure**: write only what a newcomer must know to read the data right, never a copy of a script's output.
 
 `project-log.md`, beside the plan: what the data or process does, true across every version. Current state, not a diary: one row per subject.
 
@@ -53,37 +43,35 @@ No approval asked. **Volume is the sign of failure**: write only what leads to a
 - **Checked** is blank by default. Only a row that new data could prove wrong (P2) gets a date: the day last checked against data. A fixed fact (a grain, a missing column, a past event) stays blank.
 - The date changes only when a builder reports the row checked (`checked: P2 holds`).
 - Read it before your work. Before adding a row, check whether one already covers the subject: rewrite it, never add a second.
-- Contradicted or no longer true: rewrite the row in place (a dated row's Checked becomes today). Nothing true replaces it: delete it.
+- Contradicted or no longer true (`checked: P2 no longer holds: ...`): rewrite the row in place (a dated row's Checked becomes today). Nothing true replaces it: delete it.
 - ID: `P1`, `P2`, ...; never reused or renumbered. Plan item: the goal; the whole project: `All`.
-- Source: as for a results row; a rerun project's command with `<period>`. No source, no row.
+- Source: the file and column it was seen in; a script file and its command (a rerun project's with `<period>`); a document's name and date; or who said it, when, and "not checked against data". No source, no row.
+- The index refresh prints a volume warning: tell the user in that reply, then merge or cut rows.
 
-### Results log
+## Everything else
 
-`results.md`: one version's takeaways. `Rerun: no`: beside the plan, `# Results`. `Rerun: yes`: `versions/<period>/results.md`, `# Results: <period>`, numbered from 1. `Rerun: in place`: none by default (a "note that" starts one beside the plan); figures stay in the script's results block. A rebuild adds no row, even when a results log exists, unless it contradicts a noted finding (`Checks finding N:`).
+- **Small changes record nothing**: a reworded bullet, a label, an added column, a layout change, a later script tweak. Write only when a change alters what an output means (a Choice, such as a threshold behind a new column).
+- A change that makes a map row wrong (a total row added, a new grain): correct only that row, and any Choice whose wording names the old grain. No History line.
+- A table or script the user had replaced: it is removed and its map row dropped. Say so.
+- **History:** the plan's `## History` gets one line of a few words per change to goals or deliverables. Never a paragraph; nothing else.
+- **Source note on a page** (report, deck, dashboard, summary): one line: what data, what period, what was left out. "Comes from claims data, January to December 2026; denied claims left out." One per table or set of figures, never one per cell or figure.
+- No P ids, script names or file paths on any page.
+- A rerun, corrected data or a changed setting: the outputs are rebuilt and show the new figures. Tell the user which headline figures moved, old to new. Record nothing.
+
+## Notes
+
+`## Notes` in `plan.md`, last. Only two things put a line there:
+
+- The user says "note that".
+- An analysis ends with nothing built that shows its answer.
 
 ```markdown
-| # | Finding | Plan item | Source | As of | Added |
-| --- | --- | --- | --- | --- | --- |
-| 1 | May 2026 paid claims were $6.22M, 3.9 times a normal month (months are when claims were paid). | Goal 1 | `reports/may-rise/run.py`: `python run.py s1_monthly` | Claims paid to Jun 2026 | 2026-11-16 |
+## Notes
+- 2026-11-16: May 2026 paid claims were $6.22M, 3.9 times a normal month, by paid date (`python analytics/run.py`).
 ```
 
-| Part | Rule |
-| --- | --- |
-| Finding | One takeaway sentence with at most three figures (the headline, what it is against, one qualifier), its period, basis and any caveat ("Ohio's average claim is twice Texas's ($4.1K, $2.0K)"). A figure that depends on a setting names it ("fell 1.0% with the threshold at 100,000"). A set of figures is pointed at, never listed ("the average cost per state is in `exports/state-costs.xlsx`"). Two unrelated points: two rows |
-| Plan item | The goal it bears on. None or unsure: leave it out, say so in one line |
-| Source | Computed: script file and command (a rerun project's with `--period 2026-09`); no metric names. Seen in the file itself: file and column. Document: name and date. Person: who, role, who relayed it, date, where, and "not checked against data" |
-| As of | The data's window or cut-off. Blank when not data-dependent |
-| Added | Today |
-
-- A row only when it answers a plan goal or would change what someone says or does.
-- "Note that" from the user: always a row. Already listed: tell the user its number, add nothing.
-- A version whose deliverable is a table of figures: one headline row (the figure the hand-out leads with, with its basis), then only what differs or changed. Never the table's cells.
-- No source, no row. Nothing from memory.
-- Append only; numbers continue. An old row is never edited, except a `See M` note in its Source.
-- New data supports, narrows or contradicts row N of this version: add a row starting `Checks finding N:`, add `See M.` to row N, tell the user in one line.
-- An earlier version, once delivered, is never touched, bar the conversion in `work`'s `outputs/project-plan.md`, "Later". A changed figure for an earlier period: `Checks <period> finding N:` in the current version. A comparison with the period before is not a Checks row.
-- Same version rerun on new or corrected data: one row `Rerun on <data>:`, new As of: which findings hold and which not, at most two figures, each old to new. Every earlier row holding a figure it changed gets `See M.`; one wholly replaced, `See M (superseded).`
-- A setting changed while exploring (a threshold, a filter): one row `Rerun with <change>:` giving the figure under the new setting beside the old ("fell 4.0% at 150,000; 1.0% at 100,000"). An earlier row that names its setting stays true and is left alone; one that does not gets `See M.`
-- Cited in the logs and Choices as `finding 12`; another version's as `2027-01 finding 12`.
-- Takeaways on a page come from the results log. One whose As of is older than the current data: rerun the source, or give the date.
-
+- One sentence, at most three figures, its period and basis, then where it comes from: a script's command, a file and column, or who said it.
+- Already there: say so, add nothing.
+- No numbering, no cross-references, never one per group or metric.
+- A line later data proves wrong: rewrite it or delete it, and tell the user.
+- A project that still has a `results.md` from before: leave it where it is; nothing is added to it.

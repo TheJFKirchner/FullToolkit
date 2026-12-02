@@ -10,8 +10,9 @@
     r.setAttribute('data-errors', (r.getAttribute('data-errors') || '') + (e.message || 'error') + ' | '); });
   if (location.hash === '#shot') document.documentElement.classList.add('is-export');
 </script>
-<!-- The theme: colours and fonts. Change it with `python run.py theme TH-02`, not by hand. -->
-<style id="tokens" data-theme="TH-01">:root {
+<style id="tokens">
+/* TH-01 theme, converted from page.html. Edit freely. */
+:root {
   --blue: #0170BC;
   --navy: #002D72;
   --green: #56A944;
@@ -39,16 +40,7 @@
   --on-menu: #002D72;
   --radius: 2px;
   --series: --blue --navy --green --teal --muted;
-}</style>
-<style id="page-settings">
-  /* Page settings: change these freely, then python run.py report. */
-  :root {
-    --section-gap: 40px;     /* space between sections */
-    --text-share: 5fr;       /* side by side: width of the text ... */
-    --visual-share: 7fr;     /* ... and of the visual */
-    --page-width: 1120px;
-    --chart-height: 340px;   /* every chart; one section: HEIGHT = 420 in its file */
-  }
+}
 </style>
 <style id="host-css">
 /* host.css: the styles a page needs for copied design-library items. Written by build-index.js; do not edit.
@@ -134,93 +126,107 @@ p, li, dd, blockquote { text-wrap: pretty; }
 .lib-scroll { overflow-x: auto; } .lib-scroll .lib-table { min-width: 560px; }
 @media (prefers-reduced-motion: reduce) { html:not(.forced) * { transition: none !important; animation: none !important; } }
 </style>
-<!-- The page top (masthead) and frame (shell): copies of design-library items. Swap them with
-     `python run.py masthead MH-02` and `python run.py shell SH-02`. The masthead's words are typed in its block below
-     (the page's <title> is its title spot): edit them there. Its period spot may hold a box, masthead.visual.js. -->
-<style id="masthead-css" data-item="MH-03">
-[data-item="MH-03"] .cv { display: flex; flex-direction: column; padding: 40px 56px 0; background: var(--paper); color: var(--ink); border-bottom: 1px solid var(--rule); }
-[data-item="MH-03"] .cv:not(:has(.meta [data-spot]:not(:empty))) { padding-bottom: 40px; }
-[data-item="MH-03"] .cv-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 44px; }
-[data-item="MH-03"] .cv-top:not(:has([data-spot]:not(:empty))) { display: none; }
-[data-item="MH-03"] .cv-logo { color: var(--navy); }
-[data-item="MH-03"] .cv-logo > * { display: block; width: auto; height: 34px; max-width: 200px; }
-[data-item="MH-03"] .cv-period { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-[data-item="MH-03"] .cv-period::before { content: ""; width: 24px; border-top: 2px solid var(--blue); }
-[data-item="MH-03"] .cv h1 { margin: 0; max-width: 17em; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 50px; line-height: 1.06; letter-spacing: -.02em; color: var(--navy); text-wrap: balance; }
-[data-item="MH-03"] .cv-stand { margin: 20px 0 0; max-width: 36em; font-size: 20px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
-[data-item="MH-03"] .meta { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 8px; margin: 0; }
-[data-item="MH-03"] .meta .f { display: flex; align-items: baseline; gap: 8px; margin: 0; padding-right: 18px; }
-[data-item="MH-03"] .meta .f:has(> [data-spot]:not(:empty)) ~ .f { padding-left: 18px; border-left: 1px solid var(--rule); }
-[data-item="MH-03"] .meta .f:not(:has(> [data-spot]:not(:empty))), [data-item="MH-03"] .meta:not(:has([data-spot]:not(:empty))) { display: none; }
-[data-item="MH-03"] .meta dt { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
-[data-item="MH-03"] .meta dd { margin: 0; font-size: 14px; font-weight: 600; }
-[data-item="MH-03"] .cv .meta { position: relative; margin-top: 36px; padding: 16px 0 18px; border-top: 1px solid var(--rule); }
-[data-item="MH-03"] .cv .meta::before { content: ""; position: absolute; left: 0; top: -2px; width: 64px; border-top: 3px solid var(--blue); }
-[data-item="MH-03"] .cv .meta dt { color: var(--muted); }
-[data-item="MH-03"] .cv .meta dd { color: var(--navy); }
-[data-item="MH-03"] .cv-logo:empty, [data-item="MH-03"] .cv-period:empty, [data-item="MH-03"] .cv-stand:empty { display: none; }
+<style id="masthead-css">
+/* MH-03 report-cover, copied from the design library. Edit freely. */
+.cv { display: flex; flex-direction: column; padding: 40px 56px 0; background: var(--paper); color: var(--ink); border-bottom: 1px solid var(--rule); }
+.cv:not(:has(.meta .f)) { padding-bottom: 40px; }
+.cv-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 44px; }
+.cv-top:not(:has(*)) { display: none; }
+.cv-logo { color: var(--navy); }
+.cv-logo > * { display: block; width: auto; height: 34px; max-width: 200px; }
+.cv-period { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.cv-period::before { content: ""; width: 24px; border-top: 2px solid var(--blue); }
+.cv h1 { margin: 0; max-width: 17em; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 50px; line-height: 1.06; letter-spacing: -.02em; color: var(--navy); text-wrap: balance; }
+.cv-stand { margin: 20px 0 0; max-width: 36em; font-size: 20px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
+
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 8px; margin: 0; }
+.meta .f { display: flex; align-items: baseline; gap: 8px; margin: 0; padding-right: 18px; }
+.meta .f ~ .f { padding-left: 18px; border-left: 1px solid var(--rule); }
+.meta:not(:has(.f)) { display: none; }
+.meta .f::before { content: attr(data-label); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.meta .f { margin: 0; font-size: 14px; font-weight: 600; }
+.cv .meta { position: relative; margin-top: 36px; padding: 16px 0 18px; border-top: 1px solid var(--rule); }
+.cv .meta::before { content: ""; position: absolute; left: 0; top: -2px; width: 64px; border-top: 3px solid var(--blue); }
+.cv .meta .f::before { content: attr(data-label); color: var(--muted); }
+.cv .meta .f { color: var(--navy); }
+.cv-logo:empty, .cv-period:empty, .cv-stand:empty { display: none; }
 @media (max-width: 640px) {
-[data-item="MH-03"] .cv { padding: 28px 20px 0; }
-[data-item="MH-03"] .cv:not(:has(.meta [data-spot]:not(:empty))) { padding-bottom: 28px; }
-[data-item="MH-03"] .cv-top { margin-bottom: 28px; }
-[data-item="MH-03"] .cv h1 { font-size: 32px; }
-[data-item="MH-03"] .cv-stand { margin-top: 14px; font-size: 17px; }
-[data-item="MH-03"] .cv .meta { margin-top: 24px; }
-[data-item="MH-03"] .meta { flex-direction: column; row-gap: 6px; }
-[data-item="MH-03"] .meta .f, [data-item="MH-03"] .meta .f:has(> [data-spot]:not(:empty)) ~ .f { padding: 0; border-left: 0; }}
+  .cv { padding: 28px 20px 0; }
+  .cv:not(:has(.meta .f)) { padding-bottom: 28px; }
+  .cv-top { margin-bottom: 28px; }
+  .cv h1 { font-size: 32px; }
+  .cv-stand { margin-top: 14px; font-size: 17px; }
+  .cv .meta { margin-top: 24px; }
+  .meta { flex-direction: column; row-gap: 6px; }
+  .meta .f, .meta .f ~ .f { padding: 0; border-left: 0; }
+}
 </style>
-<style id="shell-css" data-item="SH-01">
-[data-item="SH-01"] .sh { background: var(--wash); color: var(--ink); font-family: var(--body-font); }
-[data-item="SH-01"] .sh-col { width: min(960px, calc(100% - 80px)); margin-left: auto; margin-right: auto; }
-[data-item="SH-01"] .mh { padding: 44px 0 36px; background: var(--paper); border-bottom: 1px solid var(--rule); }
-[data-item="SH-01"] .mh-kick { margin: 0 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-[data-item="SH-01"] .mh h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 40px; line-height: 1.08; letter-spacing: -.015em; color: var(--navy); }
-[data-item="SH-01"] .mh-desc { margin: 14px 0 0; max-width: 40em; font-size: 18px; line-height: 1.5; color: var(--muted); }
-[data-item="SH-01"] .mh-meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 22px 0 0; font-size: 13px; color: var(--muted); }
-[data-item="SH-01"] .mh-meta span + span { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--rule); }
-[data-item="SH-01"] .sh-main { padding-top: 48px; counter-reset: sec; }
-[data-item="SH-01"] .sh-main > section { counter-increment: sec; }
-[data-item="SH-01"] .sh-main > section + section { margin-top: 56px; }
-[data-item="SH-01"] .sh-main > section > h2::before { content: counter(sec, decimal-leading-zero); display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--blue); }
-[data-item="SH-01"] .sec h2 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 22px; line-height: 1.25; color: var(--navy); }
-[data-item="SH-01"] .sec .cap { margin: 4px 0 18px; font-size: 15px; line-height: 1.45; color: var(--muted); }
-[data-item="SH-01"] .ph { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); padding: 22px 24px; }
-[data-item="SH-01"] .ph-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; padding: 0; background: transparent; border: 0; }
-[data-item="SH-01"] .ph-tiles i { display: flex; flex-direction: column; justify-content: center; gap: 14px; height: 112px; padding: 0 22px; box-sizing: border-box; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); }
-[data-item="SH-01"] .ph-tiles i::before { content: ""; width: 40%; height: 8px; background: var(--track); }
-[data-item="SH-01"] .ph-tiles i::after { content: ""; width: 56%; height: 26px; background: color-mix(in srgb, var(--chart-muted) 55%, transparent); }
-[data-item="SH-01"] .ph-bars { display: flex; align-items: flex-end; gap: 14px; height: 180px; padding: 0 4px; border-bottom: 1px solid var(--rule); }
-[data-item="SH-01"] .ph-bars span { flex: 1; background: var(--track); }
-[data-item="SH-01"] .ph-bars span.on { background: color-mix(in srgb, var(--chart-muted) 70%, transparent); }
-[data-item="SH-01"] .ph-key { display: flex; gap: 18px; margin-bottom: 18px; }
-[data-item="SH-01"] .ph-key i { width: 72px; height: 8px; background: var(--track); }
-[data-item="SH-01"] .ph-rows i { display: flex; justify-content: space-between; align-items: center; height: 42px; border-bottom: 1px solid var(--rule); }
-[data-item="SH-01"] .ph-rows i::before { content: ""; width: 30%; height: 8px; background: var(--track); }
-[data-item="SH-01"] .ph-rows i::after { content: ""; width: 12%; height: 8px; background: var(--track); }
-[data-item="SH-01"] .ph-rows i:first-child { border-bottom: 2px solid var(--chart-muted); }
-[data-item="SH-01"] .ph-rows i:first-child::before { width: 16%; }
-[data-item="SH-01"] .ph-rows i:last-child { border-bottom: 0; }
-[data-item="SH-01"] .ph-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-[data-item="SH-01"] .ph-pair .ph-bars { height: 140px; }
+<style id="frame-css">
+/* SH-01 readout, copied from the design library. Edit freely. */
+.sh { background: var(--wash); color: var(--ink); font-family: var(--body-font); }
+.sh-col { width: min(960px, calc(100% - 80px)); margin-left: auto; margin-right: auto; }
+.mh { padding: 44px 0 36px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.mh-kick { margin: 0 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.mh h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 40px; line-height: 1.08; letter-spacing: -.015em; color: var(--navy); }
+.mh-desc { margin: 14px 0 0; max-width: 40em; font-size: 18px; line-height: 1.5; color: var(--muted); }
+.mh-meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 22px 0 0; font-size: 13px; color: var(--muted); }
+.mh-meta span + span { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--rule); }
+.sh-main { padding-top: 48px; counter-reset: sec; }
+.sh-main > section { counter-increment: sec; }
+.sh-main > section + section { margin-top: 56px; }
+.sh-main > section > h2::before { content: counter(sec, decimal-leading-zero); display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--blue); }
+
+.sec h2 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 22px; line-height: 1.25; color: var(--navy); }
+.sec .cap { margin: 4px 0 18px; font-size: 15px; line-height: 1.45; color: var(--muted); }
+
+.ph { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); padding: 22px 24px; }
+.ph-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; padding: 0; background: transparent; border: 0; }
+.ph-tiles i { display: flex; flex-direction: column; justify-content: center; gap: 14px; height: 112px; padding: 0 22px; box-sizing: border-box; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); }
+.ph-tiles i::before { content: ""; width: 40%; height: 8px; background: var(--track); }
+.ph-tiles i::after { content: ""; width: 56%; height: 26px; background: color-mix(in srgb, var(--chart-muted) 55%, transparent); }
+.ph-bars { display: flex; align-items: flex-end; gap: 14px; height: 180px; padding: 0 4px; border-bottom: 1px solid var(--rule); }
+.ph-bars span { flex: 1; background: var(--track); }
+.ph-bars span.on { background: color-mix(in srgb, var(--chart-muted) 70%, transparent); }
+.ph-key { display: flex; gap: 18px; margin-bottom: 18px; }
+.ph-key i { width: 72px; height: 8px; background: var(--track); }
+.ph-rows i { display: flex; justify-content: space-between; align-items: center; height: 42px; border-bottom: 1px solid var(--rule); }
+.ph-rows i::before { content: ""; width: 30%; height: 8px; background: var(--track); }
+.ph-rows i::after { content: ""; width: 12%; height: 8px; background: var(--track); }
+.ph-rows i:first-child { border-bottom: 2px solid var(--chart-muted); }
+.ph-rows i:first-child::before { width: 16%; } .ph-rows i:last-child { border-bottom: 0; }
+.ph-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ph-pair .ph-bars { height: 140px; }
+@media (max-width: 640px) { .ph-pair { grid-template-columns: 1fr; } .ph-tiles i { height: 88px; padding: 0 16px; } }
+
+.sh-foot { display: flex; flex-wrap: wrap; row-gap: 4px; margin-top: 56px; padding: 16px 0 28px; border-top: 1px solid var(--rule); font-size: 12px; line-height: 1.5; color: var(--muted); }
+.sh-foot > * { padding-right: 14px; }
+.sh-foot > :not(:empty) ~ :not(:empty) { padding-left: 14px; border-left: 1px solid var(--rule); }
+.sh-foot > :empty, .sh-foot:empty { display: none; }
 @media (max-width: 640px) {
-[data-item="SH-01"] .ph-pair { grid-template-columns: 1fr; }
-[data-item="SH-01"] .ph-tiles i { height: 88px; padding: 0 16px; }}
-[data-item="SH-01"] .sh-foot { display: flex; flex-wrap: wrap; row-gap: 4px; margin-top: 56px; padding: 16px 0 28px; border-top: 1px solid var(--rule); font-size: 12px; line-height: 1.5; color: var(--muted); }
-[data-item="SH-01"] .sh-foot > * { padding-right: 14px; }
-[data-item="SH-01"] .sh-foot > :not(:empty) ~ :not(:empty) { padding-left: 14px; border-left: 1px solid var(--rule); }
-[data-item="SH-01"] .sh-foot > :empty, [data-item="SH-01"] .sh-foot:empty { display: none; }
-@media (max-width: 640px) {
-[data-item="SH-01"] .sh-col { width: calc(100% - 32px); }
-[data-item="SH-01"] .mh { padding: 28px 0 24px; }
-[data-item="SH-01"] .mh h1 { font-size: 28px; }
-[data-item="SH-01"] .mh-desc { font-size: 16px; }
-[data-item="SH-01"] .sh-main { padding-top: 32px; }
-[data-item="SH-01"] .sh-main > section + section { margin-top: 40px; }}
-@media print {
-[data-item="SH-01"] .sh { background: transparent; }
-[data-item="SH-01"] .sh-main > section { break-inside: avoid; }}
+  .sh-col { width: calc(100% - 32px); }
+  .mh { padding: 28px 0 24px; }
+  .mh h1 { font-size: 28px; }
+  .mh-desc { font-size: 16px; }
+  .sh-main { padding-top: 32px; }
+  .sh-main > section + section { margin-top: 40px; }
+}
+@media print { .sh { background: transparent; } .sh-main > section { break-inside: avoid; } }
+/* the controls band under the masthead: full width, content centred by the shell's own column, one rule below */
+.sh-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.sh-controls:empty { display: none; }
 </style>
-<style>
+<style id="page-settings">
+/* Page settings and the report's own look: change them freely, then python run.py report. Only the theme's tokens are used,
+   so a theme change restyles it. */
+  /* Page settings: change these freely, then python run.py report. */
+  :root {
+    --section-gap: 40px;     /* space between sections */
+    --text-share: 5fr;       /* side by side: width of the text ... */
+    --visual-share: 7fr;     /* ... and of the visual */
+    --page-width: 1120px;
+    --chart-height: 340px;   /* every chart; one section: HEIGHT = 420 in its file */
+  }
+
   /* The report's own look. Uses only the theme's tokens, so a theme change restyles it. */
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -233,25 +239,24 @@ p, li, dd, blockquote { text-wrap: pretty; }
   h1, h2, h3 { font-family: var(--heading-font); }
 
   /* the frame: how the report sits in the shell and under the masthead (by the shell's kind, so any shell fits) */
-  [data-item] > [data-shell] { background: var(--paper); }
+  [data-shell] { background: var(--paper); }
   [data-shell="readout"] .sh-col { width: min(calc(var(--page-width) - 80px), calc(100% - 80px)); }
-  [data-shell="readout"] > [data-spot="masthead"] [data-masthead], [data-shell="readout"] .report-controls {
+  [data-shell="readout"] > [data-spot="masthead"] [data-masthead] {
     padding-left: max(40px, calc((100% - var(--page-width)) / 2 + 40px));
     padding-right: max(40px, calc((100% - var(--page-width)) / 2 + 40px)); }
   [data-spot="sections"] > .sec + .sec { margin-top: calc(var(--section-gap) * .8); }
   [data-spot="sections"] > .answer { margin-bottom: 8px; }
   [data-shell="tabs"] [data-spot="sections"] > section { margin-top: 0; padding-top: 4px; border-top: 0; }
-  html.is-export [data-shell="tabs"] [data-spot="sections"] > section[hidden],
-  html.all-tabs [data-shell="tabs"] [data-spot="sections"] > section[hidden] { display: block; }
+  html.is-export [data-shell="tabs"] [data-spot="sections"] > section[data-tab-hidden]:not([hidden]),
+  html.all-tabs [data-shell="tabs"] [data-spot="sections"] > section[data-tab-hidden]:not([hidden]) { display: block; }
   html.is-export [data-shell="tabs"] [data-spot="sections"] > section + section,
   html.all-tabs [data-shell="tabs"] [data-spot="sections"] > section + section { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--rule); }
   [data-spot="footer"] > .foot-body { flex: 1 1 100%; }
 
   /* the masthead's period box (masthead.visual.js) sits in its line of text */
   [data-masthead] [data-visual], [data-masthead] [data-visual] > .visual-out { display: inline; }
-  /* controls: under the masthead, or at the top of a section */
-  .report-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; padding: 16px 56px;
-                     background: var(--paper); border-bottom: 1px solid var(--rule); }
+
+  /* controls: under the masthead sit in the shell's own band (.sh-controls); at the top of a section, here */
   .sec-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; margin: 0 0 22px; }
 
   /* the answer */
@@ -317,8 +322,7 @@ p, li, dd, blockquote { text-wrap: pretty; }
 
   @media screen and (max-width: 640px) {
     [data-shell="readout"] .sh-col { width: calc(100% - 32px); }
-    [data-shell="readout"] > [data-spot="masthead"] [data-masthead], [data-shell="readout"] .report-controls { padding-left: 16px; padding-right: 16px; }
-    .report-controls { padding: 14px 16px; }
+    [data-shell="readout"] > [data-spot="masthead"] [data-masthead] { padding-left: 16px; padding-right: 16px; }
   }
   @media screen and (max-width: 820px) {
     .lay-side, .lay-flip { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "visual"; }
@@ -330,43 +334,35 @@ p, li, dd, blockquote { text-wrap: pretty; }
     @page { margin: 14mm 12mm; }
     body { font-size: 10.5pt; }
     [data-shell="readout"] .sh-col { width: auto; margin-left: 14px; margin-right: 14px; }
-    [data-shell="readout"] > [data-spot="masthead"] [data-masthead], [data-shell="readout"] .report-controls { padding-left: 14px; padding-right: 14px; }
+    [data-shell="readout"] > [data-spot="masthead"] [data-masthead] { padding-left: 14px; padding-right: 14px; }
     .contents { display: none; }
     .sec { padding-top: 22px; }
     .sec-head, h2 { break-after: avoid; }
-    .body, .answer, .kpis, .sec-controls, [data-item]:not([data-item^="SH-"]) { break-inside: avoid; }
+    .body, .answer, .kpis, .sec-controls, [data-item] { break-inside: avoid; }
     footer { break-inside: avoid; }
   }
 </style>
 <style id="item-css">
-/* the copied items' own styles (each section file's CSS) */
-[data-item="CL-05"] .wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
-[data-item="CL-05"] .lib-band { border-radius: var(--radius); }
-[data-item="CL-05"] .wrap > * { display: flex; flex-direction: column; gap: 14px; }
-[data-item="CL-05"] .cl-out { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-[data-item="CL-05"] .cl-out b { color: var(--navy); }
-[data-item="CL-05"] .lib-band .cl-out, [data-item="CL-05"] .lib-band .cl-out b { color: var(--on-band); }
-[data-item="CL-05"] .on-band :focus-visible { outline-color: var(--on-band); }
-@media (max-width: 640px) {
-[data-item="CL-05"] .wrap { grid-template-columns: minmax(0, 1fr); }}
-[data-item="CL-05"] .cl-select { position: relative; display: flex; flex-direction: column; gap: 6px; width: 260px; max-width: 100%; }
-[data-item="CL-05"] .cl-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-[data-item="CL-05"] .cl-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px 8px 14px; font: inherit; font-size: 15px; font-weight: 600; text-align: left; color: var(--navy); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); cursor: pointer; transition: background .12s; }
-[data-item="CL-05"] .cl-trigger:hover { background: var(--tint); }
-[data-item="CL-05"] .cl-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-item="CL-05"] .cl-chev { flex: none; width: 12px; height: 8px; transition: transform .15s; }
-[data-item="CL-05"] .cl-trigger[aria-expanded="true"] .cl-chev { transform: rotate(180deg); }
-[data-item="CL-05"] .cl-pop { position: absolute; z-index: 30; top: 100%; left: 0; min-width: 100%; box-sizing: border-box; margin: 4px 0 0; background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-radius: var(--radius); box-shadow: 3px 3px 0 var(--shadow); }
-[data-item="CL-05"] .cl-pop[hidden] { display: none; }
-[data-item="CL-05"] .on-band .cl-label { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
-[data-item="CL-05"] .on-band .cl-trigger { color: var(--on-band); background: transparent; border-color: var(--on-band); }
-[data-item="CL-05"] .on-band .cl-trigger:hover { background: color-mix(in srgb, var(--on-band) 12%, transparent); }
-[data-item="CL-05"] .on-band .cl-pop :focus-visible { outline-color: var(--ink); }
-[data-item="CL-05"] .cl-list { max-height: 264px; overflow-y: auto; padding: 4px 0; list-style: none; }
-[data-item="CL-05"] .cl-list [role="option"] { position: relative; padding: 10px 14px 10px 38px; font-size: 15px; cursor: pointer; }
-[data-item="CL-05"] .cl-list [role="option"].is-active { color: var(--navy); background: var(--tint); }
-[data-item="CL-05"] .cl-list [role="option"][aria-selected="true"] { font-weight: 600; color: var(--navy); }
-[data-item="CL-05"] .cl-list [role="option"][aria-selected="true"]::before { content: ""; position: absolute; left: 17px; top: 50%; width: 5px; height: 10px; margin-top: -7px; border: solid var(--blue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+/* CL-05 dropdown, copied from the design library. Edit freely. */
+.on-band :focus-visible { outline-color: var(--on-band); }
+.cl-select { position: relative; display: flex; flex-direction: column; gap: 6px; width: 260px; max-width: 100%; }
+.cl-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cl-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px 8px 14px; font: inherit; font-size: 15px; font-weight: 600; text-align: left; color: var(--navy); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); cursor: pointer; transition: background .12s; }
+.cl-trigger:hover { background: var(--tint); }
+.cl-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-chev { flex: none; width: 12px; height: 8px; transition: transform .15s; }
+.cl-trigger[aria-expanded="true"] .cl-chev { transform: rotate(180deg); }
+.cl-pop { position: absolute; z-index: 30; top: 100%; left: 0; min-width: 100%; box-sizing: border-box; margin: 4px 0 0; background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-radius: var(--radius); box-shadow: 3px 3px 0 var(--shadow); }
+.cl-pop[hidden] { display: none; }
+.on-band .cl-label { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
+.on-band .cl-trigger { color: var(--on-band); background: transparent; border-color: var(--on-band); }
+.on-band .cl-trigger:hover { background: color-mix(in srgb, var(--on-band) 12%, transparent); }
+.on-band .cl-pop :focus-visible { outline-color: var(--ink); }
+.cl-list { max-height: 264px; overflow-y: auto; padding: 4px 0; list-style: none; }
+.cl-list [role="option"] { position: relative; padding: 10px 14px 10px 38px; font-size: 15px; cursor: pointer; }
+.cl-list [role="option"].is-active { color: var(--navy); background: var(--tint); }
+.cl-list [role="option"][aria-selected="true"] { font-weight: 600; color: var(--navy); }
+.cl-list [role="option"][aria-selected="true"]::before { content: ""; position: absolute; left: 17px; top: 50%; width: 5px; height: 10px; margin-top: -7px; border: solid var(--blue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 /* LY-13 note-findings-list's own styles. Edit freely. */
 [data-item="LY-13"] .na { max-width: 62em; }
 [data-item="LY-13"] .na .na-head { margin: 0 0 8px; font: var(--heading-weight) 18px/1.3 var(--heading-font); color: var(--navy); }
@@ -377,7 +373,7 @@ p, li, dd, blockquote { text-wrap: pretty; }
 [data-item="LY-13"] .na li b { color: var(--navy); }
 [data-item="LY-13"] .na [data-spot^="figure"] { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }
 [data-item="LY-13"] .na .lib-source { margin-top: 10px; }
-/* text boxes (texts/NAME.visual.js), placed by report.py TEXTS */
+/* text boxes (texts/NAME.visual.js), placed by page-map.json */
 .text-item { margin-top: 22px; }
 .body .text > .text-item:first-child { margin-top: 0; }
 .text-item.after { margin-top: 28px; }
@@ -388,29 +384,29 @@ p, li, dd, blockquote { text-wrap: pretty; }
 </style>
 </head>
 <body>
-<!-- frame SH-01 -->
-<div data-item="SH-01">
+<!-- SH-01 readout, copied from the design library. Edit freely. -->
 <div class="sh" data-shell="readout">
-<div class="sh-mast" data-spot="masthead">
-<!-- masthead MH-03 -->
-<div data-item="MH-03">
+<div class="sh-mast" data-spot="masthead"><!-- MH-03 report-cover, copied from the design library. Edit freely. -->
 <header class="cv" data-masthead="report-cover">
 <div class="cv-top">
-<div class="cv-logo" data-spot="logo"></div>
-<span class="cv-period" data-spot="period">Data through September 2026</span>
+<span class="cv-period" data-spot="period"><span data-visual>
+<script type="text/x-visual">// own: the period words typed in the old page.html, converted. Edit freely.
+const file   = "s1_paid_by_month::metrics";
+
+export default (rows, h) => h.html`Data through September 2026`;
+</script>
+<script type="application/json" data-rows>{"s1_paid_by_month::metrics": [{"total": 10996297.379999999, "largest": 719392.8, "largest_label": "May 2026", "smallest": 320472.39, "smallest_label": "Dec 2025", "groups": 24, "latest": 527868.93, "latest_label": "Sep 2026"}]}</script>
+</span></span>
 </div>
 <h1 data-spot="title">Paid claims by month and claim type</h1>
 <p class="cv-stand" data-spot="description">A sample report on made-up claims data.</p>
-<dl class="meta">
-<div class="f"><dt>Prepared by</dt><dd data-spot="prepared-by">Toolkit sample project</dd></div>
-<div class="f"><dt>Published</dt><dd data-spot="date">30 November 2026</dd></div>
-</dl>
+<div class="meta">
+<div class="f" data-spot="prepared-by" data-label="Prepared by">Toolkit sample project</div>
+<div class="f" data-spot="date" data-label="Published">30 November 2026</div>
+</div>
 </header>
 </div>
-<!-- /masthead -->
-<div class="report-controls"><div data-item="CL-05">
-<div class="cl-select" data-control="select" data-name="view">
-<script type="application/json" data-shows>{"type": ["s2_paid_by_type"], "all": ["s2_paid_by_type", "s1_paid_by_month"], "month": ["s1_paid_by_month"]}</script>
+<div class="sh-controls sh-col" data-spot="controls"><div class="cl-select" data-control="select" data-name="view">
 <span class="cl-label">Show</span>
 <button type="button" class="cl-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="cl-value">All sections</span><svg class="cl-chev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg></button>
 <ul class="cl-pop cl-list" role="listbox" hidden>
@@ -418,13 +414,8 @@ p, li, dd, blockquote { text-wrap: pretty; }
 <li role="option" data-value="month" aria-selected="false">By month only</li>
 <li role="option" data-value="type" aria-selected="false">By claim type only</li>
 </ul>
-</div>
 </div></div>
-</div>
-<main class="sh-main sh-col" data-spot="sections">
-<section class="answer" data-label="The answer"><div class="label">The answer</div><p class="headline">Paid claims totalled $11M over 24 months, led by professional claims</p><p class="basis">Paid date, paid claims only, October 2024 to September 2026</p></section>
-
-<section class="sec" id="s1_paid_by_month" data-label="Paid by month"><div class="sec-head"><span class="num">01</span><h2>Monthly paid peaked at $719K in May 2026</h2></div><div class="body lay-above"><div class="text"><ul class="bullets cols"><li><strong>Latest month.</strong> Sep 2026 paid $528K.</li><li><strong>Lowest month.</strong> Dec 2025 paid $320K.</li><li>Months follow the date each claim was paid.</li></ul></div><div class="visual"><div data-item="CT-35">
+<main class="sh-main sh-col" data-spot="sections"><section class="answer" data-label="The answer"><div class="label">The answer</div><p class="headline">Paid claims totalled $11M over 24 months, led by professional claims</p><p class="basis">Paid date, paid claims only, October 2024 to September 2026</p></section><section class="sec" id="s1_paid_by_month" data-label="Paid by month"><div class="sec-head"><span class="num">01</span><h2>Monthly paid peaked at $719K in May 2026</h2></div><div class="body lay-above"><div class="text"><ul class="bullets cols"><li><strong>Latest month.</strong> Sep 2026 paid $528K.</li><li><strong>Lowest month.</strong> Dec 2025 paid $320K.</li><li><span data-note="C1">The spread between the best and worst month is wide enough that a single month should not be read as a trend.</span></li></ul></div><div class="visual"><div data-item="CT-35">
 <div class="chart" data-visual>
 <script type="text/x-visual">// CT-35 plain-line, copied from the design library. Edit freely.
 // data: label (text, one); value (number, one or more)
@@ -483,7 +474,8 @@ export default (rows, h) => {
 <script type="application/json" data-rows>{"by_claim_type": [{"claim_type": "professional", "paid_amount": 8228157.2}, {"claim_type": "facility", "paid_amount": 2768140.18}]}</script>
 </div>
 <p class="basis">Comes from sample claims data, October 2024 to September 2026; paid claims only</p>
-</div></div></div><div class="text-item after"><div data-item="LY-13" id="summary" class="text-box">
+</div></div></div></section>
+<div class="text-item after"><div data-item="LY-13" id="summary" class="text-box">
 <div data-visual>
 <script type="text/x-visual">// LY-13 note-findings-list, copied from the design library (converted from its old form). Edit freely.
 // data: figure (number, figure); figure_2 (text, figure); figure_3 (number, figure); figure_4 (text, figure); figure_5 (text, figure); figure_6 (number, figure)
@@ -506,36 +498,147 @@ export default (rows, h, files) => h.html`
 <li><b>Month to month.</b> Paid ran from <span data-spot="figure">${h.format(h.first(rows, figure), format)}</span> in ${h.first(rows, figure_2)} to <span data-spot="figure-2">${h.format(h.first(rows, figure_3), figure_3_format)}</span> in ${h.first(rows, figure_4)}.</li>
 <li><b>By claim type.</b> ${h.first(files[paid_by_type_file], figure_5)} claims were <span data-spot="figure-3">${h.format(h.first(files[paid_by_type_file], figure_6), figure_6_format)}</span> of what was paid.</li>
 <li><b>Read with care.</b> This is made-up data, so none of it says anything about real claims.</li>
+<li><span data-note="C2">Finance asked that the claim type split be read alongside the monthly view, not on its own.</span></li>
 </ul>
 <p class="lib-source" data-spot="footnote">Comes from sample claims data, October 2024 to September 2026; paid claims only</p>
 </section>`;
 </script>
 <script type="application/json" data-rows>{"s1_paid_by_month::metrics": [{"total": 10996297.379999999, "largest": 719392.8, "largest_label": "May 2026", "smallest": 320472.39, "smallest_label": "Dec 2025", "groups": 24, "latest": 527868.93, "latest_label": "Sep 2026"}], "s2_paid_by_type::metrics": [{"total": 10996297.38, "largest": 8228157.2, "largest_label": "professional", "smallest": 2768140.18, "smallest_label": "facility", "groups": 2, "share": 0.7482661586585793, "line_share": 0.8015257469802924}]}</script>
 </div>
-</div></div></section>
-</main>
-<footer class="sh-foot sh-col" data-spot="footer"><div class="foot-body"><h3>How this was made</h3><div class="foot-grid"><div><h4>Data</h4><ul><li><b>Claims</b>: 8,731 rows</li></ul></div><div><h4>What each section answers</h4><ul><li><b>01</b> How does total paid amount vary by paid date? <i>Months come from paid date.</i></li><li><b>02</b> How does total paid amount vary by claim type?</li></ul></div></div><p class="foot-line">Every figure and chart is drawn from the data when the report is built (2026-11-30 18:17).</p></div></footer>
+</div></div></main>
+<footer class="sh-foot sh-col" data-spot="footer"><div class="foot-body"><h3>How this was made</h3><div class="foot-grid"><div><h4>Data</h4><ul><li><b>Claims</b>: 8,731 rows</li></ul></div><div><h4>What each section answers</h4><ul><li><b>01</b> How does total paid amount vary by paid date? <i>Months come from paid date.</i></li><li><b>02</b> How does total paid amount vary by claim type?</li></ul></div></div><p class="foot-line">Every figure and chart is drawn from the data when the report is built (2026-12-02 07:52).</p></div></footer>
 </div>
-</div>
-<!-- /frame -->
-<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
-<script id="masthead-js">
-/* a spot left holding only spaces counts as empty, so the masthead closes up around it (CSS :empty does the rest) */
-Array.prototype.forEach.call(document.querySelectorAll('[data-masthead] [data-spot]'), function (s) { if (!s.children.length && !s.textContent.trim()) s.textContent = ''; });
-</script>
-<script id="shell-js">
 
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+<script id="host-motion">
+/* host-motion.js: plays copied design-library animations (support/using-items.md, "Adding an animation"). Copy verbatim once,
+   before the first animation's script; host-runtime.js still comes last. Each copy (<div data-item="AN-..">) stays in its
+   end state until it plays: when it scrolls into view, or, with data-trigger="manual", when the host calls
+   ItemMotion.play(el) (a deck, when its slide shows). A Replay button replays it. Reduced motion: no autoplay, Replay
+   still plays. Print and html.is-export: end state, no button. */
+(function () {
+  var root = document.documentElement, still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var recs = [];
+  function rec(el) { for (var i = 0; i < recs.length; i++) if (recs[i].el === el) return recs[i]; var r = { el: el, forced: false, started: false, replay: [] }; recs.push(r); return r; }
+  function moving(r) { return r.started && !root.classList.contains('is-export') && (r.forced || !still); }
+  function show(el, v) { var d = +(el.getAttribute('data-decimals') || 0), sign = /^\+/.test(el.getAttribute('data-tick-up') || '') && v > 0 ? '+' : ''; el.textContent = (el.getAttribute('data-prefix') || '') + sign + v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) + (el.getAttribute('data-suffix') || ''); }
+  function tickUp(r) {
+    Array.prototype.forEach.call(r.el.querySelectorAll('[data-tick-up]'), function (el) {
+      var to = +el.getAttribute('data-tick-up'), from = to * 0.9, t0 = null;
+      function step(ts) { if (t0 === null) t0 = ts; var k = Math.min(1, (ts - t0) / 800), e = 1 - Math.pow(1 - k, 3); show(el, k < 1 ? from + (to - from) * e : to); if (k < 1) requestAnimationFrame(step); }
+      requestAnimationFrame(step);
+    });
+  }
+  /* plays one copy: CSS motion under .play, charts draw in, count-ups, then the copy's own script hears item:replay */
+  function play(el, explicit) {
+    var r = rec(el);
+    r.started = true;
+    if (explicit) { r.forced = true; if (still) root.classList.add('forced'); }
+    var go = moving(r);
+    el.classList.remove('play');
+    if (go) { void el.offsetWidth; el.classList.add('play'); }
+    /* visual boxes are redrawn first (an HTML one rebuilds its figures), then the count-ups run on what is there */
+    if (window.ItemHost) ItemHost.draw(function (box) { return go && el.contains(box); });
+    if (go) tickUp(r);
+    var ev = new CustomEvent('item:replay', { detail: { explicit: !!explicit } });
+    r.replay.forEach(function (fn) { fn(ev); });
+  }
+  /* runs a copy's own script inside that copy: document lookups, its Replay hook and ItemEngine all see only it */
+  function attach(id, fn) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-item="' + id + '"]'), function (el) {
+      if (el._motion) return;
+      el._motion = true;
+      var r = rec(el);
+      var doc = new Proxy(document, { get: function (t, k) {
+        if (k === 'querySelector') return function (s) { return el.querySelector(s); };
+        if (k === 'querySelectorAll') return function (s) { return el.querySelectorAll(s); };
+        if (k === 'getElementById') return function (s) { return el.querySelector('#' + CSS.escape(s)); };
+        var v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
+      } });
+      function listen(type, f, o) { if (type === 'item:replay') r.replay.push(f); else window.addEventListener(type, f, o); }
+      var win = new Proxy(window, { get: function (t, k) {
+        if (k === 'addEventListener') return listen;
+        if (k === 'document') return doc;
+        if (k === 'ItemEngine') return eng;
+        var v = t[k]; return typeof v === 'function' && !/^[A-Z]/.test(k) ? v.bind(t) : v;
+      } });
+      var eng = {
+        motion: function () { return moving(r); },
+        play: function () { play(el, true); },
+        force: function () { r.started = true; r.forced = true; if (still) root.classList.add('forced'); el.classList.add('play'); },
+        chart: function (x) { return window.ItemHost ? ItemHost.chart(x || el) : null; },   /* the copy's chart: a visual box or a static chart */
+        rows: function (box) { return window.ItemHost ? ItemHost.rows(box || el.querySelector('[data-visual]')) : {}; },   /* the box's sources, as its script reads them */
+        redraw: function () { if (window.ItemHost) ItemHost.draw(); }
+      };
+      fn.call(win, doc, win, eng, listen);
+    });
+  }
+  function button(el) {
+    if (el.getAttribute('data-replay') === 'off' || el.querySelector('.item-replay')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'item-replay'; b.textContent = 'Replay';
+    b.addEventListener('click', function () { play(el, true); });
+    el.appendChild(b);
+  }
+  function start() {
+    var els = Array.prototype.slice.call(document.querySelectorAll('[data-item^="AN-"]'));
+    els.forEach(function (el) { rec(el); button(el); });
+    var auto = els.filter(function (el) { return el.getAttribute('data-trigger') !== 'manual'; });
+    if (!window.IntersectionObserver) { auto.forEach(function (el) { play(el); }); return; }
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); play(e.target); } }); }, { threshold: 0.4 });
+    auto.forEach(function (el) { io.observe(el); });
+  }
+  if (document.readyState === 'complete') setTimeout(start, 0); else window.addEventListener('load', function () { setTimeout(start, 0); });
+  window.addEventListener('beforeprint', function () { recs.forEach(function (r) { r.el.classList.remove('play'); }); if (window.ItemHost) ItemHost.draw(); });
+  window.ItemMotion = { attach: attach, play: function (el, explicit) { play(el, explicit); } };
+})();
 </script>
 <script>
+{
+// CL-05 dropdown, copied from the design library. Edit freely.
+const name  = "view";
+const shows = {"type": ["s2_paid_by_type"], "all": ["s2_paid_by_type", "s1_paid_by_month"], "month": ["s1_paid_by_month"]};   // value: [the section ids or text names it shows]; a target listed here shows only for its value
+const rows  = [];   // sections whose table rows (tbody tr) are matched by each row's data-value
+
 /* Dropdown (one choice): a button with role combobox and a listbox. Opens on click, Enter, Space or the arrow keys;
    arrows, Home, End and typing a letter move; Enter, Space or a click chooses; Esc, Tab or a click outside closes.
    A new choice sends item:change from the root ([data-control="select"]) with the option's data-value. */
 (function () {
   function uid(p) { uid.n = (uid.n || 0) + 1; return p + '-' + uid.n + '-' + Math.random().toString(36).slice(2, 6); }
+  /* shows: what this control shows and hides, from the consts at the top. Keys are values; targets are section ids
+     or text names; rows lists sections whose table rows (tbody tr) are matched by each row's data-value (by its text for a
+     search). how: 'one' (a listed target shows only while the value lists it), 'list' (while any chosen value lists it, or
+     nothing is chosen), 'range', 'dates', 'search' (rows only). A target listed nowhere is always shown; an id not on the page
+     is skipped. Sets hidden; when anything changed, fires item:layout from the control. */
+  function itemShows(root, value, how) {
+    var map = shows, changed = false, n = { shown: 0, total: 0 };
+    var vals = value == null || value === '' || typeof value === 'object' && !Array.isArray(value) ? [] : [].concat(value).map(String), on = {}, listed = {};
+    function set(el, hide) { if (el.hidden !== hide) { el.hidden = hide; changed = true; } }
+    if (how === 'one' || how === 'list') Object.keys(map).forEach(function (k) {
+      [].concat(map[k]).forEach(function (t) { listed[t] = 1; if (vals.indexOf(k) !== -1 || (how === 'list' && !vals.length)) on[t] = 1; });
+    });
+    Object.keys(listed).forEach(function (t) { var el = document.getElementById(t); if (el) set(el, !on[t]); });
+    [].concat(rows).forEach(function (t) {
+      var el = document.getElementById(t);
+      if (el) Array.prototype.forEach.call(el.querySelectorAll('tbody tr'), function (tr) {
+        var v = tr.getAttribute('data-value'), show = true;
+        if (how === 'search') show = !vals.length || tr.textContent.toLowerCase().indexOf(vals[0].toLowerCase()) !== -1;
+        else if (v == null) show = true;
+        else if (how === 'range') show = +v >= value.low && +v <= value.high;
+        else if (how === 'dates') show = v >= String(value.from).slice(0, v.length) && v <= String(value.to).slice(0, v.length);
+        else show = !vals.length || vals.indexOf(v) !== -1;
+        set(tr, !show); n.total++; if (show) n.shown++;
+      });
+    });
+    if (changed) {
+      root.dispatchEvent(new CustomEvent('item:layout', { bubbles: true }));
+    }
+    return n;
+  }
   function fire(root, value) {   /* how a host wires the control: one bubbling event from its root */
     root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || root.getAttribute('data-control'), value: value } }));
   }
-  Array.prototype.forEach.call(document.querySelectorAll('[data-control="select"]:not([data-ready])'), function (root) {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-control][data-name="' + name + '"]:not([data-ready])'), function (root) {
     root.setAttribute('data-ready', '');
     var btn = root.querySelector('[role="combobox"]'), list = root.querySelector('[role="listbox"]'), label = root.querySelector('.cl-label');
     var shown = btn.querySelector('.cl-value'), opts = Array.prototype.slice.call(list.querySelectorAll('[role="option"]'));
@@ -592,120 +695,21 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-masthead] [data-sp
       o.addEventListener('click', function () { choose(i); btn.focus(); });
     });
     document.addEventListener('pointerdown', function (e) { if (isOpen() && !root.contains(e.target)) close(); });
-    /* the sample's own readout: says what is chosen (a host listens for item:change instead) */
-    root.addEventListener('item:change', function () {
-      var b = root.parentNode.querySelector('.cl-out b');
-      if (b) b.textContent = shown.textContent;
-    });
+    root.addEventListener('item:change', function (e) { itemShows(root, e.detail.value, 'one'); });
+    itemShows(root, opts[chosen].getAttribute('data-value'), 'one');
   });
 })();
+}
 </script>
 <script>
-/* data-shows (added by the reports tool): applies each control's own list. Its keys are the control's values, each listing
-   the section ids and text names shown only while that value is chosen; a list control (chips, multi-select) shows a target
-   when any chosen value lists it, or nothing is chosen; a toggle's keys are "true" and "false". "rows" lists sections whose
-   table rows (tbody tr) are matched by each row's data-value (a choice, a list, a range, dates) or its text (search).
-   A target listed nowhere is always shown. Applying sets hidden (and data-off) and fires item:layout. */
+/* The page frame, written by run.py: a tabbed page prints (and screenshots) every section, its charts drawn at their size. */
 (function () {
-  var arr = function (x) { return Array.prototype.slice.call(x); };
-  function valueOf(c) {
-    var k = c.getAttribute('data-control'), b;
-    if (k === 'chips') return arr(c.querySelectorAll('.lib-chip')).map(function (x) { return (x.firstChild ? x.firstChild.textContent : '').trim(); });
-    if (k === 'segmented') { b = c.querySelector('[aria-pressed="true"]'); return b ? b.getAttribute('data-value') || b.getAttribute('data-k') : null; }
-    if (k === 'range') { var r = arr(c.querySelectorAll('input[type="range"]')).map(function (i) { return +i.value; }); return r.length ? { low: Math.min.apply(null, r), high: Math.max.apply(null, r) } : null; }
-    if (k === 'buttons') { b = c.querySelector('[data-value][aria-pressed="true"]'); return b ? b.getAttribute('data-value') : null; }
-    if (k === 'select') { b = c.querySelector('[role="option"][aria-selected="true"]'); return b ? b.getAttribute('data-value') : null; }
-    if (k === 'multiselect') return arr(c.querySelectorAll('input[type="checkbox"]:checked')).map(function (i) { return i.value; });
-    if (k === 'daterange') { var f = c.querySelector('.cl-from'), t = c.querySelector('.cl-to'); return f && t && f.value && t.value ? { from: f.value, to: t.value } : null; }
-    if (k === 'toggle') return c.getAttribute('aria-checked') === 'true';
-    if (k === 'search') { b = c.querySelector('input'); return b ? b.value.trim() : ''; }
-    return null;
-  }
-  function listOf(c) { var t = c.querySelector('script[data-shows]'); try { return JSON.parse(t.textContent) || {}; } catch (e) { return {}; } }
-  function mark(el, name, off) {
-    var a = 'data-off-' + name, was = el.hasAttribute('data-off');
-    if (off) el.setAttribute(a, ''); else el.removeAttribute(a);
-    var any = arr(el.attributes).some(function (x) { return x.name.indexOf('data-off-') === 0; });
-    if (any) { el.setAttribute('data-off', ''); el.hidden = true; } else if (was) { el.removeAttribute('data-off'); el.hidden = false; }
-    return any !== was;
-  }
-  function rowShows(tr, v, kind) {
-    var d = tr.getAttribute('data-value');
-    if (v === null || v === undefined) return true;
-    if (kind === 'search') { v = String(v); return !v || ((tr.getAttribute('data-search') || '') + ' ' + tr.textContent).toLowerCase().indexOf(v.toLowerCase()) !== -1; }
-    if (d === null || d === '') return true;
-    if (Array.isArray(v)) return !v.length || v.map(String).indexOf(d) !== -1;
-    if (typeof v === 'object') {
-      if ('low' in v) { var n = parseFloat(d); return isNaN(n) || (n >= v.low && n <= v.high); }
-      if ('from' in v) return d >= String(v.from).slice(0, d.length) && d <= String(v.to).slice(0, d.length);
-      return true;
-    }
-    return String(v) === '' || String(v) === d;
-  }
-  function apply(c, v, quiet) {
-    var name = c.getAttribute('data-name') || c.getAttribute('data-control'), kind = c.getAttribute('data-control');
-    var shows = listOf(c), listed = {}, changed = false;
-    Object.keys(shows).forEach(function (k) { if (k !== 'rows') (shows[k] || []).forEach(function (id) { listed[id] = 1; }); });
-    var chosen = (v === null || v === undefined || (typeof v === 'object' && !Array.isArray(v)) || (kind === 'search')) ? null
-      : Array.isArray(v) ? v.map(String) : [String(v)];
-    Object.keys(listed).forEach(function (id) {
-      var el = document.getElementById(id);
-      if (!el) return;
-      var show = !chosen || !chosen.length || chosen.some(function (x) { return (shows[x] || []).indexOf(id) !== -1; });
-      if (mark(el, name, !show)) changed = true;
-    });
-    (shows.rows || []).forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) arr(el.querySelectorAll('tbody tr')).forEach(function (tr) { mark(tr, name, !rowShows(tr, v, kind)); });
-    });
-    if (!quiet) window.dispatchEvent(new CustomEvent('item:layout'));
-    return changed;
-  }
-  var bound = [];
-  arr(document.querySelectorAll('[data-control]')).forEach(function (c) {
-    if (c.hasAttribute('data-shows-ready') || !c.querySelector('script[data-shows]')) return;
-    c.setAttribute('data-shows-ready', '');
-    bound.push(c);
-    c.addEventListener('item:change', function (e) {
-      var d = e.detail || {};
-      c._shown = d.value;
-      if (c.getAttribute('data-control') === 'buttons') arr(c.querySelectorAll('[data-value]')).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-value') === d.value)); });
-      if (apply(c, d.value) && window.ItemHost) window.ItemHost.draw();   /* charts that were hidden draw at their size */
-    });
-    c._shown = valueOf(c);
-    apply(c, c._shown);
-  });
-  /* a table's rows are drawn by the runtime, again on every redraw: matched again, no redraw */
-  window.addEventListener('item:draw', function () { bound.forEach(function (c) { if ((listOf(c).rows || []).length) apply(c, c._shown, true); }); });
+  if (!document.querySelector('[data-shell="tabs"]')) return;
+  var all = function (on) { document.documentElement.classList.toggle('all-tabs', on); if (window.ItemHost) window.ItemHost.draw(); };
+  window.addEventListener('beforeprint', function () { all(true); });
+  window.addEventListener('afterprint', function () { all(false); });
 })();
 </script>
-<script>
-/* The page frame, written by run.py: a section a control hides (data-off, from its data-shows list) leaves the side menu
-   or the tabs too, on every item:layout; a tabbed page prints (and screenshots) every section, its charts drawn at their size. */
-(function () {
-  var doc = document, arr = function (x) { return Array.prototype.slice.call(x); };
-  var st = doc.createElement('style');
-  st.textContent = '[data-off] { display: none !important; }';
-  doc.head.appendChild(st);
-  function nav() {
-    arr(doc.querySelectorAll('[data-spot="sections"] > section[id]')).forEach(function (s) {
-      var off = s.hasAttribute('data-off');
-      arr(doc.querySelectorAll('[data-spot="nav"] a[href="#' + s.id + '"], [data-spot="nav"] [aria-controls="' + s.id + '"]')).forEach(function (a) {
-        if (off) a.setAttribute('data-off', ''); else a.removeAttribute('data-off');
-        if (off && a.getAttribute('aria-selected') === 'true') { var next = doc.querySelector('[data-spot="nav"] [role="tab"]:not([data-off])'); if (next) next.click(); }
-      });
-    });
-  }
-  window.addEventListener('item:layout', nav);
-  nav();
-  if (doc.querySelector('[data-shell="tabs"]')) {
-    var all = function (on) { doc.documentElement.classList.toggle('all-tabs', on); if (window.ItemHost) window.ItemHost.draw(); };
-    window.addEventListener('beforeprint', function () { all(true); });
-    window.addEventListener('afterprint', function () { all(false); });
-  }
-})();
-</script>
-
 <script>
 /* the page's height, for `python run.py shot` */
 (function () {
@@ -1090,7 +1094,14 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-masthead] [data-sp
   /* ================= the page part ================= */
   var root = document.documentElement;
   function css(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
-  function series() { return css('--series').split(/\s+/).filter(Boolean).map(css); }
+  /* the chart colours in order: the tokens --series-1, --series-2 ... of a theme.css (each points at a colour token), else the older
+     --series list of token names (set by a theme message from the library page) */
+  function series() {
+    var list = css('--series').split(/\s+/).filter(Boolean);
+    if (list.length) return list.map(css);
+    for (var i = 1, out = []; css('--series-' + i); i++) out.push(css('--series-' + i));
+    return out;
+  }
   function resolve(o) {
     Object.keys(o).forEach(function (k) {
       var v = o[k];
@@ -1716,5 +1727,4 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-masthead] [data-sp
 })();
 
 </script>
-</body>
-</html>
+</body></html>

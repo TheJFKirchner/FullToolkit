@@ -1,0 +1,4 @@
+/* CL-03 range-gate, copied from the design library. Edit freely. */
+/* on the coloured controls band: light text, light slider */
+.sh-controls .lib-gate, .sh-controls .lib-gate label, .sh-controls .lib-gate output { color: var(--on-band); }
+.sh-controls .lib-gate input[type="range"] { accent-color: var(--on-band); }

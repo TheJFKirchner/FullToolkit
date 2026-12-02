@@ -1,7 +1,7 @@
-// The theme is Src/theme.css: the :root block pasted from the design library (npm run theme -- <TH id> replaces it),
-// imported by main.jsx. This file only reads it: the tokens from the page's computed style, as host-runtime.js does.
+// The theme is the dashboard's own theme file (page-map.json "theme", Src/theme.css), copied from the library's theme folder
+// (npm run theme -- <TH id> replaces it), loaded by the page's files module (Tools/pagefiles.mjs). This file only reads it: the tokens from the page's computed style, as host-runtime.js does.
 // An offline report's themeOverrides ({ "--blue": "#C62828" }) are set as custom properties over the block.
-import themeCss from '../theme.css?raw';
+import { themeCss } from 'virtual:page-files';
 
 const id = /^\/\*\s*(TH-\d\d)\b/.exec(themeCss)?.[1] ?? 'theme';
 let stamp = 0;

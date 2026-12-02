@@ -1,6 +1,8 @@
 # Item shape
 
-**The rule, any type:** you paste one thing; its top says where its data comes from; you edit it there. Data shows only through a box (section 1's box, or section 7's boxes in spots). Never static chart JSON, figures typed into a script or table cell, or fill marks.
+**The rule, any type:** you paste one thing; its top says where its data comes from; you edit it there. Data shows only through a box (section 1's box, or a `.visual.js` in a folder item, section 7). Never static chart JSON, figures typed into a script or table cell, or fill marks.
+
+This page is the shape of a visual item (chart, table, hero card, animation): one HTML file. The other seven types are folders: `piece-folders.md`.
 
 - Edit only the item you work on: its header and the part between `<!-- ITEM:START -->` and `<!-- ITEM:END -->` (and `<style id="item-css">`).
 - Read it up to `<script id="item-engine">` (Grep for the line); never read the engine.
@@ -148,17 +150,17 @@ Not saved: an animation (`new animation`, then copy the script in).
 | `the box in spot "s": <check>` / `the box N: <check>` | That box's script or rows, as the rows above; its data note is that of the item its `data-item` names |
 | `a static chart ([data-echart]) shows data without a script` | Replace it with a box of a library visual item (section 7) |
 | `an old freeform box ([data-draw])` | A box whose script returns a draw function |
-| `data-when: ...` | Delete it; the control's `script[data-shows]` lists what it shows |
+| `data-when: ...` | Delete it; the control's `const shows` lists what it shows |
 | `a text box is exactly one standard box` | The block is one `<div data-visual>` (script and one-row sample) |
 | `a figure-n span` / `placeholder "{...}"` / `a WORD: marker` | Write the figure in the box's script (`h.format(h.first(rows, figure), format)`); delete the mark |
-| `spot "chart" is not a box` | `<div data-spot="chart" data-item="<visual id>" data-visual>` holding that item's script and sample rows |
+| `spot "chart" is not a box` | Slide: `<div data-spot="chart" data-item="<visual id>" data-visual-file="chart.visual.js">`. Layout: the place `{{chart}}`. Either: that item's script as `chart.visual.js` in the folder, its sample rows in `sample.json` |
 | `the box in spot "s" names data-item="X", not a library chart, table or hero card` | Name an existing visual item; none fits: make the CT or TB item first |
 | `typed figure "x" in a table cell` | Show the table through a TB item's box. (Figures in a slide's text, bullets, figure and headline spots are sample wording and pass) |
 | `spot "s" is empty` | Type its sample text |
-| `the period spot is typed text` / `a masthead's other boxes name the library ...` / `has no data-spot of its own` | The `period` spot is a box (`data-item` the masthead's id); any other box names the library chart, table or hero card whose script it holds, in a spot of its own (`figure`, `chart`) |
-| `no <spot> spot` (shell) | Add `data-spot="masthead"`, `sections`, `footer`, `nav` (menu or tabs) |
+| `the period place is typed text` / `a masthead's other boxes name the library ...` / `has no place of its own` | `{{period}}` is a box: `period.visual.js`, the masthead's own script (its `data:` note in `item.md`). Any other box: its own `.visual.js` and place (`figure`, `chart`), `item.md` naming the library visual it came from (`boxes: figure=HC-15`) |
+| `no <place> place` (shell) | Add `{{masthead}}`, `{{controls}}`, `{{sections}}`, `{{footer}}`; a menu or tabs: an empty `data-nav` element |
 | `its js does not rebuild on item:layout` / `does not fire item:tab` | As SH-02 and SH-03's js |
-| `control "n": no script[data-shows] ...` / `its js does not apply data-shows` | Add `<script type="application/json" data-shows>{...}</script>` in the root and the applying js (as any CL item) |
+| `control "n": control.js does not open with name, shows, rows` / `its js does not apply shows` | The three consts at the top of `control.js`, then the applying js (as any CL item) |
 
 Checks printed after `on its sample:` (also `item.js run`, and `check:` lines in a build):
 
@@ -185,18 +187,11 @@ Checks printed after `on its sample:` (also `item.js run`, and `check:` lines in
 3. `node design-library/support/item.js shot <id> --out <scratch folder>/<id>.png`, then Read the picture: it shows what the source showed, on sample values.
 4. A fill test on a made-up CSV in a scratch folder: `node design-library/support/item.js script <id> --file data/x.csv --data <csv> --col label=g --col value=v` prints the script with no `STOP:`.
 
-## 7. Other types (boxes in spots)
+## 7. Other types
 
-```html
-<div class="chart" data-spot="chart" data-item="CT-35" data-visual>
-<script type="text/x-visual">...CT-35's script, file "sample"...</script>
-<script type="application/json" data-rows>{"sample": [...]}</script>
-</div>
-```
+Themes, shells, mastheads, controls, slides, layouts and text boxes are folders, not one file: `references/piece-folders.md`.
 
-- Slide, layout with a chart: every chart or table spot is such a box; `data-item` names a library visual item; the box passes that item's data note. No typed figure in a `<td>`; text spots are sample wording, and the box's sample labels match their words.
-- Text box (LY-10 to LY-14): the block is one box (no basis line needed); the item's `data:` note, its script writes the sentences.
-- Masthead: typed text in every spot; the `period` spot is a box, `data-item` the masthead's own id, `data:` note `value (text, figure)`; other boxes (MH-01's lead card and trend) name their library visual and sit in their own spot.
-- Shell, control: spots, `data-shows` and events as `design-library/support/using-items.md` says.
-- `item.js <id> --json` gives such an item's `html` with each box emptied and `visuals`; `item.js run <id>` runs each box.
-- Theme: `references/authoring.md`.
+- A box in one of them is a `<spot>.visual.js` file in the folder (sections 2 and 3 apply to it) with its sample rows in `sample.json`. Where it sits: in a slide, `<div data-spot="chart" data-item="CT-35" data-visual-file="chart.visual.js"></div>`; in a layout or masthead, the place `{{chart}}`, `{{period}}`. `data-item` (slide) or `item.md`'s `boxes:` line names the library visual the script came from, and the box passes that item's data note.
+- No typed figure in a `<td>`; text spots are sample wording, and the box's sample labels match their words.
+- `item.js files <id>` lists what a tool copies; `item.js run <id>` runs each box.
+- The check messages of section 5 that name a spot, a masthead, a shell or a control apply to the folder's files.

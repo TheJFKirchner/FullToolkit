@@ -4,7 +4,6 @@ This is the toolkit's sample project, on made-up claims data: one report, one de
 
 ## Map
 - Project plan: [plan.md](plan.md)
-- Results: [results.md](results.md)
 - Refresh order: `python analytics/paid_claims.py`, then the report, then the deck `decks/claims-readout/` (it reads both)
 
 | Folder or file | Holds |

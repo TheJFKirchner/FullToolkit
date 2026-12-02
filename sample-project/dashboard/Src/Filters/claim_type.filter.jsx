@@ -2,7 +2,6 @@
 const column = "claim_type";           // the table column it filters
 const label  = "Claim type";            // the words above it
 const type   = "choice";           // "choice", or "period" for a grain dropdown
-const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
 const within = null;               // a parent filter's name: picking a value here sets the parent
 
 // CL-05 dropdown, copied from the design library: one choice from a list. The markup, classes, ARIA and keys are the

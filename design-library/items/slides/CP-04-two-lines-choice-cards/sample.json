@@ -1,0 +1,10 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"group":"March","paid_method":61,"blended_method":51},
+      {"group":"June","paid_method":38.5,"blended_method":52.2},
+      {"group":"September","paid_method":47,"blended_method":53.1},
+      {"group":"December","paid_method":41.2,"blended_method":52.6}
+    ] }
+  }
+}

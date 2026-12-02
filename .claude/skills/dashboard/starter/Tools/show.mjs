@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, pythonCommand } from './py.mjs';
+import { mapTabs } from './pagemap.mjs';
 import { findLibrary, itemJs } from './library.mjs';
 
 const argv = process.argv.slice(2);
@@ -83,8 +84,7 @@ for (const s of note) {
 
 
 // a command to copy: required parts only, the best-fitting column for each
-const index = fs.existsSync(path.join(ROOT, 'Src', 'Sections', 'index.js')) ? fs.readFileSync(path.join(ROOT, 'Src', 'Sections', 'index.js'), 'utf8') : '';
-const tab = /id\s*:\s*['"]([^'"]+)['"]/.exec(/export\s+const\s+tabs\s*=\s*\[([\s\S]*?)\]/.exec(index)?.[1] ?? '')?.[1] ?? 'overview';
+const tab = mapTabs()[0]?.id ?? 'overview';   // the first tab of page-map.json
 const goodText = text.find((c) => cols[c].type === 'text' && cols[c].distinct > 1 && cols[c].distinct <= 50) ?? text[0];
 const parts = [];
 let n = 0;

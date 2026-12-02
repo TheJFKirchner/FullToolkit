@@ -1,0 +1,36 @@
+/* TH-04 cigna-light, copied from the design library. Edit freely. */
+:root {
+  --blue: #0033FF;
+  --navy: #0A1F5C;
+  --green: #00843D;
+  --teal: #0081A6;
+  --orange: #FFB020;
+  --ink: #0A1F5C;
+  --muted: #3F4B6E;
+  --rule: #D5DBE8;
+  --wash: #EEF2FB;
+  --paper: #FFFFFF;
+  --chart-muted: #B9C3DD;
+  --chart-grid: #DDE3EF;
+  --heading-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --body-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --heading-weight: 700;
+  --good: #00703C;
+  --bad: #A84D00;
+  --neutral: #8D99B8;
+  --track: #E3E8F2;
+  --tint: #EAF0FF;
+  --shadow: #B9C3DD;
+  --band: #0033FF;
+  --on-band: #FFFFFF;
+  --menu: #FFFFFF;
+  --on-menu: #0A1F5C;
+  --radius: 14px;
+
+  /* the chart series, in order: each points at a colour above */
+  --series-1: var(--navy);
+  --series-2: var(--blue);
+  --series-3: var(--teal);
+  --series-4: var(--green);
+  --series-5: var(--muted);
+}

@@ -20,7 +20,7 @@ Exactly these five parts, in this order, in plain words. Nothing before or after
 
 **In the library**: the recommendation. One row per point, in the caller's order.
 | For this point | Item | Fields | Why |
-- Item: the id and name as a link to its file, `[CT-34 plain-bars](<library>/items/charts/CT-34-plain-bars.html)` (folders under `items/`: `charts`, `tables`, `hero-cards`, `animations`, `slides`).
+- Item: the id and name as a link, `[CT-34 plain-bars](<library>/items/charts/CT-34-plain-bars.html)` for a chart, table, hero card or animation (one HTML file; folders `charts`, `tables`, `hero-cards`, `animations`). A theme, shell, masthead, control, slide, layout or text box is a folder: link its `item.md`, `[SH-03 tabs](<library>/items/shells/SH-03-tabs/item.md)` (folders `themes`, `shells`, `mastheads`, `controls`, `slides`, `layout`).
 - One item per point. This is your single best answer, not a list of candidates.
 - Fields: each required slot from the item's `data:` line with the caller's field that fills it, `label = provider, value = paid`. Mark a field that must be worked out first with `*` and say how in a few words (`value* = paid summed by month`). Skip optional slots. At most 30 words.
 - Why: at most 20 words.

@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- BD-06 stats-over-stacked-bars: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BD-06 stats-over-stacked-bars</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<link rel="stylesheet" href="../../../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="stats-over-stacked-bars" data-component="BD-06">
+        <p class="kicker" data-spot="kicker">Medical cost</p>
+        <h2 data-spot="headline">Unit cost explains 70% of the $35 rise in medical cost per member per month</h2>
+        <div class="content">
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px;">
+            <div class="stat"><p class="stat-value plain" style="font-size: 38pt;" data-spot="figure">$447</p><p class="stat-label" style="margin-top: 8px;" data-spot="text">cost per member per month, 2025</p><p class="stat-note" data-spot="text-2">Up 8.5% from $412 in 2024</p></div>
+            <div class="stat"><p class="stat-value" style="font-size: 38pt;" data-spot="figure-2">+$24.70</p><p class="stat-label" style="margin-top: 8px;" data-spot="text-3">from unit cost</p><p class="stat-note" data-spot="text-4">Price paid for each service, up 6.0%</p></div>
+            <div class="stat"><p class="stat-value plain" style="font-size: 38pt;" data-spot="figure-3">+$10.30</p><p class="stat-label" style="margin-top: 8px;" data-spot="text-5">from utilization</p><p class="stat-note" data-spot="text-6">Services used per member, up 2.5%</p></div>
+          </div>
+          <div style="flex: 1; display: grid; grid-template-columns: 3fr 2fr; gap: 36px; min-height: 0; min-width: 0; margin-top: 18px;">
+            <div class="chart" data-spot="chart" data-item="CT-45" data-visual>
+<script type="text/x-visual">
+// CT-45 stacked-rows, copied from the design library. Edit freely.
+// data: label (text, one); part (number, one or more)
+// recipe: One column per part; the part that matters first
+const file   = "sample";
+const label  = "group";
+const part   = ["unit_cost", "utilization"];   // the first part in blue, the rest grey
+const format = "$cents";
+
+export default (rows, h) => ({
+  grid:  { left: 8, right: 130, top: 4, bottom: 4, containLabel: true },
+  xAxis: { type: "value", show: false },
+  yAxis: { type: "category", inverse: true, data: rows.map(r => r[label]) },
+  series: part.map((c, i) => ({
+    type: "bar", name: h.title(c), stack: "total", barWidth: "62%",
+    itemStyle: { color: i === 0 ? "var(--blue)" : "var(--chart-muted)" },
+    label: { show: true, position: i === 0 ? "insideLeft" : "right", fontWeight: i === 0 ? 600 : 400,   // the first part inside its bar, the rest to the right
+      color: i === 0 ? "var(--paper)" : "var(--muted)", formatter: p => (p.dataIndex === 0 ? p.seriesName + " " : "") + h.format(p.value, format) },
+    data: rows.map(r => r[c]),
+  })),
+});
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"Pharmacy","unit_cost":9.6,"utilization":4.1},{"group":"Outpatient","unit_cost":7.2,"utilization":4.4},{"group":"Inpatient","unit_cost":5.3,"utilization":0.4},{"group":"Professional","unit_cost":2.6,"utilization":1.4}]}</script>
+</div>
+            <div class="commentary">
+              <ul data-spot="bullets">
+                <li>Pharmacy adds the most, $13.70, and $9.60 of it is the price of specialty drugs.</li>
+                <li>Inpatient use is almost flat; its $5.30 is new hospital contract rates.</li>
+              </ul>
+              <p class="so-what" data-spot="text-7">Contract and drug pricing terms reach 70% of the increase.</p>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Allowed medical and pharmacy cost per member per month, commercial group members, 2025 against 2024. Unit cost: price paid per service. Utilization: number of services per member, including the small combined effect of the two. Claims warehouse.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "title": "Claims sample dashboard",
+  "description": "Paid claims by month and claim type, on made-up data", "prepared_by": "Toolkit sample project", "date": "", "logo": "",
+  "theme": "Src/theme.css",
+  "frame": "Src/Shell/frame.html",
+  "masthead": "Src/Shell/masthead.html",
+  "filters": { "claim_type": "dashboard" },
+  "tabs": [
+    { "id": "overview", "label": "Overview", "sections": ["s1_summary", "s2_paid_by_month"] },
+    { "id": "detail", "label": "Detail", "sections": ["s6_detail_summary", "s4_paid_by_type", "s5_lines_by_status"] }
+  ]
+}

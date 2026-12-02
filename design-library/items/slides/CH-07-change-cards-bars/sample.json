@@ -1,0 +1,10 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"group":"Dec 2025","measure_a":-2000000,"flag":0},
+      {"group":"Mar 2026","measure_a":6000000,"flag":0},
+      {"group":"Jun 2026","measure_a":15000000,"flag":0},
+      {"group":"Sep 2026","measure_a":42000000,"flag":1}
+    ] }
+  }
+}

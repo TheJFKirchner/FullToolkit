@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- BD-03 number-small-waterfall: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BD-03 number-small-waterfall</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<link rel="stylesheet" href="../../../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="number-small-waterfall" data-component="BD-03">
+        <p class="kicker" data-spot="kicker">Effect on the indication</p>
+        <h2 data-spot="headline">Moving the trend from 4.0% to 6.0% roughly doubles the rate indication</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 1fr 2fr; gap: 36px; min-height: 0; min-width: 0;">
+            <div class="callout" style="display: flex; flex-direction: column; justify-content: center;">
+              <div class="stat">
+                <p class="stat-value" data-spot="figure">+10.3%</p>
+                <p class="stat-label" data-spot="text">indicated rate change</p>
+                <p class="stat-note" data-spot="text-2">At the selected 6.0% trend. It is +5.2% at the current 4.0%.</p>
+              </div>
+              <ul style="margin-top: 22px;" data-spot="bullets">
+                <li>Losses are trended 2.5 years forward, to the middle of the new rate period.</li>
+                <li>Two more points of trend add 5.1 points of rate.</li>
+              </ul>
+            </div>
+            <div class="chart" data-spot="chart" data-item="CT-42" data-visual>
+<script type="text/x-visual">
+// CT-42 waterfall-bridge, copied from the design library. Edit freely.
+// data: step (text, one); base (number, one); total (number, optional); rise (number, optional); fall (number, optional); key (number, optional)
+// recipe: One row per bar; total: the opening and closing figures, empty on steps; each step size goes in rise or fall (always positive; the label adds + or -), or in key for the one step to stand out (a rise); base: 0 on totals, the running total before a rise, after a fall
+const file   = "sample";
+const step   = "step";
+const base   = "base";     // the invisible lift under each bar
+const total  = "total";
+const rise   = "rise";
+const fall   = null;
+const key    = null;      // the one step to stand out
+const format = "{v}%";
+
+export default (rows, h) => {
+  const bar = (c, color, text, labelColor) => c && ({ type: "bar", name: h.title(c), stack: "w", barWidth: "58%",
+    itemStyle: { color }, data: rows.map(r => r[c]),
+    label: { show: true, position: "top", color: labelColor, fontWeight: 600, formatter: p => (p.value == null ? "" : text + h.format(p.value, format)) } });
+  return {
+    grid:  { left: 8, right: 8, top: 40, bottom: 8, containLabel: true },
+    xAxis: { type: "category", data: rows.map(r => r[step]), axisLabel: { interval: 0, lineHeight: 18 } },
+    yAxis: { type: "value", axisLabel: { formatter: h.fmt(format) } },
+    series: [
+      { type: "bar", stack: "w", silent: true, itemStyle: { opacity: 0 }, data: rows.map(r => r[base]) },
+      bar(total, "var(--muted)", "", "var(--ink)"),
+      bar(rise, "var(--chart-muted)", "+", "var(--ink)"),
+      bar(fall, "var(--chart-muted)", "−", "var(--ink)"),
+      bar(key, "var(--blue)", "+", "var(--blue)"),
+    ].filter(Boolean),
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"step":"Start","base":0,"total":5,"rise":null,"fall":null,"key":null},{"step":"Change","base":5,"total":null,"rise":5,"fall":null,"key":null},{"step":"End","base":0,"total":10,"rise":null,"fall":null,"key":null}]}</script>
+</div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Rate indication: the overall rate change the experience supports. Trend period runs from the middle of the experience period to the middle of the period the new rates are in force. 2026 personal auto rate review.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

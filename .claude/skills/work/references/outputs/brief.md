@@ -36,14 +36,14 @@ For one request. Shown in the conversation for the user to confirm; not saved as
 - **Done when:** something the builder can run or check and report back, never "looks right".
 - **Order:** items that share nothing run together; say which wait on which.
 - A report, dashboard or deck item also names its skill and the reference pages the builder needs. A new report always gets `make-a-report.md`, `add-a-chart.md` and `change-a-section.md`.
-- Words on a page state figures. A cause, an explanation or a start date goes on a page only when a results row, a project log row or the user gives it; say which in the row.
+- Words on a page state figures. A cause, an explanation or a start date goes on a page only when a project log row, a Notes line or the user gives it; say which in the row.
 - A report, dashboard or deck built from a project script: its Edits cell also names that script, "add only". The builder may add a function that writes a table in the shape a chart needs; it may not change the analysis. No lookups beforehand about what shape a chart needs: the builder that needs the shape adds it.
 - **What a report, deck or dashboard draws on.** Any mix of these; ask which when the request does not say:
 
   | Draws on | Taken from | Rule |
   | --- | --- | --- |
-  | Figures | The project's script: its results block, or a table it writes to `data/` | No finding needed. A report its script rebuilds: same brief, its row after the script's |
-  | Results | `results.md`; a rerun project: this version's `versions/<period>/results.md` | In words. Its row waits for the finding it uses |
+  | Figures | The project's script: its results block, or a table it writes to `data/` | The builder runs the script and writes the words from what it prints. A report its script rebuilds: same brief, its row after the script's |
+  | Notes | `plan.md`, `## Notes` | In words |
   | What holds true | `project-log.md`: definitions, data basis, causes that hold across versions | In words |
   | The plan | `plan.md`: goals, choices, scope, open questions | In the plan's words. A goal with no result yet is shown as planned, never as a result |
   | What was done | The map, `index.md` (each script's first line), the plan's Choices | Steps taken, data used, checks made. A step with no file or line behind it is left out |
@@ -51,8 +51,8 @@ For one request. Shown in the conversation for the user to confirm; not saved as
 
   - This table is for the builder, not the page.
   - A page's source note is one line: what data, what period, what was left out. `Comes from claims data, January to December 2026; denied claims left out.`
-  - No finding numbers, `P` ids, script or metric names or file paths on any page, for any reader.
-  - A new version compares with, at most, the latest earlier `results.md`; an earlier version's file only when asked about it.
+  - No `P` ids, script or metric names or file paths on any page, for any reader.
+  - A new version compares with, at most, the period before it, from the script run for that period; an earlier version's hand-out is opened only when asked about it.
   - A figure with no script, table or named source is not used.
   - **Worked out or not.** A sum, count or average by one column: the report, deck or dashboard does it itself. Anything else (a ratio, growth against another period, two files joined): analysis first, its own row with a script, and the output reads that script's table.
   - **No project** (a file handed over, nothing else):
@@ -76,8 +76,8 @@ For one request. Shown in the conversation for the user to confirm; not saved as
   - One row makes the empty deck first.
   - One row for every slide that needs a table from the script (the chart slides); that row alone edits the script, add only.
   - The other slides in one or more rows, grouped by storyline section.
-  - Each row names the slide numbers it owns and adds each slide with `--at <number>`: no other file is renumbered and the deck is not rebuilt. It edits only its own slide files and takes no picture.
-  - One last row, after them all, builds the deck, runs its check and takes the one picture.
+  - Each row names the slide files it owns and adds each slide with `add --files-only`: the map is not touched and the deck is not rebuilt. It edits only its own slide files and takes no picture.
+  - One last row, after them all, lists every new slide in `page-map.json` in storyline order, then builds the deck, runs its check and takes the one picture.
 - **Changes to several slides of an existing deck:** rows by storyline section, each naming the slide files it owns and told `--no-build` (`change-a-slide.md`); one last row builds, checks and takes the one picture. Changes to one or two slides: one row, which builds.
 - **A rerun project handing out a period's outputs:** one last row, `builder-haiku`, after the rows that make them, copies each file handed out (the report page, the deck, Excel exports) into `versions/<period>/` as `<name>-<period>.<ext>`. The same version rerun, or a small change to the latest version's page, overwrites that version's copies; an earlier version's are never changed.
 - **A new period** (or new inputs, or one changed Choice; `SKILL.md`): the period or change stated above the table. Rows, in order:

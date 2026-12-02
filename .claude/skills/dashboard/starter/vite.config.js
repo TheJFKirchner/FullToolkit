@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { readJsonFile } from './Tools/py.mjs';
 import { devCard } from './Tools/devcard.mjs';   // the dev page's source card; serve only, never in a build
+import { pageFiles } from './Tools/pagefiles.mjs';   // the theme, frame and masthead files the page map names
 import { devEdit } from './Tools/devedit.mjs';   // the dev page's checked marks, commentary edits and copied references; serve only
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -14,7 +15,7 @@ const config = readJsonFile(here('./dashboard.config.json'));
 const apiPort = config.server?.port || 8765;
 
 export default defineConfig({
-  plugins: [react(), devCard(), devEdit()],
+  plugins: [react(), pageFiles(here('.')), devCard(), devEdit()],
   resolve: { alias: { '@precomputed': here('./Src/Lib/no-precomputed.js') } },
   server: {
     proxy: { '/api': `http://127.0.0.1:${apiPort}` },

@@ -16,8 +16,8 @@ You copy visuals into the design library and make each copy fit the library's it
 
 | Visual | Source | Command (`node .claude/skills/design-library-maintenance/scripts/save-item.js ...`) |
 | --- | --- | --- |
-| slide | `<deck>/slides/NN-name.html` | `slide --deck <deck folder> --slide <slide id or number> [--group FR\|EX\|LV\|CH\|CP\|BD\|UN\|DE\|BK]` |
-| a deck's visual | `<deck>/slides/NN-name.visual.js` | `chart --deck <deck folder> --slide <NN-name or NN>` |
+| slide | `<deck>/slides/<name>.html` | `slide --deck <deck folder> --slide <slide id or number> [--group FR\|EX\|LV\|CH\|CP\|BD\|UN\|DE\|BK]` |
+| a deck's visual | `<deck>/slides/<name>.visual.js` | `chart --deck <deck folder> --slide <slide name or number>` |
 | report section | `<report>/sections/sN_name.visual.js` | `report-section --report <report folder> --section <sN_name>` |
 | dashboard section | `<dashboard>/Src/Sections/<id>.visual.js` | `dashboard-section --dashboard <dashboard folder> --section <section id>` |
 

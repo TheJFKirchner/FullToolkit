@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- LY-15 note-beside-chart: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LY-15 note-beside-chart</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; flex-direction: column; gap: 14px; }
+.chart { position: relative; flex: 1; min-height: 0; }
+.source { display: none; }
+.fit > p.basis { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.pv-beside { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: stretch; }
+.pv-beside > .chart { flex: 2 1 380px; min-width: 0; min-height: 260px; }
+</style>
+<style id="item-css">
+/* LY-15 note-beside-chart, copied from the design library. Edit freely. */
+.nc-side { flex: 1 1 220px; min-width: 0; max-width: 30em; border-left: 3px solid var(--blue); padding: 2px 0 2px 18px; }
+.nc-side .nc-head { margin: 6px 0 8px; font: var(--heading-weight) 17px/1.3 var(--heading-font); color: var(--navy); }
+.nc-side p.nc-text { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; color: var(--ink); }
+.nc-side .fg { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit">
+<!-- ITEM:START -->
+<div class="pv-beside">
+<div class="chart" data-spot="chart" data-item="CT-58" data-visual>
+<script type="text/x-visual">
+// CT-58 bars-plan-line, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one); plan (number, one)
+const file   = "sample";
+const label  = "group";
+const value  = "trend";  
+const plan   = "plan";
+const format = ".1%";
+
+export default (rows, h) => ({
+  legend: { top: 0, right: 0 },
+  grid:   { left: 8, right: 16, top: 40, bottom: 8, containLabel: true },
+  xAxis:  { type: "category", data: rows.map(r => r[label]) },
+  yAxis:  { type: "value", axisLabel: { formatter: h.fmt(format) } },
+  series: [
+    { type: "bar", name: h.title(value), barMaxWidth: 64, itemStyle: { color: "var(--chart-muted)" },
+      label: { show: true, position: "top", formatter: h.fmt(format) }, data: rows.map(r => r[value]) },
+    { type: "line", name: h.title(plan), symbol: "none", lineStyle: { type: "dashed", width: 2 },
+      itemStyle: { color: "var(--blue)" }, data: rows.map(r => r[plan]) },
+  ],
+});
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"Jan","trend":0.045,"plan":0.035},{"group":"Feb","trend":0.05,"plan":0.035},{"group":"Mar","trend":0.065,"plan":0.035},{"group":"Apr","trend":0.07,"plan":0.035},{"group":"May","trend":0.075,"plan":0.035},{"group":"Jun","trend":0.065,"plan":0.035}]}</script>
+</div>
+<div data-spot="text" data-item="LY-15" data-visual>
+<script type="text/x-visual">
+// LY-15 note-beside-chart, copied from the design library. Edit freely.
+// data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure)
+const file            = "sample";
+const figure          = "figure";
+const figure_2        = "figure_2";
+const figure_3        = "figure_3";
+const format          = "{v} points";
+const figure_2_format = ".1%";
+const figure_3_format = ".1%";
+
+export default (rows, h) => {
+  const n = (c, s) => h.html`<span class="fg">${h.format(h.first(rows, c), s)}</span>`;
+  return h.html`
+<div class="nc-side">
+<p class="lib-lab" data-spot="kicker">What this shows</p>
+<h3 class="nc-head" data-spot="headline">The gap to plan opened in March</h3>
+<p class="nc-text" data-spot="text">Each month since March runs at least ${n(figure, format)} above the planned ${n(figure_2, figure_2_format)}.</p>
+<p class="nc-text" data-spot="text-2">June eased to ${n(figure_3, figure_3_format)}; one month is too few to call a turn.</p>
+<p class="lib-source" data-spot="footnote">Bars: trend by month · dashed line: plan · sample wording</p>
+</div>`;
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"figure":3,"figure_2":0.035,"figure_3":0.065}]}</script>
+</div>
+</div>
+<!-- ITEM:END -->
+</div>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

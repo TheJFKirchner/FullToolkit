@@ -1,0 +1,5 @@
+/* LY-15 note-beside-chart, copied from the design library. Edit freely. */
+.nc-side { flex: 1 1 220px; min-width: 0; max-width: 30em; border-left: 3px solid var(--blue); padding: 2px 0 2px 18px; }
+.nc-side .nc-head { margin: 6px 0 8px; font: var(--heading-weight) 17px/1.3 var(--heading-font); color: var(--navy); }
+.nc-side p.nc-text { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; color: var(--ink); }
+.nc-side .fg { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }

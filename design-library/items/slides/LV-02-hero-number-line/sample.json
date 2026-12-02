@@ -1,0 +1,11 @@
+{
+  "rows": {
+    "chart": { "sample": [
+      {"group":"2022","priced":null,"actual":36},
+      {"group":"2023","priced":null,"actual":37.8},
+      {"group":"2024","priced":40,"actual":40},
+      {"group":"2025","priced":42,"actual":43.6},
+      {"group":"2026","priced":44.1,"actual":47.5}
+    ] }
+  }
+}

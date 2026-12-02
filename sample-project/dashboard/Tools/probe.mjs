@@ -28,6 +28,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './py.mjs';
+import { mapTabs } from './pagemap.mjs';
 import { browsers, connect, devPage, pageErrors, sleep, stopDev } from './cdp.mjs';
 
 const argv = process.argv.slice(2);
@@ -41,10 +42,9 @@ if (!file && !hoverAll) {
 }
 const plan = file ? JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')) : { steps: [] };
 
-// --hover-all: the tabs from Src/Sections/index.js; the filter values from the page's own /api/meta (read once open)
+// --hover-all: the tabs from page-map.json; the filter values from the page's own /api/meta (read once open)
 function tabsOf() {
-  const src = fs.readFileSync(path.join(ROOT, 'Src', 'Sections', 'index.js'), 'utf8');
-  return [.../export\s+const\s+tabs\s*=\s*\[([\s\S]*?)\]/.exec(src)?.[1].matchAll(/id\s*:\s*['"]([^'"]+)['"]/g) ?? []].map((m) => m[1]);
+  return mapTabs().map((t) => t.id);
 }
 const META = `fetch('/api/meta').then((r) => r.json()).then((m) => Object.fromEntries(Object.entries(m.filters || {}).map(([k, f]) => [k, { type: f.type, tab: f.tab, section: f.section, within: f.within, options: f.options, range: f.range }]))).catch(() => ({}))`;
 function hoverAllSteps(filters) {

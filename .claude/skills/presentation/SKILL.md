@@ -1,6 +1,6 @@
 ---
 name: presentation
-description: Build or change a slide deck (reveal.js HTML) from existing work - the project log or results log, an analysis report, a dashboard, a plan - by copying slides, charts, tables and animations from the design library as visual scripts that read the project's data files. Use for "make a deck / slides / presentation / readout on ...", or to change, restyle or refresh a deck. Not for .pptx, and not for a written report (that is the reports skill).
+description: Build or change a slide deck (reveal.js HTML) from existing work - an analysis report, a dashboard, the project's data and scripts, a plan - by copying slides, charts, tables and animations from the design library as visual scripts that read the project's data files. Use for "make a deck / slides / presentation / readout on ...", or to change, restyle or refresh a deck. Not for .pptx, and not for a written report (that is the reports skill).
 ---
 
 # Presentation
@@ -11,17 +11,54 @@ One HTML file per deck, built from one file per slide. Each chart, table, hero c
 
 ```
 decks/<name>/
-  slides/NN-<name>.html        one slide; each visual sits in a spot as <div data-visual-file="NN-<name>.visual.js">   edit
-  slides/NN-<name>.visual.js   the slide's visual script: header names the data file and columns                       edit
-  slides/NN-<name>.visual-2.js a second box on the slide (CH-06's chart-2, a text box beside a chart)                    edit
-  styles.css                   settings at the top, then the theme                                                     edit the settings only
-  presentation.html            built from slides/ by every build                                                       send it; never edit
+  page-map.json                the deck's title, its theme file and its slides in order                                edit
+  slides/<name>.html           one slide; each visual sits in a spot as <div data-visual-file="<name>.visual.js">      edit
+  slides/<name>.visual.js      the slide's visual script: header names the data file and columns                       edit
+  slides/<name>.visual-2.js    a second box on the slide (CH-06's chart-2, a text box beside a chart)                    edit
+  theme.css                    the theme, copied from the library                                                      edit
+  styles.css                   spacing and sizes                                                                       edit
+  presentation.html            built from the map and slides/ by every build                                           send it; never edit
   host-runtime.js, host-motion.js   copied from the library by every build                                             never edit
   <font>-OFL.txt               a theme font's licence (TH-04 to TH-07)                                                 send it with the deck
 ```
 
-- Send `presentation.html`, `styles.css` (and any licence file). It needs internet. One offline file: the `offline-html` skill.
+## The page map
+
+Which slides, in what order. Move, drop, retitle: edit it.
+
+```json
+{
+  "title": "June claims review",
+  "theme": "theme.css",
+  "slides": ["title", "paid-by-month", "paid-by-type", "hero-total", "next-steps"]
+}
+```
+
+- `slides`: file names in `slides/`, no `.html`, first slide first. A slide's number: its place in the list. No file is renamed.
+- Move: move the line. Drop: delete the line (files stay; `list` and `build` name unlisted slide files). `add` writes the line.
+- `title`: bottom bar; 30 characters at most.
+- `theme`: this deck's own copy. Line 1 names the library theme. Only the `theme` command takes a library id; the map names the copied file.
+- A listed name with no slide file: the build stops and names it.
+- An older deck keeps its file names (`02-paid-by-month`); their numbers mean nothing now.
+
+- Send `presentation.html`, `styles.css`, `theme.css` (and any licence file). It needs internet. One offline file: the `offline-html` skill.
 - Sources are named from the project folder (two above `decks/<name>/`): `data/<table>.csv` or `.json`, `reports/<report>::<section>::<table>`, or `reports/<report>::<section>::metrics` (that section's metrics as one row).
+
+## Notes
+
+`commentary.json`, in the deck folder: human-written notes that may need changing. Made when the first is needed.
+
+```json
+[ { "id": "C1", "commentary": "Professional claims drove most of the rise.", "source": "Trend review with finance, November 2026" } ]
+```
+
+- Show one: `[[C1]]` in a slide's bullet or text spot (`<li>[[C1]]</li>`), or among a text box's sentences.
+- Words only. A figure goes in a placeholder sentence beside it, never in a note. A sentence with both: split it, the figure sentence on the slide, the judgement as a note.
+- `source`: who said it and when, or the script that showed it. One line. Not shown on the slide.
+- Never type a note's words into a slide file or a `.visual.js`.
+- Not a note: a label, an axis name, a definition, a footnote, a sentence built from figures.
+- Build problems: an id with no note; a `{...}` in a note. Warning: a note no slide shows.
+- Dev mode: marked as written; hover shows `C1: <source>`; a click edits `commentary.json`.
 
 ## Rules
 
@@ -30,8 +67,8 @@ decks/<name>/
 - One purpose per slide. Sentence case; every headline, bullet, label and note starts with a capital; acronyms as the project writes them.
 - A slide with a visual says what it shows in its bullets or text spots.
 - A figure in the words, footnote included, is a placeholder (`{latest:$short}`, `{row[West]:,}`), never typed. `add`, `data` and `show <deck> <slide>` print them. A figure no data holds goes into a `data/` table first, written unrounded by the project's script.
-- Footnote: one line: what data, what period, what was left out. No finding numbers, log ids, script names or file paths on a slide.
-- Words that hold across versions come from `project-log.md`; a period's takeaways from its `results.md`. Rerun projects (`Rerun: yes`): copy the delivered deck to `versions/<period>/<name>-<period>.html`; never touch an earlier version.
+- Footnote: one line: what data, what period, what was left out. No log ids, script names or file paths on a slide.
+- Words that hold across versions come from `project-log.md`; a slide's words are written from its data: run the script that builds the slide's data file and write from what it prints. Rerun projects (`Rerun: yes`): copy the delivered deck to `versions/<period>/<name>-<period>.html`; never touch an earlier version.
 - A missing part never blocks: the slide goes in with a `MANUAL:` line.
 - Edit slide files and visual scripts only; never `presentation.html`, the host copies or the scripts.
 - Pictures: the contact sheet only (`sheet.png`, temporary folder), once all slides are in; twice at most.
@@ -41,6 +78,7 @@ decks/<name>/
 
 | To do this | Read this |
 | --- | --- |
+| Move or drop a slide; change the deck's title | `page-map.json` ("The page map", above); then `node <skill>/scripts/deck.js build <deck>` |
 | Start a new deck | `references/make-a-deck.md` |
 | Add a slide, chart, table, hero card or text box | `references/add-a-slide.md` |
 | Add an animation | `references/add-an-animation.md` |
@@ -50,6 +88,6 @@ decks/<name>/
 | New data | `references/refresh-the-data.md` |
 | Theme, spacing, title, where the chart sits | `references/change-theme-or-layout.md` |
 | Save a slide to the library | `references/save-a-visual-to-the-library.md` |
-| An old-form deck (data copied into slides, a static chart or typed table), or one with no `slides/` | `references/older-decks.md` |
+| An old-form deck (no `page-map.json`, data copied into slides, a static chart or typed table), or one with no `slides/` | `references/older-decks.md` |
 
 Deck engine adapted from github.com/ryanbbrown/revealjs-skill (MIT, see `LICENSE-revealjs-skill`).

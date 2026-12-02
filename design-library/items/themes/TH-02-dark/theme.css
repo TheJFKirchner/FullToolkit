@@ -1,0 +1,36 @@
+/* TH-02 dark, copied from the design library. Edit freely. */
+:root {
+  --blue: #4DA3E0;
+  --navy: #F2F5F8;
+  --green: #7BC96A;
+  --teal: #38C6C1;
+  --orange: #F7A35C;
+  --ink: #DCE3EA;
+  --muted: #93A1AF;
+  --rule: #33414F;
+  --wash: #1B2632;
+  --paper: #111A23;
+  --chart-muted: #3F4E5E;
+  --chart-grid: #26323F;
+  --heading-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --body-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --heading-weight: 600;
+  --good: #7BC96A;
+  --bad: #F7A35C;
+  --neutral: #93A1AF;
+  --track: #26323F;
+  --tint: #1B2E40;
+  --shadow: #05090D;
+  --band: #1E3A52;
+  --on-band: #F2F5F8;
+  --menu: #0B1219;
+  --on-menu: #DCE3EA;
+  --radius: 2px;
+
+  /* the chart series, in order: each points at a colour above */
+  --series-1: var(--blue);
+  --series-2: var(--green);
+  --series-3: var(--teal);
+  --series-4: var(--orange);
+  --series-5: var(--muted);
+}

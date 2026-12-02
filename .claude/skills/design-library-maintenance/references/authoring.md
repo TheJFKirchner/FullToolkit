@@ -10,10 +10,11 @@
 
 ## Every item
 
-- Edit only: `purpose` (one sentence, true of the preview), `data` and `recipe`, the block between `ITEM:START` and `ITEM:END`, `<style id="item-css">`, and if needed `<script id="item-js">`.
-- Never edit `tokens`, `kit-css`, `chart-css`, `deck-css`, `item-engine`: `build-index.js` rewrites them.
+- A chart, table, hero card or animation is one HTML file, and these two lines are about it. A theme, shell, masthead, control, slide, layout or text box is a folder: `references/piece-folders.md`.
+- Edit only (in that HTML file): `purpose` (one sentence, true of the preview), `data` and `recipe`, the block between `ITEM:START` and `ITEM:END`, `<style id="item-css">`, and if needed `<script id="item-js">`.
+- Never edit (blocks in that HTML file) `tokens`, `kit-css`, `chart-css`, `deck-css`, `item-engine`: `build-index.js` rewrites them.
 - Colours, fonts, corners only through tokens. Allowed besides: `transparent`, `currentColor`, `font: inherit`. Inline `style` for sizes and positions only.
-- Anything showing data, in any type: a box, `<div data-visual>` holding `<script type="text/x-visual">` and `<script type="application/json" data-rows>`. A box in a spot also carries `data-spot` and `data-item` (the visual item whose script it holds, or the item itself).
+- Anything showing data, in a visual item: a box, `<div data-visual>` holding `<script type="text/x-visual">` and `<script type="application/json" data-rows>`. In a folder item: a `<spot>.visual.js` file, its rows in `sample.json` (`piece-folders.md`).
 - Sample: made-up round values, neutral labels (`Group A`, `Jan`), as few rows as draw it. Hand-made: as many as the visual needs.
 - Names: short, say the visual (`plan-tiles`), never a subject, unique. Slot names: a role (`label`, `group`, `period`, `series`, `value`, `part`), never a field (`product`, `region`, `month`, `year`). A slot that is the domain idea the visual shows keeps its name (`paid`, `ibnr`, `pmpm`, `members`, `premium`, `incurred`, `lag`, `unit-cost`).
 - Words that name a column (a header, an axis name, a legend entry) come from the data: `h.title(column)`.
@@ -35,11 +36,7 @@
 | hero card (HC) | `<div data-visual>`; the script returns `.lib-cards` of `.lib-card` (status top bar `good`, `bad`, `neutral`; lead card `lead`) with `.lib-lab`, `.lib-big` and a delta, tick or meter; figures from `h.format`; no icons |
 | animation (AN) | `attaches:` and `fits:` header lines; a visual script (chart: an option; figure or table: `h.html`). Motion only under `html.play` in `item-css` (added on load and on Replay; without it the final state shows); count-ups `<span data-tick-up="1240" data-prefix="$" data-suffix="K">`; body marked `data-animate`; never loop. Scripts look up elements inside the item with `document.querySelector` |
 | any type, with motion | `data-animate` on the element or `<body>`: count-ups, chart draw-in and `html.play` CSS run, and the item gets Replay |
-| slide | `<section id="<name>" data-component="<id>">`; every chart and piece of text in a `data-spot`; each chart or table spot a box: `<div class="chart" data-spot="chart" data-item="<CT id>" data-visual>` holding that item's script (file `"sample"`) and sample rows; no typed figure in a `<td>`. Text, bullets, figure and headline spots are sample wording (figures allowed); the box's sample labels match them (`2023`, `Q1`) |
-| masthead (MH) | Root `data-masthead="<kind>"`; a `title` spot and the optional `description`, `prepared-by`, `date`, `logo`, typed; the `period` spot is a box (`data-item` its own id, one-row sample, header `data: value (text, figure)`); any other box its design has (a lead card, a trend chart) is a standard box with its own spot (`figure`, `chart`) naming the library visual whose script it holds; emptying an optional spot leaves no gap, separator or label |
-| shell (SH) | Root `data-shell="<kind>"`; spots `masthead`, `sections`, `footer`, and `nav` when it has a menu or tabs; sections are `<section>` children; the menu or tabs built from the shown ones in plain JS, rebuilt on `item:layout`, firing `item:tab` (`detail: { id }`) and `ItemHost.resize()` on a change; tabs hide with `data-tab-hidden`, never `hidden`; placeholder sections (models SH-02, SH-03) |
-| control (CL) | Root `data-control="<kind>"` and `data-name`; inside it `<script type="application/json" data-shows>` (a sample `{ value: [targets] }`, `"rows"` for table rows); its js applies it on load and on each change (set `hidden`, fire `item:layout`) and sends `item:change`; keyboard operable, correct ARIA, visible focus; a band look under `.lib-band` or `.on-band`; demonstration targets go after `ITEM:END` (model CL-02) |
-| layout (LY) | A text box: one box whose script returns the sentences, figures from one row (`figure`, `figure_2` slots, count `figure`); `new layout` writes one. A layout with a chart spot: the box as for a slide. Another page piece: plain JS on neutral sample content; a standalone part is `data-part`; call `ItemHost.resize()` after showing a hidden chart |
+| slide, masthead (MH), shell (SH), control (CL), layout and text box (LY), theme (TH) | A folder, not one file: files, places and rules in `references/piece-folders.md`. Also: a slide is `<section id="<name>" data-component="<id>">` with every chart and piece of text in a `data-spot`; a shell's sections are `<section>` children and its menu or tabs call `ItemHost.resize()` on a change (models SH-02, SH-03); a control is keyboard operable with correct ARIA and visible focus, a band look under `.lib-band` or `.on-band` (model CL-02); a text box's figures come from one row (`figure`, `figure_2` slots, count `figure`); a layout part that stands alone is `data-part`, and calls `ItemHost.resize()` after showing a hidden chart |
 
 ## Write a visual
 
@@ -53,7 +50,7 @@
 
 ## A theme's embedded font
 
-- Only in a theme item, as `<style id="theme-fonts">` holding `@font-face` rules whose `src` is `url(data:font/woff2;base64,...) format("woff2")`, one per weight in use (usually 400, 600, 700; Latin subset). Expect about 22 KB per weight, about 30 KB as base64: roughly 90 KB added to the theme item. The index and the engine carry it to every item; nothing else is copied.
+- Only in a theme item, as `theme-fonts.css` in its folder, holding `@font-face` rules whose `src` is `url(data:font/woff2;base64,...) format("woff2")`, one per weight in use (usually 400, 600, 700; Latin subset). Expect about 22 KB per weight, about 30 KB as base64: roughly 90 KB added to the theme item. The index and the engine carry it to every item; nothing else is copied.
 - Only a font whose licence allows embedding (SIL Open Font License or similar). Start the block with a comment giving the copyright line, the licence name and `items/themes/<font>-OFL.txt`, and put that full licence text file in `items/themes/` (the OFL requires it with every copy). `build-index.js` fails a font block without its licence file, with anything but woff2 `data:` faces, or outside a theme item.
 
 ## james-themes mapping (TH-04 to TH-07)

@@ -2,7 +2,6 @@
 const column = "COLUMN";           // the table column it filters
 const label  = "LABEL";            // the words above it
 const type   = "search";           // what it does (do not change)
-const place  = "dashboard";        // "dashboard", "tab:<tab id>" or "section:<section id>"
 const within = null;               // a parent filter's name: picking a value here sets the parent
 const placeholder = null;               // the hint in the empty box
 

@@ -2,7 +2,7 @@
 
     python <skill>/tools/setup.py <new dashboard folder> --title "Claims dashboard" [--theme TH-02]
         [--masthead MH-04] [--shell SH-03]   the page frame from the design library (these are the defaults)
-        [--description "..."] [--prepared-by "..."]   typed into the masthead's spots in Src/Shell/frame.html
+        [--description "..."] [--prepared-by "..."]   the masthead's words, written into page-map.json
         [--library <folder>]  the design library, when it is not found by itself
         [--keep-examples]   keep the two example sections, their sample data, commentary and report (a first look)
         [--no-install]      skip npm install and the check
@@ -13,8 +13,10 @@ What it does, and nothing else:
     .claude; Toolkit Update/design-library; looking up from the new folder, then from this skill) and takes from it:
     the theme as Src/theme.css (--theme, default TH-01), its current page files (support/host.css,
     support/host-runtime.js), the page frame Src/Shell/frame.html (--shell, default SH-03 tabs, with --masthead,
-    default MH-04 compact bar; the title, description and prepared-by typed into its spots) and its period box
+    default MH-04 compact bar) and its period box
     Src/Shell/masthead.visual.js, and the chips and slow-filter controls (CL-01, CL-05) in Src/Controls/Library/
+  - writes page-map.json: the title, description and prepared-by, the theme and frame files, the filters' places and the
+    tabs with their sections (none yet, or the two examples with --keep-examples)
   - removes the example sections, their analytics, sample-data script, report and filter (unless --keep-examples)
   - writes dashboard.config.json: a free port for the analysis server, the Python command, the source line
   - runs npm install, checks the Python packages, and runs npm run check
@@ -53,14 +55,6 @@ EXAMPLE_COMMENTARY = [
     {"id": "C1", "filters": {"region": "East"}, "commentary": ["East is the largest region in the sample data."],
      "source": "Example text for the sample data, East only."},
 ]
-EMPTY_INDEX = """// The sections in the order they appear, and the tabs if there are any.
-// npm run new-section -- <name> adds to these lists; editing by hand is fine too.
-// One page: leave `tabs` empty and give sections no meta.tab. Tabs: list them here and give each section a meta.tab.
-
-export const tabs = [];
-
-export default [];
-"""
 HOST_FILES = {"host.css": "Src/host.css", "host-runtime.js": "Src/Lib/host-runtime.js"}   # from <library>/support/
 PY_PACKAGES = ["fastapi", "uvicorn", "duckdb", "pyarrow", "pandas"]
 IGNORE = shutil.ignore_patterns("node_modules", "__pycache__", "*.pyc", ".vite*", ".export", "Data", "Dist")
@@ -188,8 +182,21 @@ def main() -> int:
     else:
         for rel in EXAMPLES:
             (dest / rel).unlink(missing_ok=True)
-        (dest / "Src" / "Sections" / "index.js").write_text(EMPTY_INDEX, encoding="utf-8", newline="\n")
-        say("  removed the example sections (add your own with: npm run new-section -- <name> --use <id> ...)")
+        say("  removed the example sections (add your own with: npm run new-section -- <name> --use <id> --page <tab> --new-tab \"<Label>\" ...)")
+
+    # ---- the page map: the masthead's words, the files it names, the filters' places, the tabs and their sections
+    map_path = dest / "page-map.json"
+    page_map = json.loads(map_path.read_text(encoding="utf-8-sig"))
+    page_map["title"] = title
+    page_map["description"] = a.description.strip() if a.description is not None else (page_map.get("description", "") if a.keep_examples else "")
+    page_map["prepared_by"] = (a.prepared_by or "").strip()
+    page_map["date"], page_map["logo"] = "", ""
+    if not a.keep_examples:
+        page_map["filters"], page_map["tabs"] = {}, []
+    map_path.write_text(
+        json.dumps({k: page_map[k] for k in ("title", "description", "prepared_by", "date", "logo", "theme", "frame", "filters", "tabs") if k in page_map}, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+    say("  wrote page-map.json")
 
     # ---- config
     python, missing = pick_python(dest)
@@ -215,11 +222,9 @@ def main() -> int:
         if code != 0:
             problems.append(f"theme {a.theme} not set: {text.strip().splitlines()[-1] if text.strip() else 'no output'}")
         # the page frame, copied from the library like a section copies an item (the starter's own copy is replaced)
-        description = a.description if a.description is not None else ("" if not a.keep_examples else None)
-        frame = ["frame", "--shell", a.shell.upper(), "--masthead", a.masthead.upper(), "--title", title,
-                 "--prepared-by", (a.prepared_by or "").strip(), "--date", "", "--logo", ""]
-        if description is not None:
-            frame += ["--description", description.strip()]
+        # the masthead's words are in page-map.json: the frame's spots stay empty
+        frame = ["frame", "--shell", a.shell.upper(), "--masthead", a.masthead.upper(), "--title", "",
+                 "--prepared-by", "", "--date", "", "--logo", "", "--description", ""]
         for args, what in ((frame, "frame"), (["controls", "--refresh"], "controls")):
             code, text = run(["node", "Tools/frame.mjs", *args, "--library", str(lib)], dest)
             lines = [line for line in text.strip().splitlines() if line.strip() and not line.startswith("  ")]
@@ -228,10 +233,6 @@ def main() -> int:
                 problems.append(f"{what} not copied: {lines[-1] if lines else 'no output'} (the starter's copy is kept)")
         (dest / "Src" / "Shell" / "frame.html.old.txt").unlink(missing_ok=True)
     else:
-        frame = dest / "Src" / "Shell" / "frame.html"   # the starter's frame: its title typed
-        html = frame.read_text(encoding="utf-8")
-        esc = title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        frame.write_text(re.sub(r'(data-spot="title"[^>]*>)[^<]*(<)', lambda m: m.group(1) + esc + m.group(2), html, count=1), encoding="utf-8", newline="\n")
         problems.append("no design library found, so the dashboard keeps the starter's theme (TH-01) and frame and cannot add library items yet; "
                         "run setup again with --library <folder>, or later in the dashboard: npm run theme -- TH-01 --library <folder>")
 

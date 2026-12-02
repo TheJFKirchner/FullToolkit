@@ -9,7 +9,7 @@
         return {"data": {...chart-ready...}, "metrics": {"yoy_change": 0.052, ...}}
 
 - tables: the Data tables the section reads (t.<name>); only these are loaded
-- filters: worked out from where each filter lives (the place in each Src/Filters/<name>.filter.jsx): a filter with no "tab" or
+- filters: worked out from where each filter lives (its line in page-map.json "filters"): a filter with no "tab" or
   "section" is dashboard-wide, "tab": "<tab id>" applies on that tab, "section": "<section id>" to that section.
   A section gets every filter in its reach whose column one of its tables has. An explicit filters=[...] list
   (older projects) overrides this.
@@ -28,19 +28,15 @@ from typing import Callable
 ANALYSIS = Path(__file__).resolve().parent.parent
 SECTIONS = ANALYSIS.parent / "Src" / "Sections"
 CARDS: dict[str, "Card"] = {}
-_META = re.compile(r"export\s+const\s+meta\s*=\s*\{([^}]*)\}")
-_TAB = re.compile(r"(?<![\w$])tab\s*:\s*['\"]([^'\"]+)['\"]")
 
 
 def section_tab(section_id: str) -> str | None:
-    """The tab a section sits on (meta.tab in Src/Sections/<id>.jsx), or None."""
-    try:
-        src = (SECTIONS / f"{section_id}.jsx").read_text(encoding="utf-8")
-    except OSError:
-        return None
-    m = _META.search(src)
-    t = _TAB.search(m.group(1)) if m else None
-    return t.group(1) if t else None
+    """The tab a section sits on (the tab of page-map.json that lists it), or None."""
+    from . import tables
+    for t in tables.page_map().get("tabs") or []:
+        if isinstance(t, dict) and section_id in (t.get("sections") or []):
+            return t.get("id")
+    return None
 
 
 def in_reach(spec: dict, section_id: str, tab: str | None) -> bool:

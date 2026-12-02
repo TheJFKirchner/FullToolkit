@@ -24,5 +24,5 @@ Nothing in a slide holds data: each build reads every visual's and every words' 
 
 ## Rerun projects
 
-- `Rerun: yes`: the new period is a new version. Its takeaways go to `versions/<period>/results.md`; the delivered deck is copied to `versions/<period>/<name>-<period>.html`. A rerun of the same version overwrites those copies; an earlier version's files are never touched.
+- `Rerun: yes`: the new period is a new version. The delivered deck is copied to `versions/<period>/<name>-<period>.html`. A rerun of the same version overwrites those copies; an earlier version's files are never touched.
 - `Rerun: in place`: nothing is copied.

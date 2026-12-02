@@ -37,7 +37,7 @@ LABEL = "Paid by month"   # its name in a side menu or a tab (a few words)
 BULLETS = [   # reword each: what the figure means; keep the {placeholders}
     "**Latest month.** {latest_label} paid {latest:$short}.",
     "**Lowest month.** {smallest_label} paid {smallest:$short}.",
-    "Months follow the date each claim was paid.",
+    "[[C1]]",
 ]
 LAYOUT = "above"   # side, flip (visual left), above or below the text
 

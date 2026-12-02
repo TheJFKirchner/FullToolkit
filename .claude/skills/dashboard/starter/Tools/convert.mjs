@@ -11,6 +11,10 @@
 //     no longer fits)
 //   each old text section (a JS template filled with words.js helpers) -> sN_<name>.visual.js reading one row of
 //     figures: each printed metric a figure const; its analytic returns its metrics as that row
+//   the page map: no page-map.json -> it is written from the old Src/Sections/index.js (tabs, order), each section's
+//     meta.tab, each filter's place and the words typed in the frame (title, description, prepared by, date, logo);
+//     then `tab` leaves each section's meta, `place` each filter's header and the typed words the frame's spots
+//     (Src/Sections/index.js becomes the machinery that reads the map)
 // Every old file goes to <name>.visual.old.txt (no build reads it; check names it until it is deleted).
 // An older dashboard: node "<dashboard skill>/starter/Tools/convert.mjs" <dashboard folder> [--library <folder>] first
 // copies this skill's machinery into it (Src/App.jsx, main.jsx, frame.css, Components, Controls/FilterControl and
@@ -19,9 +23,11 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, pythonCommand, readJsonFile } from './py.mjs';
-import { findLibrary, itemJs, itemModule, writeTheme } from './library.mjs';
+import { findLibrary, itemJs, itemModule, refreshHost, writeTheme } from './library.mjs';
 import { oldForm, oldText } from './project.mjs';
-import { FILTER_DIR, FRAME_FILE, THEME_FILE } from './headers.mjs';
+import { FILTER_DIR, FRAME_FILE, MASTHEAD_FILE, THEME_FILE, filterSpec, kindsImport, readTheme, setConst } from './headers.mjs';
+import { readMap, readOldIndex, stripMetaTab, writeMap } from './pagemap.mjs';
+import { holdsMasthead, splitFrame, wordsOf } from './splitframe.mjs';
 import { MACHINERY_CONTROLS, PERIOD_VISUAL, controlCopy, makeFrame } from './frame.mjs';
 import { controlOf, typeOf } from '../Src/Filters/kinds.js';
 
@@ -47,8 +53,13 @@ if (target && path.resolve(target).toLowerCase() !== ROOT.toLowerCase()) {
     fs.copyFileSync(from, path.join(to, rel));
   };
   const each = (dir, keep = () => true) => (fs.existsSync(path.join(ROOT, dir)) ? fs.readdirSync(path.join(ROOT, dir)).filter((f) => fs.statSync(path.join(ROOT, dir, f)).isFile() && keep(f)).forEach((f) => copy(`${dir}/${f}`)) : null);
+  // an old Src/Sections/index.js (the list of tabs and sections) is kept as index.old.txt for the child to read, then replaced
+  const toIndex = path.join(to, 'Src', 'Sections', 'index.js');
+  if (!fs.existsSync(path.join(to, 'page-map.json')) && fs.existsSync(toIndex) && readOldIndex(fs.readFileSync(toIndex, 'utf8')).isOld) {
+    fs.renameSync(toIndex, path.join(to, 'Src', 'Sections', 'index.old.txt'));
+  }
   // the machinery (never edited by hand): the page code, the tools and the analysis server; never the author's files
-  for (const rel of ['Src/App.jsx', 'Src/main.jsx', 'Src/frame.css', 'Src/styles.css', 'Src/Controls/FilterControl.jsx', 'Src/Controls/FilterBar.jsx', 'Src/Controls/Select.jsx', 'Src/Controls/Segmented.jsx',
+  for (const rel of ['vite.config.js', 'vite.export.config.js', 'Src/Sections/index.js', 'Src/App.jsx', 'Src/main.jsx', 'Src/frame.css', 'Src/styles.css', 'Src/Controls/FilterControl.jsx', 'Src/Controls/FilterBar.jsx', 'Src/Controls/Select.jsx', 'Src/Controls/Segmented.jsx',
     'Analysis/check.py', 'Analysis/precompute.py', 'Analysis/server.py']) copy(rel);
   each('Src/Components');
   each('Src/Filters', (f) => !f.endsWith('.filter.jsx'));
@@ -81,23 +92,23 @@ const tell = (s) => { said.push(s); console.log(s); };
 const useIn = (file) => { const f = path.join(ROOT, file); return fs.existsSync(f) ? /export const use = '([A-Z]{2}-\d\d)'/.exec(fs.readFileSync(f, 'utf8'))?.[1] ?? null : null; };
 const placeholder = (v) => /\{(asOf|asOfMonth|updated|today)\}/.test(String(v ?? ''));
 let pageChanged = false;
+let legacy = null;   // the words of an old config, for page-map.json
+const configPlaces = {};   // an old config's filter places, for page-map.json
 
 if (!fs.existsSync(FRAME_FILE()) || OLD_KEYS.some((k) => k in cfg) || fs.existsSync(path.join(ROOT, 'Src', 'Shell', 'shell.jsx'))) {
   if (!fs.existsSync(FRAME_FILE())) {
     const shellId = (cfg.shell ?? useIn('Src/Shell/shell.jsx') ?? 'SH-03').toUpperCase();
     const mastId = (cfg.masthead ?? useIn('Src/Shell/masthead.jsx') ?? 'MH-04').toUpperCase();
-    const logo = cfg.logo && cfg.logo !== 'copy' ? '' : undefined;
-    const values = {
-      title: cfg.title ?? path.basename(ROOT), description: cfg.description ?? '', 'prepared-by': cfg.preparedBy ?? '',
-      date: placeholder(cfg.date) ? '' : (cfg.date ?? ''), logo: cfg.logo === 'copy' ? undefined : logo ?? '',
+    legacy = {   // the old config's words go to page-map.json
+      title: cfg.title ?? path.basename(ROOT), description: cfg.description ?? '', prepared_by: cfg.preparedBy ?? '',
+      date: placeholder(cfg.date) ? '' : (cfg.date ?? ''), logo: cfg.logo && cfg.logo !== 'copy' && /^(https?:|data:|[./\w-]+\.(png|jpe?g|svg|gif))/i.test(cfg.logo) ? cfg.logo : '',
     };
-    const made = makeFrame(lib, shellId, mastId, values, 'as_of_month');
-    tell(`convert: Src/Shell/frame.html (${made.shell} ${made.kind} with ${made.masthead}), its spots typed from the config: title, description, prepared by${values.date ? ', date' : ''}`);
-    if (placeholder(cfg.date)) tell(`note: the old date "${cfg.date}" followed the data; the date spot is left empty. The period box (Src/Shell/${PERIOD_VISUAL}) shows the data's date; its row also has "updated" (the day it was pulled)`);
+    const made = makeFrame(lib, shellId, mastId, 'as_of_month');
+    tell(`convert: ${made.done.join(', ')} (${made.shell} ${made.kind} with ${made.masthead}); the config's title, description, prepared by${legacy.date ? ' and date' : ''} go into page-map.json`);
+    if (placeholder(cfg.date)) tell(`note: the old date "${cfg.date}" followed the data; the date is left empty. The period box (Src/Shell/${PERIOD_VISUAL}) shows the data's date; its row also has "updated" (the day it was pulled)`);
     if (cfg.period && !placeholder(cfg.period)) tell(`note: the old period text "${cfg.period}" had no date in it; the period box shows the data's date: edit its words in Src/Shell/${PERIOD_VISUAL}`);
-    if (cfg.logo && cfg.logo !== 'copy') tell(`MANUAL: the old logo "${cfg.logo}": type <img src="..."> or an <svg> in the logo spot of Src/Shell/frame.html`);
-    for (const m of made.period.manual) tell(`MANUAL: Src/Shell/${PERIOD_VISUAL}: ${m}`);
-    for (const n of made.period.notes) tell(`note: ${n}`);
+    if (cfg.logo && cfg.logo !== 'copy' && !legacy.logo) tell(`MANUAL: the old logo "${cfg.logo}" is not an image file or address: put one in page-map.json "logo"`);
+    for (const m of made.manual) tell(`MANUAL: ${m}`);
   }
   for (const f of fs.existsSync(path.join(ROOT, 'Src', 'Shell')) ? fs.readdirSync(path.join(ROOT, 'Src', 'Shell')) : []) {
     if (/^(masthead|shell)(\.edited-[A-Z]{2}-\d\d)?\.jsx$/.test(f)) { fs.rmSync(path.join(ROOT, 'Src', 'Shell', f)); tell(`convert: deleted Src/Shell/${f} (the frame is Src/Shell/frame.html)`); }
@@ -129,6 +140,18 @@ if (!fs.existsSync(THEME_FILE()) || oldThemes.length || 'theme' in cfg) {
   }
   if (oldThemes.length) { fs.rmSync(themesDir, { recursive: true, force: true }); tell('convert: deleted Themes/ (the theme is Src/theme.css)'); }
   pageChanged = true;
+}
+{   // a theme file of the old form (one --series line): copied again from its library folder, the old one kept as .old.txt
+  const t = readTheme(ROOT);
+  if (t?.oldSeries && /^TH-\d\d$/.test(t.id ?? '')) {
+    const th = writeTheme(lib, t.id);
+    tell(`convert: ${th.done.join(', ')} (${th.id} copied again from the library: the old file had one --series line; the old one is kept as .old.txt)`);
+    pageChanged = true;
+  }
+}
+{   // the library's current page files (host-runtime.js reads the theme's --series-N tokens): copied in with the theme
+  const fresh = refreshHost(lib);
+  if (fresh.length) tell(`convert: refreshed ${fresh.join(', ')} from the design library`);
 }
 // a report's theme overrides: the old token paths as custom properties over the block
 const TOKEN_OF = { accent: '--blue', heading: '--navy', text: '--ink', textMuted: '--muted', border: '--rule', surface: '--wash', background: '--paper', warning: '--orange' };
@@ -167,28 +190,23 @@ for (const [name, spec] of oldFilters) {
   if (fs.existsSync(own)) {   // the dashboard's copy (edits kept) under the header
     const lines = src.split('\n');
     const head = lines.slice(0, lines.findIndex((l, i) => i > 0 && !/^const \w+\s*=/.test(l)));
-    src = `${head.join('\n')}\n\n${fs.readFileSync(own, 'utf8').replace(/'\.\.\/\.\.\/Filters\/kinds\.js'/g, "'./kinds.js'")}`;
+    src = `${head.join('\n')}\n\n${kindsImport(fs.readFileSync(own, 'utf8'), 'filter')}`;
   }
   const values = {
     column: type === 'period' ? (spec.column ?? null) : (spec.column ?? name), label: spec.label ?? name, type,
-    place: spec.section ? `section:${spec.section}` : spec.tab ? `tab:${spec.tab}` : 'dashboard',
     within: spec.within, preset: spec.preset, options: spec.options, labels: spec.labels, start: spec.default,
     value: spec.value, text: spec.text, placeholder: spec.placeholder, measure: spec.measure, step: spec.step, format: spec.format,
   };
-  for (const [k, v] of Object.entries(values)) {
-    if (v === undefined) continue;
-    const re = new RegExp(`^(const\\s+${k}\\s*=\\s*)("(?:[^"\\\\]|\\\\.)*"|[^;]*)(;.*)$`, 'm');
-    if (re.test(src)) src = src.replace(re, (all, a, b, c) => `${a}${JSON.stringify(v)}${c}`);
-    else src = src.replace(/^(const\s+place\s*=[^\n]*\n)/m, `$1const ${k} = ${JSON.stringify(v)};\n`);
-  }
+  for (const [k, v] of Object.entries(values)) if (v !== undefined) src = setConst(src, k, v);
   for (const [k, v] of Object.entries(spec)) {   // anything else the old entry held (a period switch's sections ...)
     if (['control', 'tab', 'section', 'default', ...HEADER_KEYS].includes(k) || !/^[a-z]\w*$/i.test(k)) continue;
-    src = src.replace(/^(const\s+place\s*=[^\n]*\n)/m, `$1const ${k} = ${JSON.stringify(v)};\n`);
+    src = setConst(src, k, v);
   }
+  const place = spec.section ? `section:${spec.section}` : spec.tab ? `tab:${spec.tab}` : 'dashboard';
+  configPlaces[name] = place;   // its line in page-map.json
   fs.mkdirSync(FILTER_DIR(), { recursive: true });
   fs.writeFileSync(file, src);
-  tell(`convert: Src/Filters/${name}.filter.jsx (${control}, ${type}, column ${values.column ?? 'none'}, ${values.place})`);
-  pageChanged = true;
+  tell(`convert: Src/Filters/${name}.filter.jsx (${control}, ${type}, column ${values.column ?? 'none'}, ${place})`);
 }
 // the control copies a filter file now holds: only the chips (CL-01) and the slow-filter dropdown (CL-05) stay
 const ctlDir = path.join(ROOT, 'Src', 'Controls', 'Library');
@@ -209,6 +227,74 @@ if (gone.length) {
   tell(`convert: dashboard.config.json: ${gone.join(', ')} deleted (now in Src/Shell/frame.html, Src/theme.css, Src/Filters)`);
   pageChanged = true;
 }
+
+// ---- the page map: page-map.json from the old index.js, each section's meta.tab, each filter's place and the frame's typed
+// words; a frame holding its masthead is split into frame.html and masthead.html; the files the map names
+function pageMapStep() {
+  const indexFile = path.join(SECTIONS, 'index.js');
+  const oldIndexFile = path.join(SECTIONS, 'index.old.txt');
+  const ids = fs.readdirSync(SECTIONS).filter((f) => /^s\d+_[a-z0-9_]+\.jsx$/.test(f)).map((f) => f.slice(0, -4))
+    .sort((a, b) => Number(/^s(\d+)/.exec(a)[1]) - Number(/^s(\d+)/.exec(b)[1]));
+  const metaTab = (id) => stripMetaTab(fs.readFileSync(path.join(SECTIONS, `${id}.jsx`), 'utf8')).tab;
+  const fdir = FILTER_DIR();
+  const filterNames = fs.existsSync(fdir) ? fs.readdirSync(fdir).filter((f) => f.endsWith('.filter.jsx')).map((f) => f.slice(0, -11)).sort() : [];
+  const headerPlace = (n) => filterSpec(fs.readFileSync(path.join(fdir, `${n}.filter.jsx`), 'utf8')).headerPlace;
+  let { map } = readMap();
+  const frame = fs.existsSync(FRAME_FILE()) ? fs.readFileSync(FRAME_FILE(), 'utf8') : '';
+  let made = false;
+  if (!map) {
+    const indexText = fs.existsSync(oldIndexFile) ? fs.readFileSync(oldIndexFile, 'utf8') : fs.existsSync(indexFile) ? fs.readFileSync(indexFile, 'utf8') : '';
+    const old = readOldIndex(indexText);
+    const tabs = old.tabs.map((t) => ({ id: t.id, label: t.label ?? t.id, sections: [] }));
+    for (const id of ids) {   // a tab only a section's meta names
+      const t = metaTab(id);
+      if (t && !tabs.some((x) => x.id === t)) tabs.push({ id: t, label: t.charAt(0).toUpperCase() + t.slice(1).replace(/[_-]+/g, ' '), sections: [] });
+    }
+    if (!tabs.length) tabs.push({ id: 'overview', label: 'Overview', sections: [] });
+    const order = (old.isOld ? old.order : ids).filter((id) => ids.includes(id));
+    for (const id of order) (tabs.find((t) => t.id === metaTab(id)) ?? tabs[0]).sections.push(id);
+    const words = legacy ?? (holdsMasthead(frame) ? wordsOf(frame) : { title: '', description: '', prepared_by: '', date: '', logo: '' });
+    map = {
+      title: words.title || path.basename(ROOT), description: words.description, prepared_by: words.prepared_by, date: words.date, logo: words.logo,
+      filters: Object.fromEntries(filterNames.map((n) => [n, configPlaces[n] ?? headerPlace(n) ?? 'dashboard'])), tabs,
+    };
+    if (words.logoMarkup) tell(`MANUAL: the old logo spot held markup (not an image address): put an image file or address in page-map.json "logo", or the markup in Src/Shell/masthead.html`);
+    made = true;
+    tell(`convert: page-map.json (title "${map.title}", ${tabs.length} tab(s): ${tabs.map((t) => `${t.id} ${t.sections.length}`).join(', ')}; ${filterNames.length} filter place(s)) from the old index.js, the sections' meta tab, the filters' place and the frame's words`);
+    if (old.isOld && ids.length > order.length) tell(`note: ${ids.filter((id) => !order.includes(id)).join(', ')} ${ids.length - order.length > 1 ? 'were' : 'was'} not in the old index.js, so no tab lists ${ids.length - order.length > 1 ? 'them' : 'it'} (npm run status names them)`);
+  } else {   // a map already: a filter or section it does not know yet joins it from its own file
+    for (const n of filterNames) if (typeof map.filters?.[n] !== 'string' && (configPlaces[n] ?? headerPlace(n))) { map.filters = { ...(map.filters ?? {}), [n]: configPlaces[n] ?? headerPlace(n) }; made = true; tell(`convert: page-map.json: filter ${n} placed at ${map.filters[n]} from its header`); }
+    const listed = new Set((map.tabs ?? []).flatMap((t) => t.sections ?? []));
+    for (const id of ids) {
+      const t = (map.tabs ?? []).find((x) => x.id === metaTab(id));
+      if (t && !listed.has(id)) { (t.sections ??= []).push(id); listed.add(id); made = true; tell(`convert: page-map.json: ${id} listed on tab ${t.id} from its meta`); }
+    }
+  }
+  // a frame that still holds its masthead: split into the shell's files and the masthead's
+  const split = splitFrame(ROOT);
+  if (split) { made = true; tell(`convert: the frame held its masthead (${split.masthead}): split into ${split.files.join(', ')}; the old file is frame.html.old.txt`); }
+  for (const [key, file] of [['theme', THEME_FILE()], ['frame', FRAME_FILE()], ['masthead', MASTHEAD_FILE()]]) {   // the files the map names
+    const rel = path.relative(ROOT, file).split(path.sep).join('/');
+    if (fs.existsSync(file) && map[key] !== rel) { map[key] = rel; made = true; }
+  }
+  if (made) writeMap(map);
+  // the leftovers leave their files
+  for (const id of ids) {
+    const f = path.join(SECTIONS, `${id}.jsx`);
+    const r = stripMetaTab(fs.readFileSync(f, 'utf8'));
+    if (r.tab !== null) { fs.writeFileSync(f, r.src); tell(`convert: Src/Sections/${id}.jsx: tab "${r.tab}" removed from meta (the tab is in page-map.json)`); }
+  }
+  for (const n of filterNames) {
+    const f = path.join(fdir, `${n}.filter.jsx`);
+    const t = fs.readFileSync(f, 'utf8');
+    const u = t.replace(/^const\s+place\s*=.*\r?\n/m, '');
+    if (u !== t) { fs.writeFileSync(f, u); tell(`convert: Src/Filters/${n}.filter.jsx: place removed from its header (the place is in page-map.json)`); }
+  }
+  if (fs.existsSync(indexFile) && readOldIndex(fs.readFileSync(indexFile, 'utf8')).isOld) tell('MANUAL: Src/Sections/index.js is still the old list: run node <skill>/starter/Tools/convert.mjs <this dashboard folder>, which puts the machinery that reads page-map.json in its place');
+  fs.rmSync(oldIndexFile, { force: true });
+  if (made) pageChanged = true;
+}
+pageMapStep();
 
 // ---- the sections
 const files = fs.readdirSync(SECTIONS).filter((f) => /^s\d+_[a-z0-9_]+\.jsx$/.test(f));

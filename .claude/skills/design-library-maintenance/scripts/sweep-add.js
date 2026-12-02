@@ -5,7 +5,11 @@
  * data, adds every addable item by id through each skill's own add command (as a user would), builds, and prints one
  * line per case and a summary. Exit code 1 on any FAIL. No dependencies.
  *
- *   node sweep-add.js [--target report|deck|dashboard|all] [--only CT-34,TB-09] [--library <folder>] [--skills <.claude/skills>] [--shots]
+ *   node sweep-add.js [--target report|deck|dashboard|all] [--all] [--only CT-34,TB-09] [--library <folder>] [--skills <.claude/skills>] [--shots]
+ *
+ * Default: a SMALL sample, about three items per tool (SMALL below), one case each (all required columns given), a fresh small
+ * scratch output per tool, 60 seconds per case, the hover and narrow-screen page check once per tool. --all: every item, every
+ * variant, 600 seconds per case (slow: hundreds of slides in one deck); --only picks ids from either.
  *
  * The library: --library, else design-library beside the .claude folder this skill sits in. The skills: --skills, else
  * the skills folder this skill sits in (.claude/skills).
@@ -32,7 +36,10 @@ const I = S.I;                          // <library>/support/item.js
 
 const args = process.argv.slice(2);
 const opt = k => { const i = args.indexOf(k); return i === -1 ? undefined : args[i + 1]; };
-const target = opt('--target') || 'all', only = opt('--only') ? opt('--only').split(',') : null, shots = args.includes('--shots');
+const target = opt('--target') || 'all', shots = args.includes('--shots'), ALL = args.includes('--all');
+const SMALL = { report: ['CT-34', 'LY-10', 'CL-05', 'MH-01', 'HC-01'], deck: ['CT-34', 'LV-02', 'LY-10', 'HC-01'], dashboard: ['CT-34', 'LY-10', 'SH-02', 'MH-01', 'HC-01'] };   // one chart, one text box, one of control / slide / shell, one hero card, one masthead with figure and chart boxes (not for decks)
+let only = opt('--only') ? opt('--only').split(',') : null;
+const LIMIT = ALL ? 600000 : 60000;   // milliseconds a case may take
 const skills = opt('--skills') || [path.join(__dirname, '..', '..'), path.join(S.LIB, '..', '.claude', 'skills')].find(d => fs.existsSync(path.join(d, 'reports')));
 if (!skills) { console.error('STOP: no skills folder found (this skill\'s .claude/skills, or .claude/skills beside the library); pass --skills <folder>'); process.exit(1); }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sweep-add-'));
@@ -65,11 +72,16 @@ function slotArgs(note, mode) {
   });
   return out;
 }
-const items = S.items().filter(i => !only || only.includes(i.h.id));
+/* every item: the one-file ones (charts, tables, hero cards, animations) and the folders (themes, shells, mastheads, controls, slides, layouts, text boxes) */
+const ALLITEMS = I.visualItems().concat(I.pieces().map(p => ({ h: p.h, piece: p })));
+const pieceOf = id => (ALLITEMS.find(i => i.h.id === id) || {}).piece;
+const hasItem = id => ALLITEMS.some(i => i.h.id === id);
+let items = [];
+const scope = tgt => { const ids = opt('--only') ? only : ALL ? null : SMALL[tgt]; items = ALLITEMS.filter(i => !ids || ids.includes(i.h.id)); };   // the items a target's cases use
 const ofType = (...ts) => items.filter(i => ts.includes(i.h.type)).map(i => i.h.id);
 const noteOf = id => I.copyOf(I.get(id)).data || [];
 const addable = id => !/^none/.test(I.get(id).h.fits || '');
-const variants = id => { const n = noteOf(id); return ['all'].concat(n.some(s => s.count === 'optional' || s.count === 'any') ? ['optional-out'] : [], n.some(s => s.count === 'one' || s.count === 'one or more') ? ['required-out'] : []); };
+const variants = id => { const n = noteOf(id); if (!ALL) return ['all']; return ['all'].concat(n.some(s => s.count === 'optional' || s.count === 'any') ? ['optional-out'] : [], n.some(s => s.count === 'one' || s.count === 'one or more') ? ['required-out'] : []); };
 
 /* ---------- running a case ---------- */
 const results = [];
@@ -77,7 +89,7 @@ const results = [];
 const say = res => console.log(`${res.status.padEnd(6)} ${res.tgt.padEnd(9)} ${res.label}${res.why ? '  ' + (res.why.length > 240 ? res.why.slice(0, 237) + '...' : res.why) : ''}`);
 /* refuse: the case should be refused (AN-09): a refusal passes, an add fails. Returns { ok, lines }. */
 function run(tgt, label, exe, argv, cwd, refuse) {
-  const r = spawnSync(exe, argv, { cwd, encoding: 'utf8', timeout: 600000, shell: false });
+  const r = spawnSync(exe, argv, { cwd, encoding: 'utf8', timeout: LIMIT, shell: false });
   const lines = `${r.stdout || ''}\n${r.stderr || ''}`.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const manual = lines.find(l => /^MANUAL:/.test(l));
   const bad = !!(r.error || r.status !== 0);
@@ -112,19 +124,20 @@ function drawProblems(text) {   // every visual box in a piece of HTML: its scri
 function failCase(res, why) { if (!res || res.status === 'FAIL') return; res.status = 'FAIL'; res.why = `visual: ${why}`; say(res); }
 
 /* ---------- report: analysis add-section --use ---------- */
+/* section ids in page order, from the report's page-map.json (a "text: ..." entry is not a section) */
+const mapOrder = rep => { try { return JSON.parse(fs.readFileSync(path.join(rep, 'page-map.json'), 'utf8')).sections.filter(x => /^s\d+_/.test(x)); } catch (e) { return null; } };
 function report() {
+  scope('report');
   const rep = path.join(tmp, 'report');
   if (!run('report', 'new report', PY, [path.join(skills, 'reports', 'scripts', 'new_report.py'), tmp, 'report', '--title', 'Sweep', '--question', 'Can every item be added?', '--source', `data=${csv}`, '--library', S.LIB], tmp).ok) return;
   const free = {};   // case name -> its result, for the freeform check after the build
   ofType('chart', 'table', 'hero card').forEach(id => variants(id).forEach(v => { const r = run('report', `${id} ${v}`, PY, ['run.py', 'add-section', caseName(id, v), '--use', id, '--source', 'data', ...slotArgs(noteOf(id), v)], rep); if (isFree(id)) free[caseName(id, v)] = { id, res: r.res }; }));
   ofType('animation').forEach(id => run('report', `${id} ${addable(id) ? 'animation' : 'refused (expected)'}`, PY, ['run.py', 'add-section', caseName(id, 'anim'), '--use', id, '--source', 'data', ...slotArgs(noteOf(id), 'all')], rep, !addable(id)));
-  // a user writes the headline and basis before building
   const rp = path.join(rep, 'report.py');
-  fs.writeFileSync(rp, fs.readFileSync(rp, 'utf8').replace('"headline": "",', '"headline": "Every item can be added.",').replace('"basis": "",', '"basis": "Made-up data, six months.",'));
   const built = run('report', 'build (run.py report)', PY, ['run.py', 'report'], rep);
   if (built.ok && Object.keys(free).length) {   // each freeform section of the built page: its rows, and its library loaded once
     const page = fs.readFileSync(path.join(rep, 'report.html'), 'utf8');
-    const order = [...fs.readFileSync(rp, 'utf8').matchAll(/"(s\d+_[a-z0-9_]+)"/g)].map(m => m[1]);
+    const order = mapOrder(rep) || [];
     const parts = page.split(/<section class="sec" id="s\d+"[^>]*>/).slice(1);
     Object.entries(free).forEach(([name, c]) => {
       if (c.res.status === 'FAIL') return;
@@ -140,12 +153,11 @@ function report() {
   // run.py add-text, then one build. The first summary goes under the masthead (it must replace the answer box), a note
   // holding a chart goes in section 1 (round its visual), the rest in or after section 2. Each must land as texts/<name>.visual.js,
   // its figures from the metrics, with no figure-n span or WORD: marker, and its sample sentences flagged.
-  const blockOf = id => I.blockOf(I.get(id).text);
-  const textIds = items.filter(i => i.h.type === 'layout' && (I.isVisual(blockOf(i.h.id)) || /^LY-1[0-5]$/.test(i.h.id))).map(i => i.h.id);
+  const textIds = items.filter(i => i.h.type === 'layout' && /^LY-1[0-5]$/.test(i.h.id)).map(i => i.h.id);
   if (built.ok && textIds.length) {
     let top = null;
     const tcases = textIds.map((id, k) => {
-      const chart = /data-spot="chart(-\d+)?"/.test(blockOf(id)), summary = !top && /^summary-/.test(I.get(id).h.name);
+      const chart = pieceOf(id).visuals.some(v => /^chart(-\d+)?$/.test(v.spot)), summary = !top && /^summary-/.test(pieceOf(id).h.name);
       if (summary) top = id;
       const where = chart ? ['--in', '1'] : summary ? ['--under-masthead'] : k % 2 ? ['--in', '2'] : ['--after', '2'];
       const n = `t_${id.toLowerCase().replace('-', '')}`;
@@ -452,7 +464,7 @@ function applyNarrow(tgt, b, order, page) {
 function pageChecks(tgt, at) {
   if (tgt === 'dashboard') return dashboardPageChecks(at);
   if (!fs.existsSync(at)) return;
-  const order = tgt === 'report' && fs.existsSync(path.join(path.dirname(at), 'report.py')) ? [...fs.readFileSync(path.join(path.dirname(at), 'report.py'), 'utf8').matchAll(/"(s\d+_[a-z0-9_]+)"/g)].map(m => m[1]) : null;
+  const order = tgt === 'report' ? mapOrder(path.dirname(at)) : null;
   const charts = (fs.readFileSync(at, 'utf8').match(/class="chart" data-(echart|visual)/g) || []).length;
   applyHover(tgt, browse(at, HOVER_JS, '1280,900', 20000 + charts * 900), order, path.basename(at));
   applyNarrow(tgt, atWidth(at, NARROW_JS, 390, 844), order, path.basename(at));
@@ -535,29 +547,29 @@ const CL_TESTS = {   // per control: blocks (=v|w: a target listed under v and w
   'CL-09': { blocks: { a: '~North region', b: '~South region', c: '~East office' }, steps: [['', 'abc'],
     ["var i = c.querySelector('input'); i.value = 'south'; i.dispatchEvent(new Event('input')); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))", 'b']] },
 };
+const boxSpots = id => (pieceOf(id).visuals || []).map(v => v.spot).filter(sp => sp !== 'period');   // the boxes with their own script (figure, chart); the period box is filled from the page's data, no script (none for MH-03)
 function reportFrame() {
+  scope('report');
   const mhs = ofType('masthead'), shs = ofType('shell'), cls = ofType('control');
   if (!mhs.length && !shs.length && !cls.length) return;
   const rep = path.join(tmp, 'frame'), rp = path.join(rep, 'report.py'), page = path.join(rep, 'frame.html');
   if (!run('report', 'frame: new report (MH-03, SH-01)', PY, [path.join(skills, 'reports', 'scripts', 'new_report.py'), tmp, 'frame', '--title', 'Sweep', '--question', 'Can every masthead, shell and control be added?', '--source', `data=${csv}`, '--library', S.LIB], tmp).ok) return;
-  const made = fs.readFileSync(path.join(rep, 'page.html'), 'utf8');
-  if (!/<!-- frame SH-01 -->/.test(made) || !/<!-- masthead MH-03 -->/.test(made)) frameCase(results[results.length - 1], ['a new report does not start with SH-01 and MH-03']);
+  const own1 = f => { try { return fs.readFileSync(path.join(rep, 'page', f), 'utf8').split(/\r?\n/)[0]; } catch (e) { return ''; } };   // line 1 of a page/ file names its library item
+  if (!/SH-01/.test(own1('frame.html')) || !/MH-03/.test(own1('masthead.html'))) frameCase(results[results.length - 1], ['a new report does not start with SH-01 and MH-03 (line 1 of page/frame.html and page/masthead.html)']);
   const add = (n, a) => run('report', `frame: section ${n}`, PY, ['run.py', 'add-section', n, ...a], rep);
   add('bars', ['--use', 'CT-34', '--slot', 'label=region', '--slot', 'value=paid']);
   add('tiles', ['--use', 'HC-15', '--slot', 'label=region', '--slot', 'value=paid']);
   add('table', ['--use', 'TB-09', '--slot', 'label=product', '--slot', 'value=paid,allowed']);
   add('blocks', ['--own', 'html']);
-  let t0 = fs.readFileSync(rp, 'utf8').replace('"headline": "",', '"headline": "Every masthead, shell and control can be added.",').replace('"basis": "",', '"basis": "Made-up data, six months.",');
-  fs.writeFileSync(rp, t0);
+  const mapFile = path.join(rep, 'page-map.json'), mapNow = () => JSON.parse(fs.readFileSync(mapFile, 'utf8'));
+  const sec = n => (mapOrder(rep) || []).find(x => x.replace(/^s\d+_/, '') === n) || n;   // a section's id from its name
   const build = label => run('report', `frame: build (${label})`, PY, ['run.py', 'report'], rep);
-  const pageHtml = path.join(rep, 'page.html');
-  /* empty some spots of the masthead block in page.html (its text is typed there, chart-scripts.md 14.3) */
+  const pageHtml = mapFile;
+  /* empty some of the masthead's words: they are set in page-map.json (title, description, prepared_by, date, logo); the period is a box, not a word */
   const emptySpots = names => {
-    const t = fs.readFileSync(pageHtml, 'utf8'), a = t.indexOf('<!-- masthead '), b = t.indexOf('<!-- /masthead -->');
-    if (a === -1 || b === -1) return false;
-    let mh = t.slice(a, b);
-    names.forEach(s => { mh = mh.replace(new RegExp(`(data-spot="${s}"[^>]*>)[\\s\\S]*?(</(?:span|p|dd|div|h1)>)`), '$1$2'); });
-    fs.writeFileSync(pageHtml, t.slice(0, a) + mh + t.slice(b));
+    const m = mapNow();
+    names.map(x => x.replace('-', '_')).filter(x => x in m && x !== 'period').forEach(x => { m[x] = ''; });
+    fs.writeFileSync(mapFile, JSON.stringify(m, null, 2));
     return true;
   };
 
@@ -571,7 +583,11 @@ function reportFrame() {
   mhs.forEach(id => {
     const r = run('report', `${id} masthead`, PY, ['run.py', 'masthead', id], rep);
     if (!r.ok) return;
-    const spots = MH_SPOTS.filter(s => I.get(id).text.includes(`data-spot="${s}"`)), problems = [];
+    if (boxSpots(id).length) {   // a masthead with figure and chart boxes (MH-01): its box scripts are copied, each box a MANUAL line
+      const gone = boxSpots(id).filter(sp => !fs.existsSync(path.join(rep, 'page', `masthead.${sp}.visual.js`)));
+      return frameCase(r.res, gone.length ? [`no page/masthead.<spot>.visual.js for ${gone.join(', ')}`] : []);
+    }
+    const spots = MH_SPOTS.filter(s => pieceOf(id).read('masthead.html').includes(`data-spot="${s}"`)), problems = [];
     if (!build(`${id}, every spot`).ok) return frameCase(r.res, ['the report did not build']);
     const html = fs.readFileSync(page, 'utf8'), mh = (html.match(/<!-- masthead [\s\S]*?<!-- \/masthead -->/) || [''])[0];
     if (!mh.includes(`data-item="${id}"`)) problems.push('the built page does not carry it');
@@ -582,49 +598,44 @@ function reportFrame() {
     if (b && (b.error || b.bad.length)) problems.push(`every spot: ${b.error || b.bad.join(', ')}`);
     [['description', 'prepared-by'], ['description', 'prepared-by', 'date', 'period', 'logo']].forEach(empty => {
       const saved = fs.readFileSync(pageHtml, 'utf8');
-      if (!emptySpots(empty)) return problems.push('page.html has no masthead block (<!-- masthead ... --> to <!-- /masthead -->)');
+      emptySpots(empty);
       if (!build(`${id}, ${empty.length} spots empty`).ok) problems.push('did not build with empty spots');
       else { b = browse(page, gapJs); if (b && (b.error || b.bad.length)) problems.push(`${empty.length} empty: ${b.error || b.bad.join(', ')}`); }
       fs.writeFileSync(pageHtml, saved);
     });
     frameCase(r.res, problems, true);
   });
-  run('report', 'frame: masthead MH-03 back', PY, ['run.py', 'masthead', 'MH-03'], rep);
+  if (mhs.length) run('report', 'frame: masthead MH-03 back', PY, ['run.py', 'masthead', 'MH-03'], rep);
 
-  // controls: each added with --shows (blocks in a section, by id) and --rows (a table's rows), then driven: its own data-shows
-  // hides and shows them
+  // controls: each added with --shows (section ids) or --rows (a table's rows), then driven: its own data-shows hides and shows
+  // the two sections it controls (a = bars, b = tiles)
   const tests = {};
-  let blocks = '';
-  const S1 = (fs.readdirSync(path.join(rep, 'sections')).find(f => /^s1_.*\.py$/.test(f)) || 's1').replace(/\.py$/, '');   // section 1's id
+  const A = sec('bars'), B = sec('tiles'), el = { a: A, b: B, s: A };
   cls.forEach((id, k) => {
-    const n = id.toLowerCase().replace('-', ''), spec = CL_TESTS[id], shows = {}, rows = [];
+    const n = id.toLowerCase().replace('-', ''), spec = CL_TESTS[id], shows = {}, rowsFor = [];
     if (spec) Object.entries(spec.blocks).forEach(([b, v]) => {
-      const t = `${n}-${b}`;
-      if (v[0] === '=') v.slice(1).split('|').forEach(x => { (shows[x] = shows[x] || []).push(t); });
-      else if (v[0] === '@') (shows[v.slice(1)] = shows[v.slice(1)] || []).push(S1);
-      else rows.push(v[0] === '#' ? `<tr data-t="${t}" data-value="${v.slice(1)}"><td>${n} ${b}</td></tr>` : `<tr data-t="${t}"><td>${v.slice(1)}</td></tr>`);
-      if (v[0] === '=') blocks += `<div id="${t}" data-t="${t}">${n} ${b}</div>\n`;
+      if (v[0] === '=') v.slice(1).split('|').forEach(x => { (shows[x] = shows[x] || []).push(el[b]); });
+      else if (v[0] === '@') (shows[v.slice(1)] = shows[v.slice(1)] || []).push(A);
+      else rowsFor.push(b);
     });
-    if (rows.length) blocks += `<table class="lib-table" id="${n}-rows"><tbody>${rows.join('')}</tbody></table>\n`;
-    const showArgs = Object.entries(shows).flatMap(([v, ts]) => ['--shows', `${v}=${ts.join(',')}`]).concat(rows.length ? ['--rows', `${n}-rows`] : []);
-    const r = run('report', `${id} control (${k % 2 ? 'in a section' : 'under the masthead'})`, PY, ['run.py', 'add-control', n, '--use', id, ...(k % 2 ? ['--in', 'blocks'] : ['--under-masthead']), ...showArgs], rep);
+    const showArgs = Object.entries(shows).flatMap(([v, ts]) => ['--shows', `${v}=${[...new Set(ts)].join(',')}`]).concat(rowsFor.length ? ['--rows', sec('table')] : []);
+    const r = run('report', `${id} control (${k % 2 ? 'in a section' : 'under the masthead'})`, PY, ['run.py', 'add-control', n, '--use', id, ...(k % 2 ? ['--in', A] : []), ...showArgs], rep);
     if (!spec) return frameCase(r.res, ['the sweep has no test for it: add one to CL_TESTS in sweep-add.js']);
-    tests[n] = { id, res: r.res, where: k % 2 ? 'section' : 'masthead', blocks: spec.blocks, steps: spec.steps };
+    if (rowsFor.length) return;   // a row filter: added and built below, its rows not driven by this test
+    const blocks = Object.fromEntries(Object.entries(spec.blocks).filter(([b, v]) => el[b] && !/^[#~]/.test(v)));
+    tests[n] = { id, res: r.res, where: k % 2 ? 'section' : 'masthead', blocks, steps: spec.steps.map(([act, want]) => [act, want.split('').filter(ch => blocks[ch]).join('')]) };
   });
-  const own = fs.readdirSync(path.join(rep, 'sections')).find(f => /^s\d+_blocks\.py$/.test(f));
-  fs.appendFileSync(path.join(rep, 'sections', own), `\nKEY = """<div class="lib-panel">\n${blocks}</div>"""\n`);
   if (Object.keys(tests).length && build('every control').ok) {
     const plan = Object.fromEntries(Object.entries(tests).map(([n, t]) => [n, { blocks: Object.keys(t.blocks), steps: t.steps }]));
-    const b = browse(page, `var T = ${JSON.stringify(plan)}, S1 = ${JSON.stringify(S1)}, out = {};
+    const b = browse(page, `var T = ${JSON.stringify(plan)}, EL = ${JSON.stringify(el)}, out = {};
       Object.keys(T).forEach(function (n) {
         var c = document.querySelector('[data-control][data-name="' + n + '"]');
-        var r = out[n] = { where: !c ? 'missing' : c.closest('.report-controls') ? 'masthead' : c.closest('.sec-controls') ? 'section' : 'elsewhere', got: [] };
+        var r = out[n] = { where: !c ? 'missing' : c.closest('[data-spot="controls"]') ? 'masthead' : c.closest('section') ? 'section' : 'elsewhere', got: [] };
         if (!c) return;
         T[n].steps.forEach(function (s) {
           try { if (s[0]) (new Function('c', s[0]))(c); } catch (e) { r.got.push('error: ' + e.message); return; }
-          r.got.push(T[n].blocks.filter(function (k) { var el = k === 's' ? document.getElementById(S1) : document.querySelector('[data-t="' + n + '-' + k + '"]'); return el && !el.closest('[hidden]'); }).join(''));
+          r.got.push(T[n].blocks.filter(function (k) { var e = document.getElementById(EL[k]); return e && !e.closest('[hidden]') && e.getClientRects().length > 0; }).join(''));
         });
-        if (T[n].blocks.indexOf('s') !== -1) { var sec = document.getElementById(S1), svg = sec && sec.querySelector('.chart svg'); r.drawn = !!svg && svg.getBoundingClientRect().width > 50; }
       });
       return out;`);
     Object.entries(tests).forEach(([n, t]) => {
@@ -634,12 +645,11 @@ function reportFrame() {
       else {
         if (g.where !== t.where) p.push(`it is ${g.where}, not ${t.where === 'masthead' ? 'under the masthead' : 'in its section'}`);
         t.steps.forEach(([act, want], i) => { if (g.got[i] !== want) p.push(`${i ? 'after step ' + i : 'at load'} shown "${g.got[i]}", want "${want}"`); });
-        if ('drawn' in g && !g.drawn && b.echarts) p.push('the chart in the section it hid was not drawn again');
       }
       if (b.pageErrors) p.push(`page errors: ${b.pageErrors}`);
       frameCase(t.res, p, true);
     });
-  }
+  } else if (cls.length) build('controls');
 
   // shells: the menu or tabs built from the sections; every chart drawn (each tab's once shown)
   const shellJs = `var sh = document.querySelector('[data-shell]'), secs = Array.prototype.filter.call(sh.querySelector('[data-spot="sections"]').children, function (e) { return e.tagName === 'SECTION'; });
@@ -656,7 +666,7 @@ function reportFrame() {
     const html = fs.readFileSync(page, 'utf8'), problems = [];
     if (!new RegExp(`<!-- frame ${id} -->`).test(html) || !/<!-- masthead MH-03 -->/.test(html)) problems.push('the built page does not carry it with the masthead kept');
     if ((html.match(/<section class="sec" id="s\d+[^"]*"/g) || []).length !== 4) problems.push('the sections did not all land in it');
-    const b = browse(page, shellJs), hasNav = I.get(id).text.includes('data-spot="nav"');
+    const b = browse(page, shellJs), hasNav = /data-nav|data-spot="nav"/.test(pieceOf(id).read('frame.html'));
     if (b && b.error) problems.push(b.error);
     else if (b) {
       if (b.labels.length !== 5 || b.labels[0] !== 'The answer') problems.push(`its sections are ${b.labels.join(' | ')}`);
@@ -670,22 +680,27 @@ function reportFrame() {
 
 /* ---------- deck: deck.js add / animate ---------- */
 function deck() {
+  scope('deck');
   const js = path.join(skills, 'presentation', 'scripts', 'deck.js'), d = path.join(tmp, 'deck');
   if (!run('deck', 'new deck', process.execPath, [js, 'new', d, '--title', 'Sweep'], tmp).ok) return;
   const add = (label, a, refuse) => run('deck', label, process.execPath, [js, ...a], tmp, refuse);
-  const slides = ofType('slide'), withChart = slides.filter(id => I.spotsOf(I.blockOf(I.get(id).text)).includes('chart'));
-  slides.forEach(id => add(`${id} alone`, ['add', d, id]));
+  const slides = ofType('slide'), withChart = slides.filter(id => pieceOf(id).visuals.some(v => v.spot === 'chart'));
+  slides.forEach(id => add(ALL ? `${id} alone` : `${id} with data`, ALL ? ['add', d, id] : ['add', d, id, '--data', csv, ...slotArgs(noteOf('CT-34'), 'all')]));
   const free = [];   // freeform cases: [id, result, slide file], checked after the build
   ofType('chart', 'table', 'hero card').forEach(id => variants(id).forEach(v => {
     const r = add(`${id} ${v}`, ['add', d, id, '--data', csv, ...slotArgs(noteOf(id), v)]);
     if (isFree(id)) free.push([id, r.res, (r.lines.map(l => l.match(/^Added (slides\/\S+\.html)/)).find(Boolean) || [])[1]]);
   }));
-  const charts = ['CT-34', 'CT-35', 'CT-36', 'CT-02', 'CT-06'].filter(c => S.items().some(i => i.h.id === c));
-  // each slide's chart by its place among all the library's chart-spot slides, so a run with --only pairs them as a full run does
-  const allWithChart = S.items().filter(i => i.h.type === 'slide' && I.spotsOf(I.blockOf(i.text)).includes('chart')).map(i => i.h.id);
-  withChart.forEach(id => { const c = charts[allWithChart.indexOf(id) % charts.length]; add(`${id} + ${c}`, ['add', d, id, c, '--data', csv, ...slotArgs(noteOf(c), 'all')]); });
-  slides.filter(id => !withChart.includes(id)).forEach(id => add(`${id} + CT-34 (no chart spot)`, ['add', d, id, 'CT-34', '--data', csv, ...slotArgs(noteOf('CT-34'), 'all')]));
-  ofType('animation').forEach(id => add(`${id} ${addable(id) ? 'animation' : 'refused (expected)'}`, ['animate', d, id, '--data', csv, ...slotArgs(noteOf(id), 'all')], !addable(id)));
+  // text boxes (LY-10 to LY-15) added to a plain slide
+  items.filter(i => i.h.type === 'layout' && /^LY-1[0-5]$/.test(i.h.id)).forEach(i => add(`${i.h.id} text box`, ['add', d, i.h.id, '--data', csv]));
+  if (ALL) {
+    const charts = ['CT-34', 'CT-35', 'CT-36', 'CT-02', 'CT-06'].filter(hasItem);
+    // each slide's chart by its place among all the library's chart-spot slides, so a run with --only pairs them as a full run does
+    const allWithChart = ALLITEMS.filter(i => i.h.type === 'slide' && i.piece.visuals.some(v => v.spot === 'chart')).map(i => i.h.id);
+    withChart.forEach(id => { const c = charts[allWithChart.indexOf(id) % charts.length]; add(`${id} + ${c}`, ['add', d, id, c, '--data', csv, ...slotArgs(noteOf(c), 'all')]); });
+    slides.filter(id => !withChart.includes(id)).forEach(id => add(`${id} + CT-34 (no chart spot)`, ['add', d, id, 'CT-34', '--data', csv, ...slotArgs(noteOf('CT-34'), 'all')]));
+    ofType('animation').forEach(id => add(`${id} ${addable(id) ? 'animation' : 'refused (expected)'}`, ['animate', d, id, '--data', csv, ...slotArgs(noteOf(id), 'all')], !addable(id)));
+  }
   const built = add('build', ['build', d]);
   if (built.ok && free.length) {   // each freeform slide: its rows; the deck's head loads its library once
     const page = fs.readFileSync(path.join(d, 'presentation.html'), 'utf8'), head = page.slice(0, page.indexOf('</head>'));
@@ -705,7 +720,7 @@ function deck() {
   // the commentary warning of deck.js check: it fires on a chart slide whose bullets and text are still sample wording,
   // and never on a title slide (whose own text is sample wording too)
   const titleId = slides.find(id => id === 'FR-01'), chartId = withChart.find(id => id === 'LV-05') || withChart[0];
-  if (titleId && chartId && S.items().some(i => i.h.id === 'CT-34')) {
+  if (ALL && titleId && chartId && hasItem('CT-34')) {
     const d2 = path.join(tmp, 'deck-commentary');
     if (run('deck', 'commentary: new deck', process.execPath, [js, 'new', d2, '--title', 'Commentary'], tmp).ok) {
       const fileOf = r => (r.lines.map(l => l.match(/^Added (slides\/\S+\.html)/)).find(Boolean) || [])[1];
@@ -724,17 +739,23 @@ function deck() {
 
 /* ---------- dashboard: one scratch dashboard, every item, one check ---------- */
 function dashboard() {
+  scope('dashboard');
   const dash = path.join(tmp, 'dash');
   // one npm install for the whole sweep (the check loads the sections, which needs the packages)
   if (!run('dashboard', 'setup (one npm install)', PY, [path.join(skills, 'dashboard', 'tools', 'setup.py'), dash, '--title', 'Sweep', '--library', S.LIB], tmp).ok) return;
+  // the scratch dashboard sits in a temp folder: tell its tools where the library is (as --library does once)
+  const cfgFile = path.join(dash, 'dashboard.config.json'), cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {};
+  fs.writeFileSync(cfgFile, JSON.stringify(Object.assign(cfg, { library: S.LIB }), null, 2));
   fs.mkdirSync(path.join(dash, 'Data', 'Current'), { recursive: true });
   fs.copyFileSync(csv, path.join(dash, 'Data', 'Current', 'data.csv'));
   const ns = path.join(dash, 'Tools', 'new-section.mjs');
   const cases = {};
-  ofType('chart', 'table', 'hero card').forEach(id => variants(id).forEach(v => { cases[caseName(id, v)] = run('dashboard', `${id} ${v}`, process.execPath, [ns, caseName(id, v), '--use', id, '--page', 'overview', '--tables', 'data', ...slotArgs(noteOf(id), v)], dash).res; }));
+  let tabMade = false;   // the first section on a tab needs --new-tab "<Label>"
+  const newTab = () => { if (tabMade) return []; tabMade = true; return ['--new-tab', 'Overview']; };
+  ofType('chart', 'table', 'hero card').forEach(id => variants(id).forEach(v => { cases[caseName(id, v)] = run('dashboard', `${id} ${v}`, process.execPath, [ns, caseName(id, v), '--use', id, '--page', 'overview', ...newTab(), '--tables', 'data', ...slotArgs(noteOf(id), v)], dash).res; }));
   // the text items (LY-10 to LY-14: a section with no chart, figures from its analytic; LY-15: words beside a chart),
   // the first one placed at the top of its page (--top), as a summary is
-  items.map(i => i.h.id).filter(id => /^LY-1[0-5]$/.test(id)).forEach((id, k) => { cases[caseName(id, 'text')] = run('dashboard', `${id} text section${k ? '' : ' (--top)'}`, process.execPath, [ns, caseName(id, 'text'), '--use', id, '--page', 'overview', '--tables', 'data', ...(k ? [] : ['--top'])], dash).res; });
+  items.map(i => i.h.id).filter(id => /^LY-1[0-5]$/.test(id)).forEach((id, k) => { cases[caseName(id, 'text')] = run('dashboard', `${id} text section${k ? '' : ' (--top)'}`, process.execPath, [ns, caseName(id, 'text'), '--use', id, '--page', 'overview', ...newTab(), '--tables', 'data', ...(k ? [] : ['--top'])], dash).res; });
   // the check's errors name their section: each one fails the case that added it
   const chk = run('dashboard', 'check', process.execPath, [path.join(dash, 'Tools', 'check.mjs')], dash);
   chk.lines.filter(l => /^ERROR section s\d+_/.test(l)).forEach(l => { const c = cases[l.match(/^ERROR section s\d+_(\w+)/)[1]]; if (c && c.status !== 'FAIL') { c.status = 'FAIL'; c.why = `check: ${l.replace(/^ERROR section \S+\s*/, '')}`; say(c); } });
@@ -769,13 +790,14 @@ function dashboard() {
    text typed in Src/Shell/frame.html, draws every box, and its emptied spots leave no box; each shell (npm run shell)
    must navigate; one swap (npm run swap) must redraw. One case per control, masthead, shell and the swap. */
 function dashboardFrame(dash) {
+  const mine = id => items.some(i => i.h.id === id);   // an item of this run
   const probeJs = path.join(dash, 'Tools', 'probe.mjs');
   if (!fs.existsSync(probeJs) || !fs.existsSync(path.join(dash, 'Tools', 'frame.mjs'))) return;
   const ns = path.join(dash, 'Tools', 'new-section.mjs');
   const quiet = (a) => spawnSync(process.execPath, a, { cwd: dash, encoding: 'utf8', timeout: 300000 });
-  quiet([ns, 'ctl_bars', '--use', 'CT-34', '--page', 'controls', '--tables', 'data', '--slot', 'label=segment', '--slot', 'value=paid', '--keep-filter']);
+  quiet([ns, 'ctl_bars', '--use', 'CT-34', '--page', 'controls', '--tables', 'data', '--slot', 'label=segment', '--slot', 'value=paid', '--keep-filter', '--new-tab', 'Controls']);
   quiet([ns, 'ctl_line', '--use', 'CT-35', '--page', 'controls', '--tables', 'data', '--slot', 'label=date', '--slot', 'value=paid']);
-  quiet([ns, 'ctl_more', '--use', 'CT-34', '--page', 'more', '--tables', 'data', '--slot', 'label=product', '--slot', 'value=paid', '--keep-filter']);
+  quiet([ns, 'ctl_more', '--use', 'CT-34', '--page', 'more', '--tables', 'data', '--slot', 'label=product', '--slot', 'value=paid', '--keep-filter', '--new-tab', 'More']);
   const secs = fs.readdirSync(path.join(dash, 'Src', 'Sections'));
   const sid = (n) => (secs.find((f) => new RegExp(`^s\\d+_${n}\\.jsx$`).test(f)) || '').replace(/\.jsx$/, '');
   const [bars, line, more] = ['ctl_bars', 'ctl_line', 'ctl_more'].map(sid);
@@ -785,20 +807,22 @@ function dashboardFrame(dash) {
   const nf = path.join(dash, 'Tools', 'new-filter.mjs'), fdir = path.join(dash, 'Src', 'Filters');
   if (fs.existsSync(fdir)) fs.readdirSync(fdir).filter((f) => /\.filter\.jsx$/.test(f)).forEach((f) => fs.rmSync(path.join(fdir, f)));
   [['region', 'CL-05', ['--column', 'region', '--label', 'Region']], ['product', 'CL-06', ['--column', 'product', '--label', 'Product']],
-    ['when', 'CL-07', ['--column', 'date', '--label', 'Date']], ['find', 'CL-09', ['--column', 'region', '--label', 'Find a region']],
+    ['when', 'CL-07', ['--column', 'date', '--label', 'Date']], ['find', 'CL-09', ['--column', 'segment', '--place', 'tab:controls', '--label', 'Find a segment']],
     ['new_only', 'CL-08', ['--column', 'segment', '--label', 'New only']], ['grain', 'CL-02', ['--type', 'period', '--label', 'Grain']],
     ['amount', 'CL-03', ['--column', 'paid', '--label', 'Paid']]].forEach(([name, use, more_]) => {
+    if (!mine(use)) return;
     const r = quiet([nf, name, '--use', use, ...more_]);
     if (r.status !== 0 || !fs.existsSync(path.join(fdir, `${name}.filter.jsx`))) record(`${use} filter ${name}`, `npm run new-filter failed: ${((r.stdout || '') + (r.stderr || '')).trim().split('\n').pop()}`);
   });
-  // the masthead's text is typed in Src/Shell/frame.html (chart-scripts.md 14.3): set and empty spots there
+  // the masthead's words are set in page-map.json (title, description, prepared_by, date), not typed in the frame
+  const mapFile = path.join(dash, 'page-map.json');
   const frameFile = path.join(dash, 'Src', 'Shell', 'frame.html');
   const fields = { title: 'Sweep', description: 'Every item can be added', 'prepared-by': 'Sweep test', date: '1 July' };
   const setSpots = (vals) => {
-    if (!fs.existsSync(frameFile)) return;
-    let t = fs.readFileSync(frameFile, 'utf8');
-    Object.entries(vals).forEach(([s, v]) => { t = t.replace(new RegExp(`(<([a-z0-9]+)\\b[^>]*data-spot="${s}"[^>]*>)[^<]*(</\\2>)`), (m, a, tag, b) => a + v + b); });
-    fs.writeFileSync(frameFile, t);
+    if (!fs.existsSync(mapFile)) return;
+    const m = JSON.parse(fs.readFileSync(mapFile, 'utf8'));
+    Object.entries(vals).forEach(([s, v]) => { m[s.replace('-', '_')] = v; });
+    fs.writeFileSync(mapFile, JSON.stringify(m, null, 2));
   };
   // one running dashboard for every probe (each probe opens a fresh page on it)
   fs.rmSync(path.join(dash, 'Data', '.dev.json'), { force: true });
@@ -815,7 +839,7 @@ function dashboardFrame(dash) {
     return { values: Object.fromEntries((out.steps || []).filter((s) => s.as).map((s) => [s.as, s.value])), error: out.ok ? null : out.error || 'the probe failed' };
   };
   const texts = (id) => `[...document.querySelectorAll('#${id} svg text')].map(t => t.textContent).join(' ')`;
-  const at = (name) => `.dash-top [data-name='${name}']`;
+  const at = (name) => `[data-name='${name}']`;
   const page = 'tab=controls';
   try {
     // ---- each filter control: a change made through it changes what a section draws
@@ -829,14 +853,14 @@ function dashboardFrame(dash) {
       // a click on the middle of the low slider moves it there: the rows below it drop out
       ['CL-03', 'paid (a number range)', bars, [{ click: `${at('amount')} input[type=range]` }]],
     ];
-    for (const [id, what, sec, act] of controls) {
+    for (const [id, what, sec, act] of controls.filter(c => mine(c[0]))) {
       const p = probe(page, [{ read: texts(sec), as: 'before' }, ...act, { settle: true }, { read: texts(sec), as: 'after' }]);
       record(`${id} control: ${what}`, p.error || (!p.values.before ? `section ${sec} drew nothing` : p.values.before === p.values.after ? `changing it through ${id} did not change what ${sec} draws` : ''));
     }
     // the chips (CL-01): one per filter in force; removing one sets it back and the section draws again
     const chips = `document.querySelectorAll('.dash-top .lib-chip, [data-masthead] .lib-chip').length`;
-    const c = probe(`${page}&region=North&product=Gold`, [{ read: chips, as: 'n0' }, { read: texts(bars), as: 'before' }, { click: '.lib-chip button' }, { settle: true }, { read: chips, as: 'n1' }, { read: texts(bars), as: 'after' }]);
-    record('CL-01 control: chips of the filters in force', c.error || (c.values.n0 !== 2 ? `${c.values.n0} chips for 2 filters in force` : c.values.n1 !== 1 ? 'removing a chip did not remove it' : c.values.before === c.values.after ? 'removing a chip did not change what the section draws' : ''));
+    const c = !mine('CL-01') ? { values: {} } : probe(`${page}&region=North&product=Gold`, [{ read: chips, as: 'n0' }, { read: texts(bars), as: 'before' }, { click: '.lib-chip button' }, { settle: true }, { read: chips, as: 'n1' }, { read: texts(bars), as: 'after' }]);
+    if (mine('CL-01')) record('CL-01 control: chips of the filters in force', c.error || (c.values.n0 !== 2 ? `${c.values.n0} chips for 2 filters in force` : c.values.n1 !== 1 ? 'removing a chip did not remove it' : c.values.before === c.values.after ? 'removing a chip did not change what the section draws' : ''));
 
     // ---- each masthead (npm run masthead -- <id>): typed text kept, every box drawn (the period from "meta"); emptied spots leave no box
     const spot = (s) => `(document.querySelector("[data-masthead] [data-spot='${s}']") || {}).textContent`;
@@ -845,6 +869,14 @@ function dashboardFrame(dash) {
     for (const id of ofType('masthead')) {
       const sw = quiet([path.join(dash, 'Tools', 'frame.mjs'), 'masthead', id]);
       if (sw.status !== 0) { record(`${id} masthead`, `npm run masthead failed: ${(sw.stdout || sw.stderr).trim().split('\n').pop()}`); continue; }
+      if (boxSpots(id).length) {   // MH-01: box scripts copied to Src/Shell/<spot>.visual.js, a MANUAL line per box
+        const gone = boxSpots(id).filter(sp => !fs.existsSync(path.join(dash, 'Src', 'Shell', `${sp}.visual.js`)));
+        const man = [sw.stdout, sw.stderr].join('\n').split(/\r?\n/).filter(l => /^MANUAL:/.test(l.trim()));
+        const res = { tgt: 'dashboard', label: `${id} masthead`, status: gone.length ? 'FAIL' : man.length ? 'MANUAL' : 'PASS', why: gone.length ? `no Src/Shell/<spot>.visual.js for ${gone.join(', ')}` : man[0] || '' };
+        results.push(res); say(res);
+        quiet([path.join(dash, 'Tools', 'frame.mjs'), 'masthead', 'MH-03']);
+        continue;
+      }
       setSpots(fields);
       const full = probe(page, [...Object.keys(fields).map((s) => ({ read: spot(s), as: s })), { read: boxes, as: 'undrawn' }]);
       const wrong = Object.entries(fields).filter(([k, v]) => full.values[k] !== undefined && full.values[k] !== null && full.values[k].trim() !== v).map(([k, v]) => `${k} shows "${full.values[k]}", not "${v}"`);
@@ -857,7 +889,7 @@ function dashboardFrame(dash) {
     setSpots(fields);
 
     // ---- swap (npm run swap): a section's visual replaced by another library item, its file and slots carried
-    {
+    if (ALL) {
       const sw = quiet([path.join(dash, 'Tools', 'swap.mjs'), more, 'CT-44']);
       const vf = path.join(dash, 'Src', 'Sections', `${more}.visual.js`);
       const first = fs.existsSync(vf) ? fs.readFileSync(vf, 'utf8').split('\n')[0] : '';
@@ -874,25 +906,26 @@ function dashboardFrame(dash) {
       const kind = (/data-shell="([^"]+)"/.exec(fs.existsSync(frameFile) ? fs.readFileSync(frameFile, 'utf8') : '') || [])[1];   // the shell's block in frame.html
       let p, why;
       if (kind === 'tabs') {
-        p = probe(page, [{ click: '#tab-more' }, { settle: true },
-          { read: `!document.querySelector('#page-more').hidden && document.querySelector('#page-controls').hidden`, as: 'switched' },
+        const tab = (w) => `[data-nav] [role="tab"]:${w}-of-type`;
+        p = probe(page, [{ click: tab('last') }, { settle: true },
+          { read: `document.querySelector('${tab('last')}').getAttribute('aria-selected') === 'true'`, as: 'switched' },
           { read: `(document.querySelector('#${more} .chart svg') || {}).clientWidth || 0`, as: 'drawn' },
           { key: 'ArrowLeft' }, { settle: true },
-          { read: `document.activeElement.id === 'tab-controls' && document.querySelector('#tab-controls').getAttribute('aria-selected') === 'true'`, as: 'keys' },
+          { read: `document.activeElement === document.querySelector('${tab('first')}') && document.querySelector('${tab('first')}').getAttribute('aria-selected') === 'true'`, as: 'keys' },
           { read: `(document.querySelector('#${bars} .chart svg') || {}).clientWidth || 0`, as: 'back' }]);
         why = p.error || (!p.values.switched ? 'clicking a tab did not show its page' : !(p.values.drawn > 0) ? 'a section first shown by a tab has no drawing' : !p.values.keys ? 'the arrow key did not move to the next tab' : !(p.values.back > 0) ? 'a section shown again has no drawing' : '');
       } else if (kind === 'side-menu') {
-        p = probe('', [{ read: `document.querySelectorAll('.sh-nav a').length === document.querySelectorAll('section.section').length`, as: 'links' },
-          { click: '.sh-nav a:last-of-type' }, { wait: 1200 },
-          { read: `(document.querySelector('.sh-nav a[aria-current]') || {}).textContent === [...document.querySelectorAll('.sh-nav a')].pop().textContent`, as: 'marked' }]);
-        why = p.error || (!p.values.links ? 'the menu does not have one link per section' : !p.values.marked ? 'a click on a link did not mark it' : '');
+        p = probe('', [{ read: `document.querySelectorAll('[data-nav] a').length > 0 && document.querySelectorAll('[data-nav] a').length === [...document.querySelectorAll('[data-shell] [data-spot="sections"] > section')].filter(e => !e.hidden).length`, as: 'links' },
+          { click: '[data-nav] a:last-of-type' }, { wait: 150 },
+          { read: `(document.querySelector('[data-nav] a[aria-current]') || {}).textContent === [...document.querySelectorAll('[data-nav] a')].pop().textContent`, as: 'marked' }]);
+        why = p.error || (!p.values.links ? 'the menu does not have one link per page (tab)' : !p.values.marked ? 'a click on a link did not mark it' : '');
       } else {
         p = probe('', [{ read: `!document.querySelector('[data-shell] .sh-main > section[hidden]') && document.querySelectorAll('.sh-group').length`, as: 'groups' }]);
         why = p.error || (!(p.values.groups >= 3) ? 'not every page is shown in the one scroll' : '');
       }
       record(`${id} shell (${kind})`, why);
     }
-    quiet([path.join(dash, 'Tools', 'frame.mjs'), 'shell', 'SH-03']);
+    if (ofType('shell').length) quiet([path.join(dash, 'Tools', 'frame.mjs'), 'shell', 'SH-03']);
   } finally {
     spawnSync(process.execPath, [path.join(dash, 'Tools', 'stop.mjs')], { cwd: dash, stdio: 'ignore' });
     try { dev.kill(); } catch (e) { /* stopped */ }

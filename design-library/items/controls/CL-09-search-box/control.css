@@ -1,0 +1,18 @@
+/* CL-09 search-box, copied from the design library. Edit freely. */
+.on-band :focus-visible { outline-color: var(--on-band); }
+.cl-search { display: flex; flex-direction: column; gap: 6px; width: 320px; max-width: 100%; }
+.cl-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.cl-box { position: relative; display: flex; align-items: center; }
+.cl-mag { position: absolute; left: 13px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.cl-box input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 44px 8px 38px; font: inherit; font-size: 15px; color: var(--ink); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); }
+.cl-box input::placeholder { color: var(--muted); opacity: 1; }
+.cl-box input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.cl-x { position: absolute; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; font: inherit; font-size: 20px; line-height: 1; color: var(--muted); background: transparent; border: 0; border-radius: var(--radius); cursor: pointer; }
+.cl-x:hover { color: var(--navy); background: var(--tint); }
+.cl-x[hidden] { display: none; }
+.on-band .cl-label { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
+.on-band .cl-mag, .on-band .cl-x { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
+.on-band .cl-box input { color: var(--on-band); background: color-mix(in srgb, var(--on-band) 10%, var(--band)); border-color: color-mix(in srgb, var(--on-band) 60%, var(--band)); }
+.on-band .cl-box input::placeholder { color: color-mix(in srgb, var(--on-band) 70%, var(--band)); }
+.on-band .cl-box input:hover, .on-band .cl-box input:focus { border-color: var(--on-band); }
+.on-band .cl-x:hover { color: var(--on-band); background: color-mix(in srgb, var(--on-band) 16%, transparent); }

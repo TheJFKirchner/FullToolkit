@@ -1,0 +1,14 @@
+{
+  "places": {
+    "logo": "<svg viewBox=\"0 0 40 40\" width=\"40\" height=\"40\" role=\"img\" aria-label=\"Sample logo\"><rect x=\"1.5\" y=\"1.5\" width=\"37\" height=\"37\" rx=\"3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"></rect><rect x=\"10\" y=\"21\" width=\"5\" height=\"10\" fill=\"currentColor\"></rect><rect x=\"17.5\" y=\"15\" width=\"5\" height=\"16\" fill=\"currentColor\"></rect><rect x=\"25\" y=\"9\" width=\"5\" height=\"22\" fill=\"currentColor\"></rect></svg>",
+    "title": "Operations dashboard",
+    "description": "Daily volumes, backlog and turnaround by team",
+    "date": "Month year",
+    "prepared_by": "Operations Analytics"
+  },
+  "rows": {
+    "period": { "sample": [
+      {"through":"June"}
+    ] }
+  }
+}

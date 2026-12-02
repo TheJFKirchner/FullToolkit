@@ -27,24 +27,6 @@ ANSWER = {
     "kpis": [],           # optional: ("Label", "{section_name.metric:$short}", "optional note")
 }
 
-# The order of the sections; each one is a file in sections/. `python run.py add-section` adds one.
-# Page look: `python run.py theme TH-02`; frame: `python run.py shell SH-02`; spacing: the top of page.html.
-SECTIONS = [
-    "s1_paid_by_month",
-    "s2_paid_by_type",
-]
-
-# Reader inputs: control name -> "masthead" (under it) or a section id. `python run.py add-control` adds one.
-CONTROLS = {
-    "view": "masthead",
-}
-
-# Summaries and notes: text name -> "masthead", "in <section id>" or "after <section id>". `python run.py add-text`
-# adds one. A summary under the masthead takes the answer box's place and its headline and basis from ANSWER.
-TEXTS = {
-    "summary": "after s2_paid_by_type",
-}
-
 
 # Only when a source is a .sql file. Must return a pandas DataFrame.
 # def run_query(sql):

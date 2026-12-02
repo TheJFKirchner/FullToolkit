@@ -1,0 +1,8 @@
+/* CL-04 buttons, copied from the design library. Edit freely. */
+/* on the coloured controls band: same look as the solid and line buttons, no class swap */
+.sh-controls .lib-btn.pri { background: var(--on-band); color: var(--band); border-color: var(--on-band); }
+.sh-controls .lib-btn.pri:hover { background: var(--tint); border-color: var(--tint); }
+.sh-controls .lib-btn.sec, .sh-controls .lib-mini { background: transparent; color: var(--on-band); border-color: var(--on-band); }
+.sh-controls .lib-btn.sec:hover, .sh-controls .lib-mini:hover { background: var(--tint); color: var(--navy); }
+/* the button's "sec" class must not pick up a page's .sec section rules (padding, margin, border) */
+.lib-btn.sec { padding: 8px 18px; margin: 0; border-width: 1.5px; border-style: solid; }

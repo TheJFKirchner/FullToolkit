@@ -17,10 +17,10 @@ node <skill>/scripts/deck.js new may-claims --title "May claims review" --theme 
 | Part | Is |
 | --- | --- |
 | `may-claims` | the deck name: `decks/may-claims/` beside the project's `CLAUDE.md`; a path puts it exactly there |
-| `--title` | shown in the bottom bar; 30 characters at most; default: the name |
-| `--theme` | a theme id; default TH-01 |
+| `--title` | shown in the bottom bar; 30 characters at most; default: the name. Kept in `page-map.json` |
+| `--theme` | a theme id, used once to copy `theme.css` in; default TH-01 |
 
-- Writes `slides/` (empty), `styles.css`, the host copies and an empty `presentation.html`.
+- Writes `page-map.json` (title, theme, no slides yet), `slides/` (empty), `theme.css`, `styles.css`, the host copies and an empty `presentation.html`.
 - The decks folder can be set in the project map: a row whose Holds cell starts "Decks", or a line `Decks: <folder>`.
 - It stops if the folder already holds a deck.
 

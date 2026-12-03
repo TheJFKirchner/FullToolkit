@@ -33,7 +33,7 @@ For a new dashboard, or a change to a dashboard's tabs, sections or filters. Sav
 
 ## Rules
 
-- **When:** after the storyline and the visuals are agreed (`brief.md`, steps 2 to 4). Show it in the conversation; the user confirms it with the brief.
+- **When:** after the storyline and the visuals are agreed (`brief-special-cases.md`, steps 2 to 4). Show it in the conversation; the user confirms it with the brief.
 - **Who writes the file:**
   - A new dashboard: the folder does not exist until it is made. Give the plan, word for word, to the row that makes the dashboard; that builder writes `PLAN.md` (`make-a-dashboard.md`).
   - An existing dashboard: you update `PLAN.md` yourself, on the user's yes, before the brief goes out.

@@ -39,7 +39,7 @@ The wiki search's reply:
 - Rerun: `no`, `in place` or `yes`, with the window each run covers. Infer it when the request says; never assume monthly.
 - A version that is not a calendar period: the short name the user gives.
 - A relayed rule: who set it and the date.
-- A report, deck or dashboard: what it draws on (`outputs/brief.md`). A dashboard: its units.
+- A report, deck or dashboard: what it draws on (`outputs/brief-special-cases.md`). A dashboard: its units.
 - Nobody knows: `Open: <question>` in the plan.
 
 ## Facts: looked up, never asked
@@ -58,5 +58,5 @@ The wiki search's reply:
 
 ## End
 
-1. Show the plan or brief (the output template). A report, deck or dashboard: storyline, then visuals, first (`outputs/brief.md`).
+1. Show the plan or brief (the output template; a brief: `build.md`, "The brief"). A report, deck or dashboard: storyline, then visuals, first (`outputs/brief-special-cases.md`).
 2. On yes: `build.md`.

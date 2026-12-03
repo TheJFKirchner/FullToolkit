@@ -1,8 +1,74 @@
-# Build
+# Brief and build
 
-Only after the user's yes. You assign and check; sub-agents read, write and run.
+The brief: before the user's yes. The build: only after it. You assign and check; sub-agents read, write and run.
 
-## Three messages
+## The brief
+
+For one request. Shown in the conversation for the user to confirm; not saved as a file. Each row of its table becomes one sub-agent's instructions.
+
+```markdown
+## Brief: <the request, in a few words>
+
+- Goal: <what we want, one or two sentences>
+- For: <who uses it>. Done when: <how we know it worked>
+- Reads: <data and files, by path>
+- Wiki: <the `braincite.md` entries that bear on it, or none>
+- Metrics: <analysis only: each measure or method the answers rest on, with its wiki page, or "no page: <the definition to be used>">
+- Choices: <what the interview settled: periods, thresholds, assumptions; Open: <question>>
+- Out of scope: <what this does not do>
+- Answers wanted: <analysis only: one short name per figure the goals need, across every cut the Choices name>
+
+| # | Item | Builder | Edits | Outputs to | Done when |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Monthly paid-claims script | `builder-sonnet` | `analytics/monthly.py` | `exports/` | `python analytics/monthly.py` runs and writes `exports/monthly.xlsx` with one row per month; every answer wanted is in its results block |
+| 2 | Rename the export's columns to the plan's wording | `builder-haiku` | `analytics/monthly.py` | `exports/` | The export's header row matches the list in Choices |
+
+- Order: 1, then 2.
+```
+
+Read `outputs/brief-special-cases.md` first when the request is any of:
+
+- A report, deck or dashboard.
+- A deck of more than 10 slides, or changes to several slides.
+- A rerun project: a period's hand-outs, a new period, new inputs, one changed Choice.
+
+### Brief rules
+
+- **One item = one thing a sub-agent can finish alone.** Split by purpose, not by step.
+- **Builder, by how hard the item is:**
+  - `builder-haiku`: the answer is known and only needs doing. A rename, a reformat, the same edit across files, a one-line fix, "run this and report the figures".
+  - `builder-sonnet`: it needs judgement across several steps. A new script, a data asset, a report or dashboard section.
+  - A rebuild with no change expected, a copy, or a change to one named value in a script: `builder-haiku`.
+  - Unsure: `builder-sonnet`.
+- **Edits:** the one file or folder the item may change.
+- **Outputs to:** the folder what it runs writes into.
+  - `exports/`: files handed to people.
+  - `data/`: tables something else reads.
+  - `-`: it writes nothing.
+  - A folder named in either that does not exist yet: the builder's to create.
+- Two items never edit the same file; if they would, make them one item or give an order.
+- **Answers wanted:** the goals crossed with the cuts.
+  - Each goal's figure, for every population and every "with and without" the Choices name.
+  - The counts behind them: how many, in which group, in each period.
+  - Each gets a short name (`trend_east_no_hcc`, `hcc_count_west_current`); the script prints it under that name.
+  - A cut the Choices name with no answer listed: a gap in the brief.
+  - A group the Choices single out is a population with its own answers: a new division, an excluded block, a group shown separately.
+  - Each count an interview lookup found that is a takeaway (`grill.md`).
+- **Metrics:** every measure and method the Answers wanted rest on, each with its page from `braincite.md`.
+  - Not covered by `braincite.md`: run `brain-cite` for it before showing the brief.
+  - No page: write `no page` and the definition to be used; the user confirms it with the brief.
+- **Done when:** something the builder can run or check and report back, never "looks right".
+- **Order:** items that share nothing run together; say which wait on which.
+- A request that changes the goals or the deliverables also updates `plan.md` (`outputs/plan-later.md`, "Later").
+
+### Short form: a follow-up or small change
+
+- The one row and a line of the choices you took.
+- The other lines only where they differ from the plan.
+- The row's "Done when" goes to the builder word for word.
+- Anything more the builder needs: listed under the table as "Notes", so the user sees what the builder gets.
+
+## The build: three messages
 
 Every message you send re-reads the whole conversation, so a build is three messages, not ten.
 

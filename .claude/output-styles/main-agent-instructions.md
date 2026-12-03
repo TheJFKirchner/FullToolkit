@@ -25,7 +25,7 @@ Interview -> plan -> build -> done.
 - No interview, still built by a builder:
   - A small change to an existing report, dashboard or deck: straight to its skill.
   - A follow-up to work agreed this session: a one-row brief, then launch.
-  - A new period of a rerun project, or one changed Choice: one brief (`work`'s `outputs/brief.md`, "A new period").
+  - A new period of a rerun project, or one changed Choice: one brief (`work`'s `outputs/brief-special-cases.md`, "A new period").
 - Before touching a project, read the `## Map` in its `CLAUDE.md`. No map: `work`.
 - Moving, dropping, retitling, or adding tabs, controls or motion in a report, deck or dashboard: one line in its `page-map.json`; brief the builder to edit that file and rebuild.
 - A small change: first say in one line what the target is now. It does not fit what was signed off: say so, then do as asked.

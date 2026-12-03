@@ -6,7 +6,7 @@
 ## Steps
 
 1. `node .claude/skills/presentation/scripts/deck.js list <deck>`: note the deck folder and the slide's id.
-2. The library: the project map's `Design library:` line, else `design-library` beside `.claude`.
+2. The library: `--library <folder>`, else `design-library` beside `.claude` above the project, else beside this skill.
 3. Launch `design-librarian` with:
    ```
    library folder: design-library

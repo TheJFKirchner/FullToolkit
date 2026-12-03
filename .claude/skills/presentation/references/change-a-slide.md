@@ -89,7 +89,7 @@ node <skill>/scripts/deck.js swap claims-readout 2 chart-2 TB-09 --slot value=pa
 
 ## Several changes, or several workers
 
-- A hand edit never rebuilds. `animate`, `data` and `place` rebuild unless given `--no-build`.
+- A hand edit never rebuilds. `data`, `motion` and `place` rebuild unless given `--no-build`.
 - Beside other workers: `--no-build` always, one `build` at the end (or none, when another row builds).
 
 ## Build and look

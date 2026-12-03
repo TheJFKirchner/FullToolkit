@@ -1,7 +1,7 @@
 """Make a new dashboard from this skill's starter.
 
     python <skill>/tools/setup.py <new dashboard folder> --title "Claims dashboard" [--theme TH-02]
-        [--masthead MH-04] [--shell SH-03]   the page frame from the design library (these are the defaults)
+        [--masthead MH-04] [--shell SH-01]   the masthead from the design library (default MH-04); --shell only to swap the starter's tab row for the readout shell
         [--description "..."] [--prepared-by "..."]   the masthead's words, written into page-map.json
         [--library <folder>]  the design library, when it is not found by itself
         [--keep-examples]   keep the two example sections, their sample data, commentary and report (a first look)
@@ -9,11 +9,11 @@
 
 What it does, and nothing else:
   - copies starter/ into the folder, which must be new or empty (dot-folders like .git or .claude are fine)
-  - finds the design library (--library; a project CLAUDE.md "Design library:" line; design-library beside
-    .claude; Toolkit Update/design-library; looking up from the new folder, then from this skill) and takes from it:
+  - finds the design library (--library; else a design-library beside
+    a .claude folder, looking up from the new folder, then from this skill; nothing is saved in the dashboard) and takes from it:
     the theme as Src/theme.css (--theme, default TH-01), its current page files (support/host.css,
-    support/host-runtime.js), the page frame Src/Shell/frame.html (--shell, default SH-03 tabs, with --masthead,
-    default MH-04 compact bar) and its period box
+    support/host-runtime.js), the masthead (--masthead, default MH-04 compact bar) and its period box; the page frame
+    Src/Shell/frame.html stays the starter's own tab row unless --shell SH-01 is given
     Src/Shell/masthead.visual.js, and the chips and slow-filter controls (CL-01, CL-05) in Src/Controls/Library/
   - writes page-map.json: the title, description and prepared-by, the theme and frame files, the filters' places and the
     tabs with their sections (none yet, or the two examples with --keep-examples)
@@ -112,17 +112,10 @@ def find_library(given: str | None, dest: Path) -> Path | None:
     if given:
         p = Path(given).expanduser().resolve()
         return p if ok(p) else None
-    for start in (dest, SKILL):
+    for start in (dest, SKILL):   # a design-library beside a .claude folder, looking up from the new folder, then from this skill
         for d in [start, *start.parents]:
-            claude_md = d / "CLAUDE.md"
-            if claude_md.is_file():
-                m = re.search(r"Design library:\s*`?([^`\n]+?)`?\s*$", claude_md.read_text(encoding="utf-8", errors="replace"), re.M)
-                if m and ok((d / m.group(1).strip()).resolve()):
-                    return (d / m.group(1).strip()).resolve()
             if (d / ".claude").is_dir() and ok(d / "design-library"):
                 return d / "design-library"
-            if ok(d / "Toolkit Update" / "design-library"):
-                return d / "Toolkit Update" / "design-library"
     return None
 
 
@@ -133,7 +126,7 @@ def main() -> int:
     ap.add_argument("--source", default="", help="where the data comes from, in a few words: the line at the bottom of the page")
     ap.add_argument("--theme", default="TH-01", help="the design library theme id (default TH-01)")
     ap.add_argument("--masthead", default="MH-04", help="the design library masthead id: the page top (default MH-04 compact bar)")
-    ap.add_argument("--shell", default="SH-03", help="the design library shell id: SH-03 tabs (default), SH-01 readout, SH-02 side menu")
+    ap.add_argument("--shell", default=None, help="the design library shell id: only SH-01 (readout); default keeps the starter's own tab row. Side rail or tabs: npm run nav")
     ap.add_argument("--description", default=None, help="one line under the title: what the dashboard answers")
     ap.add_argument("--prepared-by", default=None, help="who made it, shown in the masthead")
     ap.add_argument("--library", default=None, help="the design library folder, when it is not found by itself")
@@ -143,7 +136,7 @@ def main() -> int:
     a = ap.parse_args()
 
     for flag, value, kind in (("--masthead", a.masthead, "MH"), ("--shell", a.shell, "SH")):
-        if not re.fullmatch(rf"{kind}-\d\d", value.upper()):
+        if value is not None and not re.fullmatch(rf"{kind}-\d\d", value.upper()):
             say(f"setup: {flag} takes a {kind}-.. id from the design library (got {value}). Nothing was changed.")
             return 1
     dest = Path(a.folder).expanduser().resolve()
@@ -223,7 +216,7 @@ def main() -> int:
             problems.append(f"theme {a.theme} not set: {text.strip().splitlines()[-1] if text.strip() else 'no output'}")
         # the page frame, copied from the library like a section copies an item (the starter's own copy is replaced)
         # the masthead's words are in page-map.json: the frame's spots stay empty
-        frame = ["frame", "--shell", a.shell.upper(), "--masthead", a.masthead.upper(), "--title", "",
+        frame = ["frame", *(["--shell", a.shell.upper()] if a.shell else []), "--masthead", a.masthead.upper(), "--title", "",
                  "--prepared-by", "", "--date", "", "--logo", "", "--description", ""]
         for args, what in ((frame, "frame"), (["controls", "--refresh"], "controls")):
             code, text = run(["node", "Tools/frame.mjs", *args, "--library", str(lib)], dest)

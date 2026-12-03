@@ -2,8 +2,7 @@
 // Every word a reader sees in a section (its title or headline, note, basis line, the names of its columns and its
 // text item), worked out under many filter choices (python Analysis/check.py --scenarios: nothing chosen, a spread of
 // each filter's values, a "within" child with its parent, two values of a multi-select, each grain, a narrow range),
-// checked against the shared wording list: the design library's support/wording.json (the folder named by "library"
-// in dashboard.config.json), or Tools/wording.json, a built-in copy, when the library is not found. Then the page's
+// checked against the shared wording list in Tools/wording.json (the dashboard's own copy). Then the page's
 // CSS against the type floors. Prints one warning per offence, then a last line:
 //   wording <section> [<filter choice>] <part>: <what is wrong> in "<the words>"
 //   floors <file>: <selector>: <what is wrong>

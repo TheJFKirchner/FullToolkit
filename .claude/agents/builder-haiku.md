@@ -86,4 +86,4 @@ index: <each VOLUME WARNING line the index printed>
 ```
 
 - Never paste a results block, a table, code or file contents. The figures are in the file you name or printed by the command you name.
-- A report, deck or dashboard built or reordered: `done:` ends with its sections or slides in order, by name. Order, places and title are edits to its `page-map.json`, never to another file.
+- A report, deck or dashboard built or reordered: `done:` ends with its sections or slides in order, by name. Order, places, titles, tabs, controls and motion are edits to its `page-map.json`, never a new file per use.

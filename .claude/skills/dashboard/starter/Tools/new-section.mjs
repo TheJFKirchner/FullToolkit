@@ -477,6 +477,7 @@ const ignore = X && !flag('keep-filter')
 const tl = (s) => `\`${String(s).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')}\``;
 const decode = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').trim();
 const isVisual = true;
+const cssInJsx = item.css && !/^export const css = `/m.test(String(item.script ?? ''));   // only a text box (its css is a separate text.css) still carries css in the .jsx; a visual's css is its own export const css
 const keyHtml = isVisual && item.key ? (/<div class="key"[^>]*>([\s\S]*)<\/div>\s*$/.exec(String(item.key).trim())?.[1] ?? String(item.key)).trim() : null;
 const basis = isVisual && item.basis ? decode(String(item.basis)) || null : null;
 const blockOf = (it) => String(it.html).replace(/^\s*<div data-item="[^"]*">\s*/, '').replace(/\s*<\/div>\s*$/, '');
@@ -517,7 +518,7 @@ function sectionFile(noteLines) {
   ].filter(Boolean).join(', ');
   const extras = [
     keyHtml ? `const keyHtml = ${tl(keyHtml)};` : null,
-    item.css ? `const css = ${tl(item.css)};` : null,
+    cssInJsx ? `const css = ${tl(item.css)};` : null,
     item.js ? `const js = ${tl(item.js)};` : null,
   ].filter(Boolean);
   const example = (() => {
@@ -525,7 +526,7 @@ function sectionFile(noteLines) {
     return first ? first.replace(/\.$/, '').replace(/'/g, "\\'") : `${title} ...`;
   })();
   const props = [
-    `use="${item.id}"`, 'script={visual}', 'rows={data.rows}', keyHtml ? 'keyHtml={keyHtml}' : null, item.css ? 'css={css}' : null,
+    `use="${item.id}"`, 'script={visual}', 'rows={data.rows}', keyHtml ? 'keyHtml={keyHtml}' : null, cssInJsx ? 'css={css}' : null,
     item.js ? 'js={js}' : null, basis !== null ? 'basis={basis}' : null, 'metrics={metrics}',
   ].filter(Boolean).join(' ');
   const plain = String(item.library ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');

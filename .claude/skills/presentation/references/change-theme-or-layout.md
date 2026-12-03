@@ -13,6 +13,7 @@ node <skill>/scripts/deck.js theme <deck> TH-04
 - Copies the theme to the deck's `theme.css` (the file the map's `theme` line names); the next build picks it up. The one before is kept as `theme.css.old.txt` (nothing reads it).
 - Line 1 names the library theme it came from. Edit a colour there freely; every visual follows (`"var(--blue)"` in scripts).
 - A theme with its own font (TH-04 to TH-07) copies its licence beside the deck; switching away removes it.
+- A theme with a paired font set (`fonts:` in its library item) also writes `fonts.css` and a `fonts` map line, unless the map already has a font set you chose with `fonts` (one line names the pairing). A set a theme brought is replaced by the next theme's. `--no-fonts` skips it. Existing decks change only when you run `theme`.
 - Ids: the library's `support/index/themes.md`. An unknown id stops.
 
 ## Font set and card frame

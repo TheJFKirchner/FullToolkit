@@ -54,3 +54,16 @@
 .sh .sh-controls.sh-col { width: auto; margin-left: 0; margin-right: 0; padding-left: max(40px, calc((100% - (var(--page-width, 1040px) - 80px)) / 2)); padding-right: max(40px, calc((100% - (var(--page-width, 1040px) - 80px)) / 2)); }
 @media (max-width: 640px) { .sh .sh-controls.sh-col { padding-left: 16px; padding-right: 16px; } }
 .sh-controls > * { align-self: center; }
+/* the nav place (NV items): empty, nothing shows and the page is the one column above. Tabs (sits: top) fill the width above the sections. A rail (sits: side): the host sets data-nav-sits="side" on the frame root and the page becomes a nav column on the left and the sections beside it; the masthead, controls and footer keep their full width */
+.sh-navspot:empty { display: none; }
+.sh[data-nav-sits="side"] { display: grid; grid-template-columns: minmax(0, 1fr) 220px minmax(0, 740px) minmax(0, 1fr); align-items: start; }
+.sh[data-nav-sits="side"] > .sh-mast, .sh[data-nav-sits="side"] > .sh-controls, .sh[data-nav-sits="side"] > .sh-foot { grid-column: 1 / -1; }
+.sh[data-nav-sits="side"] > .sh-mast { grid-row: 1; }
+.sh[data-nav-sits="side"] > .sh-controls { grid-row: 2; }
+.sh[data-nav-sits="side"] > .sh-foot { grid-row: 4; }
+.sh[data-nav-sits="side"] > .sh-navspot { grid-column: 2; grid-row: 3; align-self: stretch; }
+.sh[data-nav-sits="side"] > .sh-main { grid-column: 3; grid-row: 3; width: auto; margin-left: 32px; margin-right: 0; min-width: 0; }
+@media (max-width: 760px) {
+  .sh[data-nav-sits="side"] { display: block; }
+  .sh[data-nav-sits="side"] > .sh-main { width: calc(100% - 32px); margin-left: auto; margin-right: auto; }
+}

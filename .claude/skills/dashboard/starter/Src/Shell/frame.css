@@ -1,4 +1,4 @@
-/* SH-03 tabs, copied from the design library. Edit freely. */
+/* The starter's own frame: a tab row under the masthead. Edit freely. */
 .sh { background: var(--wash); color: var(--ink); font-family: var(--body-font); }
 .mh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 28px; padding: 18px 32px; background: var(--band); color: var(--on-band); }
 .mh h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 22px; line-height: 1.2; color: var(--on-band); }

@@ -28,6 +28,6 @@ Fill only what changes per run; never type numbers.
 4. `npm run check`, then `python Reports/finance.py` -> `Exports/<output>_<date>.html`. Open it with no server: visuals draw, filters change them.
 
 - Quick look: `npm run export -- 1,3` or `npm run export -- tabs:overview`.
-- Export copies the library's host files in first, like dev and check.
+- Export reads nothing from the library; the dashboard's own copies go in.
 - Over 500 combinations or 25 MB: lock filters or use `combinations`.
 - Add the report to the project map's `dashboard/` row.

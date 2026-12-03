@@ -20,6 +20,7 @@
     "card-frame": "node Tools/cardframe.mjs",
     "masthead": "node Tools/frame.mjs masthead",
     "shell": "node Tools/frame.mjs shell",
+    "nav": "node Tools/nav.mjs",
     "controls": "node Tools/frame.mjs controls",
     "show": "node Tools/show.mjs",
     "tables": "node Tools/tables.mjs",
@@ -29,6 +30,7 @@
     "wording": "node Tools/wording.mjs",
     "library": "node Tools/library.mjs",
     "update-library": "node Tools/library.mjs update",
+    "motion": "node Tools/motion.mjs",
     "convert": "node Tools/convert.mjs"
   },
   "dependencies": {

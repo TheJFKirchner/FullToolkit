@@ -1,5 +1,5 @@
 {
-  "about": "Built-in copy of the design library's support/wording.json, used by npm run wording only when the library is not found (dashboard.config.json \"library\"). Patterns are case-insensitive regular expressions tested against text a reader sees.",
+  "about": "Built-in copy of the design library's support/wording.json, read by npm run wording; the library is not read. Patterns are case-insensitive regular expressions tested against text a reader sees.",
   "long_dashes": [
     "—",
     "–"

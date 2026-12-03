@@ -4,7 +4,7 @@
 // Toolkit Update/design-library. A folder found any other way than the config is saved there for next time.
 //   npm run update-library [-- --library <folder>]   replaces the dashboard's own shared files with the library's, one line
 //   per file (unchanged | updated): Src/host.css, Src/Lib/host-runtime.js, host-motion.js and every map it already draws
-//   (Src/Lib/maps/). Nothing else touches them after setup: dev, build, export, check and status never read the library.
+//   (Src/Lib/maps/). The runtime is the one that plays motions (npm run motion). Nothing else touches them after setup: dev, build, export, check and status never read the library.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';

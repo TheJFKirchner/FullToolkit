@@ -1,16 +1,16 @@
-// The design library, for npm run new-section -- --use and npm run theme. Found, in order: --library <folder>;
-// "library" in dashboard.config.json (relative to this dashboard); then, walking up from this dashboard, a project
-// CLAUDE.md line "Design library: <folder>", a design-library folder beside a .claude folder, or
-// Toolkit Update/design-library. A folder found any other way than the config is saved there for next time.
-//   npm run update-library [-- --library <folder>]   replaces the dashboard's own shared files with the library's, one line
+// The design library, for the commands that copy from it (new-section --use, swap, theme, fonts, card-frame, nav, motion,
+// masthead, shell, new-filter, show, update-library). Found, in order: --library <folder>; a folder named design library beside a
+// .claude folder, walking up from this dashboard; else the command stops and says to pass --library. Nothing is saved in
+// the dashboard: a "library" line in dashboard.config.json is ignored (npm run status says it can be deleted).
+//   npm run update-library -- --library <folder>   replaces the dashboard's own shared files with the library's, one line
 //   per file (unchanged | updated): Src/host.css, Src/Lib/host-runtime.js, host-motion.js and every map it already draws
-//   (Src/Lib/maps/). Nothing else touches them after setup: dev, build, export, check and status never read the library.
+//   (Src/Lib/maps/). The runtime is the one that plays motions (npm run motion). Nothing else touches them after setup: dev, build, export, check and status never read the library.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROOT, readJsonFile } from './py.mjs';
+import { ROOT } from './py.mjs';
 import { THEME_FILE, libraryId, readTheme } from './headers.mjs';
 import { copyKeeping, pieceFiles, pieceInfo } from './pieces.mjs';
 import { readMap, setCardFrameIn, setMapLine } from './pagemap.mjs';
@@ -36,61 +36,22 @@ export function themeTokens(core, root = ROOT) {
   }
 }
 
-const CONFIG = path.join(ROOT, 'dashboard.config.json');
 // A library folder holds items/<type folder>/ and support/ (item.js, the host files, the index).
 const isLibrary = (d) => Boolean(d) && fs.existsSync(path.join(d, 'support', 'item.js'));
 
 function* candidates(given) {
-  if (given) yield ['--library', path.resolve(given)];
-  const saved = readJsonFile(CONFIG).library;
-  if (saved) yield ['dashboard.config.json', path.resolve(ROOT, saved)];
+  if (given) yield path.resolve(given);
   for (let d = ROOT; ; d = path.dirname(d)) {
-    const map = path.join(d, 'CLAUDE.md');
-    if (fs.existsSync(map)) {
-      const m = /Design library:\s*`?([^`\n]+?)`?\s*$/m.exec(fs.readFileSync(map, 'utf8'));
-      if (m) yield ['CLAUDE.md', path.resolve(d, m[1].trim())];
-    }
-    if (fs.existsSync(path.join(d, '.claude'))) yield ['beside .claude', path.join(d, 'design-library')];
-    yield ['Toolkit Update', path.join(d, 'Toolkit Update', 'design-library')];
+    if (fs.existsSync(path.join(d, '.claude'))) yield path.join(d, 'design-library');
     if (path.dirname(d) === d) break;
   }
 }
 
-/** The library folder, or null (nothing printed, nothing saved). */
-export function libraryOrNull(given) {
-  for (const [, dir] of candidates(given)) if (isLibrary(dir)) return dir;
-  return null;
-}
-
-/** The library folder, or exit with what was tried. */
+/** The library folder, or exit with one line saying to pass --library. */
 export function findLibrary(given) {
-  const tried = [];
-  for (const [how, dir] of candidates(given)) {
-    if (isLibrary(dir)) {
-      if (how !== 'dashboard.config.json') save(dir);
-      return dir;
-    }
-    if (how !== 'Toolkit Update' && how !== 'beside .claude') tried.push(`${dir} (${how})`);
-  }
-  console.log(`No design library found${tried.length ? `; tried ${tried.join(', ')}` : ''}. Give its folder once with --library <folder>.`);
+  for (const dir of candidates(given)) if (isLibrary(dir)) return dir;
+  console.log(`No design library found${given ? ` at ${path.resolve(given)}` : ''}. Pass its folder: --library <folder>.`);
   process.exit(1);
-}
-
-/** Remembers a library given with --library in dashboard.config.json, only as a path relative to this dashboard and only
- *  when it is near (at most three folders up): the file is shared through git, so a path on one computer never goes in it.
- *  The default design-library beside a .claude folder is found again by itself and is not saved. An absolute path an
- *  earlier version saved is taken out. */
-function save(dir) {
-  const cfg = readJsonFile(CONFIG);
-  const rel = path.relative(ROOT, dir);
-  const near = Boolean(rel) && !path.isAbsolute(rel) && rel.split(path.sep).filter((x) => x === '..').length <= 3;
-  const beside = path.basename(dir) === 'design-library' && fs.existsSync(path.join(path.dirname(dir), '.claude'));
-  const value = near && !beside ? rel.split(path.sep).join('/') : undefined;
-  if (cfg.library === value || (value === undefined && cfg.library === undefined)) return;
-  if (value === undefined && !path.isAbsolute(String(cfg.library))) return;   // a relative line the author wrote stays
-  if (value === undefined) delete cfg.library;
-  else cfg.library = value;
-  fs.writeFileSync(CONFIG, `${JSON.stringify(cfg, null, 2)}\n`);
 }
 
 /** node support/item.js <args> in the library; parsed JSON with --json. */

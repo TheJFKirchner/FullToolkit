@@ -10,12 +10,12 @@ No parent folder: reports/<name>/ under the folder you run this from.
 Creates <parent>/<name>/ with page-map.json, report.py, run.py, page/ and sections/_shared.py.
 --source: fill SOURCES (FILE as seen from where you run this; stored relative to the report folder).
 --map: add a row for the new folder to the "| Folder or file | Holds |" table in that file.
---theme: a design-library theme for the page; default the library's TH-01.
+--theme: a design-library theme for the page; default the library's TH-01. Its paired font set comes with it.
 --masthead: the page top (default MH-03, a report cover); the title, the question (as its description) and today's
 date are written to page-map.json, where they are edited and filled into the masthead at every build.
---shell: the page frame (default SH-01, one column; SH-02 a side menu; SH-03 tabs), built round the sections.
-The design library (for --theme and later add-section) is found: --library; the map's `Design library:`
-line; design-library beside .claude; Toolkit Update/design-library (a library folder holds support/item.js).
+--shell: the page frame  (SH-01, the only shell: one column, with a place for a nav: tabs come from `run.py nav NV-01`), built round the sections.
+The design library (read now, never saved in the report) is found: --library; design-library beside .claude;
+the map's `Design library:` line; Toolkit Update/design-library (a library folder holds support/item.js).
 page/ holds the theme (default TH-01), masthead and shell copied from the library, and settings.css; host-runtime.js, host.css and
 host-motion.js are copied beside run.py (the report's own copies).
 """
@@ -79,16 +79,17 @@ def add_map_line(claude_md: Path, folder: Path, title: str) -> str:
 
 
 def find_library(given, claude_md):
-    """First that exists: --library; the map's `Design library:` line; design-library beside .claude;
+    """First that exists: --library; design-library beside .claude; the map's `Design library:` line;
     Toolkit Update/design-library."""
     cands = [Path(given)] if given else []
+    home = Path(__file__).resolve().parents[4]          # the folder holding .claude
+    cands.append(home / "design-library")
     if claude_md and Path(claude_md).is_file():
         m = re.search(r"Design library:\**\s*`?([^`\n|]+?)`?\s*(?:\||$)", Path(claude_md).read_text(encoding="utf-8"), re.M)
         if m:
             p = Path(m.group(1).strip()).expanduser()
             cands.append(p if p.is_absolute() else Path(claude_md).resolve().parent / p)
-    home = Path(__file__).resolve().parents[4]          # the folder holding .claude
-    cands += [home / "design-library", home / "Toolkit Update" / "design-library"]
+    cands += [home / "Toolkit Update" / "design-library"]
     return next((c.resolve() for c in cands if (c / "support" / "item.js").is_file()), None)
 
 
@@ -106,7 +107,7 @@ def write_page(dest: Path, lib, words: dict, theme: str, masthead: str, shell: s
     by run.py's own commands (each writes its map line); host-runtime.js, host.css and host-motion.js beside run.py."""
     tool = page_tool(dest)
     m = {k: words.get(k, "") for k in ("title", "description", "prepared_by", "date", "logo")}
-    m.update({"controls": {}, "sections": [], "inside": {}})
+    m.update({"controls": [], "sections": [], "inside": {}})
     (dest / "page-map.json").write_text(tool.map_text(m), encoding="utf-8")
     (dest / "page").mkdir()
     (dest / "page" / "settings.css").write_text(tool.SETTINGS_CSS, encoding="utf-8")
@@ -121,6 +122,7 @@ def write_page(dest: Path, lib, words: dict, theme: str, masthead: str, shell: s
             out.append(f"note: {cmd} {iid} not set: " + " ".join(said).replace("STOP: ", ""))
         elif said:
             out.append(said[0])
+            out += [ln for ln in said[1:] if ln.startswith("fonts:")]   # the theme's paired font set
     return "\n".join(out)
 
 
@@ -136,7 +138,7 @@ def main(argv=None) -> int:
     ap.add_argument("--theme", help="a design-library theme id, e.g. TH-02")
     ap.add_argument("--masthead", default="MH-03", help="the page top: a design-library masthead id (default MH-03)")
     ap.add_argument("--shell", default="SH-01", help="the page frame: a design-library shell id (default SH-01: one "
-                                                     "column; SH-02 side menu; SH-03 tabs)")
+                                                     "column, with a {{nav}} place; the only shell)")
     ap.add_argument("--library", help="the design library folder, when it is not found by itself")
     args = ap.parse_args(argv)
 
@@ -163,10 +165,6 @@ def main(argv=None) -> int:
     if lib is None:
         print("STOP: the design library is not found (it holds the theme, masthead and shell a report copies): give --library <folder>")
         return 2
-    try:
-        rel_lib = Path(os.path.relpath(lib, dest)).as_posix() if lib else ""
-    except ValueError:                                   # another drive: search for it each time instead
-        rel_lib = ""
     dest.mkdir(parents=True)
     shutil.copy2(TEMPLATE / "run.py", dest / "run.py")
     (dest / "sections").mkdir()
@@ -182,7 +180,6 @@ def main(argv=None) -> int:
                 .replace("__TITLE__", one(args.title)).replace("__QUESTION__", one(args.question))
                 .replace("__FOR__", one(args.reader))
                 .replace("SOURCES = {}", "SOURCES = " + (repr(sources) if sources else "{}"))
-                .replace('LIBRARY = ""', "LIBRARY = " + json.dumps(rel_lib))
                 .replace("__DATE__", dt.date.today().isoformat()))
     (dest / "report.py").write_text(text, encoding="utf-8")
 

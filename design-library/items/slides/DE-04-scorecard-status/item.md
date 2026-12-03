@@ -1,5 +1,5 @@
 id: DE-04
 type: slide
 name: scorecard-status
-purpose: Table with a status dot per row, one row highlighted, one line under it; for giving the status of several items at a glance, or showing which item needs attention.
+purpose: Use for giving the figures of several items at a glance: table of plan, actual and reserve by item, one line under it.
 from: presentation

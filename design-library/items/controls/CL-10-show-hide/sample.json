@@ -1,7 +1,10 @@
 {
-  "places": {
-    "name": "detail",
-    "label": "detail table"
+  "label": "detail table",
+  "settings": {
+    "shows": [
+      "sample_detail"
+    ],
+    "start": "closed"
   },
   "target_html": "<table class=\"lib-table\" id=\"sample_detail\"><thead><tr><th>Group</th><th>Paid</th></tr></thead><tbody><tr><td>Group A</td><td>1,284.6</td></tr><tr><td>Group B</td><td>987.1</td></tr></tbody></table>"
 }

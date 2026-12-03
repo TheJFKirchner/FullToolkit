@@ -36,11 +36,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
   .cb-desc { flex: 1 1 100%; }
 }
 @media (max-width: 640px) { .cb { --gut: 16px; } }
-/* in the side-menu and tabs shells the content column is the shell's own, not the page width */
-[data-shell="side-menu"] .cb { --gl: 280px; --gr: 48px; }
-[data-shell="tabs"] .cb { --gl: 32px; --gr: 32px; }
-@media (max-width: 760px) { [data-shell="side-menu"] .cb { --gl: 16px; --gr: 16px; } }
-@media (max-width: 640px) { [data-shell="tabs"] .cb { --gl: 16px; --gr: 16px; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
 </head>

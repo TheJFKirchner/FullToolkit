@@ -1,6 +1,14 @@
 {
-  "places": {
-    "name": "filters",
-    "label": "Filters"
-  }
+  "label": "Filters",
+  "settings": {
+    "options": {
+      "Region: East": [
+        "sample_east"
+      ],
+      "Product: Type 1": [
+        "sample_type"
+      ]
+    }
+  },
+  "target_html": "<p id=\"sample_east\">East region section</p>\n<p id=\"sample_type\">Product type section</p>"
 }

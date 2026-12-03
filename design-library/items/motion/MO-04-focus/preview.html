@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- MO-04 focus: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MO-04 focus</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<link rel="stylesheet" href="../../../support/host.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; flex-direction: column; gap: 14px; }
+.chart { position: relative; flex: 1; min-height: 0; }
+.source { display: none; }
+.fit > p.basis { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.pv-beside { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: stretch; }
+.pv-beside > .chart { flex: 2 1 380px; min-width: 0; min-height: 260px; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit">
+<!-- ITEM:START -->
+<div data-item="CT-34">
+<div class="chart" data-visual data-motion="focus" data-motion-settings='{"on":"Group C"}'>
+<script type="text/x-visual">
+const file   = "sample";
+const label  = "group";
+const value  = ["measure_a"];
+const format = ",";
+
+export default (rows, h) => ({
+  legend: { top: 0, right: 0 },
+  grid:   { left: 8, right: 8, top: 40, bottom: 8, containLabel: true },
+  xAxis:  { type: "category", data: rows.map(r => r[label]) },
+  yAxis:  { type: "value", axisLabel: { formatter: h.fmt(format, value[0]) } },
+  series: value.map(c => ({
+    type: "bar", name: h.title(c), barMaxWidth: 64,
+    label: { show: true, position: "top", formatter: h.fmt(format, c) },
+    data: rows.map(r => r[c]),
+  })),
+});
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"Group A","measure_a":60},{"group":"Group B","measure_a":45},{"group":"Group C","measure_a":80},{"group":"Group D","measure_a":35},{"group":"Group E","measure_a":55}]}</script>
+</div>
+</div>
+<!-- ITEM:END -->
+</div>
+<script id="item-js">
+// MO-04 focus, copied from the design library. Edit freely.
+// After a beat one item stays in colour and the rest recede to grey (the grey is the theme chart-muted token); it holds until Replay.
+(function () {
+const beat = 700;
+window.__motions = window.__motions || {};
+window.__motions["focus"] = function (box, ctx) {
+  const muted = getComputedStyle(document.documentElement).getPropertyValue("--chart-muted").trim();
+  const want = ctx.settings.on == null ? "" : String(ctx.settings.on).trim().toLowerCase();
+  const num = v => { v = v && typeof v === "object" && !Array.isArray(v) ? v.value : v; v = Array.isArray(v) ? v[v.length - 1] : v; return typeof v === "number" ? v : 0; };
+  const c = ctx.chart, o = ctx.option;
+  if (!c || !o) {   /* HTML: table rows, by the text of the first cell */
+    const rows = Array.from(box.querySelectorAll("tbody tr"));
+    const hit = rows.find(r => r.cells[0] && r.cells[0].textContent.trim().toLowerCase() === want);
+    if (!hit) return ctx.done();
+    setTimeout(() => { rows.forEach(r => { r.style.transition = "opacity .5s"; r.style.opacity = r === hit ? "" : "0.3"; }); ctx.done(); }, beat);
+    return;
+  }
+  const series = o.series || [];
+  const cat = [].concat(o.xAxis || [], o.yAxis || []).find(a => a && a.type === "category");
+  const names = cat && cat.data ? cat.data.map(d => String(d && d.name != null ? d.name : d)) : null;
+  const bySeries = series.findIndex(s => String(s.name).toLowerCase() === want);
+  let target;   /* { seriesIndex } or { dataIndex } */
+  if (bySeries !== -1 && series.length > 1 && series[bySeries].type !== "pie") target = { series: bySeries };
+  else if (series[0] && series[0].type === "pie") {
+    const data = series[0].data || [], at = want ? data.findIndex(d => String(d.name).toLowerCase() === want) : data.reduce((b, d, i) => num(d) > num(data[b]) ? i : b, 0);
+    if (at !== -1) target = { data: at };
+  } else if (names) {
+    const total = i => series.reduce((a, s) => a + num((s.data || [])[i]), 0);
+    const at = want ? names.findIndex(n => n.toLowerCase() === want) : names.reduce((b, n, i) => total(i) > total(b) ? i : b, 0);
+    if (at !== -1) target = { data: at };
+  } else if (series.length > 1) {
+    const sum = s => (s.data || []).reduce((a, v) => a + num(v), 0);
+    target = { series: series.reduce((b, s, i) => sum(s) > sum(series[b]) ? i : b, 0) };
+  }
+  if (!target) return ctx.done();
+  setTimeout(() => {
+    c.setOption({ series: series.map(s => ({ emphasis: { focus: target.series != null ? "series" : "self" },
+      blur: { itemStyle: { color: muted, borderColor: muted }, lineStyle: { color: muted }, areaStyle: { color: muted }, label: { color: muted } } })) });
+    if (target.series != null) c.dispatchAction({ type: "highlight", seriesIndex: target.series });
+    else series.forEach((s, i) => c.dispatchAction({ type: "highlight", seriesIndex: i, dataIndex: target.data }));
+    ctx.done();
+  }, beat);
+};
+})();
+</script>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

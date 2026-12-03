@@ -68,34 +68,38 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
     }
   }
   const bare = meta.frame === 'bare';
-  const head = ignored.length > 0 || filters.length > 0 || inspect || !bare;
+  const hideTitle = !!meta.noTitle;   // page map "no_title": the headline is not drawn (it stays for screen readers and dev mode)
+  const head = ignored.length > 0 || filters.length > 0 || inspect || (!bare && !hideTitle);
 
   return (
-    <section className={`section${half ? ' half' : ''}${bare ? ' bare' : ''}${loading && result ? ' refreshing' : ''}`} id={meta.id} data-label={meta.title}>
-      {K ? (   // dev page: the section's label first (a build keeps only the line under it)
-        <><K.SectionPill live={{ meta, metrics: result?.metrics, values, noteText: typeof noteText === 'string' ? noteText : null, headline: module.headline, note: module.note, filterMeta, filterNames }} />
-          {bare && <h2 className="sr-only">{title}</h2>}</>
-      ) : bare && <h2 className="sr-only">{title}</h2>}
-      {head && (
-        <header className="section-head">
-          {!bare && (K ? <K.Title headline={module.headline} metrics={result && !failed ? result.metrics ?? {} : null} values={values} title={title} fallback={meta.title} label={K.sectionLabel(meta.id)} /> : <h2>{title}</h2>)}
-          {ignored.map((n) => (
-            <span key={n} className="scope-tag" title={`${filterMeta[n].label} does not narrow this section`}>{filterMeta[n].label}: all</span>
-          ))}
-          {filters.length > 0 && (
-            <div className="section-filters">
-              {filters.map((f) => (
-                <FilterControl key={f.name} name={f.name} spec={f} value={values[f.name]} onChange={(v) => setFilter(f.name, v)} />
-              ))}
-            </div>
-          )}
-          {inspect && (
-            <button type="button" className={`about-btn${aboutOpen ? ' on' : ''}`} aria-expanded={aboutOpen} onClick={() => setAboutOpen((o) => !o)} title="Where this data comes from">
-              About this data
-            </button>
-          )}
-        </header>
-      )}
+    <section className={`section${half ? ' half' : ''}${bare ? ' bare' : ''}${loading && result ? ' refreshing' : ''}`} id={meta.id} data-section={meta.id} data-label={meta.title}>
+      <div className="section-top">
+        {K ? (   // dev page: the section's label first (a build keeps only the line under it)
+          <><K.SectionPill live={{ meta, metrics: result?.metrics, values, noteText: typeof noteText === 'string' ? noteText : null, headline: module.headline, note: module.note, filterMeta, filterNames }} />
+            {(bare || hideTitle) && <h2 className="sr-only">{title}</h2>}</>
+        ) : (bare || hideTitle) && <h2 className="sr-only">{title}</h2>}
+        {head && (
+          <header className="section-head">
+            {!bare && !hideTitle && (K ? <K.Title headline={module.headline} metrics={result && !failed ? result.metrics ?? {} : null} values={values} title={title} fallback={meta.title} label={K.sectionLabel(meta.id)} /> : <h2>{title}</h2>)}
+            {ignored.map((n) => (
+              <span key={n} className="scope-tag" title={`${filterMeta[n].label} does not narrow this section`}>{filterMeta[n].label}: all</span>
+            ))}
+            {filters.length > 0 && (
+              <div className="section-filters">
+                {filters.map((f) => (
+                  <FilterControl key={f.name} name={f.name} spec={f} value={values[f.name]} onChange={(v) => setFilter(f.name, v)} />
+                ))}
+              </div>
+            )}
+            {inspect && (
+              <button type="button" className={`about-btn${aboutOpen ? ' on' : ''}`} aria-expanded={aboutOpen} onClick={() => setAboutOpen((o) => !o)} title="Where this data comes from">
+                About this data
+              </button>
+            )}
+          </header>
+        )}
+      </div>
+      <div className="section-body">
       {inspect && aboutOpen && <DataOrigin origin={dataOrigin(meta.id, inspect.meta, values, inspect.reportFilters)} />}
       {!result && loading && <div className="section-loading" aria-busy="true">Loading…</div>}
       {failed && <div className={calm ? 'section-note' : 'section-error'}>{calm ? result.error : `Analysis failed: ${result.error}`}</div>}
@@ -107,6 +111,7 @@ export default function SectionFrame({ module, info, filters = [], filterMeta = 
           {match && (K ? <K.Commentary match={match} /> : <Commentary match={match} />)}
         </ErrorBoundary>
       </SectionContext.Provider>
+      </div>
     </section>
   );
 }

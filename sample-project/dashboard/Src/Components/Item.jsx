@@ -24,7 +24,7 @@ import { renderTemplate } from '../Lib/format.js';
 import { devKit } from '../Lib/devkit.js';
 import { currentTheme } from '../Lib/theme.js';
 import { SectionContext } from './SectionContext.js';
-import { cardFrames } from 'virtual:page-files';
+import { cardFrames, motions } from 'virtual:page-files';
 
 echarts.use([
   BarChart, BoxplotChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart, HeatmapChart, LineChart, LinesChart, MapChart,
@@ -322,6 +322,9 @@ export default function Item({ use, script, file: fileName, rows, css, js, keyHt
   const state = useRef({ waiting: false, ran: false, size: '' });
   const missing = !Array.isArray(rows);
   const themeName = currentTheme()?.name;
+  const motion = motions.sections[section?.id];   // the page map's "motion" line: the runtime plays it once, as the box first comes into view (never again on a filter redraw: the box stays armed)
+  // a visual's own css (its `export const css`) is injected, scoped to its box, by the runtime's drawVisual; the css prop is the older way (a section made before) and is used only when the visual file has none
+  const ownCss = typeof script === 'string' && !!host()?.core?.cssOf?.(script);
   const file = `Src/Sections/${fileName || `${section?.id || 'sN_name'}.visual.js`}`;
 
   useLayoutEffect(() => {
@@ -403,8 +406,9 @@ export default function Item({ use, script, file: fileName, rows, css, js, keyHt
   const style = height ? { '--chart-height': `${height}px` } : undefined;
   return (
     <div data-item={use} style={style} ref={wrap}>
-      {css && <style>{css}</style>}
-      {typeof script === 'string' && <div data-visual="" data-visual-file={file.replace(/^Src\/Sections\//, '')} ref={box} />}
+      {css && !ownCss && <style>{css}</style>}
+      {typeof script === 'string' && <div data-visual="" data-visual-file={file.replace(/^Src\/Sections\//, '')} ref={box}
+        {...(motion ? { 'data-motion': motion.kind, ...(Object.keys(motion.settings).length ? { 'data-motion-settings': JSON.stringify(motion.settings) } : {}) } : {})} />}
       {typeof script === 'string' && keyHtml && <div className="key" dangerouslySetInnerHTML={{ __html: keyHtml }} />}
       {filled && <div className="item-html" dangerouslySetInnerHTML={{ __html: filled.html }} />}
       {basis && <p className="basis">{text(basis, metrics)}</p>}

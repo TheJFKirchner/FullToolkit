@@ -15,7 +15,8 @@
  *   node support/item.js run <id|file.visual.js> [<id> ...] [--spot <spot>] [--data <rows>] [--theme <TH id>]
  *                                              runs a visual script in Node: one line per script (per box of an item holding boxes; for a folder item each
  *                                              <spot>.visual.js on its sample.json rows), what it returned and its checks
- *   node support/item.js check <id> [<id> ...] build-index's checks for those items only; writes nothing (a folder item: its folder checks)
+ *   node support/item.js check <id> [<id> ...] [--build <build-index.js>]  the build's checks for those items only; writes nothing (a folder item: its folder checks)
+ *   node support/item.js users <id>            every item that refers to that id (a box, boxes: line, fonts:, frames:, on_item), or "nothing uses <id>"
  *   node support/item.js files <id> [--json]   a folder item's files a tool copies (all but item.md, sample.json, preview.html), as paths from the library folder
  *   node support/item.js swap <slide id> <chart id> [--spot chart-2] [--file NN-name.visual.js] [--json]
  *                                              the slide with that chart in its chart spot (a visual item: the empty box)
@@ -35,11 +36,11 @@ const path = require('path');
 const CORE = require('./host-runtime.js');   // the runtime's core (no DOM): header, run, checks, lint, format
 
 /* ---------- the library on disk: <library>/items/<type folder>/<id>-<name>.html (charts, tables, hero cards, animations),
-   <library>/items/<type folder>/<id>-<name>/ (the other eight type folders: themes, font-sets, card-frames, shells, mastheads, controls, slides, layout;
+   <library>/items/<type folder>/<id>-<name>/ (the other nine type folders: themes, font-sets, card-frames, shells, mastheads, controls, nav, slides, layout;
    support/pieces.js). Only the four one-file types are read by items() and get(). ---------- */
 const LIB = path.resolve(__dirname, '..');   // support/ sits inside the library folder
-const TYPES = { slide: 'slides', chart: 'charts', table: 'tables', 'hero card': 'hero-cards', animation: 'animations', layout: 'layout', masthead: 'mastheads', shell: 'shells', control: 'controls', theme: 'themes', 'font-set': 'font-sets', 'card-frame': 'card-frames' };
-const FOLDER_DIRS = ['slides', 'layout', 'mastheads', 'shells', 'controls', 'themes', 'font-sets', 'card-frames'];
+const TYPES = { slide: 'slides', chart: 'charts', table: 'tables', 'hero card': 'hero-cards', animation: 'animations', motion: 'motion', layout: 'layout', masthead: 'mastheads', shell: 'shells', control: 'controls', nav: 'nav', theme: 'themes', 'font-set': 'font-sets', 'card-frame': 'card-frames' };
+const FOLDER_DIRS = ['slides', 'layout', 'mastheads', 'shells', 'controls', 'nav', 'motion', 'themes', 'font-sets', 'card-frames'];
 const DEFAULT_THEME = 'TH-01';
 function readHeader(text) {
   const m = text.match(/<!-- ITEM\n([\s\S]*?)-->/);
@@ -48,18 +49,76 @@ function readHeader(text) {
   m[1].split('\n').forEach(l => { const k = l.match(/^(\w+):\s*(.*)$/); if (k) h[k[1]] = k[2].trim(); });
   return h;
 }
+/* ---------- a visual file: items/<type folder>/<id>-<name>.visual.js (piece-folders.md, "A visual: one file") ----------
+   Top comments (id, name, type, from; Use for; data, recipe, frames, fits), the consts, then named exports
+   (css, sample, and the extras: keyHtml, basisLine, notesText, motionJs, wrapHtml) and the default export. The tools read it as the old one-file
+   page: virtualText() builds that page's text (no engine, tokens or kit), so every check and print works on it. */
+const BASIS = 'What is measured, the period and the basis. Sample values.';
+const CHART_TITLE = 'Heading: what is measured, the period';
+const HEAD_KEYS = ['data', 'recipe', 'frames', 'fits'];
+function splitVisual(text) {
+  const lines = text.split('\r\n').join('\n').split('\n'), head = [], body = [], names = [];
+  let i = 0;
+  while (i < lines.length && (/^\/\//.test(lines[i]) || !lines[i].trim())) head.push(lines[i++]);
+  while (i < lines.length) {
+    const m = /^export const (\w+)\s*=/.exec(lines[i]);
+    if (!m) { body.push(lines[i++]); continue; }
+    names.push(m[1]);
+    if (/;\s*$/.test(lines[i])) { i++; continue; }   // one line
+    while (i < lines.length && !/^(`|\]|\})?;$/.test(lines[i])) i++;   // to its closing line: `; ]; or };
+    i++;
+  }
+  return { head, script: body.join('\n').replace(/^\s*\n/, '').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '') + '\n', names };
+}
+function visualHeader(head) {
+  const h = {};
+  head.forEach((l, i) => {
+    const t = l.replace(/^\/\/\s?/, '').trim(); let m;
+    if (i === 0 && (m = /^([A-Z]{2}-\d{2,}) (\S+) \(([^)]+)\), from: (.*)$/.exec(t))) { h.id = m[1]; h.name = m[2]; h.type = m[3]; h.from = m[4].trim(); }
+    else if ((m = /^((?:Use for|WRITE)\b.*)$/.exec(t))) h.purpose = m[1].trim();   // line 2: `// Use for <the rest of the sentence>`
+    else if ((m = /^(\w+):\s*(.*)$/.exec(t)) && HEAD_KEYS.includes(m[1])) h[m[1]] = m[2].trim();
+  });
+  return h;
+}
+/* the values of the named exports, by running the file with "export const" as "const" (nothing runs but the consts) */
+function visualExports(text, names) {
+  const src = text.replace(/^export const /gm, 'const ').replace(/^export default\s*/m, 'var __default = ');
+  return new Function('"use strict";\n' + src + '\nreturn {' + names.map(n => `${n}: ${n}`).join(', ') + '};')();
+}
+/* the page's pieces from a visual file: the markup of the box and what sits round it (wrap, key, basis, notes), the css, the item's own js */
+function visualPage(h, script, ex) {
+  const css = String(ex.css || '').trim(), w = ex.wrapHtml || {};
+  const libs = LIBRARIES.filter(l => l.urls && (l.uses || []).some(r => r.test(script + css))).flatMap(l => l.urls).map(u => `\n<script src="${u}"></script>`).join('')
+    + mapsOfScript(script).map(m => `\n<script src="../../support/maps/${m}.js"></script>`).join('');
+  const before = w.before !== undefined ? w.before : h.type === 'chart' ? `<h2>${CHART_TITLE}</h2>` : '';
+  const box = w.box !== undefined ? w.box : h.type === 'chart' ? ' class="chart"' : '';
+  const rows = ex.sample && !Array.isArray(ex.sample) ? ex.sample : { sample: ex.sample || [] };
+  const body = `<div class="fit">\n${before ? before + '\n' : ''}<!-- ITEM:START -->\n<div${box} data-visual>\n<script type="text/x-visual">\n${script.replace(/<\/script/gi, '<\\/script')}</script>\n<script type="application/json" data-rows>${JSON.stringify(rows)}</script>\n</div>\n${ex.keyHtml ? ex.keyHtml.trim() + '\n' : ''}<p class="basis${w.basisClass ? ' ' + w.basisClass : ''}">${ex.basisLine || BASIS}</p>\n<!-- ITEM:END -->${ex.notesText ? `\n<!-- NOTES
+${ex.notesText.trim()}
+-->` : ''}${w.after ? '\n' + w.after : ''}\n</div>`;
+  return { css, libs, body, js: String(ex.motionJs || '').trim() };
+}
+const itemComment = h => `<!-- ITEM\n${['id', 'type', 'name', 'purpose', 'from', 'frames', 'data', 'recipe', 'fits'].filter(k => h[k]).map(k => `${k}: ${h[k]}`).join('\n')}\n-->`;
+function virtualText(h, pg, animate) {
+  return `<!doctype html>\n${itemComment(h)}\n<html lang="en">\n<head>\n<style id="item-css">\n${pg.css}\n</style>${pg.libs}\n</head>\n<body${animate ? ' data-animate' : ''}>\n${pg.body}\n${pg.js ? `<script id="item-js">\n${pg.js}\n</script>\n` : ''}</body>\n</html>\n`;
+}
+const visualPreviewOf = it => it.file.replace(/\.visual\.js$/, '.preview.html');
 /* Every one-file item: { file, rel (from the library folder: items/<type folder>/<file>), text, h (its header) }.
-   The folder types are not here: pieces() has them. */
+   A .visual.js item also has src (the file), ex (its named exports) and script. The folder types are not here: pieces() has them. */
 function items() {
   const out = [];
   Object.values(TYPES).forEach(dir => {
     if (FOLDER_DIRS.includes(dir)) return;
     const base = `items/${dir}`, d = path.join(LIB, base);
     if (!fs.existsSync(d)) return;
-    fs.readdirSync(d).filter(f => f.endsWith('.html')).sort().forEach(f => {
+    fs.readdirSync(d).filter(f => f.endsWith('.visual.js') || (f.endsWith('.html') && !f.endsWith('.preview.html'))).sort().forEach(f => {
       const file = path.join(d, f);
       const text = fs.readFileSync(file, 'utf8').split('\r\n').join('\n');   // a git checkout may give CRLF
-      out.push({ file, rel: `${base}/${f}`, text, h: readHeader(text) || {} });
+      if (!f.endsWith('.visual.js')) return out.push({ file, rel: `${base}/${f}`, text, h: readHeader(text) || {} });
+      const sp = splitVisual(text), h = visualHeader(sp.head);
+      let ex = {}, bad = '';
+      try { ex = visualExports(text, sp.names); } catch (e) { bad = e.message; }
+      out.push({ file, rel: `${base}/${f}`, src: text, ex, bad, script: sp.script, h, text: virtualText(h, visualPage(h, sp.script, ex), h.type === 'animation') });
     });
   });
   return out;
@@ -174,7 +233,6 @@ function copyOf(it) {
   const block = compactJson(blockOf(it.text));
   const out = { id, type: h.type, name: h.name, purpose: h.purpose, library: libraryOf(it), data: parseNote(h.data) || [], dataLine: h.data || '', recipe: h.recipe || '', css: css ? scopeCss(css, id) : '', js };
   if (h.type === 'animation') {   // what it moves and where it fits; its script runs once per copy, inside that copy (host-motion.js)
-    out.attaches = h.attaches || ''; out.fits = h.fits || '';
     if (js) out.js = `ItemMotion.attach('${id}', function (document, window, ItemEngine, addEventListener) {\n${js}\n});`;
   }
   if (isVisual(block)) {   // a visual item: its script and what goes beside it; no html (chart-scripts.md, section 6)
@@ -184,7 +242,10 @@ function copyOf(it) {
     if (h.recipe) top.push(`// recipe: ${h.recipe}`);
     if (scripts.length) top.push(`// loads: ${scripts.join(' ')}`);
     if (maps.length) top.push(`// maps: ${maps.join(' ')}`);
-    return Object.assign(out, { script: top.join('\n') + '\n' + v.script, key: v.key, basis: v.basis, scripts, maps });
+    let body = v.script;
+    const rawCss = it.ex && it.ex.css ? String(it.ex.css).trim() : '';
+    if (rawCss) { const at = body.search(/^export default\b/m); const blk = `export const css = \`\n${rawCss.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')}\n\`;\n\n`; body = at === -1 ? body + blk : body.slice(0, at) + blk + body.slice(at); }
+    return Object.assign(out, { script: top.join('\n') + '\n' + body, key: v.key, basis: v.basis, scripts, maps });
   }
   const maps = mapsOf(block);
   if (maps.length) out.maps = maps;   // the support/maps/<name>.js files a page loads once, before host-runtime.js draws   // a freeform item: its own draw function, and the library files a page loads once
@@ -700,12 +761,11 @@ function text(c) {
   const out = [`${c.id} ${c.name} (${c.type})`];
   if (c.dataLine) out.push(`data: ${c.dataLine}`);
   if (c.recipe) out.push(`recipe: ${c.recipe}`);
-  if (c.attaches) out.push(`attaches: ${c.attaches}`);
   if (c.fits) out.push(`fits: ${c.fits}`);
   if (c.spots) out.push(`spots: ${c.spots.join(' ')}`);
   if (c.scripts && c.scripts.length) out.push(`scripts: ${c.scripts.join(' ')}`);
   if (c.maps && c.maps.length) out.push(`maps: ${c.maps.map(n => 'support/maps/' + n + '.js').join(' ')} (load once, before host-runtime.js)`);
-  if (c.css) out.push('css:', c.css);
+  if (c.css && c.script === undefined) out.push('css:', c.css);
   if (c.js) out.push('js:', c.js);
   if (c.script !== undefined) {   // a visual item: its script, then what goes beside the box
     out.push('script:', c.script.replace(/\n$/, ''));
@@ -717,25 +777,83 @@ function text(c) {
   }
   return out.join('\n');
 }
+
+/* ---------- the lists that describe this library (in support/), and who refers to whom ---------- */
+const listWords = f => { const p = path.join(LIB, 'support', f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n').filter(l => !l.startsWith('#')).join(' ').split(/\s+/).filter(Boolean) : []; };
+const retiredIds = () => listWords('retired-ids.txt');
+const presentIds = () => new Set(visualItems().map(i => i.h.id).concat(P.pieces(true).map(p => p.h.id)).filter(Boolean));
+/* Every reference one item makes to another: a box's data-item (slide, masthead, text box), a boxes: line, a theme's fonts:, a hero card's
+   frames: or suggested frame: (a card frame by name), a motion's on_item. [{ from, to, how }]; `to` is an id, or a frame name no card frame has. */
+function referencesOf() {
+  const out = [], ID = /^[A-Z]{2}-\d{2,}$/;
+  const add = (from, to, how) => { if (ID.test(String(to || '')) && to !== from) out.push({ from, to, how }); };
+  const frames = P.pieces(true).filter(p => p.h.type === 'card-frame');
+  const addFrames = (from, line, how) => String(line || '').split(/[;,]/).map(s => s.trim()).filter(s => s && s !== 'any').forEach(n => { const f = frames.find(x => x.h.name === n || x.h.id === n); out.push({ from, to: f ? f.h.id : n, how, frame: !f }); });
+  P.pieces().forEach(p => {
+    const id = p.h.id;
+    if (!id) return;
+    p.names.filter(n => /\.html$/.test(n) && n !== 'preview.html').forEach(n => [...(p.read(n) || '').matchAll(/data-item="([^"]+)"/g)].forEach(m => add(id, m[1], `data-item in ${n}`)));
+    p.visuals.forEach(v => { if (!v.own) add(id, v.id, `box ${v.spot}`); });
+    (p.h.boxes || '').split(';').forEach(s => { const m = s.trim().match(/^[\w-]+=(\S+)$/); if (m) add(id, m[1], 'boxes: line'); });
+    if (p.h.fonts) add(id, p.h.fonts, 'fonts: line');
+    if (p.sample && p.sample.on_item) add(id, p.sample.on_item, 'on_item in sample.json');
+  });
+  visualItems().forEach(it => {
+    if (!it.h.id) return;
+    addFrames(it.h.id, it.h.frames, 'frames: line');
+    const sf = (String(it.src || '').match(/^\/\/ suggested frame:\s*(.*)$/m) || [])[1];
+    if (sf) addFrames(it.h.id, sf, 'suggested frame: line');
+  });
+  return out;
+}
+/* what the build fails on: a reference to a retired or missing id, or a frame name no card frame has. only: ids to report on (default all) */
+function referenceProblems(only) {
+  const present = presentIds(), retired = retiredIds(), rel = id => { const p = P.pieceOf(id); const v = visualItems().find(i => i.h.id === id); return p ? p.folderRel : v ? v.rel : id; };
+  return referencesOf().filter(r => !only || only.includes(r.from)).flatMap(r => {
+    if (r.frame) return [`${rel(r.from)}: ${r.how} names "${r.to}", which is no card frame: name an existing card frame or "any"`];
+    if (retired.includes(r.to)) return [`${rel(r.from)}: ${r.how} names ${r.to}, which is retired: point ${r.from} at the item that replaced it (retired-ids.txt)`];
+    if (!present.has(r.to)) return [`${rel(r.from)}: ${r.how} names ${r.to}, which is not in the library: fix the id or add that item first`];
+    return [];
+  });
+}
+/* node support/item.js users <id>: every item that refers to that id */
+function usersOf(id) {
+  const name = x => { const p = P.pieceOf(x); const v = visualItems().find(i => i.h.id === x); const h = p ? p.h : v ? v.h : null; return h ? `${x} ${h.name} (${h.type})` : x; };
+  return referencesOf().filter(r => r.to === id).map(r => `${name(r.from)}: ${r.how}`);
+}
 /* the checks build-index runs, for some items only: build-index.js beside the library (the maintenance skill), else this file's own */
 function checkItems(ids) {
-  const bi = path.join(LIB, '..', '.claude', 'skills', 'design-library-maintenance', 'scripts', 'build-index.js');
-  const pcs = ids.map(id => P.pieceOf(id)).filter(Boolean), out = [];
+  const bx = process.argv.indexOf('--build'), bi = bx !== -1 ? path.resolve(process.argv[bx + 1] || '') : path.join(LIB, '..', '.claude', 'skills', 'design-library-maintenance', 'scripts', 'build-index.js');   // --build <build-index.js>: for a library copy with no skill beside it
+  const pcs = ids.map(id => P.pieceOf(id)).filter(Boolean), out = [], warnings = [];
   const its = ids.filter(id => !P.pieceOf(id)).map(get);   // a folder item is checked on its folder; the rest on their file
-  if (fs.existsSync(bi)) {
+  const missing = ids.filter(id => !P.pieceOf(id) && !items().some(i => i.h.id === id));
+  if (missing.length) throw new Error(`no item ${missing.join(', ')}`);
+  if (fs.existsSync(bi)) {   // the build's own per-item checks, run on this library
+    if (!process.argv.includes('--library')) process.argv.push('--library', LIB);
     const B = require(bi), others = visualItems().filter(i => !ids.includes(i.h.id)).concat(P.pieces().filter(p => !ids.includes(p.h.id))), ctx = B.context(others);
+    ctx.warnings = warnings;
     its.forEach(it => out.push(...B.itemProblems(it, ctx)));
     pcs.forEach(p => out.push(...B.pieceProblems(p, ctx)));
-    return { problems: out, how: 'build-index checks' };
+    out.push(...referenceProblems(ids));
+    return { problems: out, warnings, how: 'the build\'s checks' };
   }
   pcs.forEach(p => P.runPiece(p).forEach(r => r.run.checks.filter(c => !/^warning: /.test(c)).forEach(c => out.push(`${p.folderRel}: ${r.label}: ${c}`))));
+  const retired = retiredIds(), all = visualItems().concat(P.pieces());
+  its.concat(pcs).forEach(it => {   // the build's header rules that need no skill folder
+    const h = it.h, rel = it.rel || it.folderRel;
+    if (!h.purpose || /^WRITE/i.test(h.purpose)) out.push(`${rel}: no purpose sentence`); else if (!/^Use for( |$)/.test(h.purpose)) out.push(`${rel}: the purpose must start "Use for"`);
+    if (retired.includes(h.id)) out.push(`${rel}: id ${h.id} is retired; ids are never reused`);
+    const twin = all.find(o => o !== it && o.h.id !== h.id && o.h.type === h.type && o.h.name === h.name);
+    if (twin) out.push(`${rel}: name "${h.name}" also used by ${twin.rel || twin.folderRel}`);
+  });
   its.forEach(it => {
     const b = blockOf(it.text), ps = isVisual(b) ? visualProblems(it, { basis: /^(chart|table|hero card|animation)$/.test(it.h.type) })
-      : holdsBoxes(b) ? boxesOf(b, it.h.id).boxes.flatMap(x => { let src = it; try { if (x.id !== it.h.id) src = get(x.id); } catch (e) { return [`box ${x.spot || ''}: no item ${x.id}`]; } return boxProblems(x.script, x.rows, x.rowsError, src.h.data).problems.map(p => `box ${x.spot || ''}: ${p}`); })
+      : holdsBoxes(b) ? boxesOf(b, it.h.id).boxes.flatMap(x => { let src = it; try { if (x.id !== it.h.id) src = get(x.id); } catch (e) { return [`box ${x.spot || ''}: no item ${x.id}`]; } return boxProblems(x.script, x.rows, x.rowsError, src.h.data).problems; })
       : /^(chart|table|hero card|animation)$/.test(it.h.type) ? ['no visual script in its block (support/chart-scripts.md, section 6)'] : [];
     ps.forEach(p => out.push(`${it.rel}: ${p}`));
   });
-  return { problems: out, how: 'item.js checks only (build-index.js not found beside the library)' };
+  out.push(...referenceProblems(ids));
+  return { problems: out, warnings, how: 'PARTIAL: the skill\'s build-index.js is not beside this library, so only the visual checks ran; add --build <skill>/scripts/build-index.js for the full checks' };
 }
 function cli() {
   const args = process.argv.slice(2);
@@ -793,14 +911,23 @@ function cli() {
     }
     if (args[0] === 'files') {   // what a tool copies from a folder item: its files less item.md, sample.json and preview.html
       const p = P.pieceOf(args[1]);
-      if (!p) stop(`${args[1] || 'files'}: no folder item with that id (files is for themes, font sets, card frames, shells, mastheads, controls, slides and layouts)`);
+      const one = !p && args[1] ? items().find(i => i.h.id === args[1] && i.src !== undefined) : null;
+      if (one) return json ? say([one.rel]) : console.log(one.rel);   // a charts, tables, hero cards or animations item: its one file
+      if (!p) stop(`${args[1] || 'files'}: no folder item with that id (files is for themes, font sets, card frames, shells, mastheads, controls, navs, slides and layouts)`);
       const list = P.filesOf(p).map(f => `items/${p.typeDir}/${p.folder}/${f}`);
       return json ? say(list) : console.log(list.join('\n'));
+    }
+    if (args[0] === 'users') {
+      const id = args[1];
+      if (!/^[A-Z]{2}-\d{2,}$/.test(id || '')) stop('users <id>');
+      const u = usersOf(id);
+      return console.log(u.length ? u.join('\n') : `nothing uses ${id}`);
     }
     if (args[0] === 'check') {
       const ids = args.slice(1).filter(a => /^[A-Z]{2}-\d{2,}$/.test(a));
       if (!ids.length) stop('check needs one or more item ids');
       const r = checkItems(ids);
+      r.warnings.forEach(w => console.log(`warning: ${w}`));
       if (!r.problems.length) return console.log(`${ids.join(', ')}: no problems (${r.how}).`);
       console.log(`${r.problems.length} to fix (${r.how}):`); r.problems.forEach(p => console.log('  - ' + p));
       process.exit(1);
@@ -812,9 +939,11 @@ function cli() {
       const out = path.resolve(opt('--out') || path.join(os.tmpdir(), `${it.h.id}.png`));
       const found = browsers(opt('--browser'));
       if (!found.length) stop('no Chrome or Edge found; pass --browser <path>');
-      const m = it.text.match(/\.fit\s*\{[^}]*?width:\s*(\d+)px;\s*height:\s*(\d+)px/), size = pc ? P.sizeOf(pc.kind) : m ? `${m[1]},${m[2]}` : '960,540';   // the item's design size
+      const pv = it.src !== undefined ? visualPreviewOf(it) : null;
+      if (pv && !fs.existsSync(pv)) stop(`${path.basename(pv)} is not written yet: run build-index.js`);
+      const m = (pv ? fs.readFileSync(pv, 'utf8') : it.text).match(/\.fit\s*\{[^}]*?width:\s*(\d+)px;\s*height:\s*(\d+)px/), size = pc ? P.sizeOf(pc.kind) : m ? `${m[1]},${m[2]}` : '960,540';   // the item's design size
       const theme = opt('--theme') ? `&theme=${encodeURIComponent(JSON.stringify(S.themeOf(opt('--theme'))))}` : '';
-      const url = 'file:///' + it.file.split(path.sep).join('/').replace(/^\//, '') + '#grid' + theme;
+      const url = 'file:///' + (pv || it.file).split(path.sep).join('/').replace(/^\//, '') + '#grid' + theme;
       /* reduced motion: the finished state, as the gallery's pictures show it. A browser that fails or writes nothing
          (headless Edge on some machines) is passed over for the next one. */
       let why = '';
@@ -843,11 +972,11 @@ function cli() {
 /* The text item.js prints for an item: build-index.js holds every chart to 6 KB of it. */
 const printed = it => text(copyOf(it));
 
-module.exports = { LIB, TYPES, FOLDER_DIRS, DEFAULT_THEME, LIBRARIES, PLAIN_LIBRARY, libraryOf, readHeader, items, visualItems, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, swap, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, SLOT, SPOT,
+module.exports = { BASIS, CHART_TITLE, splitVisual, visualHeader, visualExports, visualPage, virtualText, itemComment, visualPreviewOf, LIB, TYPES, FOLDER_DIRS, DEFAULT_THEME, LIBRARIES, PLAIN_LIBRARY, libraryOf, readHeader, items, visualItems, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, swap, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, SLOT, SPOT,
   markSpots, slideProblems, printed,
   LIBRARY_URLS, scriptsOf, mapsOf, mapFile, MAPS_DIR, browsers,
   CORE, isVisual, visualParts, mapsOfScript, loadRows, columnsOf, ROW_LIMIT, sampleWords, sampleTexts, themeTokens, guessFormat, scriptOf, runOne, summary, visualProblems, VISUAL_LIMIT, checkItems,
-  boxesOf, holdsBoxes, boxCopy, boxProblems, scriptBase };
+  boxesOf, holdsBoxes, boxCopy, boxProblems, scriptBase, retiredIds, presentIds, referencesOf, referenceProblems, usersOf };
 /* folder items (themes, shells, mastheads, controls, slides, layouts, text boxes): support/pieces.js */
 const P = require('./pieces.js')(module.exports);
 Object.assign(module.exports, P);

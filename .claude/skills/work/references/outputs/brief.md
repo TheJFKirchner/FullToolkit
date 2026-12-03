@@ -67,7 +67,7 @@ For one request. Shown in the conversation for the user to confirm; not saved as
      - One line per slide or visual with the recommended library item.
      - Each "You could also" option, as a choice to take or leave. Never build one unasked, and never drop one because the recommendation looks good enough.
      - The "Words" lines: the summary and note items that would suit, for the user to pick.
-     - The "Linking" lines: each control with the field it would use and the visuals it would change, and for a report or dashboard the mastheads and shells that would suit. The user picks which controls, which masthead and shell, and which visuals go on which page or tab; the advisor does not decide that.
+     - The "Linking" lines: each control with the field it would use and the visuals it would change, and for a report or dashboard the mastheads and nav (tabs or rail) that would suit, and any motion. The user picks which controls, which masthead and nav, and which visuals go on which page or tab; the advisor does not decide that.
      - Each "We do not have" line for a slide or section in the agreed storyline, with its starting point. Always show those. One for a visual nobody asked for: leave it out. The user picks per line: the starting point as it is, or a new visual built from it.
   5. A dashboard: its plan (`dashboard-plan.md`), shown with the brief.
   6. The brief, on their yes.

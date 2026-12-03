@@ -31,7 +31,7 @@ const want = pos[0];
 const sid = ids.find((x) => x === want) ?? (ids.filter((x) => x.startsWith(`${want}_`) || x.replace(/^s\d+_/, '') === want).length === 1 ? ids.find((x) => x.startsWith(`${want}_`) || x.replace(/^s\d+_/, '') === want) : null);
 if (!sid) stop(`no section "${want}" (sections: ${ids.join(', ')})`);
 const id = pos[1].toUpperCase();
-if (!/^(CT|TB|HC|LY|AN)-\d\d$/.test(id)) stop(`"${pos[1]}" is not a library visual id (CT-34, TB-09, HC-15, LY-14 ...)`);
+if (!/^(CT|TB|HC|LY)-\d\d$/.test(id)) stop(`"${pos[1]}" is not a library visual id (CT-34, TB-09, HC-15, LY-14 ...)`);
 const spot = opts.spot && opts.spot !== 'true' ? String(opts.spot) : 'chart';
 const n = spot === 'chart' ? '' : /-(\d+)$/.exec(spot)?.[1] ?? (spot === 'note' ? '2' : null);
 if (n === null) stop(`--spot ${spot}: chart, chart-2, note ...`);
@@ -66,7 +66,7 @@ if (!made?.script) {
 }
 const it = itemJs(lib, [id, '--json'])[0] ?? {};
 
-// the section file: meta.use, the <Item use> of the box that imports this script, and the item's own css, js, key
+// the section file: meta.use, the <Item use> of the box that imports this script, and the item's own js, key (its css lives in the .visual.js; an old const css in the .jsx is removed)
 const jsxFile = path.join(SECTIONS, `${sid}.jsx`);
 const before = fs.readFileSync(jsxFile, 'utf8');
 const eol = before.includes('\r\n') ? '\r\n' : '\n';
@@ -83,7 +83,7 @@ const tl = (s) => `\`${String(s).replace(/\\/g, '\\\\').replace(/`/g, '\\`').rep
 if (!n) {   // the section's own visual: its meta.use, and the item's own parts (css, js, key)
   if (!/^LY-15$/.test(/\buse:\s*'([^']+)'/.exec(src)?.[1] ?? '')) src = src.replace(/(\buse:\s*)'[^']*'/, `$1'${id}'`);
   const key = it.key ? (/<div class="key"[^>]*>([\s\S]*)<\/div>\s*$/.exec(String(it.key).trim())?.[1] ?? String(it.key)).trim() : null;
-  for (const [name, prop, value] of [['css', 'css', it.css], ['js', 'js', it.js], ['keyHtml', 'keyHtml', key]]) {
+  for (const [name, prop, value] of [['css', 'css', /^export const css = `/m.test(made.script) ? null : it.css], ['js', 'js', it.js], ['keyHtml', 'keyHtml', key]]) {
     const re = new RegExp(`^const ${name} = \`(?:\\\\[\\s\\S]|[^\`\\\\])*\`;\\n`, 'm');
     const has = re.test(src);
     if (value) {

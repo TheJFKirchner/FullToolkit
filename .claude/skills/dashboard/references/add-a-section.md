@@ -4,7 +4,7 @@ Run in the dashboard folder.
 
 ## 1. Pick the item
 
-- Library: the project map's `Design library:` line, else `design-library` beside `.claude`.
+- Library: `design-library` beside a `.claude` folder above the dashboard, else `--library <folder>` on the command. Nothing is saved in the dashboard; it keeps its own copies.
 - Index: `support/index/charts.md`, `tables.md`, `hero-cards.md`. Pick by the claim the section makes.
 - `npm run show -- <id>`: the column consts its visual names and the table columns that fit each.
 - Only items with a visual script can be added; another stops with a message.
@@ -27,7 +27,7 @@ Shaping options: `--agg mean|count`, `--by <col>` (one series per value), `--mon
 
 Writes:
 - `sN_<name>.jsx`: `meta` (tables, x, y, agg ...: Python's instructions), `headline`, `note`, `basis`, and `<Item use=... script={visual} rows={data.rows} ... />`.
-- `sN_<name>.visual.js`: the item's script; header `file` = the section id, each slot const = the column of the section's rows.
+- `sN_<name>.visual.js`: the item's file (sample dropped, its css inside); header `file` = the section id, each slot const = the column of the section's rows.
 - The section's id at the end of that tab's `sections` in `page-map.json` (`--top`: first). Move it later by moving the line.
 
 Prints: the visual's header, the words to write (title, note, basis, column words), then every `check:`, `note:`, `info:` and `MANUAL:` line.
@@ -65,3 +65,11 @@ D3, Chart.js and the like: the script returns `(el) => { ... }` and lists its li
 - `npm run check`: no ERROR. It runs every visual in Node on the rows at All: a missing column or a failing script is an error; sample wording, typed figures, MANUAL lines and formats are warnings; `warning: ... too many series or points` is information.
 - When every section is in: `npm run shot -- <tab>`; fix each `check` line it prints.
 - Then write the title as a finding and a bullet that adds to it (`change-a-section.md`).
+
+## Add a motion to a section
+
+- A motion is added to a chart, table or hero card the dashboard already has; it brings no chart.
+- `npm run motion -- <MO id>` copies it to `Src/Motion/<name>.js`, once. Then one line in `page-map.json`: `"motion": { "s4_by_region": "grow" }`, or `{ "kind": "focus", "on": "West" }` for one with settings.
+- MO-01 draw-in (lines draw), MO-02 grow (bars rise), MO-03 count-up (big figures), MO-04 focus (one item stays in colour; `on`).
+- Plays once as the section first comes into view; a filter change does not replay it. Replay button; print, export and reduced motion show the end state.
+- Needs the current `Src/Lib/host-runtime.js`: `npm run update-library`. `npm run check` flags a motion with no file or no section.

@@ -4,7 +4,7 @@ Each is a folder `items/card-frames/<id>-<name>/` in the library folder; list it
 
 id | type | name | purpose | library
 
-- CF-01 | card-frame | standard | Use as the default card outside: the bordered card with a coloured top bar, at the shared sizes. | library: HTML/CSS
+- CF-01 | card-frame | standard | Use for the default card outside: the bordered card with a coloured top bar, at the shared sizes. | library: HTML/CSS
 - CF-02 | card-frame | hairline | Use for an open row of figures with no box, a heavy rule on top and hairline dividers between cards. | library: HTML/CSS
 - CF-03 | card-frame | tabbed | Use for a grey-bordered card whose label sits in an angled tab on the top edge. | library: HTML/CSS
 - CF-04 | card-frame | editorial | Use for a magazine look: no box, a heavy top rule, a larger figure and an italic note. | library: HTML/CSS

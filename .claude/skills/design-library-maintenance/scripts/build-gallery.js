@@ -63,7 +63,7 @@ module.exports = function buildGallery({ S, items, order, out }) {
   const themes = items.filter(i => i.h.type === 'theme').map(i => {
     const f = i.fonts !== undefined ? i.fonts.replace(/^\/\*[^\n]*\*\/\n/, '') : S.fontsOf(i.h.id), key = f ? S.hash(f) : '';
     if (f) FONTS[key] = f;
-    return { id: i.h.id, name: i.h.name, purpose: i.h.purpose, font: key,
+    return { id: i.h.id, name: i.h.name, purpose: i.h.purpose, font: key, pair: i.h.fonts || '',
       theme: i.theme || JSON.parse(i.text.match(/<script type="application\/json" id="theme">([\s\S]*?)<\/script>/)[1]) };
   });
   /* Card frames and font sets: the items themselves, css sent to a live item as a theme's tokens are (frame.css, fonts.css) */
@@ -72,13 +72,12 @@ module.exports = function buildGallery({ S, items, order, out }) {
   const fontsets = items.filter(i => i.h.type === 'font-set').map(cssOf('font-set', 'fonts.css'));
   const moves = i => i.h.type === 'animation' || /\bdata-animate\b/.test(i.text.replace(/<script id="item-engine">[\s\S]*?<\/script>/, ''));
   const data = items.map(i => {
-    const o = { id: i.h.id, name: i.h.name, type: i.h.type, from: i.h.from || '', purpose: i.h.purpose || '', rel: i.rel, folder: i.folderRel || '', library: I.libraryOf(i) };
+    const o = { id: i.h.id, name: i.h.name, type: i.h.type, from: i.h.from || '', purpose: i.h.purpose || '', rel: i.src !== undefined ? i.rel.replace('.visual.js', '.preview.html') : i.rel, src: i.src !== undefined ? i.rel : '', folder: i.folderRel || '', library: I.libraryOf(i) };
     if (moves(i)) o.moves = 1;
     if (i.h.data) { o.data = i.h.data; o.slots = (I.parseNote(i.h.data) || []).filter(s => !s.bad); }
     if (i.h.recipe) o.recipe = i.h.recipe;
     const vs = visualOf(i);   // a converted item: its preview is the item's own page drawing its visual script; the pop-up lists the header
     if (vs) { o.visual = 1; o.header = vs; }
-    if (i.h.attaches) o.attaches = i.h.attaches;
     if (i.h.fits) o.fits = i.h.fits;
     if ((i.h.type === 'hero card' || i.h.type === 'table') && i.h.frames) o.frames = i.h.frames;
     if (i.h.type === 'slide') o.spots = I.spotsOf(I.blockOf(i.text));
@@ -442,7 +441,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function nice(n) { n = String(n || '').replace(/-/g, ' '); return n.charAt(0).toUpperCase() + n.slice(1); }
-  function plural(t) { return t.charAt(0).toUpperCase() + t.slice(1) + 's'; }
+  function plural(t) { if (t === 'layout') t = 'text box'; return t.charAt(0).toUpperCase() + t.slice(1) + 's'; }
   function libClass(l) { return l === 'ECharts' ? 'echarts' : l === PLAIN ? 'plain' : 'other'; }
   function get(k, d) { try { var v = localStorage.getItem('design-library-' + k); return v === null ? d : v; } catch (e) { return d; } }
   function put(k, v) { try { localStorage.setItem('design-library-' + k, v); } catch (e) { /* works without storage */ } }
@@ -475,8 +474,14 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
   function send(f, msg) { try { if (f && f.contentWindow) f.contentWindow.postMessage(msg, '*'); } catch (e) { /* not loaded yet */ } }
   function frameOf(name) { return FRAMES.filter(function (f) { return f.name === name; })[0]; }
   function setOf(name) { return FONTSETS.filter(function (f) { return f.name === name; })[0]; }
+  /* the font set an item wears: the picked one, else the pairing (a theme's fonts: line) of the selected theme; a theme's own tile wears its own pairing */
+  function wornSet(pin, id) {
+    if (state.fontset) return setOf(state.fontset);
+    var tid = pin === 'theme' ? id : state.theme, th = THEMES.filter(function (x) { return x.id === tid; })[0];
+    return th && th.pair ? FONTSETS.filter(function (x) { return x.id === th.pair; })[0] : undefined;
+  }
   function sendTheme(f) {
-    var t = theme(), fr = frameOf(state.frame), fs = setOf(state.fontset);
+    var t = theme(), fr = frameOf(state.frame), fs = wornSet(f.pin, f.itemId);
     if (t) send(f, { theme: full(t) });
     if (fr && f.pin !== 'card-frame') send(f, { frame: { name: fr.name, css: fr.css } });   /* a hero card wears it; any other item ignores it; a card frame keeps its own */
     if (f.pin !== 'font-set') send(f, { fontset: fs ? fs.css : '' });   /* a font set keeps its own fonts */
@@ -556,7 +561,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     var f = document.createElement('iframe'), done = false, timer;
     function finish() { if (done) return; done = true; clearTimeout(timer); loading--; schedule(); }
     loading++; it.wanted = false; it.finish = finish;
-    f.pin = it.type; f.title = it.id + ' live'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
+    f.pin = it.type; f.itemId = it.id; f.title = it.id + ' live'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
     f.addEventListener('load', function () {
       if (it.frame !== f) return;
       sendTheme(f);
@@ -697,7 +702,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     if (dlg.open) { if (frame) sendTheme(frame); $('#p-open').href = cur().rel + link(t); }
   }
   function link(t) {
-    var fs = setOf(state.fontset), ty = cur() && cur().type;   /* a card frame or a font set is opened on its own frame or fonts */
+    var ty = cur() && cur().type, fs = wornSet(ty, cur() && cur().id);   /* a card frame or a font set is opened on its own frame or fonts */
     if (ty === 'card-frame') return '#theme=' + encodeURIComponent(JSON.stringify(full(t))) + (fs ? '&fontset=' + encodeURIComponent(fs.css) : '');
     if (ty === 'font-set') return '#theme=' + encodeURIComponent(JSON.stringify(full(t))) + (state.frame ? '&frame=' + encodeURIComponent(state.frame) : '');
     return '#theme=' + encodeURIComponent(JSON.stringify(full(t))) + (state.frame ? '&frame=' + encodeURIComponent(state.frame) : '') + (fs ? '&fontset=' + encodeURIComponent(fs.css) : '');
@@ -705,7 +710,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
 
   /* ---------- frame and font set menus: the theme menu's way (a list, a choice sent to every live item) ---------- */
   function pickMenu(id, btnId, listId, list, key, none) {
-    var m = $('#' + id), btn = $('#' + btnId), ul = $('#' + listId), opts = (none ? [{ id: '', name: none, purpose: 'Keep the theme\u2019s own font' }] : []).concat(list);
+    var m = $('#' + id), btn = $('#' + btnId), ul = $('#' + listId), opts = (none ? [{ id: '', name: none, purpose: 'The theme\u2019s paired font set, or its own font when it has none' }] : []).concat(list);
     opts.forEach(function (o) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'opt'; b.setAttribute('role', 'radio'); b.setAttribute('data-v', o.id ? o.name : ''); b.title = o.purpose;
@@ -744,9 +749,9 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     });
   }
   function applyPicks() {
-    var fr = frameOf(state.frame), fs = setOf(state.fontset);
+    var fr = frameOf(state.frame), fs = setOf(state.fontset), th = theme();
     $('#frame-name').textContent = 'Frame: ' + (fr ? nice(fr.name) : '');
-    $('#fontset-name').textContent = 'Font: ' + (fs ? nice(fs.name) : 'theme');
+    $('#fontset-name').textContent = 'Font: ' + (fs ? nice(fs.name) : th && th.pair ? 'theme pairing' : 'theme');
     Array.prototype.forEach.call($('#frame-list').children, function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === state.frame)); });
     Array.prototype.forEach.call($('#fontset-list').children, function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === state.fontset)); });
     var heroes = state.type === 'all' || state.type === 'hero card' || state.type === 'table';
@@ -756,7 +761,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     if (dlg.open) { if (frame) sendTheme(frame); $('#p-open').href = cur().rel + link(theme()); }
   }
   pickMenu('frames', 'frame-btn', 'frame-list', FRAMES, 'frame', '');
-  pickMenu('fontsets', 'fontset-btn', 'fontset-list', FONTSETS, 'fontset', 'Theme font');
+  pickMenu('fontsets', 'fontset-btn', 'fontset-list', FONTSETS, 'fontset', 'Theme pairing');
 
   /* ---------- frame light / dark ---------- */
   var modeBtn = $('#mode');
@@ -787,11 +792,10 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
       '<dt>Library</dt><dd><span class="lib ' + libClass(it.library) + '" style="margin-left:0">' + esc(it.library) + '</span></dd>' +
       '<dt>Type</dt><dd>' + esc(it.type) + '</dd>' +
       (it.visual ? '<dt>Form</dt><dd>Visual script, drawn from its sample rows</dd>' : '') +
-      (it.attaches ? '<dt>Moves</dt><dd>' + esc(it.attaches) + '</dd>' : '') +
       (it.fits ? '<dt>Fits</dt><dd>' + esc(it.fits) + '</dd>' : '') +
       '<dt>From</dt><dd>' + esc(it.from || '?') + '</dd>' +
       '<dt>Name</dt><dd><code>' + esc(it.name) + '</code></dd>' +
-      '<dt>' + (it.folder ? 'Folder' : 'File') + '</dt><dd><code>' + esc(it.folder || it.rel) + '</code></dd></dl></section>';
+      '<dt>' + (it.folder ? 'Folder' : 'File') + '</dt><dd><code>' + esc(it.folder || it.src || it.rel) + '</code></dd></dl></section>';
     if (it.moves && reduce.matches) h += '<p class="note">Motion is reduced on this device: previews show their end state; opening an item or pressing Replay plays it.</p>';
     h += '<p class="hint"><kbd>&larr;</kbd> <kbd>&rarr;</kbd> previous / next &middot; <kbd>Esc</kbd> close</p>';
     return h;
@@ -816,7 +820,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
   function load() {
     var it = cur(), my = ++token;
     frame = document.createElement('iframe');
-    frame.pin = it.type; frame.title = it.id + ' ' + nice(it.name);
+    frame.pin = it.type; frame.itemId = it.id; frame.title = it.id + ' ' + nice(it.name);
     frame.onload = function () {
       if (my !== token) return;
       sendTheme(frame);

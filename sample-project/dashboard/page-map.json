@@ -7,6 +7,6 @@
   "filters": { "claim_type": "dashboard" },
   "tabs": [
     { "id": "overview", "label": "Overview", "sections": ["s1_summary", "s2_paid_by_month"] },
-    { "id": "detail", "label": "Detail", "sections": ["s6_detail_summary", "s4_paid_by_type", "s5_lines_by_status"] }
+    { "id": "detail", "label": "Detail", "sections": ["s6_detail_summary", ["s4_paid_by_type", "s5_lines_by_status"]] }
   ]
 }

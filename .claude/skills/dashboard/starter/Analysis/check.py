@@ -115,7 +115,7 @@ def ranges_of(data) -> dict | None:
     return out
 
 
-ROW_LIMIT = 10000   # a visual reads a prepared table (design-library/support/chart-scripts.md, section 8)
+ROW_LIMIT = 10000   # a visual reads a prepared table (the library's chart-scripts page, section 8)
 
 
 def rows_list(data) -> list | None:

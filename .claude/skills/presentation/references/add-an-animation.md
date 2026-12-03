@@ -1,28 +1,21 @@
-# Add an animation
+# Add a motion
 
 `<skill>` = `.claude/skills/presentation`. `<deck>` = the deck's name or folder.
 
-- An animation is a visual script, added like a chart (`add-a-slide.md`): same `--data`, `--from`, `--slot`, `--format`.
-- Its spot carries `data-trigger="manual"`: it plays each time its slide shows, has a Replay button, and shows its end state in screenshots, print and PDF.
-- Ids: the library's `support/index/animations.md`. AN-09 does not fit a deck. `show AN-xx <deck> --data <file>` lists its slots.
-
-## As a slide of its own
+- A motion moves a chart, table or figure the deck already has. It brings no chart of its own.
+- Copy it, name the slide: `node <skill>/scripts/deck.js motion <deck> MO-01 --on <slide>` (`--on <slide>.<spot>` for one of two visuals; `--set on=West` for a setting). It writes `motion/<name>.js` once and one `page-map.json` line, then builds:
 
 ```
-node <skill>/scripts/deck.js animate <deck> AN-06 --data data/paid_by_type.csv --slot label=claim_type --slot value=paid_amount
+"motion": { "paid-by-month": "draw-in", "by-region": { "kind": "focus", "on": "West" } }
 ```
 
-## Into a slide already there
+- Without `--on`: copy only, then write the line yourself.
+- Plays when its slide is shown and on Replay. Print, screenshots and reduced motion show the end state.
+- The four: `MO-01` draw-in (line, area), `MO-02` grow (bars, columns, meter bars), `MO-03` count-up (hero card, big figure, table total), `MO-04` focus (bar, column, pie, multi-line, table rows: all but one in grey; `on` names its label).
+- Older deck: `deck.js update-library <deck>` first (the runtime must know motions).
+- Build stops on a slide not in the deck, or a motion with no file in `motion/`.
+- `deck.js list` shows each motion line.
 
-```
-node <skill>/scripts/deck.js animate <deck> plan-figures AN-10 --data data/trend_parts.csv --slot ...
-```
+## An animated chart
 
-- Goes into the spot that holds what it moves (figure, chart, table); `--spot` to choose.
-- Its script: `slides/<name>.visual.js`, or `.visual-2.js` when the slide has one; a visual it replaced stays on disk and build lists it until deleted.
-- No fitting spot: a slide of its own after it, with a `MANUAL:` line.
-
-## Then
-
-- Word its `WORD:` text, build, check, contact sheet (`add-a-slide.md`).
-- Open `presentation.html`: it plays on its slide; with reduced motion set, it waits for Replay.
+AN-03, 04, 05, 07, 08, 10 (the library's `support/index/animations.md`) move a chart of their own: add like any chart slide (`add-a-slide.md`), `add <deck> AN-xx --data ...`. Its spot plays on its slide and has Replay.

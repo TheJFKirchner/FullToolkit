@@ -1,4 +1,4 @@
-// SH-03 tabs, copied from the design library. Edit freely.
+// The starter's own frame: a tab row under the masthead. Edit freely.
 /* Tabs: one tab per shown section (the section's data-label, else its first heading); one section shown at a time
    (the others carry data-tab-hidden; [hidden] stays a control's, and a section hidden so gets no tab). Arrow keys, Home and
    End move between tabs; a #section-id in the address opens that tab. Rebuilt on item:layout (a section shown, hidden or

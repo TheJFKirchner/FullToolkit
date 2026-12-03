@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- MO-03 count-up: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MO-03 count-up</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<link rel="stylesheet" href="../../../support/host.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; flex-direction: column; gap: 14px; }
+.chart { position: relative; flex: 1; min-height: 0; }
+.source { display: none; }
+.fit > p.basis { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.pv-beside { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: stretch; }
+.pv-beside > .chart { flex: 2 1 380px; min-width: 0; min-height: 260px; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit">
+<!-- ITEM:START -->
+<div data-item="HC-24">
+<div data-visual data-motion="count-up" data-motion-settings='{}'>
+<script type="text/x-visual">
+const file   = "sample";
+const label  = "measure";
+const value  = "figure";
+const change = "change";    // direction and amount in words, e.g. "Up 5%"
+const status = "status";    // a column holding good, bad or neutral
+const note   = "note";      // null: no note line
+const unit   = "unit";      // each row's own number format; null: format for every card
+const format = "$short";
+
+export default (rows, h) => h.html`
+<div class="lib-cards">${rows.map(r => h.html`
+  <div class="lib-card">
+    <div class="lib-card-label">${r[label]}</div>
+    <div class="lib-card-figure">${h.format(r[value], unit && r[unit] ? r[unit] : format)}</div>
+    <div class="lib-card-delta ${status ? r[status] : ""}">${r[change]}</div>
+    ${note ? h.html`<div class="lib-card-note">${r[note]}</div>` : ""}
+  </div>`)}
+</div>`;
+</script>
+<script type="application/json" data-rows>{"sample":[{"measure":"Measure A","figure":62000,"unit":"$short","change":"Up 5%","status":"good","note":"Against last year"},{"measure":"Measure B","figure":0.84,"unit":".0%","change":"Down 2 pts","status":"bad","note":"Against plan"},{"measure":"Measure C","figure":1200000,"unit":"short.2","change":"Flat","status":"neutral","note":"Volume, against 1.16M last year"}]}</script>
+</div>
+</div>
+<!-- ITEM:END -->
+</div>
+<script id="item-js">
+// MO-03 count-up, copied from the design library. Edit freely.
+// Every big figure counts up to the value it shows, keeping its sign, prefix, suffix, decimals and commas; it ends on its own text.
+(function () {
+const ms = 900;
+window.__motions = window.__motions || {};
+window.__motions["count-up"] = function (box, ctx) {
+  const parts = /^([-+\u2212]?[^\d+\-\u2212]*?)([\d,]*\d(?:\.(\d+))?)(.*)$/;
+  const figures = Array.from(box.querySelectorAll(".lib-card-figure, .lib-big, [data-total]")).filter(el => !el.children.length && parts.test(el.textContent.trim()));
+  if (!figures.length) return ctx.done();
+  const items = figures.map(el => {
+    const text = el.textContent, m = parts.exec(text.trim());
+    return { el, text, prefix: m[1], suffix: m[4], dp: (m[3] || "").length, commas: m[2].indexOf(",") !== -1, to: parseFloat(m[2].replace(/,/g, "")) };
+  });
+  const show = (it, v) => { it.el.textContent = it.prefix + v.toLocaleString("en-US", { useGrouping: it.commas, minimumFractionDigits: it.dp, maximumFractionDigits: it.dp }) + it.suffix; };
+  const t0 = performance.now(), ease = k => 1 - Math.pow(1 - k, 3);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / ms);
+    items.forEach(it => { if (k < 1) show(it, it.to * ease(k)); else it.el.textContent = it.text; });
+    if (k < 1) requestAnimationFrame(step); else ctx.done();
+  };
+  requestAnimationFrame(step);
+};
+})();
+</script>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

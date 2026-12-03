@@ -26,8 +26,9 @@ import { ROOT, pythonCommand, readJsonFile } from './py.mjs';
 import { findLibrary, itemJs, itemModule, refreshHost, writeTheme } from './library.mjs';
 import { oldForm, oldText } from './project.mjs';
 import { FILTER_DIR, FRAME_FILE, MASTHEAD_FILE, THEME_FILE, filterSpec, kindsImport, readTheme, setConst } from './headers.mjs';
-import { readMap, readOldIndex, stripMetaTab, writeMap } from './pagemap.mjs';
+import { readMap, readOldIndex, stripMetaTab, writeMap, flatIds } from './pagemap.mjs';
 import { holdsMasthead, splitFrame, wordsOf } from './splitframe.mjs';
+import { copyNav } from './nav.mjs';
 import { MACHINERY_CONTROLS, PERIOD_VISUAL, controlCopy, makeFrame } from './frame.mjs';
 import { controlOf, typeOf } from '../Src/Filters/kinds.js';
 
@@ -97,13 +98,16 @@ const configPlaces = {};   // an old config's filter places, for page-map.json
 
 if (!fs.existsSync(FRAME_FILE()) || OLD_KEYS.some((k) => k in cfg) || fs.existsSync(path.join(ROOT, 'Src', 'Shell', 'shell.jsx'))) {
   if (!fs.existsSync(FRAME_FILE())) {
-    const shellId = (cfg.shell ?? useIn('Src/Shell/shell.jsx') ?? 'SH-03').toUpperCase();
+    const oldShell = (cfg.shell ?? useIn('Src/Shell/shell.jsx') ?? 'SH-03').toUpperCase();   // SH-02, SH-03 are retired: SH-01 plus a nav piece
+    const shellId = 'SH-01';
+    const navId = oldShell === 'SH-02' ? 'NV-02' : oldShell === 'SH-01' ? null : 'NV-01';
     const mastId = (cfg.masthead ?? useIn('Src/Shell/masthead.jsx') ?? 'MH-04').toUpperCase();
     legacy = {   // the old config's words go to page-map.json
       title: cfg.title ?? path.basename(ROOT), description: cfg.description ?? '', prepared_by: cfg.preparedBy ?? '',
       date: placeholder(cfg.date) ? '' : (cfg.date ?? ''), logo: cfg.logo && cfg.logo !== 'copy' && /^(https?:|data:|[./\w-]+\.(png|jpe?g|svg|gif))/i.test(cfg.logo) ? cfg.logo : '',
     };
     const made = makeFrame(lib, shellId, mastId, 'as_of_month');
+    if (navId) made.done.push(...copyNav(lib, navId).done);
     tell(`convert: ${made.done.join(', ')} (${made.shell} ${made.kind} with ${made.masthead}); the config's title, description, prepared by${legacy.date ? ' and date' : ''} go into page-map.json`);
     if (placeholder(cfg.date)) tell(`note: the old date "${cfg.date}" followed the data; the date is left empty. The period box (Src/Shell/${PERIOD_VISUAL}) shows the data's date; its row also has "updated" (the day it was pulled)`);
     if (cfg.period && !placeholder(cfg.period)) tell(`note: the old period text "${cfg.period}" had no date in it; the period box shows the data's date: edit its words in Src/Shell/${PERIOD_VISUAL}`);
@@ -264,7 +268,7 @@ function pageMapStep() {
     if (old.isOld && ids.length > order.length) tell(`note: ${ids.filter((id) => !order.includes(id)).join(', ')} ${ids.length - order.length > 1 ? 'were' : 'was'} not in the old index.js, so no tab lists ${ids.length - order.length > 1 ? 'them' : 'it'} (npm run status names them)`);
   } else {   // a map already: a filter or section it does not know yet joins it from its own file
     for (const n of filterNames) if (typeof map.filters?.[n] !== 'string' && (configPlaces[n] ?? headerPlace(n))) { map.filters = { ...(map.filters ?? {}), [n]: configPlaces[n] ?? headerPlace(n) }; made = true; tell(`convert: page-map.json: filter ${n} placed at ${map.filters[n]} from its header`); }
-    const listed = new Set((map.tabs ?? []).flatMap((t) => t.sections ?? []));
+    const listed = new Set((map.tabs ?? []).flatMap((t) => flatIds(t.sections)));
     for (const id of ids) {
       const t = (map.tabs ?? []).find((x) => x.id === metaTab(id));
       if (t && !listed.has(id)) { (t.sections ??= []).push(id); listed.add(id); made = true; tell(`convert: page-map.json: ${id} listed on tab ${t.id} from its meta`); }

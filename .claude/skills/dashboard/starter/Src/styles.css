@@ -59,6 +59,14 @@ select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .section[data-framed] { background: none; border: 0; padding: 0; }
 .section[data-framed] > :not([data-item]), .section[data-framed] > [data-item] > p.basis { padding-inline: 2px; }   /* the heading, note and basis line stay clear of the page edge */   /* its visual wears a card frame (a box of its own): no second box round it */
 @media (max-width: 800px) { .section.half { grid-column: span 2; } }
+/* a row of the page map (a nested list in a tab's "sections"): its sections side by side, widths from --row-cols (shares as fr) */
+.section-row { grid-column: 1 / -1; display: grid; grid-template-columns: var(--row-cols, 1fr); gap: var(--section-gap, 16px); min-width: 0; }
+.section-row { row-gap: 0; }
+/* in a row each section spans two rows of the row's grid (headline, body) so visuals start level; cards stretch to equal height */
+.section-row > .section { grid-column: auto; display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+.section-row > .section > .section-top { grid-row: 1; min-width: 0; }
+.section-row > .section > .section-body { grid-row: 2; }
+@media (max-width: 800px) { .section-row { grid-template-columns: minmax(0, 1fr); row-gap: var(--section-gap, 16px); } .section-row > .section { display: flex; grid-row: auto; } }
 
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
 /* a section's title is its headline, a sentence: wrapped evenly, kept to a readable measure */
@@ -81,7 +89,8 @@ mark.missing { background: var(--wash); color: var(--orange); padding: 0 3px; fo
 .chart { width: 100%; }
 .item-html { display: contents; }
 .item-todo { margin: 0; padding: 6px 10px; border: 1px dashed var(--bad); color: var(--bad); font-size: 0.9em; }
-.section > [data-item] { margin-top: 8px; flex: 1 1 auto; }   /* beside a taller half, a chart grows to match */
+.section-body { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.section-body > [data-item] { margin-top: 8px; flex: 1 1 auto; }   /* beside a taller half, a chart grows to match */
 
 .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 2px; overflow: hidden; }
 .segmented button {
@@ -121,13 +130,14 @@ table.data tbody tr:nth-child(even) { background: var(--surface); }
 .section-error { padding: 10px 12px; border-left: 3px solid var(--orange); background: var(--surface); color: var(--text); }
 .section-loading { min-height: 120px; display: grid; place-items: center; color: var(--text-muted); }
 .section-note { padding: 10px 12px; background: var(--surface); color: var(--text-muted); }
-.section.refreshing > :not(.section-head) { opacity: 0.55; transition: opacity 0.15s; }
+.section.refreshing > .section-body { opacity: 0.55; transition: opacity 0.15s; }
 
 .report-footer { margin-top: 24px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.9em; }
 
 @media print {
   .filter-bar { position: static; }
   .section { break-inside: avoid; }
+  .section-row { grid-template-columns: minmax(0, 1fr); }
   .segmented { display: none; }
 }
 

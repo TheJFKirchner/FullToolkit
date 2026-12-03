@@ -13,10 +13,10 @@ python "<this skill>/tools/setup.py" "C:/work/claims/dashboard" --title "Claims 
 | `--title`, `--source` | page title (kept in `page-map.json`); the "Source:" line (else check warns) |
 | `--theme` | from the library's `support/index/themes.md`; TH-01 when unsure |
 | `--description`, `--prepared-by` | optional masthead words; kept in the map |
-| `--masthead MH-02`, `--shell SH-01` | optional; defaults MH-04, SH-03 (tabs) |
+| `--masthead MH-02`, `--shell SH-01` | optional; default MH-04 and the starter's own tab row. Tabs or a side rail: `npm run nav` after |
 | `--library` | the design library folder, full path; always give it |
 
-- It copies the starter, writes `page-map.json` (title, the three files, no tabs yet), `Src/theme.css`, `Src/Shell/frame.html`, `Src/Shell/masthead.html` and its period box, the chips and slow-filter controls, and `dashboard.config.json`; runs `npm install` and `check`.
+- It copies the starter, writes `page-map.json` (title, the three files, no tabs yet), `Src/theme.css`, `Src/Shell/masthead.html` and its period box (the frame is the starter's tab row), the chips and slow-filter controls, and `dashboard.config.json`; runs `npm install` and `check`.
 - No Node, or no Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas: it says which.
 - "TO DO: no design library found": `npm run theme -- TH-01 --library "<design library>"` in the new folder.
 

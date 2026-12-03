@@ -4,12 +4,13 @@
 //   Src/Shell/masthead.visual.js                   the period box (file "meta": one row from the data manifest: as_of and
 //                                                  updated, ISO dates; as_of_date and updated_date, "Sep 30, 2026"; as_of_month, "Sep 2026")
 // The paths are lines of page-map.json ("frame", "masthead"); the page fills the places from the map's words.
-//   npm run shell -- SH-02            copies the shell's files, the one before kept as <file>.old.txt
+//   npm run shell -- SH-01            copies the library's readout shell (the only one); the one before kept as <file>.old.txt. A new dashboard keeps the starter's own tab row.
+//   npm run nav -- NV-01|NV-02        the tabs across the top or down the side (Tools/nav.mjs)
 //   npm run masthead -- MH-02 [--col value=as_of_date]   copies the masthead's files; masthead.visual.js is kept unless --col is given
 //   npm run controls [-- CL-05] [--refresh]   the chips (CL-01) and the slow-filter dropdown (CL-05) in
 //                                     Src/Controls/Library/ (each filter is its own file: npm run new-filter)
 // No id: lists the library's shells or mastheads. --library <folder> when the library is not found by itself.
-// Used by setup.py and convert: node Tools/frame.mjs frame --shell SH-03 --masthead MH-04 [--col value=as_of_month]
+// Used by setup.py and convert: node Tools/frame.mjs frame [--shell SH-01] --masthead MH-04 [--col value=as_of_month]   (no --shell: the starter's own frame stays)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +25,7 @@ const CONTROL_DIR = path.join(ROOT, 'Src', 'Controls', 'Library');
 const TEMPLATES = path.join(HERE, 'controls');
 export const CONTROLS = ['CL-01', 'CL-02', 'CL-03', 'CL-05', 'CL-06', 'CL-07', 'CL-08', 'CL-09'];
 export const MACHINERY_CONTROLS = ['CL-01', 'CL-05'];   // the chips; the dropdown for slow filters and offline reports
-export const SHELL_KINDS = ['readout', 'side-menu', 'tabs'];
+export const RETIRED_SHELLS = ['SH-02', 'SH-03'];   // the side menu and the tabs: now a nav piece
 export const PERIOD_VISUAL = 'masthead.visual.js';
 const rel = (file) => path.relative(ROOT, file).split(path.sep).join('/');
 const file = (files, name) => files.find((f) => f.name === name)?.text ?? null;
@@ -37,10 +38,14 @@ const periodColumn = () => {
 
 /** Copies a shell's frame.html, frame.css and frame.js; writes the map's "frame" line. -> { kind, done: [lines] } */
 export function copyShell(lib, id) {
-  const files = pieceFiles(lib, id, 'shell');
+  let files;
+  try { files = pieceFiles(lib, id, 'shell'); } catch (e) {
+    if (/not in the library/.test(e.message)) throw new Error(`${id} is not a shell in the library (only SH-01 is); the tabs or a side rail are a nav piece: npm run nav -- NV-01 or NV-02`);
+    throw e;
+  }
   const html = file(files, 'frame.html');
   const kind = /data-shell="([\w-]+)"/.exec(html ?? '')?.[1];
-  if (!SHELL_KINDS.includes(kind)) throw new Error(`${id} is a "${kind}" shell; a dashboard can use ${SHELL_KINDS.join(', ')}`);
+  if (!kind) throw new Error(`${id} has no data-shell root`);
   const dest = FRAME_FILE();
   const done = [];
   for (const [name, ext] of [['frame.html', ''], ['frame.css', '.css'], ['frame.js', '.js']]) {
@@ -84,9 +89,9 @@ export function copyMasthead(lib, id, column = null) {
   return { done, manual };
 }
 
-/** A whole new frame (setup, convert): the shell, the masthead and its period box. */
+/** A whole new frame (setup, convert): the shell (none: the starter's own stays), the masthead and its period box. */
 export function makeFrame(lib, shellId, mastId, column = 'as_of_month') {
-  const shell = copyShell(lib, shellId);
+  const shell = shellId ? copyShell(lib, shellId) : { kind: 'tabs', done: [] };
   const mast = copyMasthead(lib, mastId, column);
   return { shell: shellId, kind: shell.kind, masthead: mastId, done: [...shell.done, ...mast.done], manual: mast.manual };
 }
@@ -122,15 +127,15 @@ async function main() {
   const ids = argv.slice(1).filter((a, i, all) => /^[A-Za-z]{2}-\d\d$/.test(a) && !['--library', '--shell', '--masthead'].includes(all[i - 1])).map((a) => a.toUpperCase());
   if (what === 'frame' || (ids.length && (what === 'masthead' || what === 'shell'))) notifyOlder(lib);
   if (what === 'frame') {
-    const r = makeFrame(lib, (opt(argv, 'shell') ?? 'SH-03').toUpperCase(), (opt(argv, 'masthead') ?? 'MH-04').toUpperCase(), colArg(argv) ?? 'as_of_month');
-    console.log(`frame: ${r.shell} ${r.kind} with ${r.masthead} (${r.done.join(', ') || 'unchanged'})`);
+    const r = makeFrame(lib, opt(argv, 'shell')?.toUpperCase() ?? null, (opt(argv, 'masthead') ?? 'MH-04').toUpperCase(), colArg(argv) ?? 'as_of_month');
+    console.log(`frame: ${r.shell ?? 'the starter\'s own'} ${r.kind} with ${r.masthead} (${r.done.join(', ') || 'unchanged'})`);
     for (const m of r.manual) console.log(`MANUAL: ${m}`);
     return 0;
   }
   if (what === 'masthead' || what === 'shell') {
     const want = what === 'masthead' ? 'MH' : 'SH';
     if (!ids.length) {
-      console.log(list(lib, `${what}s.md`) || `Give an id, e.g. npm run ${what} -- ${want}-0${what === 'masthead' ? 4 : 3}`);
+      console.log(list(lib, `${what}s.md`) || `Give an id, e.g. npm run ${what} -- ${want}-0${what === 'masthead' ? 4 : 1}`);
       return argv.length > 1 ? 1 : 0;
     }
     const id = ids[0];

@@ -1,6 +1,7 @@
 # Change a section
 
 - A section is two files: `sections/sN_<name>.py` (calculation, words) and `sections/sN_<name>.visual.js` (the visual). A second box: `sN_<name>.visual-2.js`.
+- Rename a section: rename both its files (`sN_<name>.py`, `.visual.js`) and its line in `page-map.json`.
 - `python run.py list` names them; a dev label (`S5`, `S5.chart`) is found the same way (`dev-mode.md`).
 - Where the section sits on the page is its line in `page-map.json`, not here.
 - Nothing runs until you build.
@@ -11,7 +12,7 @@ DESCRIPTION = "Paid amount by month, CT-35 plain-line"    # what `list` shows
 def paid_by_month(src, params): ...                       # returns tables and metrics
 TITLE = "Paid peaked at {largest:$short} in {largest_label}"   # figures are {metric} placeholders
 BULLETS = ["**Latest:** {latest_label}, {latest:$short}."]     # up to 3
-LAYOUT = "above"                                          # side, flip, above, below, or a library layout (LY-04, its markup in sN_<name>.frame.html)
+LAYOUT = "above"                                          # side, flip, above, below
 BASIS = "Comes from claims data, January to December 2026; denied claims left out"
 KEY, HEIGHT, EXPORT, LABEL, MOTION, CSS, SCRIPT            # optional
 ```
@@ -48,7 +49,7 @@ python run.py swap caveat HC-02 --slot value=share       a text box, by name
 - Keeps `file` and every `*_file`, and each slot (with its format) the new item also has.
 - Asks only for the new item's other slots: `--slot`, else a `MANUAL:` line.
 - The old script goes to `<name>.visual.old.txt`: redo any hand edits, then delete it.
-- A section's `CSS` and `SCRIPT` become the new item's (a section in a library layout keeps the layout's styles too); `KEY` stays (edit it by hand).
+- A section's `CSS` and `SCRIPT` become the new item's; `KEY` stays (edit it by hand).
 
 If something is off
 - A column the table lacks: `check: ... column "x" is not in by_month (its columns: ...)`.

@@ -17,8 +17,6 @@ FOR = "__FOR__"           # the reader (the brief; not shown on the page)
 SOURCES = {}
 PARAMS = {}               # only where this report differs from DEFAULTS in sections/_shared.py
 KEEP = []                 # sources to save in data/ and reuse until --refresh (slow queries only)
-# The design library, for add-section --use and theme (searched for when empty or moved).
-LIBRARY = ""
 
 # The agreed answer. Every result is a placeholder: {section_name.metric:format}
 ANSWER = {

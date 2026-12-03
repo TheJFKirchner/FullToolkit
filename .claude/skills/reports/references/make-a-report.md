@@ -1,8 +1,9 @@
 # Start a new report
 
 What it makes
-- `reports/<name>/` under the folder it runs from: `page-map.json`, `report.py`, `run.py`, `page/` (theme, frame, masthead, settings), `host-runtime.js`, `sections/_shared.py`.
-- `page-map.json` filled with the title and the three `page/` files; `report.py` with the question, reader, sources and where the library is.
+- `reports/<name>/` under the folder it runs from: `page-map.json`, `report.py`, `run.py`, `page/` (theme, fonts, frame, masthead, settings), `host-runtime.js`, `host.css`, `host-motion.js`, `sections/_shared.py`.
+- `page-map.json` filled with the title and the three `page/` files; `report.py` with the question, reader and sources. No path to the library is saved.
+- Starts with theme TH-01 and its paired font set, masthead MH-03, shell SH-01.
 - With `--map`, one row for the folder in the project map (`## Map` in the project's `CLAUDE.md`); the main conversation completes the row; report it under `built:`.
 
 Step 1: agree what to build (one message, one yes)
@@ -10,9 +11,9 @@ Step 1: agree what to build (one message, one yes)
 - Told "just do it": skip the yes; list what you assumed when you hand over.
 
 Step 2: create the folder (from the project folder)
-- The script is `<skill>/scripts/new_report.py` (this page's folder with `references` changed to `scripts`).
+- Run it from the project folder. From the workspace root the script is `.claude/skills/reports/scripts/new_report.py` (give its full path).
 ```
-python <skill>/scripts/new_report.py may-claims --title "Why paid claims rose in May" --question "Why did paid claims rise in May?" --for "the finance lead" --source claims=data/claims.csv
+python <workspace root>/.claude/skills/reports/scripts/new_report.py may-claims --title "Why paid claims rose in May" --question "Why did paid claims rise in May?" --for "the finance lead" --source claims=data/claims.csv
 ```
 | Part | Is |
 | --- | --- |
@@ -21,8 +22,7 @@ python <skill>/scripts/new_report.py may-claims --title "Why paid claims rose in
 | `--map <project>/CLAUDE.md` | only when the project has a map |
 | `--theme TH-02` | optional; the library's `support/index/themes.md` |
 | `--masthead MH-02` | optional page top; default MH-03 |
-| `--shell SH-02` | optional frame; default SH-01 (one column); SH-02 side menu, SH-03 tabs |
-| `--library <folder>` | when the library is not found by itself |
+| `--library <folder>` | when the library is not found by itself; this run only |
 
 - A `.sql` source needs `run_query(sql)` in `report.py`; ask how this machine connects; never write a password or connection string.
 

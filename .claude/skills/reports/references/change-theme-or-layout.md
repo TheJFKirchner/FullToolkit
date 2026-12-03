@@ -6,21 +6,23 @@ Commands (in the report folder; theme, masthead and shell need Node.js)
 | Change | Do |
 | --- | --- |
 | Order of sections and texts, a control's place | `page-map.json`: move the line |
+| Where a section sits on the page (rows, widths) | `SKILL.md` "The page map". Any other placement: `page/settings.css`, with `[data-row="2"]` (row number) and `[data-section="<id>"]` |
+| Hide a section's title (a hero card that repeats it) | `SKILL.md` "The page map", `no_title` |
 | Masthead words | `page-map.json`: `title` (also the page's `<title>`), `description`, `prepared_by`, `date`, `logo` |
-| Theme | `python run.py theme TH-02` (ids: the library's `support/index/themes.md`; a new report: `--theme TH-02`): copies the theme to `page/theme.css`. A theme with its own font copies the font's licence beside the report |
+| Theme | `python run.py theme TH-02` (ids: the library's `support/index/themes.md`; a new report: `--theme TH-02`): copies the theme to `page/theme.css`. A theme with its own font copies the font's licence beside the report. Also applies the theme's paired font set unless one was chosen; `--no-fonts` skips |
 | Masthead (page top) | `python run.py masthead MH-02` (`support/index/mastheads.md`): copies it to `page/masthead.html` and `.css`; the words stay, they are in the map |
 | A period from the data | `python run.py masthead MH-04 --file s1_paid_by_month::metrics --col value=last_month`: also writes `page/masthead.visual.js`, the `{{period}}` box |
 | Font set | `python run.py fonts FS-02`: whole page; `page/fonts.css` |
 | Card frame | `python run.py card-frame CF-02 [--in SECTION]`: outside of hero cards; `page/card-frame.css` |
-| Shell (frame) | `python run.py shell SH-03` (SH-01 one column, SH-02 side menu, SH-03 tabs; `support/index/shells.md`): copies it to `page/frame.html`, `.css` and `.js`; a side menu or tabs list "The answer", then each section by `LABEL`; tabs print and `shot` every section |
+| Shell (frame) | `python run.py shell SH-01` (the only shell: one column): copies it to `page/frame.html`, `.css` and `.js` |
+| Tabs or a side rail | first `python run.py nav NV-01` (across the top) or `NV-02` (down the side), then `page-map.json` `tabs` (each: `label`, `sections`). The answer box sits above the tabs, in no tab, always shown. `shot` writes one picture per tab (`_<tab>` in the name) |
 | Spacing, widths | `page/settings.css`, the "Page settings" block: `--section-gap`, `--text-share`, `--visual-share`, `--page-width`, `--chart-height` |
 | A coloured controls band | `page/settings.css`: `.sh-controls { --controls-bg: var(--band); --controls-ink: var(--on-band); }` (both together; the controls follow) |
 | Where a visual sits | the section's `.py`: `LAYOUT = "side"` (text left), `"flip"` (visual left), `"above"`, `"below"` |
-| A library layout round it | `add-section NAME --layout LY-04 ...`: `LAYOUT = "LY-04"` and its markup in `sections/sN_<name>.frame.html`; a second box is `sN_<name>.visual-2.js` |
 | One chart taller | the section's `.py`: `HEIGHT = 420` |
 
 The copies in `page/`
-- `theme`, `masthead`, `shell`: replace the copy; the one before stays as `<file>.old.txt` (redo hand edits, then delete it).
+- `theme`, `masthead`, `shell`, `nav`: replace the copy; the one before stays as `<file>.old.txt` (redo hand edits, then delete it).
 - Line 1 names the library item: `/* TH-01 light, copied from the design library. Edit freely. */`.
 - Edit freely: a colour in `theme.css`, a class in `masthead.css`. Keep the `{{...}}` places.
 - The map names these files. Two themes kept (say `page/theme-print.css`): switch by changing the map's line.
@@ -42,14 +44,13 @@ export default (rows, h) => h.html`Data through ${h.format(h.first(rows, value),
 
 Layouts
 - No `LAYOUT` line: side. A section with no bullets: its visual takes the full width. Side and flip stack on a narrow window.
-- With an LY layout, the section's `.frame.html` holds the layout's markup: the visual fills its `{{chart}}` place, `.visual-2.js` its `{{chart-2}}`; the bullets go under it. Edit the frame's words there; the layout's sample headings and captions left in it are a `check:` line.
 - Colours inside a visual come from the theme: `"var(--blue)"` in its script. Never a hex code.
 - `host-runtime.js`, `host.css`, `host-motion.js` are the report's own copies: never edit them. `python run.py update-library` refreshes them.
 
 If something is off
-- Not a theme id: the command stops; nothing changes.
-- Library not found: `--library <folder>` once; remembered.
-- An old-form report (a `page.html`, no `page-map.json`): the build stops and names `convert`; the skill's Rules say how.
+- Not a theme id, or a retired one: the command stops; nothing changes.
+- Library not found: add `--library <folder>` to the command.
+- An old-form report: the build stops and names `convert`; the skill's Rules say how.
 
 Build and look
 - `python run.py report`, `python run.py shot`: check colours, gaps and placement.

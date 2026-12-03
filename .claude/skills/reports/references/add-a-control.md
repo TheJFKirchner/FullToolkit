@@ -1,47 +1,39 @@
 # Add a reader input (a control)
 
-- A control is copied from the library into three small files: `controls/<name>.html` (its options), `controls/<name>.js` (what each value shows, then the script that does it) and `controls/<name>.css`.
-- Where it sits is its line in `page-map.json`, `controls`: `"masthead"` (under the page top) or a section id.
-- It changes what is shown, never the data.
+- A control changes what is shown, never the data.
+- One set of three files per kind (`controls/<kind>.html`, `.css`, `.js`); one line per control in `page-map.json`, `controls`. Never a new file per use.
+- Kinds: the library's `support/index/controls.md` (CL-05 dropdown, CL-06 multi-select, CL-10 show-hide ...). Never a link to the library: the files are the report's copies.
 
-Pick one: the library's `support/index/controls.md` (CL-05 dropdown, CL-06 multi-select, CL-08 toggle ...).
-
-Add it (in the report folder; needs Node.js)
+Copy a kind (from the library)
 ```
-python run.py add-control view --use CL-05 --shows month=s1_paid_by_month --shows type=s2_paid_by_type,summary
-python run.py add-control region --use CL-06 --in s3_table --rows s3_table
-python run.py add-control detail --use CL-10 --in s3_table --shows open=s3_table.body --shows closed= --label "detail table" --start closed
+python run.py control CL-05
 ```
-- `--shows <value>=<target>[,<target>]`: a target is a section (file id, name or number) or a text name. `<section>.body` is the section's content below its header (the control stays); `<section>.visual` only its visual. They are the page ids `<section id>_body`, `_visual`. `<value>=` alone keeps the value with nothing shown. A target not on the page stops the build.
-- `--label "words"`: the control's label (default: its name). `--start open|closed`: for a control whose script has `const start`.
-- `--rows <section>`: that section's table rows are matched by the control's value.
-- `--in <section>`: in that section's header, above its visual; default under the masthead. Either way it writes the control's line in the map; move it later by changing that line.
-- It prints the value it sends, the options in the copy and the list written.
-- The copy keeps the library's sample options: rewrite them in `controls/<name>.html` (text and `data-value`) to the `--shows` values.
-- Starting value: the option marked `selected`, else the first. Targets it does not list start hidden. To start with everything shown: an `all` option, `"all": [every target]`.
+- Copies the three files once. Run again: says so, changes nothing (`--again` copies over your edits).
+- Prints a line to paste into the map, and the keys of that kind.
 
-The list, at the top of `controls/<name>.js`
-```js
-// CL-05 dropdown, copied from the design library. Edit freely.
-const name  = "view";
-const shows = { "month": ["s1_paid_by_month"], "type": ["s2_paid_by_type", "summary"] };
-const rows  = ["s3_table"];     // sections whose table rows it matches; [] for none
+Add a line
+```json
+"controls": [
+  { "kind": "dropdown", "label": "View", "place": "masthead", "options": { "Region": ["s1_by_region"], "Month": ["s2_by_month", "s3_detail"] } },
+  { "kind": "show-hide", "label": "detail chart", "place": "s3_detail", "shows": ["s3_detail.body"], "start": "closed" }
+]
 ```
-- Keys of `shows` are the control's values (a toggle's: `true`, `false`); edit the options in the `.html` and this list together.
-- One value (dropdown, buttons, period switch, toggle): a listed target shows only while the current value lists it.
-- A list (multi-select, chips): a listed target shows when any chosen value lists it, or nothing is chosen.
-- A target listed nowhere is always shown. The starting value is applied when the page opens.
-- A hidden section also leaves the side menu or tabs.
+- `kind`: the files' name. `label`: the control's words. `place`: `"masthead"` or a section id (its header).
+- `options`: option label, then what it shows. The first option is chosen at load (`start` names another). Targets listed under no chosen option are hidden; a target in no option is always shown.
+- A target: a section id, `<section>.body` (content below the header), `<section>.visual`, a text name. One not on the page stops the build and names it.
+- `shows`: targets a show-hide (or toggle) shows when open. `start`: `"closed"` (default) or `"open"`.
+- Other keys are the kind's own: `rows` (sections whose table rows match each row's `data-value`), `min`, `max`, `step`, `placeholder` ... `python run.py control <id>` lists them.
+- Shortcut for the same edit: `python run.py add-control CL-05 --label "Region" --place masthead --option "East=s1,s2" --option "West=s3"` (copies the kind if missing, appends the line).
+- A dropdown in the masthead switching sections on one tab: place it in that tab's first section (`place`), or say in a note that it acts on that tab.
+- A second control of a kind is another line; no new files.
 
-Table rows (`rows`)
-- Each row is matched by its `data-value`: write it on the `<tr>` in the table's visual, `data-value="${r[label]}"`.
-- Range and date controls match a number or a `YYYY-MM` / `YYYY-MM-DD` value between their ends; search matches the row's text.
+Another look
+- Copy the kind's files as `<kind>-2.html`, `.css`, `.js`; edit them (and `data-control` in the html, the kind word in the js); use `"kind": "<kind>-2"`.
 
-Drop it: delete its line from the map's `controls` (and its three files).
+Older form
+- `controls` as an object, one set of files per control, still builds. `python run.py list` says "older form".
+- `python run.py convert-controls`: each control that names its library id on line 1 becomes a map line (kind's files copied, old ones kept as `*.old.txt`). One not recognised: nothing changes, it is named.
 
-If a part is missing
-- `check:` a target that is not on the page, a control with an empty `shows` and no `rows`, a control file the map does not list.
-- CL-02 and CL-03 work once per page: a second copy is refused.
-- Buttons that do something (download) and chips (a removed chip comes back only on reload): wire them yourself, `document.addEventListener('item:change', e => { /* e.detail.id, e.detail.value */ })`.
+Drop one: delete its line.
 
-Build and look: `python run.py report`.
+Build and look: `python run.py report`, `python run.py shot`.

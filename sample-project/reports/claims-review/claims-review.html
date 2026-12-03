@@ -8,7 +8,7 @@
   /* script errors, reported by `python run.py shot`; #shot shows every animation's end state */
   window.addEventListener('error', function (e) { var r = document.documentElement;
     r.setAttribute('data-errors', (r.getAttribute('data-errors') || '') + (e.message || 'error') + ' | '); });
-  if (location.hash === '#shot') document.documentElement.classList.add('is-export');
+  if (location.hash === '#shot' || /[?&]shot/.test(location.search)) document.documentElement.classList.add('is-export');
 </script>
 <style id="tokens">
 /* TH-01 theme, converted from page.html. Edit freely. */
@@ -118,6 +118,22 @@ p, li, dd, blockquote { text-wrap: pretty; }
 .lib-panel:hover { box-shadow: 3px 3px 0 var(--shadow); }
 .lib-panel h2 { margin: 0; font: var(--heading-weight) 18px var(--heading-font); color: var(--navy); } .lib-panel .cap { margin: 3px 0 10px; font-size: 14px; color: var(--muted); }
 .lib-panelhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+/* A table wears a card frame as a hero card does: its box is .lib-card.lib-card--table, its title the .lib-card-label. Every colour and size comes from the frame's variables. */
+.lib-card--table { --tbl-rule: color-mix(in srgb, var(--card-ink, var(--ink)) 14%, transparent); --tbl-rule-strong: color-mix(in srgb, var(--card-ink, var(--ink)) 40%, transparent); --tbl-tint: color-mix(in srgb, var(--card-ink, var(--ink)) 7%, transparent); color: var(--card-ink, var(--ink)); padding: 16px 20px 14px; box-sizing: border-box; min-width: 0; }
+.lib-card--table[data-card-frame="data-sheet"] { padding: 0 16px 6px; }
+.lib-card--table[data-card-frame="exhibit"] { padding: 14px 16px 12px 40px; }
+.lib-card--table[data-card-frame="exhibit"]::before { width: 26px; font-size: 11px; }
+.lib-card--table > .lib-card-label, .lib-card--table[data-card-frame] > .lib-card-label { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 16px; line-height: 22px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--card-ink, var(--navy)); }
+.lib-card--table[data-card-frame="data-sheet"] > .lib-card-label { align-self: stretch; margin: 0 -16px 8px; padding: 9px 16px; box-sizing: border-box; background: var(--tint); border-bottom: 1px solid var(--chart-muted); }
+.lib-card--table .cap { margin: 3px 0 10px; font-size: 13px; line-height: 18px; color: var(--card-muted, var(--muted)); }
+.lib-card--table[data-card-frame="data-sheet"] .cap { margin-top: 0; }
+.lib-card--table .lib-table { width: 100%; table-layout: auto; }
+.lib-card--table .lib-table th { font-size: 12px; line-height: 16px; letter-spacing: .04em; white-space: normal; color: var(--card-muted, var(--muted)); padding: 6px 10px; border-bottom: 2px solid var(--tbl-rule-strong); }
+.lib-card--table .lib-table td { font-size: 13.5px; line-height: 18px; white-space: nowrap; color: var(--card-ink, var(--ink)); padding: 6px 10px; border-bottom: 1px solid var(--tbl-rule); font-variant-numeric: tabular-nums; }
+.lib-card--table .lib-table td.left { white-space: normal; }
+.lib-card--table .lib-table tbody tr:hover, .lib-card--table .lib-table tr.on { background: var(--tbl-tint); }
+.lib-card--table .lib-table tbody td:hover { box-shadow: inset 0 0 0 1.5px var(--tbl-rule-strong); }
+.lib-card--table .lib-table tfoot td { font-weight: 700; border-top: 2px solid var(--tbl-rule-strong); border-bottom: none; background: var(--tbl-tint); }
 .lib-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
 .lib-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.45; color: var(--muted); }
 .lib-source { margin: 8px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -351,25 +367,28 @@ p, li, dd, blockquote { text-wrap: pretty; }
 </style>
 <style id="item-css">
 /* CL-05 dropdown, copied from the design library. Edit freely. */
-.on-band :focus-visible { outline-color: var(--on-band); }
-.cl-select { position: relative; display: flex; flex-direction: column; gap: 6px; width: 260px; max-width: 100%; }
-.cl-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.cl-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px 8px 14px; font: inherit; font-size: 15px; font-weight: 600; text-align: left; color: var(--navy); background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); cursor: pointer; transition: background .12s; }
-.cl-trigger:hover { background: var(--tint); }
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.cl-select { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .cl-select { --cl-h: 44px; } }
+.sh-controls .cl-select { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.cl-select:focus-visible, .cl-select :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.cl-select:disabled, .cl-select :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .cl-select, .cl-select * { transition: none !important; } }
+.cl-select { position: relative; display: flex; flex-direction: column; gap: 6px; width: 220px; max-width: 100%; }
+.cl-label { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-muted); }
+.cl-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: var(--cl-h); box-sizing: border-box; padding: 0 12px 0 14px; font: inherit; font-size: 14px; font-weight: 600; text-align: left; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); cursor: pointer; transition: background .12s; }
+.cl-trigger:hover, .cl-trigger[aria-expanded="true"] { background: var(--cl-soft); }
 .cl-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-chev { flex: none; width: 12px; height: 8px; transition: transform .15s; }
 .cl-trigger[aria-expanded="true"] .cl-chev { transform: rotate(180deg); }
-.cl-pop { position: absolute; z-index: 30; top: 100%; left: 0; min-width: 100%; box-sizing: border-box; margin: 4px 0 0; background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-radius: var(--radius); box-shadow: 3px 3px 0 var(--shadow); }
+/* the list is always on paper, on the band too: it takes the plain colours back */
+.cl-pop { --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); position: absolute; z-index: 30; top: 100%; left: 0; min-width: 100%; box-sizing: border-box; margin: 6px 0 0; background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-radius: var(--radius); box-shadow: 3px 3px 0 var(--shadow); }
 .cl-pop[hidden] { display: none; }
-.on-band .cl-label { color: color-mix(in srgb, var(--on-band) 78%, var(--band)); }
-.on-band .cl-trigger { color: var(--on-band); background: transparent; border-color: var(--on-band); }
-.on-band .cl-trigger:hover { background: color-mix(in srgb, var(--on-band) 12%, transparent); }
-.on-band .cl-pop :focus-visible { outline-color: var(--ink); }
 .cl-list { max-height: 264px; overflow-y: auto; padding: 4px 0; list-style: none; }
-.cl-list [role="option"] { position: relative; padding: 10px 14px 10px 38px; font-size: 15px; cursor: pointer; }
-.cl-list [role="option"].is-active { color: var(--navy); background: var(--tint); }
+.cl-list [role="option"] { position: relative; display: flex; align-items: center; min-height: var(--cl-h); box-sizing: border-box; padding: 0 14px 0 38px; font-size: 14px; cursor: pointer; }
+.cl-list [role="option"].is-active { color: var(--navy); background: var(--tint); box-shadow: inset 3px 0 0 var(--navy); }
 .cl-list [role="option"][aria-selected="true"] { font-weight: 600; color: var(--navy); }
-.cl-list [role="option"][aria-selected="true"]::before { content: ""; position: absolute; left: 17px; top: 50%; width: 5px; height: 10px; margin-top: -7px; border: solid var(--blue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.cl-list [role="option"][aria-selected="true"]::before { content: ""; position: absolute; left: 17px; top: 50%; width: 5px; height: 10px; margin-top: -7px; border: solid var(--navy); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 /* LY-13 note-findings-list's own styles. Edit freely. */
 [data-item="LY-13"] .na { max-width: 62em; }
 [data-item="LY-13"] .na .na-head { margin: 0 0 8px; font: var(--heading-weight) 18px/1.3 var(--heading-font); color: var(--navy); }
@@ -388,6 +407,25 @@ p, li, dd, blockquote { text-wrap: pretty; }
 .vis-note { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 22px 32px; align-items: start; }
 @media screen and (max-width: 820px) { .vis-note { grid-template-columns: minmax(0, 1fr); } }
 @media print { .text-item, .answer-summary { break-inside: avoid; } }
+/* rows (page-map.json: a nested list in `sections`): a row's entries side by side; stacked in a narrow window and in print */
+.row { display: grid; grid-template-columns: var(--row-cols, 1fr); gap: 0 var(--section-gap); align-items: stretch; padding-top: calc(var(--section-gap) * .8); }
+.row > * { min-width: 0; }
+.row > .sec { border-top: 0; margin-top: 0; padding-top: 0; }
+.row > .text-item { margin-top: 0; grid-row: span 3; }
+.row > .sec { display: grid; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+.row > .sec > * { grid-column: 1; }
+.row > .sec > .sec-head { grid-row: 1; }
+.row > .sec > .sec-controls { grid-row: 2; }
+.row > .sec > .sec-content { grid-row: 3; display: flex; flex-direction: column; min-width: 0; }
+.row > .sec > .sec-content > .body { flex: 1; }
+.row > .sec > .sec-content > .body > .visual { display: flex; flex-direction: column; }
+.row > .sec > .sec-content > .body > .visual > * { flex: 1; }
+.row[data-row-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.sec + .row, .row + .sec, .row + .row { border-top: 1px solid var(--rule); margin-top: calc(var(--section-gap) * .8); }
+.row .sec-head { grid-template-columns: 40px minmax(0, 1fr); }
+.row:not([data-row-count="1"]) .body.lay-side, .row:not([data-row-count="1"]) .body.lay-flip { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "visual"; }
+@media screen and (max-width: 820px) { .row { grid-template-columns: minmax(0, 1fr); gap: var(--section-gap) 0; } }
+@media print { .row { grid-template-columns: minmax(0, 1fr); gap: 14px 0; } .row > * { break-inside: avoid; } }
 </style>
 </head>
 <body>
@@ -413,16 +451,12 @@ export default (rows, h) => h.html`Data through September 2026`;
 </div>
 </header>
 </div>
-<div class="sh-controls sh-col" data-spot="controls"><div class="cl-select" data-control="select" data-name="view">
+<div class="sh-controls sh-col" data-spot="controls"><div class="cl-select" data-control="dropdown" data-name="dropdown-1">
 <span class="cl-label">Show</span>
-<button type="button" class="cl-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="cl-value">All sections</span><svg class="cl-chev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg></button>
-<ul class="cl-pop cl-list" role="listbox" hidden>
-<li role="option" data-value="all" aria-selected="true">All sections</li>
-<li role="option" data-value="month" aria-selected="false">By month only</li>
-<li role="option" data-value="type" aria-selected="false">By claim type only</li>
-</ul>
-</div></div>
-<main class="sh-main sh-col" data-spot="sections"><section class="answer" data-label="The answer"><div class="label">The answer</div><p class="headline">Paid claims totalled $11M over 24 months, led by professional claims</p><p class="basis">Paid date, paid claims only, October 2024 to September 2026</p></section><section class="sec" id="s1_paid_by_month" data-label="Paid by month"><div class="sec-head"><span class="num">01</span><h2>Monthly paid peaked at $719K in May 2026</h2></div><div class="sec-content" id="s1_paid_by_month_body"><div class="body lay-above"><div class="text"><ul class="bullets cols"><li><strong>Latest month.</strong> Sep 2026 paid $528K.</li><li><strong>Lowest month.</strong> Dec 2025 paid $320K.</li><li><span data-note="C1">The spread between the best and worst month is wide enough that a single month should not be read as a trend.</span></li></ul></div><div class="visual" id="s1_paid_by_month_visual"><div data-item="CT-35">
+<button type="button" class="cl-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="cl-value"></span><svg class="cl-chev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg></button>
+<ul class="cl-pop cl-list" role="listbox" hidden data-options></ul>
+<script type="application/json" data-settings>{"options": {"All sections": ["s2_paid_by_type", "s1_paid_by_month"], "By month only": ["s1_paid_by_month"], "By claim type only": ["s2_paid_by_type"]}}</script></div></div>
+<main class="sh-main sh-col" data-spot="sections"><section class="answer" data-label="The answer"><div class="label">The answer</div><p class="headline">Paid claims totalled $11M over 24 months, led by professional claims</p><p class="basis">Paid date, paid claims only, October 2024 to September 2026</p></section><div class="row" data-row="1" data-row-count="2" style="--row-cols: 3fr 2fr"><section class="sec" id="s1_paid_by_month" data-section="s1_paid_by_month" data-label="Paid by month"><div class="sec-head"><span class="num">01</span><h2>Monthly paid peaked at $719K in May 2026</h2></div><div class="sec-content" id="s1_paid_by_month_body"><div class="body lay-above"><div class="text"><ul class="bullets cols"><li><strong>Latest month.</strong> Sep 2026 paid $528K.</li><li><strong>Lowest month.</strong> Dec 2025 paid $320K.</li><li><span data-note="C1">The spread between the best and worst month is wide enough that a single month should not be read as a trend.</span></li></ul></div><div class="visual" id="s1_paid_by_month_visual"><div data-item="CT-35">
 <div class="chart" data-visual>
 <script type="text/x-visual">// CT-35 plain-line, copied from the design library. Edit freely.
 // data: label (text, one); value (number, one or more)
@@ -445,8 +479,7 @@ export default (rows, h) => ({
 <script type="application/json" data-rows>{"by_paid_date": [{"paid_date": "Oct 2024", "paid_amount": 403435.61}, {"paid_date": "Nov 2024", "paid_amount": 382317.28}, {"paid_date": "Dec 2024", "paid_amount": 358446.85}, {"paid_date": "Jan 2025", "paid_amount": 365715.7}, {"paid_date": "Feb 2025", "paid_amount": 409200.85}, {"paid_date": "Mar 2025", "paid_amount": 408278.86}, {"paid_date": "Apr 2025", "paid_amount": 406685.83}, {"paid_date": "May 2025", "paid_amount": 337369.68}, {"paid_date": "Jun 2025", "paid_amount": 361605.81}, {"paid_date": "Jul 2025", "paid_amount": 436998.35}, {"paid_date": "Aug 2025", "paid_amount": 426590.22}, {"paid_date": "Sep 2025", "paid_amount": 382484.33}, {"paid_date": "Oct 2025", "paid_amount": 377113.86}, {"paid_date": "Nov 2025", "paid_amount": 405328.2}, {"paid_date": "Dec 2025", "paid_amount": 320472.39}, {"paid_date": "Jan 2026", "paid_amount": 498947.94}, {"paid_date": "Feb 2026", "paid_amount": 468809.55}, {"paid_date": "Mar 2026", "paid_amount": 704721.99}, {"paid_date": "Apr 2026", "paid_amount": 650316.71}, {"paid_date": "May 2026", "paid_amount": 719392.8}, {"paid_date": "Jun 2026", "paid_amount": 593330.12}, {"paid_date": "Jul 2026", "paid_amount": 567252.74}, {"paid_date": "Aug 2026", "paid_amount": 483612.77999999997}, {"paid_date": "Sep 2026", "paid_amount": 527868.93}]}</script>
 </div>
 <p class="basis">Comes from sample claims data, October 2024 to September 2026; paid claims only</p>
-</div></div></div></div></section>
-<section class="sec" id="s2_paid_by_type" data-label="Paid by type"><div class="sec-head"><span class="num">02</span><h2>professional claims paid $8.2M, 75% of the total</h2></div><div class="sec-content" id="s2_paid_by_type_body"><div class="body lay-side"><div class="text"><ul class="bullets"><li><strong>Leader.</strong> professional claims paid $8.2M of the $11M paid.</li><li><strong>Smaller type.</strong> facility claims paid $2.8M.</li><li>Professional claims make up about 80% of claim lines.</li></ul></div><div class="visual" id="s2_paid_by_type_visual"><div data-item="CT-02">
+</div></div></div></div></section><section class="sec" id="s2_paid_by_type" data-section="s2_paid_by_type" data-label="Paid by type"><div class="sec-head"><span class="num">02</span><h2>professional claims paid $8.2M, 75% of the total</h2></div><div class="sec-content" id="s2_paid_by_type_body"><div class="body lay-side"><div class="text"><ul class="bullets"><li><strong>Leader.</strong> professional claims paid $8.2M of the $11M paid.</li><li><strong>Smaller type.</strong> facility claims paid $2.8M.</li><li>Professional claims make up about 80% of claim lines.</li></ul></div><div class="visual" id="s2_paid_by_type_visual"><div data-item="CT-02">
 <div class="chart" data-visual>
 <script type="text/x-visual">// CT-02 bars-ranked, copied from the design library. Edit freely.
 // data: label (text, one); value (number, one); reference (figure, optional)
@@ -481,8 +514,8 @@ export default (rows, h) => {
 <script type="application/json" data-rows>{"by_claim_type": [{"claim_type": "professional", "paid_amount": 8228157.2}, {"claim_type": "facility", "paid_amount": 2768140.18}]}</script>
 </div>
 <p class="basis">Comes from sample claims data, October 2024 to September 2026; paid claims only</p>
-</div></div></div></div></section>
-<div class="text-item after"><div data-item="LY-13" id="summary" class="text-box">
+</div></div></div></div></section></div>
+<div class="text-item after" data-section="summary"><div data-item="LY-13" id="summary" class="text-box">
 <div data-visual>
 <script type="text/x-visual">// LY-13 note-findings-list, copied from the design library (converted from its old form). Edit freely.
 // data: figure (number, figure); figure_2 (text, figure); figure_3 (number, figure); figure_4 (text, figure); figure_5 (text, figure); figure_6 (number, figure)
@@ -513,7 +546,7 @@ export default (rows, h, files) => h.html`
 <script type="application/json" data-rows>{"s1_paid_by_month::metrics": [{"total": 10996297.379999999, "largest": 719392.8, "largest_label": "May 2026", "smallest": 320472.39, "smallest_label": "Dec 2025", "groups": 24, "latest": 527868.93, "latest_label": "Sep 2026"}], "s2_paid_by_type::metrics": [{"total": 10996297.38, "largest": 8228157.2, "largest_label": "professional", "smallest": 2768140.18, "smallest_label": "facility", "groups": 2, "share": 0.7482661586585793, "line_share": 0.8015257469802924}]}</script>
 </div>
 </div></div></main>
-<footer class="sh-foot sh-col" data-spot="footer"><div class="foot-body"><h3>How this was made</h3><div class="foot-grid"><div><h4>Data</h4><ul><li><b>Claims</b>: 8,731 rows</li></ul></div><div><h4>What each section answers</h4><ul><li><b>01</b> How does total paid amount vary by paid date? <i>Months come from paid date.</i></li><li><b>02</b> How does total paid amount vary by claim type?</li></ul></div></div><p class="foot-line">Every figure and chart is drawn from the data when the report is built (2026-12-02 19:38).</p></div></footer>
+<footer class="sh-foot sh-col" data-spot="footer"><div class="foot-body"><h3>How this was made</h3><div class="foot-grid"><div><h4>Data</h4><ul><li><b>Claims</b>: 8,731 rows</li></ul></div><div><h4>What each section answers</h4><ul><li><b>01</b> How does total paid amount vary by paid date? <i>Months come from paid date.</i></li><li><b>02</b> How does total paid amount vary by claim type?</li></ul></div></div><p class="foot-line">Every figure and chart is drawn from the data when the report is built (2026-12-03 10:05).</p></div></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
@@ -603,29 +636,41 @@ export default (rows, h, files) => h.html`
 <script>
 {
 // CL-05 dropdown, copied from the design library. Edit freely.
-const name  = "view";
-const shows = {"type": ["s2_paid_by_type"], "all": ["s2_paid_by_type", "s1_paid_by_month"], "month": ["s1_paid_by_month"]};   // value: [the section ids or text names it shows]; a target listed here shows only for its value
-const rows  = [];   // sections whose table rows (tbody tr) are matched by each row's data-value
-
-/* Dropdown (one choice): a button with role combobox and a listbox. Opens on click, Enter, Space or the arrow keys;
-   arrows, Home, End and typing a letter move; Enter, Space or a click chooses; Esc, Tab or a click outside closes.
-   A new choice sends item:change from the root ([data-control="select"]) with the option's data-value. */
+/* Dropdown (one choice): a button with role combobox and a listbox, one option per settings.options label in order (the first is chosen unless
+   start names another). Opens on click, Enter, Space or the arrow keys; arrows, Home, End and type-ahead move, Enter or a click chooses, Esc closes.
+   A change sends item:change from the root with the option's label, then applies the options' targets. Any number per page. */
 (function () {
+  /* settings: the page map line's settings, written by the host in each instance as script[data-settings]:
+     { options: { "<option label>": ["<target id>", ...] }, shows: [...], start: "...", rows: [...], label: "..." } (only the keys that line has). */
+  function settingsOf(root) {
+    var s = root.querySelector('script[data-settings]'), v = {};
+    try { v = JSON.parse(s ? s.textContent : '{}') || {}; } catch (e) { v = {}; }
+    return v;
+  }
+  function optionsOf(root) { return root.hasAttribute('data-options') ? root : root.querySelector('[data-options]'); }
   function uid(p) { uid.n = (uid.n || 0) + 1; return p + '-' + uid.n + '-' + Math.random().toString(36).slice(2, 6); }
-  /* shows: what this control shows and hides, from the consts at the top. Keys are values; targets are section ids
-     or text names; rows lists sections whose table rows (tbody tr) are matched by each row's data-value (by its text for a
-     search). how: 'one' (a listed target shows only while the value lists it), 'list' (while any chosen value lists it, or
-     nothing is chosen), 'range', 'dates', 'search' (rows only). A target listed nowhere is always shown; an id not on the page
-     is skipped. Sets hidden; when anything changed, fires item:layout from the control. */
-  function itemShows(root, value, how) {
-    var map = shows, changed = false, n = { shown: 0, total: 0 };
+  function fire(root, value) {   /* one bubbling event from the instance's root */
+    root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || root.getAttribute('data-control'), value: value } }));
+  }
+  function ready(kind, make) {   /* every instance of this kind on the page, once each */
+    Array.prototype.forEach.call(document.querySelectorAll('[data-control="' + kind + '"]:not([data-ready])'), function (root) {
+      root.setAttribute('data-ready', '');
+      make(root, settingsOf(root));
+    });
+  }
+  /* shows: targets are listed by the settings (options, or rows for table rows matched by each row's data-value). how: 'one' (a listed
+     target shows only while the value lists it), 'list' (while any chosen value lists it, or nothing is chosen), 'range', 'dates',
+     'search' (rows only). A target listed nowhere is always shown; an id not on the page is skipped. Sets hidden (a control owns it;
+     tabs use data-tab-hidden); when anything changed, fires item:layout from the control. */
+  function itemShows(root, st, value, how) {
+    var map = st.options || {}, changed = false, n = { shown: 0, total: 0 };
     var vals = value == null || value === '' || typeof value === 'object' && !Array.isArray(value) ? [] : [].concat(value).map(String), on = {}, listed = {};
     function set(el, hide) { if (el.hidden !== hide) { el.hidden = hide; changed = true; } }
     if (how === 'one' || how === 'list') Object.keys(map).forEach(function (k) {
       [].concat(map[k]).forEach(function (t) { listed[t] = 1; if (vals.indexOf(k) !== -1 || (how === 'list' && !vals.length)) on[t] = 1; });
     });
     Object.keys(listed).forEach(function (t) { var el = document.getElementById(t); if (el) set(el, !on[t]); });
-    [].concat(rows).forEach(function (t) {
+    [].concat(st.rows || []).forEach(function (t) {
       var el = document.getElementById(t);
       if (el) Array.prototype.forEach.call(el.querySelectorAll('tbody tr'), function (tr) {
         var v = tr.getAttribute('data-value'), show = true;
@@ -637,16 +682,17 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
         set(tr, !show); n.total++; if (show) n.shown++;
       });
     });
-    if (changed) {
-      root.dispatchEvent(new CustomEvent('item:layout', { bubbles: true }));
-    }
+    if (changed) root.dispatchEvent(new CustomEvent('item:layout', { bubbles: true }));
     return n;
   }
-  function fire(root, value) {   /* how a host wires the control: one bubbling event from its root */
-    root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || root.getAttribute('data-control'), value: value } }));
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('[data-control][data-name="' + name + '"]:not([data-ready])'), function (root) {
-    root.setAttribute('data-ready', '');
+  ready('dropdown', function (root, st) {
+    var labels = Object.keys(st.options || {}), start = labels.indexOf(st.start) !== -1 ? st.start : labels[0];
+    var made = optionsOf(root);
+    labels.forEach(function (l) {
+      var li = document.createElement('li');
+      li.setAttribute('role', 'option'); li.setAttribute('data-value', l); li.setAttribute('aria-selected', String(l === start)); li.textContent = l; made.appendChild(li);
+    });
+    root.querySelector('.cl-value').textContent = start || '';
     var btn = root.querySelector('[role="combobox"]'), list = root.querySelector('[role="listbox"]'), label = root.querySelector('.cl-label');
     var shown = btn.querySelector('.cl-value'), opts = Array.prototype.slice.call(list.querySelectorAll('[role="option"]'));
     var base = uid('cl-select');
@@ -702,9 +748,10 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
       o.addEventListener('click', function () { choose(i); btn.focus(); });
     });
     document.addEventListener('pointerdown', function (e) { if (isOpen() && !root.contains(e.target)) close(); });
-    root.addEventListener('item:change', function (e) { itemShows(root, e.detail.value, 'one'); });
-    itemShows(root, opts[chosen].getAttribute('data-value'), 'one');
+    root.addEventListener('item:change', function (e) { itemShows(root, st, e.detail.value, 'one'); });
+    if (opts.length) itemShows(root, st, opts[chosen].getAttribute('data-value'), 'one');
   });
+
 })();
 }
 </script>
@@ -916,9 +963,13 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
     var exp = src.match(/^[ \t]*export\s+default\b/gm) || [];
     if (exp.length !== 1) throw new Error(exp.length ? 'more than one export default' : 'no export default: a visual script ends in export default (rows, h, files) => ...');
     if (/^[ \t]*import\b/m.test(src)) throw new Error('a visual script imports nothing');
-    if (/^[ \t]*export\b(?!\s+default\b)/m.test(src)) throw new Error('a visual script has one export: its export default');
-    return new Function('"use strict";\n' + src.replace(/^([ \t]*)export\s+default\s*/m, '$1return '))();
+    if (/^[ \t]*export\b(?!\s+(default|const)\b)/m.test(src)) throw new Error('a visual script exports consts (css, sample) and one export default');
+    return new Function('"use strict";\n' + src.replace(/^([ \t]*)export\s+const\s/gm, '$1const ').replace(/^([ \t]*)export\s+default\s*/m, '$1return '))();
   }
+  /* the visual's own css: its `export const css = `...`;` block, as text ('' when it has none) */
+  function cssOf(text) { var m = /^export const css = `([\s\S]*?)`;[ \t]*$/m.exec(String(text || '')); return m ? m[1].replace(/\\([\\`$])/g, '$1') : ''; }
+  /* the css block is styles, not script: the lint reads the text with it blanked (same line count) */
+  function blankCss(text) { return String(text).replace(/^export const css = `[\s\S]*?`;[ \t]*$/m, function (b) { return b.replace(/[^\n]/g, ''); }); }
   function lineOf(e) { var m = /<anonymous>:(\d+):(\d+)/.exec(String(e && e.stack || '')); return m ? +m[1] - OFFSET : null; }
   function kindOf(out) {
     if (typeof out === 'function') return 'draw';
@@ -943,7 +994,7 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
       var at = lineOf(e);
       res.error = (e && e.message ? e.message : String(e)) + (at ? ' (line ' + at + ')' : '');
     }
-    res.checks = lint(text, files, opts, hd).map(function (c) { return nodata && c === 'const file: a source is a "string"' ? NODATA : c; })
+    res.checks = lint(blankCss(text), files, opts, hd).map(function (c) { return nodata && c === 'const file: a source is a "string"' ? NODATA : c; })
       .concat(res.error ? (nodata ? [] : ['the script failed: ' + res.error]) : checks(res.out, rows, hd));
     if (!res.error) res.charts.forEach(function (o, i) { checks(o, null, hd).forEach(function (m) { var w = /^warning: /.test(m); res.checks.push((w ? 'warning: ' : '') + 'chart ' + (i + 1) + ' in the HTML: ' + m.replace(/^warning: /, '')); }); });
     return res;
@@ -1092,7 +1143,7 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
     }
     return c;
   }
-  return { header: header, helpers: helpers, run: run, checks: checks, lint: lint, format: format, fmt: fmt, cellValue: cellValue, tokens: tokens,
+  return { cssOf: cssOf, header: header, helpers: helpers, run: run, checks: checks, lint: lint, format: format, fmt: fmt, cellValue: cellValue, tokens: tokens,
     kindOf: kindOf, parseNote: parseNote, specOk: specOk, specFor: specFor, stringsOf: stringsOf, title: title, Html: Html };
   })();
   if (typeof module === 'object' && module && module.exports) module.exports = core;
@@ -1653,6 +1704,47 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
       requestAnimationFrame(step);
     });
   }
+  /* A visual's `export const css` goes onto the page once, every selector under the box's own scope (data-vscope on the box).
+     Each selector of a comma list is prefixed on its own; @media and @supports blocks are scoped inside; other at-rules
+     (@keyframes, @font-face) stay as written. `.fit > [data-visual]` and `[data-visual]` mean the box itself. A selector that
+     reaches outside the box (html, body, :root, any other `.fit` rule) is dropped. */
+  var scopeN = 0;
+  function scopeSel(x, pre) {
+    x = x.trim();
+    if (!x) return null;
+    if (/^\.play\b/.test(x)) return pre + x;
+    if (/^(\.fit\s*>\s*)?\[data-visual\]/.test(x)) return x.replace(/^(\.fit\s*>\s*)?\[data-visual\]/, pre);
+    if (/^(html|body|:root|\.fit)\b/.test(x)) return null;
+    return pre + ' ' + x;
+  }
+  function scopeCss(css, pre) {
+    css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    var out = '', i = 0;
+    while (i < css.length) {
+      var open = css.indexOf('{', i); if (open === -1) break;
+      var sel = css.slice(i, open).trim(), depth = 1, j = open + 1;
+      while (j < css.length && depth) { if (css[j] === '{') depth++; else if (css[j] === '}') depth--; j++; }
+      var body = css.slice(open + 1, j - 1);
+      if (/^@(media|supports)/.test(sel)) out += sel + ' {' + scopeCss(body, pre) + '}\n';
+      else if (/^@/.test(sel)) out += sel + ' {' + body + '}\n';
+      else {
+        var list = sel.split(/,(?![^(]*\))/).map(function (x) { return scopeSel(x, pre); }).filter(Boolean);
+        if (list.length) out += list.join(', ') + ' {' + body + '}\n';
+      }
+      i = j;
+    }
+    return out;
+  }
+  function putCss(box, text) {
+    var css = core.cssOf(text);
+    if (css === (box._css || '')) return;
+    box._css = css;
+    if (!box._scope) { box._scope = 'vs' + (++scopeN); box.setAttribute('data-vscope', box._scope); }
+    var st = document.querySelector('style[data-vscope-css="' + box._scope + '"]');
+    if (!css) { if (st) st.remove(); return; }
+    if (!st) { st = document.createElement('style'); st.setAttribute('data-vscope-css', box._scope); document.head.appendChild(st); }
+    st.textContent = scopeCss(css, '[data-vscope="' + box._scope + '"]');
+  }
   function failed(box, msg) { var h = holderFor(box, 'html'); h.className = 'visual-out visual-failed'; h.textContent = 'This chart failed: ' + msg; }
   /* Draws one visual box. text and files replace the box's own script and rows (a dashboard passes them on every data change);
      with neither, the box's script tags are read. A box with no script yet (an empty deck spot) draws nothing. Returns the run. */
@@ -1662,6 +1754,7 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
     if (files && typeof files === 'object') box._files = files;
     var t = box._text != null ? box._text : sourceOf(box);
     if (t == null || !String(t).trim()) return null;
+    putCss(box, t);
     var r = core.run(t, box._files || rowsOf(box), drawTheme(box)), kind = r.error ? 'fail' : core.kindOf(r.out);
     if (kind === 'option' && !lib()) { r.error = 'ECharts is not loaded on this page'; r.checks.push('the script failed: ' + r.error); kind = 'fail'; }
     try {
@@ -1672,7 +1765,7 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
         var h = holderFor(box, 'html'); h.className = 'visual-out'; h.innerHTML = r.out;
         drawSubs(box, h, r.charts, !!(animate && animate(box)), name || themeName || newTheme());
         tableTips(box);
-        if (box.getAttribute('data-motion') === 'count-up') countUp(box);
+        if (box.getAttribute('data-motion') === 'count-up' && !(window.__motions && window.__motions['count-up'])) countUp(box);   /* older pages: no count-up motion copied, so the runtime's own */
       } else if (kind === 'draw') {
         r.out(holderFor(box, 'draw'));
         labelChart(box, null, visualTable(r.header, (box._files || rowsOf(box))[r.header.file]));
@@ -1724,6 +1817,55 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
     rows: function (box) { return box ? box._files || rowsOf(box) : {}; },
     core: core, header: core.header, helpers: core.helpers, format: core.format, fmt: core.fmt, echarts: (window.ItemHost && window.ItemHost.echarts) || null };
   window.addEventListener('beforeprint', function () { Array.prototype.forEach.call(document.querySelectorAll(BOXES + ', [data-sub-chart]'), function (b) { if (b._chart) b._chart.dispatchAction({ type: 'hideTip' }); }); });
+  /* ---------- motions (items/motion/): a box carrying data-motion="<name>" (and data-motion-settings='{"on":"West"}') plays the motion
+     registered as window.__motions["<name>"] ONCE, as it scrolls into view, and gets a Replay button. The motion is called
+     function (box, ctx) with ctx = { kind: "echarts" | "html" | "draw", chart, charts, option, rows, settings, done() }.
+     Print, screenshots, html.is-export and prefers-reduced-motion: the visual stays as drawn and the motion does not run
+     (Replay still plays, except in an export). A name that is not registered: the visual is left as drawn, one console warning. ---------- */
+  var reduceMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false }, motionWarned = {};
+  function motionCtx(box) {
+    var c = chart(box), charts = box._chart ? [box._chart] : (box._subs || []).map(function (s) { return s._chart; }).filter(Boolean);
+    var kind = box._holderKind === 'draw' ? 'draw' : box._holderKind === 'html' ? 'html' : c ? 'echarts' : 'html', o = null, settings = {};
+    try { o = c ? c.getOption() : null; } catch (e) { o = null; }
+    try { settings = JSON.parse(box.getAttribute('data-motion-settings') || '{}') || {}; } catch (e) { settings = {}; }
+    return { kind: kind, chart: c, charts: charts, option: o, rows: box._files || rowsOf(box), settings: settings, done: function () { box._motionBusy = false; } };
+  }
+  function playMotion(box, explicit) {
+    var fn = window.__motions && window.__motions[box.getAttribute('data-motion')];
+    if (!fn || root.classList.contains('is-export') || (reduceMq.matches && !explicit)) return;
+    if (explicit) {
+      if (reduceMq.matches) root.classList.add('forced');
+      if (box.hasAttribute('data-visual')) drawVisual(box, null, null, null, newTheme()); else draw();   /* back to the drawn state first */
+    }
+    var ctx = motionCtx(box);
+    box._motionBusy = true;
+    try { fn(box, ctx); } catch (e) { box._motionBusy = false; if (window.console) console.warn('motion "' + box.getAttribute('data-motion') + '" failed: ' + e.message); }
+  }
+  function armMotions() {
+    var io = null;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-motion]'), function (box) {
+      var name = box.getAttribute('data-motion');
+      if (box._motionArmed) return;
+      if (!window.__motions || !window.__motions[name]) {
+        if (name !== 'count-up' && !motionWarned[name] && window.console) { motionWarned[name] = true; console.warn('motion "' + name + '" is not registered: the visual is left as drawn (copy motion/' + name + '.js into the page)'); }
+        return;
+      }
+      box._motionArmed = true;
+      if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+      if (!box.querySelector('.item-replay') && box.getAttribute('data-replay') !== 'off') {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'item-replay'; b.textContent = 'Replay'; b.style.top = 'auto'; b.style.bottom = '6px';   /* bottom right: the top right holds a chart's legend and end labels */
+        b.addEventListener('click', function () { playMotion(box, true); });
+        box.appendChild(b);
+      }
+      if (!window.IntersectionObserver) { playMotion(box, false); return; }
+      io = io || new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); playMotion(e.target, false); } }); }, { threshold: 0.4 });
+      io.observe(box);
+    });
+  }
+  window.addEventListener('item:draw', armMotions);
+  if (document.readyState === 'complete') setTimeout(armMotions, 0); else window.addEventListener('load', function () { setTimeout(armMotions, 0); });
+  window.addEventListener('beforeprint', function () { if (document.querySelector('[data-motion]')) draw(); });
   if (window.ItemEngineInside) return;   /* inside a library item its engine drives drawing and motion */
   window.ItemEngine = { motion: function () { return false; }, play: function () {}, force: function () {}, chart: chart, redraw: function () { draw(); } };
   window.itemRedraw = window.ItemEngine.redraw;

@@ -16,6 +16,7 @@ import { TYPES, TYPE_CONTROLS, controlOf, typeOf, validValue, startValue } from 
 import { FRAME_FILE, MASTHEAD_FILE, PLACES, frameText, readFilters, readTheme } from './headers.mjs';
 import { FRAME_PLACES, fillPlaces, mastheadValues, placeNames } from '../Src/Lib/places.js';
 import { readMap, stripMetaTab } from './pagemap.mjs';
+import { flatIds, splitEntry } from '../Src/Lib/rows.js';
 
 export { ROOT };
 export const PYTHON = pythonCommand();
@@ -202,9 +203,9 @@ function frameChecks(p, errors, warnings) {
   const frameName = path.relative(ROOT, FRAME_FILE(ROOT)).split(path.sep).join('/');
   const mastFile = MASTHEAD_FILE(ROOT);
   const mastName = path.relative(ROOT, mastFile).split(path.sep).join('/');
-  if (!html) errors.push(`${frameName} not found: npm run shell -- SH-03 copies one from the design library (npm run convert, for a dashboard of the old form)`);
+  if (!html) errors.push(`${frameName} not found: npm run shell -- SH-01 copies one from the design library (npm run convert, for a dashboard of the old form)`);
   else {
-    if (!/data-shell="/.test(html)) errors.push(`${frameName}: no element with data-shell (the shell block); npm run shell -- SH-03 copies it again`);
+    if (!/data-shell="/.test(html)) errors.push(`${frameName}: no element with data-shell (the shell block); npm run shell -- SH-01 copies it again`);
     for (const spot of ['masthead', 'sections']) if (!new RegExp(`data-spot="${spot}"`).test(html)) errors.push(`${frameName}: no ${spot} spot (data-spot="${spot}"); the page puts ${spot === 'sections' ? 'the tabs' : 'the masthead'} there`);
     for (const name of placeNames(html)) if (!FRAME_PLACES.includes(name)) errors.push(`${frameName}: {{${name}}} is left unfilled; the frame has ${FRAME_PLACES.map((x) => `{{${x}}}`).join(', ')}`);
     let mast = null;
@@ -228,7 +229,7 @@ function frameChecks(p, errors, warnings) {
         const text = fs.readFileSync(file, 'utf8');
         const hd = t.core.header(text);
         if (hd.file !== 'meta') {   // a section id: the box gets that section's rows (filtered like the section)
-          const ids = (Array.isArray(p.map?.tabs) ? p.map.tabs : []).flatMap((t) => (Array.isArray(t?.sections) ? t.sections : []));
+          const ids = (Array.isArray(p.map?.tabs) ? p.map.tabs : []).flatMap((t) => flatIds(t?.sections));
           if (!ids.includes(hd.file) || !fs.existsSync(path.join(ROOT, 'Src', 'Sections', `${hd.file}.jsx`))) errors.push(`check: Shell/${vf}: const file is "${hd.file}", which is not a section of page-map.json; use "meta" (the data's dates) or a section id (${ids.join(', ') || 'none yet'})`);
           continue;
         }
@@ -453,16 +454,35 @@ export function validateProject(p) {
     if (tabIds.has(t?.id)) errors.push(`page-map.json tabs: duplicate id "${t.id}"`);
     tabIds.add(t?.id);
     if (!Array.isArray(t?.sections)) errors.push(`page-map.json: tab "${t?.id}" needs "sections": [section ids]`);
-    for (const sid of Array.isArray(t?.sections) ? t.sections : []) {
+    for (const entry of Array.isArray(t?.sections) ? t.sections : []) {
+      for (const x of Array.isArray(entry) ? entry : []) {
+        if (Array.isArray(x)) errors.push(`page-map.json: tab "${t.id}" has a row inside a row (${JSON.stringify(x)}); a row is one list of section ids`);
+        else if (typeof x === 'string' && splitEntry(x).bad) errors.push(`page-map.json: tab "${t.id}" has the width share "${x}"; after ":" write a positive whole number ("s6_trend:2")`);
+      }
+      if (Array.isArray(entry) && !entry.length) errors.push(`page-map.json: tab "${t.id}" has an empty row`);
+      if (typeof entry === 'string' && splitEntry(entry).bad) errors.push(`page-map.json: tab "${t.id}" has the width share "${entry}"; after ":" write a positive whole number ("s6_trend:2")`);
+    }
+    for (const sid of flatIds(t?.sections)) {
       if (!fs.existsSync(sectionPath(sid))) errors.push(`page-map.json: tab "${t.id}" lists ${sid}, which has no file Src/Sections/${sid}.jsx`);
       if (listedAt.has(sid)) errors.push(`page-map.json: ${sid} is listed twice (tab "${listedAt.get(sid)}"${listedAt.get(sid) === t.id ? ' twice' : ` and tab "${t.id}"`}); list it once`);
       else listedAt.set(sid, t.id);
     }
   }
+  if (p.map.no_title !== undefined) {
+    if (!Array.isArray(p.map.no_title)) errors.push('page-map.json: "no_title" must be a list of section ids (["s2_total"])');
+    else for (const sid of p.map.no_title) if (!listedAt.has(sid)) errors.push(`page-map.json: no_title lists "${sid}", which is no section on any tab`);
+  }
   for (const name of Object.keys(p.map.filters ?? {})) if (!p.FILTERS[name]) errors.push(`page-map.json: filters lists "${name}", which has no file Src/Filters/${name}.filter.jsx`);
-  for (const k of ['theme', 'frame', 'masthead']) if (p.map[k] && !fs.existsSync(path.join(ROOT, String(p.map[k])))) errors.push(`page-map.json: "${k}" is ${p.map[k]}, which is not there`);
+  for (const k of ['theme', 'frame', 'masthead', 'nav']) if (p.map[k] && !fs.existsSync(path.join(ROOT, String(p.map[k])))) errors.push(`page-map.json: "${k}" is ${p.map[k]}, which is not there`);
   for (const k of ['fonts', 'card_frame']) if (p.map[k] && !fs.existsSync(path.join(ROOT, String(p.map[k])))) errors.push(`page-map.json: "${k}" is ${p.map[k]}, which is not there (npm run ${k === 'fonts' ? 'fonts -- <FS id>' : 'card-frame -- <CF id>'} copies it)`);
   if (p.map.card_frames && typeof p.map.card_frames === 'object') for (const [sec, f] of Object.entries(p.map.card_frames)) if (String(f) !== 'standard' && !fs.existsSync(path.join(ROOT, String(f)))) errors.push(`page-map.json: card_frames "${sec}" is ${f}, which is not there (npm run card-frame -- <CF id> --in ${sec} copies it)`);
+  if (p.map.motion !== undefined && (typeof p.map.motion !== 'object' || Array.isArray(p.map.motion) || !p.map.motion)) errors.push('page-map.json: "motion" must be { "<section id>": "<name>" } or { "<section id>": { "kind": "<name>", ... } }');
+  else for (const [sec, m] of Object.entries(p.map.motion ?? {})) {
+    const kind = typeof m === 'string' ? m : m?.kind;
+    if (!fs.existsSync(sectionPath(sec))) errors.push(`page-map.json: motion "${sec}" is no section (no file Src/Sections/${sec}.jsx)`);
+    if (typeof kind !== 'string' || !kind) errors.push(`page-map.json: motion "${sec}" needs a name ("grow") or { "kind": "grow" }`);
+    else if (!fs.existsSync(path.join(ROOT, 'Src', 'Motion', `${kind}.js`))) errors.push(`page-map.json: motion "${sec}" is ${kind}, which has no file Src/Motion/${kind}.js (npm run motion -- <MO id> copies it)`);
+  }
   cardFrameWarnings(p, warnings);
 
   for (const mod of p.registry ?? []) {

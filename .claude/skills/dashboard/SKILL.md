@@ -12,23 +12,27 @@ A web page of tabs, sections and filters on tables of data. Python works out eve
 ```
 <dashboard>/
   page-map.json                what is on the page and where: title, theme, frame, masthead, tabs with their sections in order, each filter's place   edit
-  dashboard.config.json        source line, python, server port, slow filters, library folder   edit
+  dashboard.config.json        source line, python, server port, slow filters                    edit
   PLAN.md                      who it is for, questions, tabs, sections                          edit
   Pipeline/sources.py          one line per input file                                           edit
   Pipeline/<table>.py          a table that needs preparing                                      edit
   Data/Current/                loaded tables                                                     never edit
   Analysis/<tab>.py            hand-written number functions                                     edit
   Src/Sections/sN_<name>.jsx   a section: meta (the numbers, its width), headline, note, basis   edit
-  Src/Sections/sN_<name>.visual.js   its visual script (chart, table, hero card or text box)     edit
-  Src/Shell/frame.html         the frame: `{{masthead}}`, `{{controls}}` (the dashboard's filters), `{{sections}}`, `{{footer}}` (its own .css and .js beside it)   rarely
-  Src/Shell/masthead.html      the page top: `{{title}}`, `{{description}}`, `{{prepared_by}}`, `{{date}}`, `{{logo}}`, `{{period}}` (its own .css beside it)   rarely
+  Src/Sections/sN_<name>.visual.js   its visual: one file (chart, table, hero card or text box), its css inside   edit
+  Src/Shell/frame.html         the frame: `{{masthead}}`, `{{controls}}` (the dashboard's filters), `{{sections}}`, `{{footer}}` (its `.css` beside it; the starter's own tab row has a `.js`)   rarely
+  Src/Shell/masthead.html      the page top: `{{title}}`, `{{description}}`, `{{prepared_by}}`, `{{date}}`, `{{logo}}`, `{{period}}` (its `.css` beside it)   rarely
+  Src/Shell/nav.html, nav.css  the tabs: across the top or a rail down the side (only after `npm run nav`)   rarely
   Src/Shell/masthead.visual.js the masthead's period box (file "meta"; any other masthead box: Src/Shell/<name>.visual.js)  edit
   Src/Filters/<name>.filter.jsx   a filter: its header names column, label, type                 edit
   Src/theme.css                the theme, copied from the library                                edit
+  Src/fonts.css, card-frame.css   font set, hero-card frame (only after `npm run fonts`, `card-frame`)   rarely
   Src/custom.css               widths, spacing, chart height                                     edit
+  Src/Motion/<name>.js         a motion (only after `npm run motion`)                            rarely
   Src/Controls/Library/        chips (CL-01), slow-filter dropdown (CL-05)                       edit
   Reports/<name>.json/.py      offline report files                                              edit
-  Src/Sections/index.js, Src/Lib, Src/Components, Src/Filters/*.js, Tools, Analysis/Shared   machinery   never edit
+  Exports/                     offline HTML files                                                never edit
+  Src/Sections/index.js, Src/App.jsx, Src/main.jsx, Src/Lib, Src/Components, Src/Controls/*.jsx, Src/Dev, Src/Filters/*.js, Src/*.css but the ones above, Tools, Analysis/Shared   machinery   never edit
 ```
 
 ## The page map
@@ -45,21 +49,28 @@ What is on the dashboard, and where. Move, drop, retitle: edit it. Never a secti
   "filters": { "lob": "dashboard", "region": "tab:detail", "status": "section:s5_top_claimants" },
   "tabs": [
     { "id": "overview", "label": "Overview", "sections": ["s1_summary", "s2_paid_by_month"] },
-    { "id": "detail", "label": "Detail", "sections": ["s3_detail_summary", "s4_paid_by_type", "s5_top_claimants"] }
+    { "id": "detail", "label": "Detail", "sections": ["s3_detail_summary", ["s4_paid_by_type:2", "s5_top_claimants:1"]] }
   ]
 }
 ```
 
 - `tabs`: left to right. Each tab's `sections`: top to bottom, by section id. A section's file holds no tab.
+- Rows: a nested list is one row, its sections side by side, left to right. `"id:N"` is a width share (`:2` and `:1` = two thirds, one third); no number = equal. Any count per row; a one-entry row is fine; a row inside a row is an error.
+- Row shapes: cards across `["s2_total", "s3_claims", "s4_members"]`; two equal `["s5_a", "s6_b"]`; wide plus narrow `["s7_trend:2", "s8_table:1"]`.
+- In a row the shares win over `meta` size. A plain id outside a row: its `meta` size, as before. Narrow window, print: a row stacks to one column. The offline export keeps rows. In a row the visuals start level and the cards share one height.
+- `"no_title": ["s2_total", "s3_claims"]` (top level, beside `tabs`): those sections show no headline (a hero card that repeats it). In a row or alone. Kept for dev mode, screen readers and the export. A name with no section: `npm run check` error. In a row the visuals start level and the cards share one height.
+- Other placement: `Src/custom.css`. Hooks: `[data-section="s7_trend"]` (every section), `[data-row]` (every row; `data-row="<tab id>:<position>"`), the row's columns `--row-cols`. E.g. `[data-row="overview:2"] { --row-cols: 1fr 3fr; }`. Theme tokens only.
 - Move: move the line, within a tab or to another tab's list. Drop: delete the line (files stay; `npm run status` names unlisted sections). New tab: add a `{ "id", "label", "sections" }` entry. `new-section` writes the line.
+- `nav`: `"nav": "Src/Shell/nav.html"` (its `.css` beside it): how the tabs look. `npm run nav -- NV-01` (across the top) or `NV-02` (a rail down the side) copies it. No line: the starter's own tab row.
+- `motion` (optional): `{ "s2_paid_by_month": "grow" }`: section, then the motion. The file `Src/Motion/<name>.js`, copied by `npm run motion -- <MO id>`. Plays once; a filter change does not replay it. Motions: draw-in, grow, count-up, focus (`{ "kind": "focus", "on": "West" }`). A motion never brings a chart.
 - `filters`: filter name, then `"dashboard"` (under the masthead), `"tab:<tab id>"` (top of that tab) or `"section:<section id>"` (that section's header). `new-filter` writes the line.
 - `title`, `description`, `prepared_by`, `date`, `logo`: masthead words. Empty: closes up.
-- `theme`, `frame`, `masthead`: this dashboard's own copies. Line 1 names the library item. Only `npm run theme`, `shell` and `masthead` take a library id; the map names the copied file.
+- `theme`, `frame`, `masthead`: this dashboard's own copies. Line 1 names the library item. `npm run theme`, `shell` (SH-01 only), `masthead` and `nav` copy a library piece; the map names the copied file.
 - `fonts` (optional): `"fonts": "Src/fonts.css"`, the font set for the whole dashboard. `npm run fonts -- <FS id>` copies it and writes the line. No line: the theme's fonts.
 - `card_frame` (optional): `"card_frame": "Src/card-frame.css"`, the outside of every hero card. `npm run card-frame -- <CF id>` copies it and writes the line. No line: the standard card. One section's card in another frame: `"card_frames": { "s1_summary": "Src/card-frame-editorial.css" }` (`npm run card-frame -- <CF id> --in s1_summary`).
-- A hero card's script and css never set a font, a border, a fill or a text size: change the font set or the frame.
-- `npm run check` errors: a listed name with no file, a section listed twice, a filter file with no place, a `{{...}}` unfilled.
-- Width: the section's `meta` (`size: 'half'`), not the map.
+- A hero card never sets a font, a border, a fill or a text size: change the font set or the frame.
+- `npm run check` errors: a listed name with no file, a section listed twice, a filter file with no place, a `{{...}}` unfilled, a share that is not a positive whole number, a row inside a row.
+- Width: in a row, `:N`; outside one, the section's `meta` (`size: 'half'`).
 - Parallel workers: `new-section ... --files-only` (map untouched); whoever assigned the sections lists them in the map, then `check`.
 
 ## Notes
@@ -86,7 +97,7 @@ What is on the dashboard, and where. Move, drop, retitle: edit it. Never a secti
 - Its `.visual.js` (`design-library/support/chart-scripts.md`) names `file` = the section id and the columns in its header, and returns an ECharts option, a draw function or HTML. It works out no figure.
 - A text box is a section like any other: its `.visual.js` reads one row of figures and returns the sentences.
 - Every filter change: new rows, the script runs again, the visual redraws.
-- One small file per piece (frame, masthead, period box, each filter, theme, each visual), its top saying what it was copied from and, where it shows data, where the data comes from. The map says where each piece sits.
+- One small file per piece (frame, masthead, nav, period box, each filter, theme, each visual), its top saying what it was copied from and, where it shows data, where the data comes from. The map says where each piece sits. A project never links to the library: pieces are copied in.
 - `Src/Lib/host-runtime.js` and `Src/host.css` (shared drawing code and styles): copied from the library once, when the dashboard is made. Never edit them. Dev, build, export and check read nothing from the library: a library change never reaches a built dashboard.
 - `npm run update-library`: replaces them with the library's and says what changed. Only when asked, or when `new-section` says the dashboard's shared files are older than the library's and the new visual does not draw right.
 - ECharts 6.1.0 (pinned in package.json).
@@ -124,7 +135,7 @@ What is on the dashboard, and where. Move, drop, retitle: edit it. Never a secti
 | Add a summary, findings list, callout or note beside a chart | `references/add-a-summary-or-note.md` |
 | Change a section | `references/change-a-section.md` |
 | A visual with no library item | `references/make-your-own-section.md` |
-| Another theme, frame (shell) or masthead; widths, spacing | `references/change-theme-or-layout.md` |
+| Another theme, frame, tab look (nav) or masthead; widths, spacing | `references/change-theme-or-layout.md` |
 | Swap a section's visual for another item | `references/change-a-section.md` |
 | Offline report file | `references/export-an-offline-report.md` |
 | Host it | `references/host-it.md` |

@@ -1,4 +1,4 @@
-// Filter types and the design-library control each is drawn with. Pure functions: the page, the tools (check,
+// Filter types and the library control each is drawn with. Pure functions: the page, the tools (check,
 // export) and Analysis/Shared/tables.py (the same rules in Python) agree on them.
 //
 // dashboard.config.json "filters": { "<name>": { "label", "column", "type", "control", ... } }

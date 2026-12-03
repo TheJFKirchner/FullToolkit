@@ -26,29 +26,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper)
         <p class="kicker" data-spot="kicker">Status by line</p>
         <h2 data-spot="headline">Commercial auto is the only line that needs action this quarter</h2>
         <div class="content">
-          <div data-spot="table" data-item="TB-10" data-visual>
+          <div data-spot="table" data-item="TB-09" data-visual>
 <script type="text/x-visual">
-// TB-10 key-row-table, copied from the design library. Edit freely.
-// data: label (text, one); note (text, optional); value (number, one or more); key (number, optional)
-// recipe: key: 1 on the row to pick out, 0 on the rest
+// TB-09 plain-table, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one or more)
 const file   = "sample";
 const label  = "line";
-const note   = "status";        // a text column shown left-aligned; null: none
 const value  = ["plan", "actual", "reserve"];
-const key    = "flag";          // 1 marks the key row, 0 the rest; null: none
 const format = {"plan": ".0%", "actual": ".0%", "reserve": "text"};
 
-export default (rows, h) => {
-  const heads = { line: "Line of business", plan: "Loss ratio, plan", actual: "Loss ratio, actual", reserve: "Reserve position" };
-  const dot = r => (key && r[key] ? "bad" : r[value[1]] <= r[value[0]] ? "good" : "");   // places the dot only: the key row red, at or under plan green
-  return h.html`
-<table class="data">
-<thead><tr><th>${heads[label] || h.title(label)}</th>${value.map(c => h.html`<th>${heads[c] || h.title(c)}</th>`)}${note ? h.html`<th style="text-align: left;">${h.title(note)}</th>` : ""}</tr></thead>
-<tbody>${rows.map(r => h.html`<tr class="${key && r[key] ? "is-key" : ""}"><td>${r[label]}</td>${value.map(c => h.html`<td>${h.format(r[c], format, c)}</td>`)}${note ? h.html`<td style="text-align: left;"><span class="status-dot ${dot(r)}"></span>${key && r[key] ? h.html`<strong class="text-bad">${r[note]}</strong>` : r[note]}</td>` : ""}</tr>`)}</tbody>
-</table>`;
-};
+export default (rows, h) => h.html`
+<div class="lib-panel lib-card lib-card--table">
+<h2 class="lib-card-label"><span>Heading: what the table shows</span><button type="button" class="lib-mini" data-csv>CSV</button></h2>
+<p class="cap">Caption: the measure and the period</p>
+<table class="lib-table">
+<thead><tr><th class="left">${h.title(label)}</th>${value.map(c => h.html`<th>${h.title(c)}</th>`)}</tr></thead>
+<tbody>${rows.map(r => h.html`<tr><td class="left">${r[label]}</td>${value.map(c => h.html`<td>${h.format(r[c], format, c)}</td>`)}</tr>`)}</tbody>
+</table>
+</div>`;
 </script>
-<script type="application/json" data-rows>{"sample":[{"line":"Commercial auto","plan":0.68,"actual":0.78,"reserve":"$31M short","status":"Action needed","flag":1},{"line":"General liability","plan":0.63,"actual":0.66,"reserve":"$17M short","status":"Watch","flag":0},{"line":"Workers' compensation","plan":0.62,"actual":0.61,"reserve":"In line","status":"On track","flag":0},{"line":"Commercial property","plan":0.55,"actual":0.52,"reserve":"$6M spare","status":"On track","flag":0}]}</script>
+<script type="application/json" data-rows>{"sample":[{"line":"Commercial auto","plan":0.68,"actual":0.78,"reserve":"$31M short"},{"line":"General liability","plan":0.63,"actual":0.66,"reserve":"$17M short"},{"line":"Workers' compensation","plan":0.62,"actual":0.61,"reserve":"In line"},{"line":"Commercial property","plan":0.55,"actual":0.52,"reserve":"$6M spare"}]}</script>
 </div>
           <div class="commentary" style="margin-top: 22px;">
             <p class="so-what" style="border-top: 0; margin-top: 0; padding-top: 0;" data-spot="text">General liability is 3 points over plan and moves to action if settlement delays grow again.</p>

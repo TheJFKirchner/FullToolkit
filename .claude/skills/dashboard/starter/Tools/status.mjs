@@ -67,15 +67,17 @@ if (Object.keys(said).length && fs.existsSync(path.join(ROOT, 'Data'))) fs.write
 
 if (asJson) {
   console.log(JSON.stringify({ title: dashboardTitle(), tabs: p?.tabs ?? [], sections, tables: described, filters: p?.FILTERS ?? {},
-    unlisted: unlistedSections(), dependentFilters: p ? dependentFilters(p) : null, reports, changed, check: result, problems }, null, 2));
+    unlisted: unlistedSections(), configLibraryLine: 'library' in config, dependentFilters: p ? dependentFilters(p) : null, reports, changed, check: result, problems }, null, 2));
   process.exit(0);
 }
 
 const line = (s = '') => console.log(s);
 line(`${dashboardTitle()}   (theme ${readTheme()?.id ?? 'none: Src/theme.css missing'}; analysis server port ${config.server?.port ?? 8765})`);
 const mp = p?.map ?? {};
+if (mp.nav) line(`Nav: ${mp.nav} (${mp.nav_sits ?? 'top'})`);
 if (mp.fonts) line(`Fonts: ${mp.fonts}`);
 if (mp.card_frame || Object.keys(mp.card_frames ?? {}).length) line(`Card frame: ${mp.card_frame ?? 'none'}${Object.keys(mp.card_frames ?? {}).length ? `; own in ${Object.entries(mp.card_frames).map(([k, v]) => `${k} (${v})`).join(', ')}` : ''}`);
+if (Object.keys(mp.motion ?? {}).length) line(`Motion: ${Object.entries(mp.motion).map(([k, v]) => `${k} (${typeof v === 'string' ? v : [v?.kind, ...Object.entries(v ?? {}).filter(([a]) => a !== 'kind').map(([a, b]) => `${a} ${b}`)].join(', ')})`).join('; ')}`);
 line(`Check: ${result.errors.length ? `${result.errors.length} error(s)` : 'OK'}, ${result.warnings.length} warning(s)`);
 for (const e of result.errors) line(`  ERROR ${e}`);
 for (const w of result.warnings.slice(0, 3)) line(`  warn  ${w}`);
@@ -129,4 +131,5 @@ if (changed.length) {
   line('Changed since the last status (tell the user):');
   for (const [id, s] of changed) line(`  ${id}: was "${before[id]}"\n  ${''.padEnd(id.length)}  now "${s}"`);
 }
+if ('library' in config) line('dashboard.config.json has a "library" line: it is ignored and can be deleted (tools find the library at run time, or take --library).');
 for (const pr of problems) line(`PROBLEM ${pr}`);

@@ -1,28 +1,39 @@
 // CL-06 multi-select, copied from the design library. Edit freely.
-const name  = "status";
-const shows = {"open":["s2_open"],"closed":["s3_closed"]};   // value: [the section ids or text names it shows]; a target listed here shows only for its value
-const rows  = ["s4_items"];   // sections whose table rows (tbody tr) are matched by each row's data-value
-
-/* Multi-select: a button opens a group of checkboxes. Down arrow opens it and goes to the first option; arrows,
-   Home and End move between options, Space ticks; Esc closes and returns to the button; a click outside or tabbing
-   away closes it. The button sums up the choice (none chosen means every value: the data-all wording).
-   Each change sends item:change from the root ([data-control="multiselect"]) with the chosen values, [] for none. */
+/* Multi-select: a button opens a group of checkboxes, one per settings.options label in order (those named by start are checked). Down arrow opens it and
+   goes to the first option; arrows, Home and End move between options, Enter toggles, Esc closes. The button sums up what is chosen (settings.all when
+   none is). A change sends item:change with the labels checked, then applies the options' targets (a list control). Any number per page. */
 (function () {
+  /* settings: the page map line's settings, written by the host in each instance as script[data-settings]:
+     { options: { "<option label>": ["<target id>", ...] }, shows: [...], start: "...", rows: [...], label: "..." } (only the keys that line has). */
+  function settingsOf(root) {
+    var s = root.querySelector('script[data-settings]'), v = {};
+    try { v = JSON.parse(s ? s.textContent : '{}') || {}; } catch (e) { v = {}; }
+    return v;
+  }
+  function optionsOf(root) { return root.hasAttribute('data-options') ? root : root.querySelector('[data-options]'); }
   function uid(p) { uid.n = (uid.n || 0) + 1; return p + '-' + uid.n + '-' + Math.random().toString(36).slice(2, 6); }
-  /* shows: what this control shows and hides, from the consts at the top. Keys are values; targets are section ids
-     or text names; rows lists sections whose table rows (tbody tr) are matched by each row's data-value (by its text for a
-     search). how: 'one' (a listed target shows only while the value lists it), 'list' (while any chosen value lists it, or
-     nothing is chosen), 'range', 'dates', 'search' (rows only). A target listed nowhere is always shown; an id not on the page
-     is skipped. Sets hidden; when anything changed, fires item:layout from the control. */
-  function itemShows(root, value, how) {
-    var map = shows, changed = false, n = { shown: 0, total: 0 };
+  function fire(root, value) {   /* one bubbling event from the instance's root */
+    root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || root.getAttribute('data-control'), value: value } }));
+  }
+  function ready(kind, make) {   /* every instance of this kind on the page, once each */
+    Array.prototype.forEach.call(document.querySelectorAll('[data-control="' + kind + '"]:not([data-ready])'), function (root) {
+      root.setAttribute('data-ready', '');
+      make(root, settingsOf(root));
+    });
+  }
+  /* shows: targets are listed by the settings (options, or rows for table rows matched by each row's data-value). how: 'one' (a listed
+     target shows only while the value lists it), 'list' (while any chosen value lists it, or nothing is chosen), 'range', 'dates',
+     'search' (rows only). A target listed nowhere is always shown; an id not on the page is skipped. Sets hidden (a control owns it;
+     tabs use data-tab-hidden); when anything changed, fires item:layout from the control. */
+  function itemShows(root, st, value, how) {
+    var map = st.options || {}, changed = false, n = { shown: 0, total: 0 };
     var vals = value == null || value === '' || typeof value === 'object' && !Array.isArray(value) ? [] : [].concat(value).map(String), on = {}, listed = {};
     function set(el, hide) { if (el.hidden !== hide) { el.hidden = hide; changed = true; } }
     if (how === 'one' || how === 'list') Object.keys(map).forEach(function (k) {
       [].concat(map[k]).forEach(function (t) { listed[t] = 1; if (vals.indexOf(k) !== -1 || (how === 'list' && !vals.length)) on[t] = 1; });
     });
     Object.keys(listed).forEach(function (t) { var el = document.getElementById(t); if (el) set(el, !on[t]); });
-    [].concat(rows).forEach(function (t) {
+    [].concat(st.rows || []).forEach(function (t) {
       var el = document.getElementById(t);
       if (el) Array.prototype.forEach.call(el.querySelectorAll('tbody tr'), function (tr) {
         var v = tr.getAttribute('data-value'), show = true;
@@ -34,16 +45,16 @@ const rows  = ["s4_items"];   // sections whose table rows (tbody tr) are matche
         set(tr, !show); n.total++; if (show) n.shown++;
       });
     });
-    if (changed) {
-      root.dispatchEvent(new CustomEvent('item:layout', { bubbles: true }));
-    }
+    if (changed) root.dispatchEvent(new CustomEvent('item:layout', { bubbles: true }));
     return n;
   }
-  function fire(root, value) {   /* how a host wires the control: one bubbling event from its root */
-    root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || root.getAttribute('data-control'), value: value } }));
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('[data-control][data-name="' + name + '"]:not([data-ready])'), function (root) {
-    root.setAttribute('data-ready', '');
+  ready('multi-select', function (root, st) {
+    var made = optionsOf(root), first = [].concat(st.start || []);
+    Object.keys(st.options || {}).forEach(function (l) {
+      var lab = document.createElement('label'), inp = document.createElement('input'), sp = document.createElement('span');
+      lab.className = 'cl-check'; inp.type = 'checkbox'; inp.value = l; inp.checked = first.indexOf(l) !== -1; sp.textContent = l;
+      lab.appendChild(inp); lab.appendChild(sp); made.appendChild(lab);
+    });
     var btn = root.querySelector('.cl-trigger'), pop = root.querySelector('.cl-pop'), label = root.querySelector('.cl-label');
     var shown = btn.querySelector('.cl-value'), count = root.querySelector('.cl-n'), clear = root.querySelector('.cl-clear');
     var boxes = Array.prototype.slice.call(pop.querySelectorAll('input[type="checkbox"]'));
@@ -54,7 +65,7 @@ const rows  = ["s4_items"];   // sections whose table rows (tbody tr) are matche
     function chosen() { return boxes.filter(function (b) { return b.checked; }); }
     function sum() {
       var c = chosen();
-      shown.textContent = !c.length ? (root.getAttribute('data-all') || 'All') : c.length <= 2 ? c.map(nameOf).join(', ') : c.length + ' chosen';
+      shown.textContent = !c.length ? (st.all || 'All') : c.length <= 2 ? c.map(nameOf).join(', ') : c.length + ' chosen';
       if (count) count.textContent = c.length + ' chosen';
       if (clear) clear.disabled = !c.length;
     }
@@ -79,7 +90,8 @@ const rows  = ["s4_items"];   // sections whose table rows (tbody tr) are matche
     root.addEventListener('focusout', function (e) { if (e.relatedTarget && !root.contains(e.relatedTarget)) close(false); });
     document.addEventListener('pointerdown', function (e) { if (isOpen() && !root.contains(e.target)) close(false); });
     sum();
-    root.addEventListener('item:change', function (e) { itemShows(root, e.detail.value, 'list'); });
-    itemShows(root, chosen().map(function (b) { return b.value; }), 'list');
+    root.addEventListener('item:change', function (e) { itemShows(root, st, e.detail.value, 'list'); });
+    itemShows(root, st, chosen().map(function (b) { return b.value; }), 'list');
   });
+
 })();

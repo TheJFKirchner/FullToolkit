@@ -4,6 +4,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './py.mjs';
+import { flatIds } from '../Src/Lib/rows.js';
+
+export { flatIds };   // a tab's "sections" with rows opened and ":N" taken off (Src/Lib/rows.js)
 
 export const MAP_FILE = (root = ROOT) => path.join(root, 'page-map.json');
 export const PLACES = /^(dashboard|tab:[a-z][a-z0-9_-]*|section:s\d+_[a-z0-9_]+)$/;
@@ -32,15 +35,15 @@ export function needMap(root = ROOT) {
 /** The tabs: [{ id, label, sections: [ids] }], [] when there is no usable map. */
 export const mapTabs = (root = ROOT) => (Array.isArray(readMap(root).map?.tabs) ? readMap(root).map.tabs.filter((t) => t && typeof t === 'object') : []);
 /** Every section id the tabs list, in page order (a repeat kept once). */
-export const listedSections = (root = ROOT) => [...new Set(mapTabs(root).flatMap((t) => (Array.isArray(t.sections) ? t.sections : [])))];
+export const listedSections = (root = ROOT) => [...new Set(mapTabs(root).flatMap((t) => flatIds(t.sections)))];
 
 /** The map as text, laid out the way the spec shows it: masthead words on one line, filters on one line, a tab per line. */
 export function mapText(map) {
   const q = (v) => JSON.stringify(v ?? '');
-  const known = ['title', 'description', 'prepared_by', 'date', 'logo', 'theme', 'fonts', 'frame', 'masthead', 'card_frame', 'card_frames', 'filters', 'tabs'];
+  const known = ['title', 'description', 'prepared_by', 'date', 'logo', 'theme', 'fonts', 'frame', 'masthead', 'nav', 'nav_sits', 'card_frame', 'card_frames', 'filters', 'tabs'];
   const lines = ['{', `  "title": ${q(map.title)},`, `  "description": ${q(map.description)}, "prepared_by": ${q(map.prepared_by)}, "date": ${q(map.date)}, "logo": ${q(map.logo)},`];
   const parts = [];
-  for (const k of ['theme', 'fonts', 'frame', 'masthead', 'card_frame']) if (map[k]) parts.push(`  "${k}": ${q(map[k])},`);
+  for (const k of ['theme', 'fonts', 'frame', 'masthead', 'nav', 'nav_sits', 'card_frame']) if (map[k]) parts.push(`  "${k}": ${q(map[k])},`);
   if (map.card_frames && Object.keys(map.card_frames).length) parts.push(`  "card_frames": ${JSON.stringify(map.card_frames)},`);
   lines.push(...parts);
   for (const k of Object.keys(map)) if (!known.includes(k)) lines.push(`  ${JSON.stringify(k)}: ${JSON.stringify(map[k])},`);
@@ -53,7 +56,7 @@ export function mapText(map) {
   lines.push('  "tabs": [', ...tabs.map((t, i) => {
     const { id, label, sections, ...rest } = t;
     const extra = Object.entries(rest).map(([k, v]) => `, ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join('');
-    return `    { "id": ${JSON.stringify(id)}, "label": ${JSON.stringify(label)}, "sections": [${(sections ?? []).map((x) => JSON.stringify(x)).join(', ')}]${extra} }${i < tabs.length - 1 ? ',' : ''}`;
+    return `    { "id": ${JSON.stringify(id)}, "label": ${JSON.stringify(label)}, "sections": [${(sections ?? []).map((x) => (Array.isArray(x) ? `[${x.map((y) => JSON.stringify(y)).join(', ')}]` : JSON.stringify(x))).join(', ')}]${extra} }${i < tabs.length - 1 ? ',' : ''}`;
   }), '  ]', '}');
   return `${lines.join('\n')}\n`;
 }

@@ -27,7 +27,7 @@ Interview -> plan -> build -> done.
   - A follow-up to work agreed this session: a one-row brief, then launch.
   - A new period of a rerun project, or one changed Choice: one brief (`work`'s `outputs/brief.md`, "A new period").
 - Before touching a project, read the `## Map` in its `CLAUDE.md`. No map: `work`.
-- Moving, dropping or retitling a piece of a report, deck or dashboard: one line in its `page-map.json`; brief the builder to edit that file and rebuild.
+- Moving, dropping, retitling, or adding tabs, controls or motion in a report, deck or dashboard: one line in its `page-map.json`; brief the builder to edit that file and rebuild.
 - A small change: first say in one line what the target is now. It does not fit what was signed off: say so, then do as asked.
 - The user asks whether something is so and the plan and project log do not show it: one lookup before answering. A statement is taken as true: never tested. A later result contradicts it: say so then.
 - A rule that limits what may be shown: when a cut would reveal it indirectly (a group of one, a total beside a count of one, the gap between two figures), say so before it is built.

@@ -1,0 +1,18 @@
+/* NV-02 rail, copied from the design library. Edit freely. */
+.nv[data-nav-kind="rail"] { position: sticky; top: 0; box-sizing: border-box; max-height: 100vh; overflow-y: auto; background: var(--menu); color: var(--on-menu); border-right: 1px solid var(--rule); font-family: var(--body-font); }
+.nv[data-nav-kind="rail"] .nv-list { display: flex; flex-direction: column; gap: 4px; padding: 24px 12px; }
+.nv[data-nav-kind="rail"] a { box-sizing: border-box; display: flex; align-items: center; flex: none; min-height: 44px; padding: 0 12px; border-radius: var(--radius); font-size: 15px; font-weight: 600; line-height: 1.25; text-decoration: none; color: var(--on-menu); transition: background .15s, padding-left .15s; }
+.nv[data-nav-kind="rail"] a:not([aria-current]):hover { background: var(--tint); color: var(--navy); padding-left: 20px; }
+.nv[data-nav-kind="rail"] a[aria-current="page"] { background: var(--on-menu); color: var(--menu); }
+.nv[data-nav-kind="rail"] a:focus-visible { outline: 3px solid var(--on-menu); outline-offset: 2px; }
+/* narrow screen: the rail folds to one scrolling row across the top */
+@media (max-width: 760px) {
+  .nv[data-nav-kind="rail"] { z-index: 3; max-height: none; overflow-y: visible; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .nv[data-nav-kind="rail"] .nv-list { flex-direction: row; gap: 6px; padding: 8px 12px; overflow-x: auto; }
+  .nv[data-nav-kind="rail"] a { padding: 0 14px; white-space: nowrap; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-menu) 35%, var(--menu)); }
+  .nv[data-nav-kind="rail"] a:not([aria-current]):hover { padding-left: 14px; }
+  .nv[data-nav-kind="rail"] a[aria-current="page"] { box-shadow: none; }
+}
+@media print { .nv[data-nav-kind="rail"] { display: none; } }
+[data-tab-hidden] { display: none !important; }
+@media print { [data-tab-hidden] { display: block !important; } }

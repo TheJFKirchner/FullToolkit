@@ -241,24 +241,35 @@ function App({ sections, tabs = [], notes, report = null }) {
     return paired;
   };
   const drawSections = (list, text) => {
-    const paired = pairs(list);
+    // sections in a page-map row (meta.row) sit side by side in one box; the others as before (a half pairs only with a plain neighbour)
+    const paired = pairs(list.map((x) => (x.meta.row ? { meta: {} } : x)));
+    const draw = (mod, i) => (
+      <SectionFrame
+        key={mod.meta.id}
+        module={mod}
+        info={cardInfo(mod.meta.id)}
+        filters={sectionFilters(mod.meta.id)}
+        filterMeta={meta.filters}
+        version={meta.version}
+        note={hidden.has('notes') ? false : notes[mod.meta.id]}
+        showCommentary={!hidden.has('commentary')}
+        half={paired[i]}
+        inspect={report?.inspect ? { meta, reportFilters } : null}
+      />
+    );
+    const blocks = [];
+    list.forEach((mod, i) => {
+      const last = blocks[blocks.length - 1];
+      if (!mod.meta.row) blocks.push(draw(mod, i));
+      else if (last?.row === mod.meta.row) { last.items.push(mod); last.nodes.push(draw(mod, i)); }
+      else blocks.push({ row: mod.meta.row, items: [mod], nodes: [draw(mod, i)] });
+    });
     return (
       <div className="sections">
         {text && <TextTab text={text} />}
-        {list.map((mod, i) => (
-          <SectionFrame
-            key={mod.meta.id}
-            module={mod}
-            info={cardInfo(mod.meta.id)}
-            filters={sectionFilters(mod.meta.id)}
-            filterMeta={meta.filters}
-            version={meta.version}
-            note={hidden.has('notes') ? false : notes[mod.meta.id]}
-            showCommentary={!hidden.has('commentary')}
-            half={paired[i]}
-            inspect={report?.inspect ? { meta, reportFilters } : null}
-          />
-        ))}
+        {blocks.map((b) => (b.row
+          ? <div key={b.row} className="section-row" data-row={b.row} style={{ '--row-cols': b.items.map((m) => `minmax(0, ${m.meta.share ?? 1}fr)`).join(' ') }}>{b.nodes}</div>
+          : b))}
       </div>
     );
   };

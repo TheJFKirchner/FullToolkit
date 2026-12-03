@@ -25,8 +25,3 @@
   .cv-stand { margin-top: 12px; font-size: 18px; }
   .meta { margin-top: 24px; gap: 12px 32px; }
 }
-/* in the side-menu and tabs shells the content column is the shell's own, not the page width */
-[data-shell="side-menu"] .cv { --gl: 280px; --gr: 48px; }
-[data-shell="tabs"] .cv { --gl: 32px; --gr: 32px; }
-@media (max-width: 760px) { [data-shell="side-menu"] .cv { --gl: 16px; --gr: 16px; } }
-@media (max-width: 640px) { [data-shell="tabs"] .cv { --gl: 16px; --gr: 16px; } }

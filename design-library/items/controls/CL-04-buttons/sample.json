@@ -1,6 +1,14 @@
 {
-  "places": {
-    "name": "actions",
-    "label": "Actions"
-  }
+  "label": "Actions",
+  "settings": {
+    "options": {
+      "Show detail": [
+        "sample_detail"
+      ],
+      "Show summary": [
+        "sample_summary"
+      ]
+    }
+  },
+  "target_html": "<p id=\"sample_detail\">Detail section</p>\n<p id=\"sample_summary\">Summary section</p>"
 }

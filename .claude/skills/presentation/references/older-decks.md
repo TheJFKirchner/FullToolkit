@@ -12,7 +12,7 @@
 node .claude/skills/presentation/scripts/deck.js convert <deck>
 ```
 
-- Copied data: each chart, table, hero card or animation is added again from the library by its `data-item` id, with the columns and format the slide recorded: `slides/<file name>.visual.js` (the slide's own file name, number included), the spot now `<div data-item=... data-visual-file="<file name>.visual.js">`.
+- Copied data: each chart, table, hero card or animated chart is added again from the library by its `data-item` id, with the columns and format the slide recorded: `slides/<file name>.visual.js` (the slide's own file name, number included), the spot now `<div data-item=... data-visual-file="<file name>.visual.js">`.
 - The source becomes a path from the project folder (`../../data/x.csv` becomes `data/x.csv`; a report, `reports/<report>::<section>::<table>`).
 - A static chart or typed table: the library slide's current box for that spot, `const file = null;` with a `MANUAL:` line. Name its data and columns there, or `swap` the spot to another item.
 - The old block is kept as `<file name>.visual.old.txt`; build lists it until deleted. Redo hand edits (names, colours, highlights) in the new script.
@@ -29,5 +29,5 @@ node .claude/skills/presentation/scripts/deck.js convert <deck>
 Decks made before slides were separate files: `presentation.html` and `styles.css` only.
 
 - Opening, sending, `theme`, `check` and `screenshot.js` work.
-- `add`, `swap`, `animate`, `own`, `place`, `convert` and `build` stop.
+- `add`, `swap`, `motion`, `own`, `place`, `convert` and `build` stop.
 - Edit a slide in `presentation.html` between `<!-- SLIDES:START -->` and `<!-- SLIDES:END -->`, never below. For the new commands, make a new deck and add the slides again.

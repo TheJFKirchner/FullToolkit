@@ -2,11 +2,11 @@
 
 What a copied item needs from the page it lands in, how its columns are named, and what the item script prints. Each skill (reports, presentation, dashboard) has its own add command built on this. Commands here run in the library folder. Writing or saving items: the `design-library-maintenance` skill.
 
-**The rule, for every item type:** you paste one thing; its top says where its data comes from; you edit it there. Anything that shows a figure from data is a box (a visual script and, in the library, its sample rows); nothing is filled in from a separate place in a different form. `support/chart-scripts.md` (section 14 for slides, text boxes, mastheads, shells, controls, filters and themes) wins over this page.
+**The rule, for every item type:** you paste one thing; its top says where its data comes from; you edit it there. Anything that shows a figure from data is a box (a visual script and, in the library, its sample rows); nothing is filled in from a separate place in a different form. `support/chart-scripts.md` (section 14 for slides, text boxes, mastheads, shell, controls, filters and themes) wins over this page.
 
 ## Adding an item to a project
 
-A project copies an item, never links to it: its block in a wrapper, its data note, its own CSS and script. A script names the real columns in its visual's header; after that the copy is edited freely.
+A project copies an item, never links to it (its build reads nothing from the library): its block in a wrapper, its data note, its own CSS and script. A script names the real columns in its visual's header; after that the copy is edited freely.
 
 ### The data note
 
@@ -25,7 +25,7 @@ recipe: share: value as a % of the largest value
 
 ### How the columns reach an item
 
-Every chart, table, hero card and animation is a visual script (`support/chart-scripts.md`, which wins over this page). Each slot of the data note is one const in the script's header, naming a column; `file` names the rows. Nothing in the block is marked with slots.
+Every chart, table, hero card and animated chart is a visual script (`support/chart-scripts.md`, which wins over this page). Each slot of the data note is one const in the script's header, naming a column; `file` names the rows. Nothing in the block is marked with slots.
 
 ### Drawing with another library
 
@@ -46,7 +46,7 @@ The block holds `<div class="chart" data-visual>` (a table or hero card: `<div d
 
 - `node support/item.js <id>` prints `script:` (lines 1 and 2 added, plus `// recipe:`, `// loads:`, `// maps:`), `key:` and `basis:`; `--json` gives `{ id, type, name, purpose, library, data, dataLine, recipe, css, js, script, key, basis, scripts, maps }`, no `html`.
 - `node support/item.js script <id> --file <source> --data <rows.csv|rows.json> --col label=claim_type --col value=paid_amount [--format value=$short] [--json]`: the script with its header filled, on stdout; `MANUAL:`, `info:` and `note:` lines on stderr (`--json`: `{ script, manual, info, notes }`). A column not in `--data` stops with the source's columns listed. A second source: `--col plan_file=data/plan.csv`.
-- `--spot <spot>`: an item holding several boxes (a slide, a layout, a masthead): fill the box in that spot; with one box it may be left out.
+- `--spot <spot>`: an item holding several boxes (a slide, a masthead): fill the box in that spot; with one box it may be left out.
 - `node support/item.js script <new id> --from <old.visual.js> [--spot <spot>] [--col ...]`: a swap. Keeps `file` and every `*_file` (one the new header lacks is kept under `const file`), carries each slot the new item also has and its format; asks only for its other slots (`--col`, else a `MANUAL:` line). `--data` is found beside the old script when not given.
 - `node support/item.js run <id|file.visual.js> [...] [--spot <spot>] [--data <rows>] [--theme <TH id>]`: runs each in Node, one line each (an item holding boxes: one per box), what it returned, then `checks: none` or the count and one `check:` line each; `warning:` lines apart.
 - `node support/item.js check <id> [...]`: build-index's checks for those items only; writes nothing.
@@ -78,41 +78,20 @@ It also draws every `[data-visual]` box (a visual script and its rows, `support/
 
 The library's own engine is built from the same `host-runtime.js`, plus fit, motion, Replay, theme fonts and the gallery's messages. Changing either file is maintenance: the `design-library-maintenance` skill.
 
-## Adding an animation
+## Animated charts and motion
 
-Every animation carries `attaches:` (what it moves: `figure`, `chart`, `table`, `blocks`, `steps`) and `fits:` (`deck`, `report`, `deck, report`, or `none: <why>`), plus a data note when it carries data, in the grammar above. It brings its own content: a host adds it by id like a chart and fills its slots; it never reaches into the rest of the page.
+- An animated chart (AN-03, 04, 05, 07, 08, 10) is a chart: one `.visual.js`, added like any chart, checked like a chart plus its `motionJs`. It never reaches into the rest of the page.
+- Motion is its own type (MO-01 draw-in, MO-02 grow, MO-03 count-up, MO-04 focus): a folder with `motion.js`, wrapped in one function, registering `window.__motions["<name>"]`. The runtime plays it once on a box carrying `data-motion`; a project chooses it with a `motion` line in its `page-map.json`.
 
-| Id | Moves | Fits | Data |
-| --- | --- | --- | --- |
-| AN-01 | figure, chart | deck, report | columns (figures, a monthly line) |
-| AN-02 | chart | deck, report | columns (waterfall by role; bars land in row order) |
-| AN-03 | chart | deck, report | columns (one column per series, such as a year; the buttons follow the columns) |
-| AN-04 | chart | deck, report | columns (the full-year readout is a figure column) |
-| AN-05 | table | deck, report | columns (empty cells become gaps) |
-| AN-06 | chart | deck, report | columns (focus bar by position) |
-| AN-07 | chart | deck, report | columns |
-| AN-08 | blocks | deck, report | columns (colours follow the first grouping's order; the buttons name the two columns) |
-| AN-09 | steps | none | a whole slide with its own Space/Enter steps: in a deck use the deck's step reveal |
-| AN-10 | figure, blocks | deck, report | columns |
+## Folder items: themes, font sets, card frames, shell, navs, mastheads, controls, motions, slides, text boxes
 
-What a host does:
-
-1. `node support/item.js AN-xx --json` gives the usual copy object plus `attaches` and `fits`; its `css` is scoped (the `.play` motion rules and keyframe names included) and its `js` comes wrapped in `ItemMotion.attach('AN-xx', function (document, window, ItemEngine, addEventListener) { ... })`, so the script sees only its own copy. Its visual script is added like a chart's (`item.js script`).
-2. The page carries, once, `host-motion.js` before the first animation's script, as well as the tokens, `host.css` and `host-runtime.js` (last). Put the block where the animation shows, its `css` once, its `js` right after the block.
-3. Trigger: a report needs nothing (each copy plays once when it scrolls into view). A deck marks the wrapper `data-trigger="manual"` and calls `ItemMotion.play(el)` when its slide shows. Every copy gets a Replay button (`data-replay="off"` removes it).
-4. Until it plays, and in print, `html.is-export` or a static screenshot, a copy shows its end state: motion lives only under its wrapper's `.play` class, count-ups are written as their final value, charts draw finished.
-5. Reduced motion: nothing autoplays; Replay and the item's own buttons still play.
-
-## Folder items: themes, shells, mastheads, controls, slides, layouts, text boxes
-
-These seven types are one folder each (`items/<type folder>/<id>-<name>/`; files per type: `support/chart-scripts.md` 14.0).
+One folder each (`items/<type folder>/<id>-<name>/`; files per type: `piece-folders.md`).
 
 - `node support/item.js files <id>` lists the files a project copies (every file less `item.md`, `sample.json`, `preview.html`). Copy them, then fill the `{{name}}` places.
 - A place is a piece of the page or a word from the page map (`{{title}}`, `{{sections}}`, `{{name}}`), never a figure; a figure shows only through a box (`<spot>.visual.js`, its rows in `sample.json`).
-- `item.md` carries the header and the lines a tool reads: `places`, `boxes` (the library visual each box holds), `sits: top`, `once: true`.
+- `item.md` carries the header and the lines a tool reads: `places`, `boxes` (the library visual each box holds), `sits`, `once: true`.
 - `node support/item.js check <id>`, `run <id>` (each box on its sample), `shot <id>` (a picture of `preview.html`).
-- `preview.html` in each folder is written by the build for the gallery; never edit it, never copy it.
-- Today `node support/item.js <id> --json`, `script`, `theme` and `swap` still read the one-file form of these types in `items/_old/`; the bullets below describe those outputs.
+- `preview.html` is written by the build for the gallery; never edit it, never copy it.
 
 ## Mastheads, shells, controls and text boxes
 
@@ -135,44 +114,34 @@ The top of a report or dashboard page. The root carries `data-masthead="<kind>"`
 - Every spot but `title` may be emptied or removed: the masthead closes up, with no gap, separator or empty label left. In the folder each optional place sits alone in its own element (a label is that element's `data-label`), so removing the element when the place is empty leaves nothing behind.
 - `node support/item.js MH-xx --json`: `html` with every box emptied (`data-visual-file=""`), `visuals` their scripts. Report: `reports/<r>/masthead.visual.js`; dashboard: `Src/Shell/masthead.visual.js` (`file = "meta"`, `value = "as_of"`). With no source the period is its sample words as plain text.
 
-### Shells (SH)
+### Shell and navigation (SH, NV)
 
-The page skeleton. The root carries `data-shell="<kind>"`. Places in `frame.html`: `{{masthead}}` (any masthead's markup), `{{controls}}`, `{{sections}}`, `{{footer}}`; a side menu or tabs has an empty `data-nav` element its js fills. Each section is a `<section>` child of the `sections` spot; the menu links or tabs are built from them (a section's `data-label`, else its first heading), so a host fills only the sections.
-
-- Rebuilt on `item:layout` (fire it on `document` or any element after a section is shown, hidden or added); a section with `hidden` gets no link or tab.
-- A tab change (tabs), or a new section in view (side menu), fires `item:tab` from the shell with `detail: { id }`; the tabs shell then calls `ItemHost.resize()`.
-- The tabs shell hides the other tabs' sections with `data-tab-hidden`, never `hidden` (that is a control's), and prints every section.
+- One shell remains, SH-01 (root `data-shell`): places `{{masthead}}`, `{{controls}}`, `{{nav}}`, `{{sections}}`, `{{footer}}`. It holds no nav of its own. Each section is a `<section>` child of the `sections` spot.
+- A nav is its own item (NV-01 tabs, NV-02 rail): `nav.js` builds its links from `window.__tabs`, rebuilds on `item:layout` and fires `item:tab`. It hides sections with `data-tab-hidden`, never `hidden` (that is a control's). Which nav a project uses, and its tabs, are lines in its `page-map.json`.
 
 ### Controls (CL)
 
-Reader inputs. The root carries `data-control="<kind>"` and `data-name="<name>"`; give each copy on a page its own name.
-
-- What it shows and hides is in the three consts that open its `control.js`: `const name = "region"; const shows = {"north": ["s2_trend"], "south": ["s3_south", "south_note"]}; const rows = [];`. Keys are values; targets are section ids or text names. The library's map is a sample. The root's `data-name` is `{{name}}`, its label `{{label}}`.
-- One-value controls (CL-02, 04, 05, 08; a toggle's keys `true` and `false`): a listed target shows only while the current value lists it. List controls (CL-01, 06): while any chosen value lists it, or nothing is chosen.
-- `const rows = ["s3_table"]` (any control): those sections' table rows (`tbody tr`) are matched by each row's `data-value` (choice, list, range, date) or by its text (search); a table visual writes `data-value="${r[col]}"` on its rows.
-- A target listed nowhere is always shown; an id not on the page is skipped. The item's js sets `hidden` and fires `item:layout` (the page resizes its charts on it); the starting state is applied on load.
-- On a change it also sends a bubbling `item:change` from its root, `detail: { id: <data-name>, value }`, for a page that wants it.
-- On a band of the host's own, add the class `on-band` to the root. A control's folder holds only the control: no demonstration readout to delete.
+Three files per kind (`control.html`, `.css`, `.js`). The root carries `data-control="<kind>"` and `data-name="{{name}}"`. `control.js` reads each instance's settings (what it shows and hides) from its `<script type="application/json" data-settings>`; a use is one line in a project's `page-map.json`. It sets `hidden`, fires `item:layout` and sends a bubbling `item:change` from its root, `detail: { id: <data-name>, value }`. A table visual writes `data-value="${r[col]}"` on its rows for row matching. `on-band` on the root for a band of the host's own.
 
 | Control | `detail.value` |
 | --- | --- |
 | CL-01 filter-chips | the chip labels left after a removal (array) |
 | CL-02 period-switch | `'m'`, `'q'` or `'y'` |
-| CL-03 range-gate | `{ low, high }`, sent when a slider is let go (its rows hide live while it moves) |
+| CL-03 range-gate | `{ low, high }`, sent when a slider is let go |
 | CL-04 buttons | the pressed button's `data-value` |
 | CL-05 dropdown | the chosen option's value |
 | CL-06 multi-select | the chosen values (array); empty means all |
-| CL-07 date-range | `{ from, to, preset }`, ISO dates; nothing sent while the start is after the end |
+| CL-07 date-range | `{ from, to, preset }`, ISO dates |
 | CL-08 toggle | `true` or `false` |
-| CL-09 search-box | the trimmed text, after a short pause or on Enter; `''` on clear |
+| CL-09 search-box | the trimmed text; `''` on clear |
 
-In a report: `run.py add-control <name> --use CL-05 [--in <s>] --shows <value>=<target>[,<target>] ... [--rows <s>]` (the reports skill). In a dashboard a filter is its own `Src/Filters/<name>.filter.jsx`, its column named at its top (`chart-scripts.md` 14.6).
+In a dashboard a filter is its own `Src/Filters/<name>.filter.jsx`, its column named at its top (`chart-scripts.md` 14.6).
 
 ### Text boxes (LY-10 to LY-15)
 
-Summaries (LY-10, LY-11, LY-12) and notes (LY-13, LY-14, LY-15) are a hero card: one box whose script reads one row of figures and returns the sentences, figures included, as `h.html`. Slots `figure`, `figure_2`, ... (count `figure`; formats `format`, `figure_2_format`, ...). The library's sentences are sample wording, flagged in a copy until rewritten. No `figure-n` spans, `{...}` placeholders or `WORD:` markers. LY-15 holds two boxes: the chart (its own `data-item`) and the note. In a report: `run.py add-text <name> --use LY-14 [--in|--after <s>]` (file `<s>::metrics` by default). In a deck: a `.visual.js` in a slide's `text` spot. In a dashboard: `npm run new-section -- <name> --use LY-14`, its analytic returning one row.
+Summaries (LY-10, LY-11, LY-12) and notes (LY-13, LY-14, LY-15) are a hero card: one box whose script reads one row of figures and returns the sentences, figures included, as `h.html`. Slots `figure`, `figure_2`, ... (count `figure`; formats `format`, `figure_2_format`, ...). The library's sentences are sample wording, flagged in a copy until rewritten. LY-15 holds two boxes: the chart and the note. In a report: `run.py add-text <name> --use LY-14 [--in|--after <s>]`. In a deck: a `.visual.js` in a slide's `text` spot. In a dashboard: `npm run new-section -- <name> --use LY-14`.
 
-## Kit classes (in every table, hero card, animation and layout item)
+## Kit classes (in every table, hero card, animated chart and text box)
 
 | For | Classes |
 | --- | --- |
@@ -187,3 +156,10 @@ Summaries (LY-10, LY-11, LY-12) and notes (LY-13, LY-14, LY-15) are a hero card:
 ## Tokens
 
 `--blue` primary and highlight · `--navy` headings, strong text, borders · `--green` `--teal` `--orange` accents (orange also focus) · `--ink` body text · `--muted` notes, axes · `--rule` lines · `--wash` page ground · `--paper` cards · `--chart-muted` context marks, last year · `--chart-grid` gridlines · `--good` `--bad` `--neutral` status · `--track` meter and tick background · `--tint` lead card, lead row, hover · `--shadow` hover shadow (`3px 3px 0 var(--shadow)`, nothing moves) · `--band` `--on-band` header band and its text · `--menu` `--on-menu` side menu · `--radius` corners · `--heading-font` `--body-font` `--heading-weight` · `--series-1`, `--series-2` ... chart colour order, each `var(--<colour token>)` in a theme's `theme.css` (an older page may carry `--series`, a list of token names; the runtime reads either).
+
+## A chart, table, hero card or animated chart is one file
+
+- `items/<type folder>/<id>-<name>.visual.js`: top comments (id, name, type, from; `Use for`; data, recipe, frames), the consts, optional `export const css`, `export const sample`, the default export. Print one: `node support/item.js <id>`; for a project: `script <id> --file <source>` (css included, sample dropped).
+- Extras, named exports of the library file only (`piece-folders.md`, "A visual: one file"): `keyHtml`, `basisLine`, `notesText` (never copied), `motionJs` (an animated chart's page script), `wrapHtml` (the preview's frame).
+- The build writes `<id>-<name>.preview.html` beside it: never opened, never copied. `shot <id>` pictures it.
+- css reaches a page through the runtime: a box whose script text holds `export const css` gets it once, every selector scoped to that box (`data-vscope`; a rule on `html`, `body`, `:root` or another `.fit` element is dropped).

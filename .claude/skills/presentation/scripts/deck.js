@@ -16,12 +16,14 @@
  *       the data file and columns. An item id: a chart, table, hero card (CT TB HC) or text box (LY-10 to LY-15)
  *   node deck.js swap <deck> <slide> [<spot>] <item id> [--slot <slot>=<col>] [--format [<slot>=]<spec>] [--no-build]
  *       another library visual in that spot: keeps the data file, carries the slots both items have, asks for the rest
- *   node deck.js animate <deck> [<slide>] <AN id> [--spot chart] [and add's options]
+ *   node deck.js add <deck> [<slide id>] <AN id> --data ...   an animated chart (AN-03, 04, 05, 07, 08, 10), as any chart slide
+ *   node deck.js motion <deck> <MO id> [--on <slide>[.<spot>]] [--set on=West]
+ *       a motion (MO id) on a chart, table or figure the deck has: copies motion/<name>.js; --on adds the page-map.json "motion" line
  *   node deck.js own <deck> [--data <file> | --from "..."] [--after <slide>] [--id <name>] [--section <name>] [--headline "..."]
  *   node deck.js convert <deck>             an old-form deck (no page-map.json, data copied into slides, static charts, typed tables) to the page map and visual scripts
  *   node deck.js list <deck>
  *   node deck.js dev <deck> [--port N]      the deck in dev mode on 127.0.0.1: labels, marks, click a text to reword it
- *   node deck.js theme <deck> <TH id>
+ *   node deck.js theme <deck> <TH id> [--no-fonts]   also brings the theme's paired font set (fonts: line in its item.md)
  *   node deck.js fonts <deck> <FS id>       the deck's font set: fonts.css, loaded after the theme
  *   node deck.js card-frame <deck> <CF id> [--in <slide>]   the outside of hero cards and tables: card-frame.css (one slide: card-frame-<slide>.css)
  *   node deck.js place <deck> <slide> left|right|full
@@ -45,7 +47,7 @@ const { pathToFileURL } = require('url');
 const SKILL = path.join(__dirname, '..');
 const BASE_CSS = path.join(SKILL, 'references', 'base-styles.css');
 /* What an id is comes from the library, never from its letters: a slide, a text box, a chart, table or hero card, an animation. */
-const typeOfId = id => { let L = ITEM; if (!L && DECK) { try { L = lib(DECK); } catch (e) { L = null; } } if (!L || !/^[A-Z]{2}-\d{2,}$/.test(id || '')) return null; const pc = L.pieceOf(id); if (pc) return pc.kind === 'text' ? 'text box' : pc.h.type; try { return L.get(id).h.type; } catch (e) { return null; } };
+const typeOfId = id => { let L = ITEM || LOCAL; if (!L && DECK) { try { L = tools(DECK); } catch (e) { L = null; } } if (!L || !/^[A-Z]{2}-\d{2,}$/.test(id || '')) return null; const pc = L.pieceOf(id); if (pc) return pc.kind === 'text' ? 'text box' : pc.h.type; try { return L.get(id).h.type; } catch (e) { return null; } };
 const VISUAL_KINDS = ['chart', 'table', 'hero card'];
 const isSlideId = id => typeOfId(id) === 'slide';
 const isTextBox = id => typeOfId(id) === 'text box';
@@ -57,7 +59,7 @@ const spotFor = (itemId, spots) => isTextBox(itemId) ? spots.find(s => /^(text|b
 const PERIOD = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(\s*'?\d{2,4})?$|^\d{4}[-/]\d{1,2}(-\d{1,2})?$|^q[1-4]\s*'?\d{2,4}$|^\d{4}\s*q[1-4]$|^\d{4}$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 const SAMPLE = /Sample values|Heading: what|Caption: the|What is measured, the period and the basis|"(Group|Measure|Part|Item) [A-Z]"/;
-const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'at', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'spot', 'library', 'browser', 'port', 'in']);
+const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'at', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'spot', 'library', 'browser', 'port', 'in', 'on', 'set']);
 const BROWSERS = [   // Chrome first: hidden Edge writes no picture on some machines
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
@@ -299,9 +301,17 @@ function titleOf(dir) {
 /* ---------------------------------------------------------------- the design library */
 /* A library folder holds items/<type folder>/ and support/ (item.js, host-runtime.js, host-motion.js, host.css). */
 const inLib = (l, f) => path.join(l, 'support', f);
+/* Where the library is, in this order: --library <folder>; a design-library folder beside a .claude folder found walking up from the deck;
+   the design-library beside the skill this deck.js sits in; last, a "Design library:" line a person wrote in their own CLAUDE.md.
+   deck.js never writes a library path into any file. */
 function findLibrary(dir, given, quiet) {
   const cands = [];
   if (given) cands.push(path.resolve(given));
+  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, '.claude'))) cands.push(path.join(d, 'design-library'));
+    if (d === path.dirname(d)) break;
+  }
+  cands.push(path.join(SKILL, '..', '..', '..', 'design-library'));
   for (let d = path.resolve(dir), i = 0; i < 10; i++, d = path.dirname(d)) {
     const md = path.join(d, 'CLAUDE.md');
     if (fs.existsSync(md)) {
@@ -310,15 +320,9 @@ function findLibrary(dir, given, quiet) {
     }
     if (d === path.dirname(d)) break;
   }
-  const home = path.resolve(SKILL, '..', '..', '..');   // the folder holding .claude
-  cands.push(path.join(home, 'design-library'), path.join(home, 'Toolkit Update', 'design-library'));
-  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
-    cands.push(path.join(d, 'design-library'), path.join(d, 'Toolkit Update', 'design-library'));
-    if (d === path.dirname(d)) break;
-  }
   const hit = cands.find(c => fs.existsSync(inLib(c, 'item.js')));
   if (!hit && quiet) return null;
-  if (!hit) stop(`design library not found (no support/item.js). Looked in:\n  ${[...new Set(cands)].slice(0, 6).join('\n  ')}\nAdd --library <folder>, or a "Design library: <path>" line to the project's CLAUDE.md.`);
+  if (!hit) stop('design library not found: pass --library <folder>');
   return hit;
 }
 /* The drawing-library files a slide may load: the pinned addresses in the design library's LIBRARIES (support/item.js), the
@@ -330,6 +334,26 @@ function pinnedScripts(dir) {
   try { const u = JSON.parse(fs.readFileSync(path.join(dir, LIBS_FILE), 'utf8')); return Array.isArray(u) ? u : null; } catch (e) { return null; }
 }
 let ITEM = null;
+/* The deck's own copy of what a build reads (host-tools/support: item.js, pieces.js, wording.json, a pointer to the deck's host-runtime.js),
+   copied once with the other shared files. build, dev, list, check and show <deck> <slide> use it; commands that add use the library. */
+const TOOLS = 'host-tools', TOOL_FILES = ['item.js', 'pieces.js', 'wording.json'];
+let LOCAL = null;
+const toolsFolder = dir => { const f = path.join(dir, TOOLS); return fs.existsSync(inLib(f, 'item.js')) ? f : null; };
+function copyTools(dir, l) {
+  const d = path.join(dir, TOOLS, 'support');
+  fs.mkdirSync(d, { recursive: true });
+  TOOL_FILES.forEach(f => { if (fs.existsSync(inLib(l, f))) writeText(path.join(d, f), fs.readFileSync(inLib(l, f), 'utf8')); });
+  writeText(path.join(d, 'host-runtime.js'), "module.exports = require('../../host-runtime.js');\n");
+}
+function tools(dir) {
+  if (LOCAL) return LOCAL;
+  const f = toolsFolder(dir);
+  if (!f) { const I = lib(dir); return I; }
+  LOCAL = require(inLib(f, 'item.js')); LOCAL.folder = f; LOCAL.local = true;
+  const th = LOCAL.themeTokens;
+  LOCAL.themeTokens = () => { try { const map = readMap(dir), tf = path.join(dir, map && map.theme ? map.theme : 'theme.css'); return LOCAL.CORE.tokens(LOCAL.parseThemeCss(fs.readFileSync(tf, 'utf8'))); } catch (e) { return th(); } };
+  return LOCAL;
+}
 function lib(dir, given) { if (!ITEM) { const l = findLibrary(dir, given); ITEM = require(inLib(l, 'item.js')); ITEM.folder = l; } return ITEM; }
 /* A theme folder's files: theme.css, theme-fonts.css and the font licence when it has them. */
 function themeFrom(I, id) {
@@ -483,12 +507,24 @@ const ENGINE = `(function () {
         if (!window.ItemMotion || !slide) return;
         Array.prototype.forEach.call(slide.querySelectorAll('[data-trigger="manual"][data-item]'), function (el) { window.ItemMotion.play(el); });
       }
-      Reveal.on('ready', function () { placeBar(); buildBar(); updateBar(); if (window.ItemHost) window.ItemHost.draw(); playMotion(Reveal.getCurrentSlide()); });
+      /* Motions (data-motion on a visual's box): the runtime plays one when its box scrolls into view and has no call to start one, so a
+         slide shown plays its motions through the box's Replay button: at once on a later show, after a short wait on the first (the
+         runtime's own play counts, box._motionBusy is set once it ran). Reduced motion and export: the runtime keeps the visual as drawn. */
+      function playLibMotions(slide) {
+        if (!slide || !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('is-export')) return;
+        Array.prototype.forEach.call(slide.querySelectorAll('[data-motion]'), function (box) {
+          var go = function () { var b = box.querySelector('.item-replay'); if (b) b.click(); };
+          if (box._deckShown) { go(); return; }
+          box._deckShown = true;
+          setTimeout(function () { if (box._motionBusy === undefined && Reveal.getCurrentSlide() === slide) go(); }, 900);
+        });
+      }
+      Reveal.on('ready', function () { placeBar(); buildBar(); updateBar(); if (window.ItemHost) window.ItemHost.draw(); playMotion(Reveal.getCurrentSlide()); playLibMotions(Reveal.getCurrentSlide()); });
       /* a visual draws to its box's size: size it again when its slide shows (hidden slides have no size) */
       function fitVisuals(slide) {
         if (window.ItemHost && window.ItemHost.resize && slide && slide.querySelector('[data-visual]')) window.ItemHost.resize();
       }
-      Reveal.on('slidechanged', function (e) { updateBar(); playMotion(e.currentSlide); fitVisuals(e.currentSlide); });
+      Reveal.on('slidechanged', function (e) { updateBar(); playMotion(e.currentSlide); fitVisuals(e.currentSlide); playLibMotions(e.currentSlide); });
       Reveal.on('resize', placeBar);
     })();`;
 
@@ -518,7 +554,7 @@ ${o.slides}
   <script id="deck-engine">
     ${ENGINE}
   </script>
-${o.motion ? `  <script id="host-motion">\n${o.motion}\n  </script>\n` : ''}${o.frameScript ? `  <script id="card-frames">\n${o.frameScript}\n  </script>\n` : ''}${o.js.map(j => `  <script class="item-js">\n${j}\n  </script>\n`).join('')}${(o.maps || []).map(m => `  <script class="item-map">\n${m}\n  </script>\n`).join('')}  <script id="host-runtime">
+${o.motion ? `  <script id="host-motion">\n${o.motion}\n  </script>\n` : ''}${(o.motions || []).map(m => `  <script class="item-motion">\n${m}\n  </script>\n`).join('')}${o.frameScript ? `  <script id="card-frames">\n${o.frameScript}\n  </script>\n` : ''}${o.js.map(j => `  <script class="item-js">\n${j}\n  </script>\n`).join('')}${(o.maps || []).map(m => `  <script class="item-map">\n${m}\n  </script>\n`).join('')}  <script id="host-runtime">
 ${o.runtime}
   </script>
 </body>
@@ -553,14 +589,15 @@ function refreshHost(dir) {
   }
   // The deck's own copies (HOST_FILES) are all a build reads. A deck made before they were stored lacks some: the first build copies
   // those in from the library once and says so; with no library then, it stops and names them.
-  const missing = HOST_FILES.concat(LIBS_FILE).filter(f => !fs.existsSync(path.join(dir, f)));
+  const missing = HOST_FILES.concat(LIBS_FILE, TOOLS).filter(f => !fs.existsSync(path.join(dir, f === TOOLS ? TOOLS + '/support/item.js' : f)));
   if (missing.length) {
     const l = findLibrary(dir, null, true);
     const must = missing.filter(f => f !== 'host-motion.js');   // host-motion.js: only a deck with moving slides needs it (render stops then)
-    if (!l && must.length) stop(`this deck lacks its own copy of ${must.join(', ')} and no design library was found to copy ${must.length === 1 ? 'it' : 'them'} from once. Add --library <folder>, or a "Design library: <path>" line to the project's CLAUDE.md, or put the file${must.length === 1 ? '' : 's'} in ${dir}`);
-    const got = l ? missing.filter(f => f !== LIBS_FILE && fs.existsSync(inLib(l, f))) : [];
+    if (!l && must.length) stop(`this deck lacks its own copy of ${must.join(', ')} and no design library was found to copy ${must.length === 1 ? 'it' : 'them'} from once. Pass --library <folder>, or put the file${must.length === 1 ? '' : 's'} in ${dir}`);
+    const got = l ? missing.filter(f => f !== LIBS_FILE && f !== TOOLS && fs.existsSync(inLib(l, f))) : [];
     got.forEach(f => writeText(path.join(dir, f), fs.readFileSync(inLib(l, f), 'utf8')));
     if (l && !fs.existsSync(path.join(dir, LIBS_FILE)) && writeLibs(dir, l)) got.push(LIBS_FILE);
+    if (l && missing.includes(TOOLS)) { copyTools(dir, l); got.push(TOOLS + '/'); }
     if (got.length) console.log(`First build of this deck with its own shared files: copied ${got.join(', ')} from the design library once; later builds read the deck's copies (update-library refreshes them).`);
   }
   syncHostCss(dir);
@@ -589,6 +626,8 @@ function cmdUpdateLibrary(a) {
   });
   syncHostCss(dir);
   if (writeLibs(dir, l)) console.log(`${LIBS_FILE}: refreshed`);
+  copyTools(dir, l); console.log(`${TOOLS}/: refreshed`);
+  LOCAL = null;
 }
 /* After a command that adds from the library: one line when the deck's shared files differ from the library's. Refreshes nothing. */
 function olderNotice(dir, given) {
@@ -709,6 +748,41 @@ function recordFrameFits(dir, I) {
   writeMap(dir, map);
   return true;
 }
+/* The map's "motion" lines: { slide file name: { spot or '': { kind, settings } } }. Stops on a slide that is not in the deck, a motion
+   with no motion/<name>.js, a spot the slide lacks. "<slide>" is every visual box of the slide; "<slide>.<spot>" one. */
+function motionMap(dir, files) {
+  const map = readMap(dir), raw = map && map.motion;
+  if (!raw) return {};
+  if (typeof raw !== 'object' || Array.isArray(raw)) stop(`${MAP_FILE}: "motion" is { "<slide>": "<motion name>" } or { "<slide>": { "kind": "<motion name>", "on": "West" } }`);
+  const names = files.map(f => f.replace(/\.html$/, '')), out = {};
+  for (const [key, v] of Object.entries(raw)) {
+    const at = key.indexOf('.'), slide = at === -1 ? key : key.slice(0, at), spot = at === -1 ? '' : key.slice(at + 1);
+    if (!names.includes(slide)) stop(`${MAP_FILE}: "motion" names the slide "${slide}", which is not in the deck's slides. Fix the name, or delete the line`);
+    const kind = typeof v === 'string' ? v : v && v.kind;
+    if (typeof kind !== 'string' || !/^[a-z][a-z0-9-]*$/.test(kind)) stop(`${MAP_FILE}: the motion for "${key}" has no name (a string, or an object with "kind")`);
+    if (!fs.existsSync(path.join(dir, 'motion', `${kind}.js`))) stop(`${MAP_FILE}: the motion "${kind}" (slide "${key}") has no file motion/${kind}.js in the deck. Copy it: ${ME} motion "${dir}" <MO id>`);
+    const settings = typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'kind')) : {};
+    (out[slide] = out[slide] || {})[spot] = { kind, settings };
+  }
+  return out;
+}
+/* A slide's text with data-motion (and data-motion-settings) on its visual boxes. */
+function withMotions(mm, file, text) {
+  const slide = file.replace(/\.html$/, ''), mine = mm[slide];
+  if (!mine) return text;
+  const used = new Set();
+  let out = text;
+  for (const m of [...text.matchAll(/<div\b[^>]*\bdata-visual-file="[^"]+"[^>]*>/g)].reverse()) {
+    const spot = (m[0].match(/\bdata-spot="([^"]*)"/) || [])[1] || '', e = mine[spot] || mine[''];
+    if (!e) continue;
+    used.add(mine[spot] ? spot : '');
+    const extra = ` data-motion="${e.kind}"${Object.keys(e.settings).length ? ` data-motion-settings='${JSON.stringify(e.settings).replace(/'/g, '&#39;')}'` : ''}`;
+    out = out.slice(0, m.index + m[0].length - 1) + extra + '>' + out.slice(m.index + m[0].length);
+  }
+  const lost = Object.keys(mine).filter(k => !used.has(k));
+  if (lost.length) stop(`${MAP_FILE}: "motion" line "${slide}${lost[0] ? '.' + lost[0] : ''}": slides/${file} has no chart, table or figure ${lost[0] ? `spot "${lost[0]}"` : 'box'} to move`);
+  return out;
+}
 function render(dir, opt) {
   const files = slideFiles(dir);
   freshData();
@@ -718,7 +792,8 @@ function render(dir, opt) {
   if (!fs.existsSync(rt)) stop(`${rt} is missing and no design library was found to copy it from`);
   const texts = files.map(f => fs.readFileSync(path.join(dir, 'slides', f), 'utf8'));
   files.forEach((f, i) => { const s = splitSlide(texts[i], f).section; if (oldForm(s)) stop(`slides/${f} is in an old form: ${staticSpots(s).length ? 'a static chart or typed table sits in a spot' : 'its chart, table or words\' data was copied into the slide'}. Convert the deck once: ${ME} convert "${dir}"`); });
-  const parts = files.map((f, i) => splitSlide(applyNotes(withVisuals(dir, fillText(texts[i], { dev: !!(opt && opt.dev) }).text), NOTES.map), f));   // placeholders filled from the slide's data; each visual's box with its script and rows
+  const mm = motionMap(dir, files);
+  const parts = files.map((f, i) => splitSlide(applyNotes(withVisuals(dir, withMotions(mm, f, fillText(texts[i], { dev: !!(opt && opt.dev) }).text)), NOTES.map), f));   // placeholders filled from the slide's data; each visual's box with its script and rows
   const uniq = a => [...new Set(a)];
   const moving = parts.some(p => /data-trigger="manual"/.test(p.section));
   if (moving && !fs.existsSync(mo)) stop(`${mo} is missing and no design library was found to copy it from`);
@@ -738,6 +813,9 @@ function render(dir, opt) {
     js: uniq(parts.flatMap(p => p.scripts)),
     srcs: uniq(parts.flatMap(p => p.srcs || []).concat(loads)).filter(u => pinned.includes(u)),
     motion: moving ? fs.readFileSync(mo, 'utf8').trim() : '',
+    motions: uniq(Object.values(mm).flatMap(m => Object.values(m).map(e => e.kind))).sort().map(n => `(function () {
+${fs.readFileSync(path.join(dir, 'motion', `${n}.js`), 'utf8').trim()}
+})();`),   // each in its own function: two motions both declare top-level names such as ms
     runtime: fs.readFileSync(rt, 'utf8').trim(),
     // maps the slides draw (maps/<name>.js, copied by add): once each, before host-runtime.js registers them
     maps: fs.existsSync(path.join(dir, 'maps')) ? fs.readdirSync(path.join(dir, 'maps')).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(dir, 'maps', f), 'utf8').trim()) : [],
@@ -920,7 +998,7 @@ const VIS_WARN = [];
 const visWarnings = () => { const w = [...new Set(VIS_WARN)]; return w.length ? `\n${w.length} visual warning${w.length === 1 ? '' : 's'} (information, not counted above):\n${w.map(x => '  ' + x).join('\n')}` : ''; };
 function checkStatic(dir, parts) {
   VIS_WARN.length = 0;
-  const out = [], ids = {}, libFolder = findLibrary(dir, null, true), pinned = pinnedScripts(dir), named = new Set();
+  const out = [], ids = {}, libFolder = findLibrary(dir, null, true) || toolsFolder(dir), pinned = pinnedScripts(dir), named = new Set();
   const unlisted = unlistedSlides(dir), mapTitle = (readMap(dir) || {}).title;
   unlisted.forEach(f => out.push(unlistedLine(f)));
   if (typeof mapTitle === 'string' && mapTitle.length > 30) out.push(`${MAP_FILE}: the title is ${mapTitle.length} characters; the bottom bar takes 30 at most`);
@@ -958,7 +1036,7 @@ function checkStatic(dir, parts) {
       if (!file) { out.push(`${at} data for the words names no data-file`); continue; }
       const r = sourceRows(dir, file);
       if (r.error) { out.push(`${at} data for the words: ${r.error}`); continue; }
-      const cols = lib(dir).columnsOf(r.rows), want = wordsCols(unesc((m[0].match(/\bdata-columns="([^"]*)"/) || [])[1] || ''));
+      const cols = tools(dir).columnsOf(r.rows), want = wordsCols(unesc((m[0].match(/\bdata-columns="([^"]*)"/) || [])[1] || ''));
       [want.label].concat(want.value).filter(Boolean).filter(c => !cols.includes(c)).forEach(c => out.push(`${at} data for the words: column "${c}" is not in ${file} (its columns: ${cols.join(', ')})`));
     }
     for (const m of text.matchAll(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {   // a slide's own static sample chart
@@ -994,7 +1072,7 @@ function sourceRows(dir, src) {
 /* A source as a header or data-words names it: { rows } or { error }. A source the deck can never read (not .csv or .json,
    over 10,000 rows) stops: a visual reads a prepared, chart-ready table. */
 function readSource(dir, src) {
-  const root = projectRoot(dir), I = lib(dir);
+  const root = projectRoot(dir), I = tools(dir);
   if (typeof src !== 'string' || !src.trim()) return { error: 'no source named (const file = "data/<table>.csv";)' };
   let rows;
   if (src.includes('::')) {
@@ -1177,7 +1255,7 @@ function deckTheme(dir) {
     const map = readMap(dir), tf = path.join(dir, map && map.theme ? map.theme : 'theme.css');
     const text = fs.existsSync(tf) ? fs.readFileSync(tf, 'utf8') : fs.readFileSync(path.join(dir, 'styles.css'), 'utf8');   // an old-form deck keeps its THEME block in styles.css
     const m = (text.split('\n')[0].match(/\b(TH-\d{2,})\b/)) || text.match(/THEME:START (TH-\d{2,})/);
-    return lib(dir).themeTokens(m ? m[1] : undefined);
+    return tools(dir).themeTokens(m ? m[1] : undefined);
   } catch (e) { return { series: [] }; }
 }
 /* The sample wording of a library item the checks look for in a copy: its sample rows' text. */
@@ -1202,10 +1280,10 @@ function visualOf(dir, name, itemId) {
   if (VISUALS.has(p)) return VISUALS.get(p);
   let v = null;
   if (fs.existsSync(p)) {
-    const I = lib(dir), text = fs.readFileSync(p, 'utf8'), header = I.CORE.header(text), files = {}, problems = [];
+    const I = tools(dir), text = fs.readFileSync(p, 'utf8'), header = I.CORE.header(text), files = {}, problems = [];
     header.files.forEach(src => { const r = sourceRows(dir, src); if (r.error) problems.push(r.error); else files[src] = r.rows; });
     const id = /^[A-Z]{2}-\d{2,}$/.test(itemId || '') ? itemId : (String(header.from || '').match(/^[A-Z]{2}-\d{2,}/) || [])[0];
-    const opts = { words: I.sampleWords(), samples: id ? sampleOf(I, id) : [] };
+    const opts = { words: I.sampleWords(), samples: id ? sampleOf(findLibrary(dir, null, true) ? lib(dir) : I, id) : [] };   // the sample wording is the library's, read when it is found
     let run = null, checks;
     if (Array.isArray(files[header.file])) { run = I.CORE.run(text, files, deckTheme(dir), opts); checks = run.checks; }
     else checks = I.CORE.lint(text, files, opts);
@@ -1219,7 +1297,7 @@ function visualOf(dir, name, itemId) {
 function visualBox(dir, name, itemId) {
   const v = visualOf(dir, name, itemId);
   if (!v || v.header.file == null) return `\n<div data-visual data-visual-file="${escA(name)}"></div>\n`;   // nothing to draw: checkStatic names the missing file, or the MANUAL line of a box given no data
-  const kind = v.run && !v.run.error ? lib(dir).CORE.kindOf(v.run.out) : /^(TB|HC)-/.test(itemId || '') ? 'html' : 'option';
+  const kind = v.run && !v.run.error ? tools(dir).CORE.kindOf(v.run.out) : /^(TB|HC)-/.test(itemId || '') ? 'html' : 'option';
   const rows = {};
   v.header.files.forEach(f => { if (v.files[f]) rows[f] = v.files[f]; });
   return `\n<div${kind === 'html' ? '' : ' class="chart"'} data-visual data-visual-file="${escA(name)}">\n<script type="text/x-visual">\n${v.text.replace(/\r\n/g, '\n').replace(/<\/script/gi, '<\\/script').replace(/\n?$/, '\n')}</script>\n` +
@@ -1304,7 +1382,7 @@ function slideSeries(section) {
       const label = (cols.find(x => isText(rows, x.col)) || {}).col, seen = new Set();
       cols.filter(x => !seen.has(x.col) && isNum(rows, x.col)).forEach(x => {
         seen.add(x.col);
-        const spec = lib(dir).CORE.specFor(hd.formats[x.slot === 'value' ? 'format' : `${x.slot}_format`], x.col);   // a map: this column's spec
+        const spec = tools(dir).CORE.specFor(hd.formats[x.slot === 'value' ? 'format' : `${x.slot}_format`], x.col);   // a map: this column's spec
         add(x.col, 'data', wordsFormat(spec), item, pairsOf(rows, label, x.col, /%$/.test(String(spec || ''))), false);
       });
       return false;
@@ -1607,8 +1685,12 @@ function getItemOr(I, id) {
   if (pc) return { h: pc.h, piece: pc };
   try { return I.get(id); } catch (e) { return null; }
 }
+const RETIRED = { 'TB-10': 'TB-09 (the plain table)', 'TB-16': 'TB-09 (the plain table)', 'SH-02': 'SH-01', 'SH-03': 'SH-01',
+  'LY-02': 'a slide id (support/index/slides.md)', 'LY-03': 'a slide id (support/index/slides.md)', 'LY-04': 'a slide id (support/index/slides.md)', 'LY-05': 'a slide id (support/index/slides.md)',
+  'AN-01': 'a motion: motion <deck> <MO id> --on <slide>', 'AN-02': 'a motion: motion <deck> <MO id> --on <slide>', 'AN-06': 'a motion: motion <deck> <MO id> --on <slide>', 'AN-09': 'a motion: motion <deck> <MO id> --on <slide>' };
 function getItem(I, id) {
   const it = getItemOr(I, id);
+  if (!it && RETIRED[id]) stop(`${id} is no longer in the library: use ${RETIRED[id]}.`);
   if (!it) stop(`no library item ${id}. The library's index pages list the ids (support/index/slides.md, charts.md, tables.md, hero-cards.md, animations.md).`);
   return it;
 }
@@ -1917,7 +1999,7 @@ function reportLines(dir, file) {
    a name) are kept too, as text. shown: the columns a visual on the slide shows already (left out unless --slot value names
    them). Returns { html, said, src } (html null when the data has nothing to keep). */
 function wordsBlock(a, dir, shown) {
-  const said = [], src = sourceArg(a, dir), rows = src.rows, cols = lib(dir).columnsOf(rows);
+  const said = [], src = sourceArg(a, dir), rows = src.rows, cols = tools(dir).columnsOf(rows);
   const isText = c => rows.slice(0, 200).some(r => r && typeof r[c] === 'string' && r[c] !== '');
   let lab, vals;
   Object.entries(slotArgs(a.slots)).forEach(([k, cs]) => {
@@ -2242,7 +2324,7 @@ function cmdShow(a) {
     const use = useId ? copyOfItem(I, getItem(I, useId)).data.filter(s => s.name) : [];
     const pick = {}, tp = texts.slice(), np = nums.slice();
     use.forEach(s => { if (!/^one/.test(s.count)) return; const pool = s.kind === 'text' ? tp : s.kind === 'number' ? np : []; if (pool.length) pick[s.name] = pool.shift(); });
-    const cmd = c.type === 'animation' ? `animate ${deck} ${id}` : `add ${deck} ${id}`;
+    const cmd = `add ${deck} ${id}`;
     if (c.type === 'slide' && !useId) out.push('Ready to copy (no chart: the data is for its words; label: the column that names each row):', `  ${ME} ${cmd} ${flag}${texts[0] ? ` --slot label=${texts[0]}` : ''}`);
     else out.push(`Ready to copy${boxId ? ` (the data goes to its ${c.visuals[0].spot} box, ${boxId})` : ''}:`, `  ${ME} ${cmd} ${flag} ${Object.entries(pick).map(([k, v]) => `--slot ${k}=${v}`).join(' ')}`.replace(/\s+$/, ''));
     out.push('The data is read as it is: one row per bar or point, already summed and sorted in Python.');
@@ -2250,9 +2332,32 @@ function cmdShow(a) {
   console.log(out.join('\n'));
 }
 
+/* ---------------------------------------------------------------- motion */
+/* motion <deck> <MO id> [--on <slide>[.<spot>]] [--set key=value]: motion/<name>.js copied once; --on writes the map line. */
+function cmdMotion(a) {
+  const dir = deckOf(a.pos[0]), id = a.pos[1];
+  if (!/^MO-\d{2,}$/.test(id || '')) stop(`give a motion id such as MO-01 (the library's support/index lists them): ${ME} motion <deck> <MO id> [--on <slide>]`);
+  const p = lib(dir, a.opt.library).pieceOf(id);
+  if (!p || p.h.type !== 'motion') stop(`no motion ${id} in the library`);
+  if (!p.has('motion.js')) stop(`motion ${id} has no motion.js`);
+  const name = p.h.name, dest = path.join(dir, 'motion', `${name}.js`);
+  const had = fs.existsSync(dest);
+  if (!had) { fs.mkdirSync(path.dirname(dest), { recursive: true }); writeText(dest, p.read('motion.js')); }
+  console.log(had ? `motion/${name}.js was already in the deck.` : `Motion ${id} (${name}) copied to motion/${name}.js. Fits: ${p.h.fits || 'see its item.md'}. Settings: ${p.h.settings || 'none'}.`);
+  if (a.opt.on) {
+    const map = readMap(dir), files = slideFiles(dir).map(f => f.replace(/\.html$/, '')), slide = String(a.opt.on).split('.')[0];
+    if (!files.includes(slide)) stop(`no slide "${slide}" in the deck (${ME} list shows them). The motion file is in place; nothing was added to ${MAP_FILE}`);
+    const set = {};
+    if (a.opt.set) String(a.opt.set).split(',').forEach(kv => { const i = kv.indexOf('='); if (i < 1) stop('--set key=value[,key=value]'); set[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); });
+    map.motion = map.motion || {};
+    map.motion[a.opt.on] = Object.keys(set).length ? Object.assign({ kind: name }, set) : name;
+    writeMap(dir, map);
+    console.log(`${MAP_FILE}: "motion" ${a.opt.on} -> ${JSON.stringify(map.motion[a.opt.on])}.`);
+    if (!a.opt['no-build']) build(dir, true);
+  } else console.log(`Next: one line in ${MAP_FILE}: "motion": { "<slide>": "${name}" }, then ${ME} build "${dir}".`);
+}
 /* ---------------------------------------------------------------- animate */
-/* An animation (AN id) as a slide of its own, or into a spot of an existing slide (a figure, a chart, a table), chosen by what it
-   moves (its attaches line). It plays each time its slide shows. Only an animation that is a visual script in the library. */
+/* An animation (AN id): an animated chart on a slide of its own; it plays each time its slide shows. Only an animation that is a visual script in the library. */
 function cmdAnimate(a) {
   const dir = deckOf(a.pos[0]);
   const files = slideFiles(dir);
@@ -2264,39 +2369,7 @@ function cmdAnimate(a) {
   const v = prepareVisual(I, a, dir, anId, /^animation$/, 'an animation');
   v.said.push(`${anId} moves: ${v.copy.attaches || '-'}. It plays each time its slide shows, has a Replay button, and shows its end state in screenshots, print and PDF.`);
   if (key === undefined) return finishAdd(I, a, dir, files, a.opt.after === undefined ? files.length - 1 : String(a.opt.after) === '0' ? -1 : findSlide(dir, files, a.opt.after), sectionNear(dir, files, files.length - 1, a.opt.section), null, anId, v, v.said);
-  /* into an existing slide: the spot that holds what it moves */
-  const at = findSlide(dir, files, key), f = files[at], p = path.join(dir, 'slides', f);
-  const tree = parse(fs.readFileSync(p, 'utf8'));
-  const spots = [];
-  walk(tree, (n, parent) => { const s = attr(n, 'data-spot'); if (s) { spots.push({ s, n, parent }); return false; } });
-  const holds = (x, kind) => kind === 'figure' ? /^figure/.test(x.s) || typeOfId(attr(x.n, 'data-item') || '') === 'hero card' : kind === 'table' ? /^table/.test(x.s) || typeOfId(attr(x.n, 'data-item') || '') === 'table' : /^chart/.test(x.s);
-  const kinds = (v.copy.attaches || '').split(/,\s*/).map(k => (k === 'blocks' || k === 'steps' ? 'chart' : k)).concat(['chart', 'table', 'figure']);
-  let hit = a.opt.spot ? spots.find(x => x.s === a.opt.spot) : null;
-  for (const k of kinds) { if (hit) break; hit = spots.find(x => holds(x, k)); }
-  if (!hit) return finishAdd(I, a, dir, files, at, sectionNear(dir, files, at, a.opt.section), null, anId, v,
-    v.said.concat([`MANUAL: slides/${f} has no ${a.opt.spot ? `spot "${a.opt.spot}"` : 'chart, table or figure spot'} for ${anId} (its spots: ${spots.map(x => x.s).join(', ')}), so it went on a slide of its own right after it. Keep both, or move it by hand.`]));
-  const stem = f.replace(/\.html$/, ''), taken = fs.readdirSync(path.join(dir, 'slides')).filter(x => new RegExp(`^${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.visual(-\\d+)?\\.js$`).test(x));
-  const replaced = attr(hit.n, 'data-visual-file');   // a visual it replaces stays on disk until deleted: build names it
-  let k = taken.length + 1, name = `${stem}.visual${k > 1 ? '-' + k : ''}.js`;
-  while (fs.existsSync(path.join(dir, 'slides', name))) name = `${stem}.visual-${++k}.js`;
-  if (replaced) v.said.push(`note: slides/${unesc(replaced)} is no longer on the slide: delete it once its visual is not needed`);
-  const wasItem = attr(hit.n, 'data-item') || hit.n.tag;
-  hit.n.tag = 'div'; hit.n.attrs = [['data-item', anId], ['data-trigger', 'manual'], ['data-visual-file', name], ['data-spot', hit.s]]; hit.n.children = [];   // the spot becomes the animation's box
-  let text = serialize(tree).replace(/\n*$/, '\n');
-  if (v.copy.css && !text.includes(v.copy.css)) text += `<style>\n${v.copy.css}\n</style>\n`;
-  if (v.copy.js && !text.includes(v.copy.js)) text += `<script>\n${v.copy.js}\n</script>\n`;
-  fs.writeFileSync(p, text);
-  fs.writeFileSync(path.join(dir, 'slides', name), v.script);
-  const built = rebuild(a, dir);
-  const r = reportLines(dir, f), sid = readSlide(dir, f).id;
-  console.log(`slides/${f}: ${anId} is in its ${hit.s} spot (it replaced ${wasItem}), its visual slides/${name}. ${built}`);
-  console.log(`Its header:\n${headerLines(I, v.script).map(l => '  ' + l).join('\n')}`);
-  const fill = s => s.split('{file}').join(`slides/${f}`).split('{id}').join(sid);
-  v.said.filter(s => !/^MANUAL:/.test(s)).forEach(s => console.log(fill(s)));
-  const manual = v.said.filter(s => /^MANUAL:/.test(s));
-  if (manual.length) console.log(`\n${manual.map(fill).join('\n')}`);
-  console.log(`\nWords to write: edit only these ${r.count} line${r.count === 1 ? '' : 's'} of slides/${f}:\n${r.hits.join('\n') || '  (none)'}`);
-  console.log(`\nThen: ${ME} build "${dir}"`);
+  stop(`${anId} is an animated chart on a slide of its own: ${ME} add <deck> ${anId} --data ... To move a chart the deck has, use ${ME} motion <deck> <MO id> --on <slide>.`);
 }
 
 /* ---------------------------------------------------------------- swap */
@@ -2826,6 +2899,8 @@ function cmdList(a) {
   console.log(`${titleOf(dir)}: ${files.length} slides in ${path.join(dir, 'slides')}`);
   console.log(`Fonts: ${lm.fonts || 'the theme\'s'}`);
   console.log(`Card frame: ${lm.card_frame || 'standard'}${lm.card_frames ? `; own: ${Object.entries(lm.card_frames).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}`);
+  const mo = lm.motion && typeof lm.motion === 'object' ? Object.entries(lm.motion) : [];
+  if (mo.length) console.log(`Motions: ${mo.map(([k, v]) => `${k} ${typeof v === 'string' ? v : JSON.stringify(v)}`).join('; ')}`);
   files.forEach((f, i) => {
     const t = fs.readFileSync(path.join(dir, 'slides', f), 'utf8');
     const h = (t.match(/data-spot="headline"[^>]*>([\s\S]*?)<\/(h[12]|blockquote|p)>/) || t.match(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/) || [])[1] || '(no headline)';
@@ -2848,11 +2923,18 @@ function copyPiece(dir, I, id, type, label, prefix, file, dest) {
   lic.forEach(n => fs.copyFileSync(path.join(p.dir, n), path.join(dir, n)));
   return { p, lic };
 }
+/* The font set copied in and the map's "fonts" line written; fromTheme marks it as a theme's pairing ("fonts_from"), which a later theme replaces. */
+function applyFontSet(dir, I, map, id, fromTheme) {
+  const { p, lic } = copyPiece(dir, I, id, 'font-set', 'font set', 'FS', 'fonts.css', 'fonts.css');
+  map.fonts = 'fonts.css';
+  if (fromTheme) map.fonts_from = 'theme'; else delete map.fonts_from;
+  writeMap(dir, map);
+  return { p, lic };
+}
 function cmdFonts(a) {
   const dir = deckOf(a.pos[0]), map = readMap(dir);
   if (!map) stop(`${dir} has no ${MAP_FILE}: an old-form deck. Run once: ${ME} convert "${dir}"`);
-  const { p, lic } = copyPiece(dir, lib(dir, a.opt.library), a.pos[1], 'font-set', 'font set', 'FS', 'fonts.css', 'fonts.css');
-  map.fonts = 'fonts.css'; writeMap(dir, map);
+  const { p, lic } = applyFontSet(dir, lib(dir, a.opt.library), map, a.pos[1], false);
   console.log(`Font set ${p.h.id} (${p.h.name}) is in fonts.css, listed in ${MAP_FILE} as "fonts"; the page loads it after the theme.${lic.length ? ` Its licence is beside it (${lic.join(', ')}).` : ''} Send fonts.css${lic.length ? ' and the licence' : ''} with the deck. Open presentation.html again; build to link it.`);
   if (!a.opt['no-build']) build(dir, true);
 }
@@ -2875,6 +2957,17 @@ function cmdTheme(a) {
   const I = lib(dir, a.opt.library);
   const t = fs.existsSync(path.join(dir, 'slides')) ? applyTheme(dir, I, id) : applyThemeLegacy(dir, I, id);
   console.log(`Theme ${t.id} (${t.name}) is in ${t.file}.${/theme\.css$/.test(t.file) ? ` The one before is kept as ${path.basename(t.file)}.old.txt (nothing reads it).` : ''}${t.licence ? ` Its font's licence is beside it (${t.licenceName}), with theme-fonts.css; send both with the deck.` : ''}${t.removed ? ` Removed ${t.removed.join(', ')} (the previous theme's font licence).` : ''} Open presentation.html again; no build needed.`);
+  if (fs.existsSync(path.join(dir, 'slides'))) themeFontPairing(dir, I, t, a);
+}
+/* The theme's "fonts: <FS id>" pairing: applied unless --no-fonts; a font set the user chose with the fonts command stays. */
+function themeFontPairing(dir, I, t, a) {
+  const p = I.pieceOf(t.id), fid = p && p.h.fonts;
+  if (!fid || a.opt['no-fonts']) return;
+  const map = readMap(dir);
+  if (map.fonts && map.fonts_from !== 'theme') { console.log(`Theme ${t.id} is paired with font set ${fid}; this deck keeps the font set you chose (${ME} fonts "${dir}" ${fid} to use the pairing).`); return; }
+  const { p: fp, lic } = applyFontSet(dir, I, map, fid, true);
+  console.log(`Theme ${t.id} brings its paired font set ${fid} (${fp.h.name}) in fonts.css${lic.length ? ` with its licence (${lic.join(', ')})` : ''}. Another set: ${ME} fonts "${dir}" <FS id>; remove the "fonts" line from ${MAP_FILE} to use the theme's own fonts; --no-fonts skips the pairing.`);
+  if (!a.opt['no-build']) build(dir, true);
 }
 function styleMap(s) { const m = new Map(); (s || '').split(';').map(x => x.trim()).filter(Boolean).forEach(x => { const i = x.indexOf(':'); m.set(x.slice(0, i).trim(), x.slice(i + 1).trim()); }); return m; }
 const styleText = m => [...m].map(([k, v]) => `${k}: ${v};`).join(' ');
@@ -2936,8 +3029,9 @@ function cmdNew(a) {
   fs.writeFileSync(path.join(dir, 'styles.css'), stylesCss(fs.readFileSync(inLib(I.folder, 'host.css'), 'utf8')));
   themeFiles(dir, theme, 'theme.css');
   writeMap(dir, { title: a.opt.title, theme: 'theme.css', slides: [] });
-  HOST_FILES.forEach(f => { if (fs.existsSync(inLib(I.folder, f))) fs.copyFileSync(inLib(I.folder, f), path.join(dir, f)); }); writeLibs(dir, I.folder);   // the deck's own shared files
+  HOST_FILES.forEach(f => { if (fs.existsSync(inLib(I.folder, f))) fs.copyFileSync(inLib(I.folder, f), path.join(dir, f)); }); writeLibs(dir, I.folder); copyTools(dir, I.folder);   // the deck's own shared files
   fs.writeFileSync(path.join(dir, 'presentation.html'), `<title>${esc(a.opt.title)}</title>`);
+  if (!a.opt['no-fonts']) themeFontPairing(dir, I, theme, Object.assign({}, a, { opt: Object.assign({}, a.opt, { 'no-build': true }) }));
   build(dir, true);
   console.log(`Made ${dir}: presentation.html (built), page-map.json (no slides yet), theme.css (${theme.id} ${theme.name}), styles.css (spacing and sizes), slides/ (empty). Title: "${a.opt.title}".`);
   if (plainName(a.pos[0])) console.log(`Folder: ${home.why}.`);
@@ -3108,7 +3202,7 @@ function cmdCheck(a) {
   const deck = path.join(dir, 'presentation.html');
   let staticCount = 0, nodeProbs = [];
   if (fs.existsSync(path.join(dir, 'slides'))) {
-    const probs = (nodeProbs = build(dir, true)).concat(commentaryProblems(dir, slideFiles(dir), findLibrary(dir, null, true)));
+    const probs = (nodeProbs = build(dir, true)).concat(commentaryProblems(dir, slideFiles(dir), findLibrary(dir, null, true) || toolsFolder(dir)));
     staticCount = probs.length;
     if (probs.length) console.log(`Static checks (deck.js build): ${probs.length} to fix:\n${probs.map(p => '  ' + p).join('\n')}\n`);
     const vw = visWarnings();
@@ -3161,7 +3255,7 @@ function cmdCheck(a) {
 function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const a = parseArgs(rest);
-  const run = { new: cmdNew, show: cmdShow, add: cmdAdd, swap: cmdSwap, data: cmdData, animate: cmdAnimate, own: cmdOwn, list: cmdList, dev: cmdDev, theme: cmdTheme, fonts: cmdFonts, 'card-frame': cmdCardFrame, place: cmdPlace, check: cmdCheck, convert: cmdConvert, 'update-library': cmdUpdateLibrary,
+  const run = { new: cmdNew, show: cmdShow, add: cmdAdd, swap: cmdSwap, data: cmdData, animate: cmdAnimate, motion: cmdMotion, own: cmdOwn, list: cmdList, dev: cmdDev, theme: cmdTheme, fonts: cmdFonts, 'card-frame': cmdCardFrame, place: cmdPlace, check: cmdCheck, convert: cmdConvert, 'update-library': cmdUpdateLibrary,
     refill: () => stop(`refill is gone: nothing in a slide holds data now. Rerun the script that writes the data, then ${ME} build <deck> (references/refresh-the-data.md)`),
     build: x => {
       const d = deckOf(x.pos[0]), p = path.join(d, 'presentation.html');
@@ -3171,7 +3265,7 @@ function main() {
   if (!run) { console.log(fs.readFileSync(__filename, 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim()); process.exit(cmd ? 1 : 0); }
   run(a);
   if (['add', 'swap'].includes(cmd) && a.pos[0]) { try { const d = deckOf(a.pos[0]); if (recordFrameFits(d, lib(d, a.opt.library)) && !a.opt['no-build']) build(d, true); } catch (e) { /* no frames, no library */ } }
-  if (['add', 'swap', 'animate', 'theme', 'fonts', 'card-frame'].includes(cmd) && a.pos[0]) { try { olderNotice(deckOf(a.pos[0]), a.opt.library); } catch (e) { /* no deck folder to compare */ } }
+  if (['add', 'swap', 'animate', 'motion', 'theme', 'fonts', 'card-frame'].includes(cmd) && a.pos[0]) { try { olderNotice(deckOf(a.pos[0]), a.opt.library); } catch (e) { /* no deck folder to compare */ } }
 }
 module.exports = { resolveDeck, devPage, writeText, CHECKER, spaceWarnings, SPACE };
 if (require.main === module) main();

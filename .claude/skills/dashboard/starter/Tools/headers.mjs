@@ -109,7 +109,7 @@ export function spotText(html, spot) {
 }
 /** The dashboard's title: the page map's, else the frame's title spot, else the folder name. */
 export const dashboardTitle = (root = ROOT) => String(readMap(root).map?.title ?? '').trim() || spotText(frameText(root), 'title') || path.basename(root);
-/** The library id on line 1 of a copied file ("<!-- SH-03 tabs, copied ..." or "/* TH-01 ..." or "// MH-04 ..."), or null. */
+/** The library id on line 1 of a copied file ("<!-- SH-01 readout, copied ..." or "/* TH-01 ..." or "// MH-04 ..."), or null. */
 export const libraryId = (text) => /^\s*(?:<!--|\/\*|\/\/)\s*([A-Z]{2}-\d{2,})\b/.exec(String(text ?? ''))?.[1] ?? null;
 
 /** Src/theme.css: { id (line 1's TH id), vars: {'--blue': '#..'}, series: ['--blue', ...] }, or null. */

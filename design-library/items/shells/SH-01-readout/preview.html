@@ -70,6 +70,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 .sh .sh-controls.sh-col { width: auto; margin-left: 0; margin-right: 0; padding-left: max(40px, calc((100% - (var(--page-width, 1040px) - 80px)) / 2)); padding-right: max(40px, calc((100% - (var(--page-width, 1040px) - 80px)) / 2)); }
 @media (max-width: 640px) { .sh .sh-controls.sh-col { padding-left: 16px; padding-right: 16px; } }
 .sh-controls > * { align-self: center; }
+/* the nav place (NV items): empty, nothing shows and the page is the one column above. Tabs (sits: top) fill the width above the sections. A rail (sits: side): the host sets data-nav-sits="side" on the frame root and the page becomes a nav column on the left and the sections beside it; the masthead, controls and footer keep their full width */
+.sh-navspot:empty { display: none; }
+.sh[data-nav-sits="side"] { display: grid; grid-template-columns: minmax(0, 1fr) 220px minmax(0, 740px) minmax(0, 1fr); align-items: start; }
+.sh[data-nav-sits="side"] > .sh-mast, .sh[data-nav-sits="side"] > .sh-controls, .sh[data-nav-sits="side"] > .sh-foot { grid-column: 1 / -1; }
+.sh[data-nav-sits="side"] > .sh-mast { grid-row: 1; }
+.sh[data-nav-sits="side"] > .sh-controls { grid-row: 2; }
+.sh[data-nav-sits="side"] > .sh-foot { grid-row: 4; }
+.sh[data-nav-sits="side"] > .sh-navspot { grid-column: 2; grid-row: 3; align-self: stretch; }
+.sh[data-nav-sits="side"] > .sh-main { grid-column: 3; grid-row: 3; width: auto; margin-left: 32px; margin-right: 0; min-width: 0; }
+@media (max-width: 760px) {
+  .sh[data-nav-sits="side"] { display: block; }
+  .sh[data-nav-sits="side"] > .sh-main { width: calc(100% - 32px); margin-left: auto; margin-right: auto; }
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
 </head>
@@ -84,6 +97,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <p class="mh-meta"><span>Prepared by Planning and Analysis</span><span>Published in July</span></p>
 </div></header></div>
 <div class="sh-controls sh-col" data-spot="controls"></div>
+<div class="sh-navspot" data-spot="nav"></div>
 <main class="sh-main sh-col" data-spot="sections"><section class="sec" id="overview"><h2>Overview</h2><p class="cap">One line saying what this section shows.</p><div class="ph-tiles" aria-hidden="true"><i></i><i></i><i></i></div></section>
 <section class="sec" id="trend"><h2>Trend</h2><p class="cap">One line saying what this section shows.</p><div class="ph" aria-hidden="true"><div class="ph-key"><i></i><i></i></div><div class="ph-bars"><span style="height: 40%;"></span><span style="height: 48%;"></span><span style="height: 44%;"></span><span style="height: 56%;"></span><span style="height: 60%;"></span><span style="height: 66%;"></span><span style="height: 62%;"></span><span class="on" style="height: 74%;"></span></div></div></section>
 <section class="sec" id="breakdown"><h2>Breakdown</h2><p class="cap">One line saying what this section shows.</p><div class="ph-pair" aria-hidden="true"><div class="ph"><div class="ph-bars"><span class="on" style="height: 70%;"></span><span style="height: 55%;"></span><span style="height: 40%;"></span><span style="height: 30%;"></span><span style="height: 22%;"></span></div></div><div class="ph"><div class="ph-bars"><span style="height: 35%;"></span><span style="height: 60%;"></span><span style="height: 45%;"></span><span class="on" style="height: 80%;"></span><span style="height: 50%;"></span></div></div></div></section>

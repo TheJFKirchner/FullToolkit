@@ -1,10 +1,32 @@
 {
   "rows": {
-    "table": { "sample": [
-      {"line":"Commercial auto","plan":0.68,"actual":0.78,"reserve":"$31M short","status":"Action needed","flag":1},
-      {"line":"General liability","plan":0.63,"actual":0.66,"reserve":"$17M short","status":"Watch","flag":0},
-      {"line":"Workers' compensation","plan":0.62,"actual":0.61,"reserve":"In line","status":"On track","flag":0},
-      {"line":"Commercial property","plan":0.55,"actual":0.52,"reserve":"$6M spare","status":"On track","flag":0}
-    ] }
+    "table": {
+      "sample": [
+        {
+          "line": "Commercial auto",
+          "plan": 0.68,
+          "actual": 0.78,
+          "reserve": "$31M short"
+        },
+        {
+          "line": "General liability",
+          "plan": 0.63,
+          "actual": 0.66,
+          "reserve": "$17M short"
+        },
+        {
+          "line": "Workers' compensation",
+          "plan": 0.62,
+          "actual": 0.61,
+          "reserve": "In line"
+        },
+        {
+          "line": "Commercial property",
+          "plan": 0.55,
+          "actual": 0.52,
+          "reserve": "$6M spare"
+        }
+      ]
+    }
   }
 }

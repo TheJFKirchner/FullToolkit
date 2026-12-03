@@ -231,12 +231,24 @@ export default (rows, h) => h.html`
         if (!window.ItemMotion || !slide) return;
         Array.prototype.forEach.call(slide.querySelectorAll('[data-trigger="manual"][data-item]'), function (el) { window.ItemMotion.play(el); });
       }
-      Reveal.on('ready', function () { placeBar(); buildBar(); updateBar(); if (window.ItemHost) window.ItemHost.draw(); playMotion(Reveal.getCurrentSlide()); });
+      /* Motions (data-motion on a visual's box): the runtime plays one when its box scrolls into view and has no call to start one, so a
+         slide shown plays its motions through the box's Replay button: at once on a later show, after a short wait on the first (the
+         runtime's own play counts, box._motionBusy is set once it ran). Reduced motion and export: the runtime keeps the visual as drawn. */
+      function playLibMotions(slide) {
+        if (!slide || !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('is-export')) return;
+        Array.prototype.forEach.call(slide.querySelectorAll('[data-motion]'), function (box) {
+          var go = function () { var b = box.querySelector('.item-replay'); if (b) b.click(); };
+          if (box._deckShown) { go(); return; }
+          box._deckShown = true;
+          setTimeout(function () { if (box._motionBusy === undefined && Reveal.getCurrentSlide() === slide) go(); }, 900);
+        });
+      }
+      Reveal.on('ready', function () { placeBar(); buildBar(); updateBar(); if (window.ItemHost) window.ItemHost.draw(); playMotion(Reveal.getCurrentSlide()); playLibMotions(Reveal.getCurrentSlide()); });
       /* a visual draws to its box's size: size it again when its slide shows (hidden slides have no size) */
       function fitVisuals(slide) {
         if (window.ItemHost && window.ItemHost.resize && slide && slide.querySelector('[data-visual]')) window.ItemHost.resize();
       }
-      Reveal.on('slidechanged', function (e) { updateBar(); playMotion(e.currentSlide); fitVisuals(e.currentSlide); });
+      Reveal.on('slidechanged', function (e) { updateBar(); playMotion(e.currentSlide); fitVisuals(e.currentSlide); playLibMotions(e.currentSlide); });
       Reveal.on('resize', placeBar);
     })();
   </script>

@@ -2,13 +2,13 @@
 
 What it writes
 - `sections/sN_<name>.py`: the calculation (source to chart-ready table) and the words.
-- `sections/sN_<name>.visual.js`: the library item's visual script, its table and columns filled in at the top.
+- `sections/sN_<name>.visual.js`: the library item's one file, sample dropped, its table and columns filled in at the top; its own styles (`export const css`) stay inside it.
 - The section's id at the end of `sections` in `page-map.json` (`--after <section>` puts it after that one). Move it later by moving the line.
 - Needs Node.js. Building does not.
 
 Step 1: pick an item
-- The library: the map's `Design library:` line; else `design-library` beside `.claude`.
-- Lists: `support/index/charts.md`, `tables.md`, `hero-cards.md`. Pick by the point the section proves.
+- The library is read only now, to copy from: `--library <folder>`; else `design-library` beside `.claude`, found upward from the report folder; else the map's `Design library:` line. Nothing is saved in the report.
+- Lists: `support/index/charts.md`, `tables.md`, `hero-cards.md`. Pick by the point the section proves. One or two adds: pick from the list; three or more, or a new report: `design-advisor`.
 - Only items with a visual script can be added (`node support/item.js <id>` prints a `script:` line).
 
 Step 2: see its parts (in the report folder)
@@ -39,7 +39,8 @@ export default (rows, h) => ({ ... });
 ```
 - `file`: the table the calculation returns. Or a data file (`"data/paid_by_type.csv"`, read from the project folder), another section's table (`"s1_paid_by_month::by_month"`) or its metrics as one row (`"s1_paid_by_month::metrics"`).
 - `format`: guessed from the column (`--format value=.1%` to choose). Formats: `","`, `"$,"`, `"$cents"`, `"short"`, `"$short"`, `".1%"`, `"month"`, `"text"`, `"{v} days"`, `"+"` before any.
-- Library not found: `--library <folder>` once; remembered.
+- Library not found: the command stops; add `--library <folder>` to it (each add command).
+- A hero card: one card (the value column's total, `--label "..."` for its label). `change`, `status`, `note` are MANUAL lines in the `.py`. No bullets needed.
 
 Shaping options
 | Option | When |
@@ -66,12 +67,11 @@ Step 4: build and look
 - `check:` lines: sample wording left, `MANUAL:` lines, typed figures, a format that does not suit its column, a missing column.
 - `warning:` lines: too many series or points. Information only; nothing to fix unless the chart reads badly. With Node on the path the build also runs each script (its run checks); without it, `shot` and dev mode show them.
 - `check: thin section:` a TITLE with no figure, or no BULLETS. `check: wording:` words to change.
+- Write each section's own `"question"` in its `.py` (the page lists them under "What each section answers"); `check:` warns on a generated or repeated one.
 - Then reword `TITLE`, `BULLETS`, `BASIS` in the `.py`, and any heading or caption text in the `.visual.js`.
 
 A chart drawn with D3, Chart.js and the like
 - Same command. The script returns a draw function `(el) => { ... }`; its `// loads:` line lists the library files the page loads once.
-
-A layout round the chart, or a second box
-- `python run.py add-section paid_by_type --layout LY-04 --source claims --slot label=claim_type --slot value=paid_amount`: no `--use` takes the layout's own chart; `LAYOUT = "LY-04"` goes in the `.py` and the layout's markup in `sections/sN_<name>.frame.html`.
-- A layout with two boxes (LY-03): the second is `sN_<name>.visual-2.js`; its columns `--slot chart-2.label=paid_date --slot chart-2.value=allowed_amount`, else a `MANUAL:` line per slot.
-- Another item in a box later: `python run.py swap <section> <id> [--spot chart-2]` (`change-a-section.md`).
+ 
+Words or a motion on it
+- A text beside it: `add-a-summary-or-note.md`. A motion: `add-an-animation.md`. A retired item or `--layout` stops with the replacement named.

@@ -16,19 +16,16 @@ traceback (not a STOP: line) whose last lines are in this file.
                                  into sections/sN_NAME.visual.js with its table and columns filled in at its top
   python run.py add-section NAME --own chart|html --source SRC
                                  a blank section with a visual script of your own to write
-  python run.py add-section NAME --layout LY-04 [--use ID] ... [--slot chart-2.SLOT=COL]
-                                 a section framed by a library layout; its boxes: sN_NAME.visual.js, .visual-2.js, ...
   python run.py convert          old-form pieces into the new form: sections (CHART, HTML, SLOTS) into .visual.js files,
                                  texts/NAME.html into texts/NAME.visual.js, WHEN marks into the controls' lists,
-                                 page.html into page/ files, each control into .html, .css and .js, each FRAME into a
-                                 sections/sN_<name>.frame.html; replaced parts kept in *.old.txt;
+                                 an older report's page.html, controls and FRAMEs into the map's pieces; replaced parts kept in *.old.txt;
                                  then page-map.json written from report.py's SECTIONS, CONTROLS, TEXTS and the masthead's
                                  typed words (those three names leave report.py). A report with no page-map.json stops
                                  every other command and names this one
   python run.py swap ID ITEM [--spot chart-2] [--slot SLOT=COL ...]
                                  the visual of a section (or a text box, by name) replaced by another library item; keeps
                                  its data, asks only for the columns the new item needs
-  python run.py theme TH-02      copy a design-library theme (theme.css, and its font) into page/ and name it in the map
+  python run.py theme TH-02      copy a library theme (theme.css, and its font) into page/ and name it in the map; also its paired font set unless one was chosen (--no-fonts skips)
   python run.py fonts FS-03      copy a design-library font set (fonts.css) into page/ and name it in the map; loaded after the theme
   python run.py card-frame CF-04 [--in SECTION]
                                  copy a design-library card frame into page/ and name it in the map: the outside of every
@@ -36,14 +33,23 @@ traceback (not a STOP: line) whose last lines are in this file.
   python run.py masthead MH-02 [--file SRC --col value=COL]
                                  copy a design-library masthead (the page top) into page/; its words are in the map;
                                  --file: its period box reads that source (page/masthead.visual.js)
-  python run.py shell SH-02      copy a design-library shell (the page frame: one column, side menu, tabs) into page/
-  python run.py add-control NAME --use CL-05 [--in SECTION] [--shows VALUE=TARGET[,TARGET] ...] [--rows SECTION]
-                                 [--label WORDS] [--start open|closed]; a target: a section, a text, SECTION.body, SECTION.visual
-                                 copy a design-library control into controls/NAME.html, .css, .js; its const shows says which
-                                 sections and texts each value shows
+  python run.py shell SH-01      copy the design-library shell (the page frame: one column, a {{nav}} place) into page/
+  python run.py nav NV-01        copy a design-library nav (tabs across the top, NV-02: a rail down the side) into page/; the map's
+                                 "tabs" line says what each tab shows (the frame needs a {{nav}} place: shell SH-01)
+  python run.py control CL-05 [--again]
+                                 copy a design-library control's kind (dropdown, show-hide ...) into controls/<kind>.html, .css, .js,
+                                 once (--again copies again); prints the line to paste into page-map.json `controls`
+  python run.py add-control CL-05 --label "Region" [--place masthead|SECTION] [--option "East=s1,s2" ...] [--shows T,T]
+                                 [--rows SECTION] [--start X]: only a shortcut for editing the map: copies the kind if missing,
+                                 appends one line to `controls`
+  python run.py convert-controls an older-form report's controls (one set of files each) into map lines, when each came from a
+                                 library control (line 1); the older files kept as *.old.txt; otherwise nothing changes
   python run.py add-text NAME --use LY-14 [--in SECTION | --after SECTION] [--file SRC] --slot figure=COL ...
                                  copy a design-library summary or note into texts/NAME.visual.js: a script reading one row
                                  of figures (SECTION::metrics by default) and returning its sentences
+  python run.py motion MO-01 [--on SECTION] [--set on=West]
+                                 copy a design-library motion (draw-in, grow, count-up, focus) into motion/<name>.js, once;
+                                 --on: also one line in the map's `motion` for that section (SECTION.visual-2: its second box)
   python run.py update-library   replace host-runtime.js, host.css and host-motion.js with the library's; one line per file
   python run.py shot [OUT.png]   screenshot the built report with Chrome (Edge if Chrome writes none); prints
                                  the page's script errors and failed requests; --dev: the dev page instead
@@ -145,15 +151,52 @@ def load_report():
 MAP_NAME = "page-map.json"
 OLD_NAMES = ("SECTIONS", "CONTROLS", "TEXTS")   # report.py names the map replaced
 MAP_WORDS = ("title", "description", "prepared_by", "date", "logo")
-MAP_ORDER = MAP_WORDS + ("theme", "fonts", "card_frame", "card_frames", "text_kinds", "frame", "masthead", "controls", "sections", "inside")
+MAP_ORDER = MAP_WORDS + ("theme", "fonts", "fonts_from", "card_frame", "card_frames", "text_kinds", "frame", "masthead", "nav", "nav_sits", "controls", "sections", "no_title", "tabs", "inside", "motion")
 MAP_SPOT = {"title": "title", "description": "description", "prepared_by": "prepared-by", "date": "date", "logo": "logo"}
 TEXT_ENTRY = re.compile(r"^text:\s*([a-z][a-z0-9_-]*)$")
+TEXT_PREFIX = re.compile(r"^text:\s*")
 
 
 def entry_text(entry: str):
     """The text name of a sections entry "text: <name>", else None (a section id)."""
     m = TEXT_ENTRY.match(str(entry).strip())
     return m.group(1) if m else None
+
+
+def split_share(entry, where: str = "sections"):
+    """A sections entry "name" or "name:N" -> (name, share). N is a positive whole number; no N is share 1 (equal shares)."""
+    e = str(entry).strip()
+    pre = "text: " if TEXT_PREFIX.match(e) else ""
+    body = TEXT_PREFIX.sub("", e)
+    name, sep, n = body.partition(":")
+    name, n = name.strip(), n.strip()
+    if sep and not (n.isdigit() and int(n) >= 1):
+        raise Stop(f'{MAP_NAME} {where}: "{e}" has a bad width share "{n}": write a positive whole number, e.g. "{name}:2"')
+    return pre + name, (int(n) if sep else 1)
+
+
+def parse_sections(entries, where: str = "sections") -> list:
+    """The `sections` list (or a tab's) as items: ("one", name) for a plain entry, ("row", [(name, share), ...]) for a nested
+    list. name is a section id or "text: <name>". A row inside a row, or a bad share, stops the build."""
+    out = []
+    for e in entries:
+        if isinstance(e, list):
+            if any(isinstance(x, list) for x in e):
+                raise Stop(f"{MAP_NAME} {where}: a row inside a row ({e}): a row holds names, not rows")
+            if not e:
+                raise Stop(f"{MAP_NAME} {where}: an empty row []")
+            out.append(("row", [split_share(x, where) for x in e]))
+        else:
+            out.append(("one", split_share(e, where)[0]))
+    return out
+
+
+def flatten_sections(entries, where: str = "sections") -> list:
+    """Every name in a `sections` list, rows opened, ":N" shares stripped, in page order (a text is "text: <name>")."""
+    out = []
+    for kind, v in parse_sections(entries, where):
+        out += [v] if kind == "one" else [n for n, _ in v]
+    return out
 
 
 def read_map():
@@ -170,19 +213,46 @@ def read_map():
     for k in MAP_WORDS:
         if not isinstance(m.setdefault(k, ""), str):
             raise Stop(f'{MAP_NAME}: "{k}" is words in quotes ("" for none)')
-    for k, kind, shape in (("controls", dict, '{"<control>": "masthead" or a section id}'),
-                           ("sections", list, '["s1_name", "text: name", ...]'), ("inside", dict, '{"<text>": "<section id>"}')):
+    for k, kind, shape in (("sections", list, '["s1_name", "text: name", ["s2_a:2", "s3_b:1"], ...]'), ("inside", dict, '{"<text>": "<section id>"}')):
         if not isinstance(m.setdefault(k, kind()), kind):
             raise Stop(f'{MAP_NAME}: "{k}" is {shape}')
+    ctl = m.setdefault("controls", [])
+    if isinstance(ctl, list):   # one line per control; the older form is an object {"<name>": place} (see "older form")
+        for n, x in enumerate(ctl, 1):
+            ok = isinstance(x, dict) and isinstance(x.get("kind"), str) and x["kind"].strip()
+            ok = ok and all(isinstance(x.get(k, ""), str) for k in ("label", "place")) and isinstance(x.get("options", {}), dict)
+            ok = ok and all(isinstance(v, (list, str)) for v in x.get("options", {}).values())
+            if not ok:
+                raise Stop(f'{MAP_NAME}: controls line {n} is {{"kind": "dropdown", "label": "Region", "place": "masthead", '
+                           '"options": {"East": ["s1_name"]}}')
+    elif not isinstance(ctl, dict):
+        raise Stop(f'{MAP_NAME}: "controls" is a list of lines {{"kind": "dropdown", "label": "...", "place": "masthead", ...}}')
     for k in ("fonts", "card_frame"):
         if k in m and not isinstance(m[k], str):
             raise Stop(f'{MAP_NAME}: "{k}" is a file name in quotes ("page/{"fonts" if k == "fonts" else "card-frame"}.css")')
     if "card_frames" in m and not (isinstance(m["card_frames"], dict) and all(isinstance(v, str) for v in m["card_frames"].values())):
         raise Stop(f'{MAP_NAME}: "card_frames" is {{"<section id>": "page/card-frame-<name>.css"}}')
+    for k in ("nav", "nav_sits"):
+        if k in m and not isinstance(m[k], str):
+            raise Stop(f'{MAP_NAME}: "{k}" is a file name in quotes ("page/nav.html"), "nav_sits" is "top" or "side"')
+    if "tabs" in m and not (isinstance(m["tabs"], list) and all(
+            isinstance(t, dict) and isinstance(t.get("label"), str) and isinstance(t.get("sections"), list)
+            and all(isinstance(x, (str, list)) for x in t["sections"]) for t in m["tabs"])):
+        raise Stop(f'{MAP_NAME}: "tabs" is [{{"label": "Paid", "sections": ["s1_name", "text: name"]}}, ...]')
+    if "no_title" in m and not (isinstance(m["no_title"], list) and all(isinstance(x, str) for x in m["no_title"])):
+        raise Stop(f'{MAP_NAME}: "no_title" is a list of section ids in quotes: ["s3_total_paid", "s4_claim_lines"]')
     if "text_kinds" in m and not (isinstance(m["text_kinds"], dict) and all(v in ("summary", "beside", "plain") for v in m["text_kinds"].values())):
         raise Stop(f'{MAP_NAME}: "text_kinds" is {{"<text>": "summary", "beside" or "plain"}}')
-    if not all(isinstance(x, str) for x in m["sections"]) or not all(
-            isinstance(v, str) for k in ("controls", "inside") for v in m[k].values()):
+    if "motion" in m and not (isinstance(m["motion"], dict) and all(
+            isinstance(v, str) or (isinstance(v, dict) and isinstance(v.get("kind"), str)) for v in m["motion"].values())):
+        raise Stop(f'{MAP_NAME}: "motion" is {{"<section id>": "draw-in", "<section id>": {{"kind": "focus", "on": "West"}}}}')
+    if not all(isinstance(x, str) or (isinstance(x, list) and all(isinstance(y, (str, list)) for y in x)) for x in m["sections"]):
+        raise Stop(f"{MAP_NAME}: sections hold names in quotes, or rows of names [...]")
+    flatten_sections(m["sections"])
+    for t in m.get("tabs") or []:
+        flatten_sections(t["sections"], f'tab "{t["label"]}"')
+    if not all(
+            isinstance(v, str) for k in ("controls", "inside") if isinstance(m[k], dict) for v in m[k].values()):
         raise Stop(f"{MAP_NAME}: sections, controls and inside hold only text")
     return m
 
@@ -214,7 +284,8 @@ def apply_map(r, m: dict):
     is under the masthead; after a section, it is its own full-width block at that place, in no section; `inside` puts one
     within a section."""
     ids, texts, last = [], {}, ""
-    for e in m["sections"]:
+    in_row = {x for kind, v in parse_sections(m["sections"]) if kind == "row" for x, _ in v}
+    for e in flatten_sections(m["sections"]):
         n = entry_text(e)
         if n is None:
             e = str(e).strip()
@@ -225,7 +296,7 @@ def apply_map(r, m: dict):
         elif n in texts:
             raise Stop(f"{MAP_NAME}: text {n} is listed twice")
         else:
-            texts[n] = f"after {last}" if last else "masthead"
+            texts[n] = "row" if e in in_row else f"after {last}" if last else "masthead"
     for n, sid in m["inside"].items():
         if n in texts:
             raise Stop(f"{MAP_NAME}: text {n} is in `sections` and in `inside`: keep one")
@@ -236,15 +307,108 @@ def apply_map(r, m: dict):
         if not (ROOT / "texts" / f"{n}.visual.js").is_file():
             raise Stop(f"{MAP_NAME} lists text {n}, but texts/{n}.visual.js is missing. Take it out of the map, or add it "
                        f"again: python run.py add-text {n} --use LY-..")
-    for n, where in m["controls"].items():
+    have = {p.stem for p in SECTIONS_DIR.glob("s*.py") if SECTION_FILE_RE.match(p.stem)}
+    for where, entries in [("sections", m["sections"])] + [(f'tab "{t["label"]}"', t["sections"]) for t in m.get("tabs") or []]:
+        for e in flatten_sections(entries, where):
+            if entry_text(e) is None and str(e).strip() not in have:
+                raise Stop(f'{MAP_NAME} {where}: "{str(e).strip()}" is not a section: no sections/{str(e).strip()}.py exists. '
+                           f"Check the spelling against the files in sections/")
+    old = m["controls"] if isinstance(m["controls"], dict) else {}
+    for n, where in old.items():   # older form: one controls/<name>.html, .css, .js per control
         if not (ROOT / "controls" / f"{n}.html").is_file():
             raise Stop(f"{MAP_NAME} lists control {n}, but controls/{n}.html is missing. Take it out of the map, or add "
-                       f"it again: python run.py add-control {n} --use CL-..")
+                       f"it again: python run.py add-control CL-.. (a line in `controls`)")
         if where != "masthead" and where not in ids:
             raise Stop(f"{MAP_NAME} controls: \"{n}\" goes in \"{where}\", which is not a section. Use \"masthead\" or "
                        f"one of: {', '.join(ids) or 'no sections yet'}")
-    r.SECTION_IDS, r.CONTROLS, r.TEXTS = ids, dict(m["controls"]), texts
+    r.CONTROL_LINES = control_lines(m, ids, texts) if isinstance(m["controls"], list) else []
+    r.SECTION_IDS, r.CONTROLS, r.TEXTS = ids, dict(old), texts
+    r.MOTIONS = {}   # "<section id>" or "<section id>.visual-2" -> (motion name, settings)
+    for key, v in (m.get("motion") or {}).items():
+        sid = key.split(".visual-")[0]
+        if sid not in ids:
+            raise Stop(f"{MAP_NAME} motion: \"{key}\" is not a section of `sections` ({', '.join(ids) or 'none'})")
+        name, st = (v, {}) if isinstance(v, str) else (v["kind"], {k: x for k, x in v.items() if k != "kind"})
+        if not (ROOT / "motion" / f"{name}.js").is_file():
+            raise Stop(f"{MAP_NAME} motion: \"{key}\" uses {name}, but motion/{name}.js is missing. Copy it: python run.py motion MO-..")
+        r.MOTIONS[key] = (name, json.dumps(st, ensure_ascii=False) if st else "")
+    r.NO_TITLE = {str(x).strip() for x in m.get("no_title") or []}
+    for n in sorted(r.NO_TITLE):
+        if n not in ids:
+            raise Stop(f"{MAP_NAME} no_title: \"{n}\" is not a section of `sections` ({', '.join(ids) or 'none'})")
+    r.LAYOUT = page_layout(m)
     r.TITLE = m["title"].strip() or r.QUESTION
+
+
+def page_layout(m: dict) -> list:
+    """The page's order as items: ("one", name) or ("row", [(name, share), ...]). A tab's row (when tabs are set) takes its
+    names out of where they sat and stands at the place of the first of them."""
+    items = parse_sections(m["sections"])
+    for t in m.get("tabs") or []:
+        for kind, row in parse_sections(t["sections"], f'tab "{t["label"]}"'):
+            if kind != "row":
+                continue
+            names = {n for n, _ in row}
+            at = next((i for i, (k, v) in enumerate(items) if (v in names if k == "one" else any(n in names for n, _ in v))), None)
+            if at is None:
+                continue
+            kept = []
+            for i, (k, v) in enumerate(items):
+                if k == "one":
+                    left = [] if v in names else [("one", v)]
+                else:
+                    v2 = [x for x in v if x[0] not in names]
+                    left = [("row", v2)] if v2 else []
+                kept += ([("row", row)] if i == at else []) + left
+            items = kept
+    return items
+
+
+def top_index(entries: list, name: str) -> int:
+    """The index in the `sections` list of the plain entry or the row that holds this name."""
+    for i, e in enumerate(entries):
+        if name in flatten_sections([e]):
+            return i
+    raise Stop(f"{MAP_NAME}: {name} is not in `sections`")
+
+
+def resolve_target(given, ids: list, texts: dict, where: str) -> str:
+    """A target as a person writes it (section id or name, `<section>.body`, `<section>.visual`, a text name) -> the page id."""
+    t = str(given).strip()
+    sec = lambda g: next((s for s in ids if s == g or (SECTION_FILE_RE.match(s) and SECTION_FILE_RE.match(s).group(2) == g)), None)  # noqa: E731
+    if t in texts:
+        return t
+    base, dot, part = t.rpartition(".")
+    hit = f"{sec(base)}_{part}" if dot and part in ("body", "visual") and sec(base) else (sec(t) if not dot else None)
+    if not hit:
+        raise Stop(f'{MAP_NAME} controls {where}: "{t}" is not on the page. Sections: {", ".join(ids) or "none"}; '
+                   f'texts: {", ".join(texts) or "none"}; or <section>.body, <section>.visual')
+    return hit
+
+
+def control_lines(m: dict, ids: list, texts: dict) -> list:
+    """The map's `controls` lines checked: the kind's files are there, the place exists, each target is on the page (turned into
+    page ids). Each: kind, label, place, settings (what the kind's script reads)."""
+    out = []
+    for n, ln in enumerate(m["controls"], 1):
+        kind, where = ln["kind"].strip(), f'line {n} ({ln["kind"]})'
+        miss = [e for e in ("html", "js") if not (ROOT / "controls" / f"{kind}.{e}").is_file()]
+        if miss:
+            raise Stop(f'{MAP_NAME} controls {where}: no files for the kind "{kind}" (controls/{kind}.{miss[0]} is missing). '
+                       "Copy it from the library: python run.py control CL-..")
+        place = ln.get("place") or "masthead"
+        if place != "masthead" and place not in ids:
+            raise Stop(f'{MAP_NAME} controls {where}: place "{place}" is not a section. Use "masthead" or one of: '
+                       f"{', '.join(ids) or 'no sections yet'}")
+        st = {k: v for k, v in ln.items() if k not in ("kind", "label", "place")}
+        res = lambda ts: [resolve_target(t, ids, texts, where) for t in ([ts] if isinstance(ts, str) else ts)]  # noqa: E731
+        if "options" in st:
+            st["options"] = {o: res(ts) for o, ts in st["options"].items()}
+        for k in ("shows", "shows_off", "rows"):
+            if k in st:
+                st[k] = res(st[k])
+        out.append({"kind": kind, "label": str(ln.get("label") or kind.replace("-", " ").capitalize()), "place": place, "settings": st})
+    return out
 
 
 def need_map(rep):
@@ -256,7 +420,7 @@ def need_map(rep):
 def text_run_end(entries: list, i: int) -> int:
     """The index just after entries[i] and the texts that follow it (they close that section)."""
     j = i + 1
-    while j < len(entries) and entry_text(entries[j]) is not None:
+    while j < len(entries) and isinstance(entries[j], str) and entry_text(entries[j]) is not None:
         j += 1
     return j
 
@@ -268,9 +432,9 @@ def map_add_section(m: dict, sid: str, after: str | None):
     if after is None:
         ent.append(sid)
     elif after == "0":
-        ent.insert(next((k for k, e in enumerate(ent) if entry_text(e) is None), len(ent)), sid)
+        ent.insert(next((k for k, e in enumerate(ent) if isinstance(e, list) or entry_text(e) is None), len(ent)), sid)
     else:
-        ent.insert(text_run_end(ent, ent.index(after)), sid)
+        ent.insert(text_run_end(ent, top_index(ent, after)), sid)
 
 
 def map_add_text(m: dict, name: str, where: str, kind_of: str = ""):
@@ -281,7 +445,7 @@ def map_add_text(m: dict, name: str, where: str, kind_of: str = ""):
     if kind == "masthead":
         m["sections"].insert(0, f"text: {name}")
     elif kind == "after":
-        m["sections"].insert(text_run_end(m["sections"], m["sections"].index(sid)), f"text: {name}")
+        m["sections"].insert(text_run_end(m["sections"], top_index(m["sections"], sid)), f"text: {name}")
     else:
         m["inside"][name] = sid
 
@@ -1182,6 +1346,7 @@ def vis_lint(text: str, files: dict, opts: dict | None = None, hd: dict | None =
                 elif p == "month":
                     c.append(f'{who} is "month" but {col} holds numbers')
     body = "\n".join(lines[hd["lines"]:])
+    body = re.sub(r"export\s+const\s+css\s*=\s*`[^`]*`", lambda m: re.sub(r"[^\n]", " ", m.group(0)), body)   # the css block holds no figures
     strs, said = strings_of(body, hd["lines"] + 1), set()
     for s in strs:
         f = typed_figure(s["text"])
@@ -1586,15 +1751,19 @@ def card_frame_attr(rep, sec: dict, iid: str, warns: list) -> str:
     return f' data-frame-name="{html.escape(pick[1], quote=True)}"'
 
 
-def visual_box(v: dict, files: dict, motion: str = "", tag: str = "div", attrs: str = "") -> str:
+def visual_box(v: dict, files: dict, motion: str = "", tag: str = "div", attrs: str = "", settings: str = "") -> str:
     """The box the page's runtime draws: the script and the rows of every source it names."""
     text, hd = v["text"], v["header"]
     chart = tag == "div" and is_chart_script(text, hd)
     rows = json.dumps(files, ensure_ascii=False).replace("</", "<\\/")
     return (f'<{tag}' + (' class="chart"' if chart else "") + " data-visual" + attrs
-            + (' data-motion="count-up"' if motion else "")
+            + (f' data-motion="{html.escape(motion, quote=True)}"' if motion else "")
+            + (f" data-motion-settings='{html.escape(settings, quote=False).replace(chr(39), '&#39;')}'" if motion and settings else "")
             + f'>\n<script type="text/x-visual">{script_tag_text(text)}</script>\n'
             + f'<script type="application/json" data-rows>{rows}</script>\n</{tag}>')
+
+
+USED_MOTIONS: dict = {}   # motion names the page uses (their files are included once)
 
 
 def visual_html(sec: dict, res: dict, filler, where: str, warns: list, said: list | None = None, dev_part: str = "",
@@ -1626,7 +1795,13 @@ def visual_html(sec: dict, res: dict, filler, where: str, warns: list, said: lis
     if motion and motion != "count-up":
         raise Stop(f"{where}: MOTION is \"count-up\" (the section's big figures count up when they come into view)")
     chart = is_chart_script(v["text"], hd)
-    box = visual_box(v, files, motion)
+    mkey = (sec["file"][:-3] if main else f"{sec['file'][:-3]}.visual-{(sec.get('visuals_more') or []).index(v) + 2}")
+    mapped = (getattr(rep, "MOTIONS", None) or {}).get(mkey)
+    mset = ""
+    if mapped:   # the map's `motion` line wins over the section's MOTION
+        motion, mset = mapped
+        USED_MOTIONS.setdefault(motion, None)
+    box = visual_box(v, files, motion, settings=mset)
     h = sec.get("height")
     style = f' style="--chart-height: {int(h)}px"' if h else ""
     kind = VIS_KINDS.get(iid[:2], "chart" if chart else "visual")
@@ -1707,7 +1882,7 @@ def build(rep, runner: Runner, dev=None):
                 if p.strip() and p.strip() not in store:
                     store.append(p.strip())
     for c in controls:
-        said.append((f"controls/{c['name']}.html", plain_text(c["html"])))
+        said.append((c.get("file") or f"controls/{c['name']}.html", plain_text(c.get("said") or c["html"])))
     if dev:
         for c in controls:
             c["html"] = dev.control_html(c)
@@ -1724,7 +1899,9 @@ def build(rep, runner: Runner, dev=None):
                       for t in top_texts if t is not summary)
 
     # sections
-    secs_html, contents, method, exported = [], [], [], []
+    sec_cells, contents, method, exported = {}, [], [], []
+    seen_q: dict = {}
+    shown = 0   # numbers count only the sections that show a title
     for i, sec in enumerate(rep.SECTIONS, 1):
         res = runner.run(sec["analytic"])
         where = f"sections/{sec['file']}"
@@ -1754,8 +1931,12 @@ def build(rep, runner: Runner, dev=None):
                        f"the text), below, or a library layout whose markup is in sections/{sec['file'][:-3]}.frame.html "
                        "(add-section --layout writes it)")
         sid = rep.SECTION_IDS[i - 1]
+        if sid in rep.NO_TITLE:
+            num = ""
+        else:
+            shown += 1
+            num = f"{shown:02d}"
         in_t = [t for t in texts if t["where"] == "in" and t["section"] == sid]
-        after_t = [t for t in texts if t["where"] == "after" and t["section"] == sid]
         holder = next((t for t in in_t if t["beside"]), None)   # a note beside the chart (LY-15)
         if holder or framed:
             layout = "above"
@@ -1768,7 +1949,8 @@ def build(rep, runner: Runner, dev=None):
         said += [(f"{where} bullet {k}", s.strip(" -")) for k, s in enumerate(said_bul, 1)]
         if not filler.refs(sec.get("title") or "") and not data_word(title, res):
             warns.append(thin_title(where, title, sec, res))
-        if vis and not bul and not in_t:
+        hero = item_id_of((sec.get("visual") or {}).get("header") or {}).startswith("HC-")
+        if vis and not bul and not in_t and not (hero and title):
             warns.append(f"thin section: {where} has a visual and no BULLETS. Add one to three lines saying what the "
                          f"reader should take from it, figures as placeholders: BULLETS = [\"{example_line(sec, res)}\"]")
         if holder and not vis:
@@ -1791,7 +1973,6 @@ def build(rep, runner: Runner, dev=None):
         if holder:
             vis = f'<div class="vis-note"><div class="vis-note-chart">{vis}</div><div class="vis-note-text">{note}</div></div>'
         notes = "".join(f'<div class="text-item">{text_box_html(t, runner, warns, said, dev)}</div>' for t in in_t if t is not holder)
-        after = "".join(f'<div class="text-item after">{text_box_html(t, runner, warns, said, dev)}</div>' for t in after_t)
         bul += notes
         for part, store in ((sec.get("css"), item_css), (sec.get("script"), item_js)):
             if part and str(part).strip() not in store:
@@ -1826,16 +2007,24 @@ def build(rep, runner: Runner, dev=None):
         if dev:
             attrs += " data-dv-host"
             pill = dev.section_pill(sec, res, rep, filler, where)
-        secs_html.append(
-            f'<section class="sec" id="{sid}"{attrs}>{pill}<div class="sec-head"><span class="num">{i:02d}</span>'
+        sec_cells[sid] = (
+            f'<section class="sec" id="{sid}" data-section="{sid}"{attrs}>{pill}<div class="sec-head"{" style=\"display:none\"" if sid in rep.NO_TITLE else ""}><span class="num">{num}</span>'
             f'<h2{h2_attrs}>{h2_inner}</h2></div>{ctl}<div class="sec-content" id="{sid}_body">{kpi}<div class="body lay-{lay}">{parts}</div>{exp}</div></section>')
-        if after:   # a "text: name" line is its own full-width block at its place in the order, in no section
-            secs_html.append(after)
-        contents.append(f'<a href="#{sid}"><span class="num">{i:02d}</span>{html.escape(title)}</a>')
-        m = f"<li><b>{i:02d}</b> " + html.escape(res["question"]) + (
+        if sid not in rep.NO_TITLE:
+            contents.append(f'<a href="#{sid}"><span class="num">{num}</span>{html.escape(title)}</a>')
+        m = (f"<li><b>{num}</b> " if num else "<li>") + html.escape(res["question"]) + (
             f" <i>{html.escape(res['notes'])}</i>" if res["notes"] else "")
         method.append(m + "</li>")
+        qsrc = (SECTIONS_DIR / sec["file"]).read_text(encoding="utf-8") if (SECTIONS_DIR / sec["file"]).is_file() else ""
+        if "# reword: the question this section answers" in qsrc:
+            warns.append(f"{where}: its question is still the generated one: write what this section answers "
+                         "(the \"question\" line of its calculation)")
+        if res["question"] in seen_q:
+            warns.append(f"{where}: same question as {seen_q[res['question']]}: write each section's own")
+        seen_q.setdefault(res["question"], where)
     filler.own, filler.own_name = {}, ""
+    secs_html = layout_html(rep, texts, sec_cells, lambda t, cls: f'<div class="{cls}" data-section="{html.escape(t["name"], quote=True)}">'
+                            f'{text_box_html(t, runner, warns, said, dev)}</div>', item_css)
 
     # footer
     srcs = "".join(f"<li><b>{html.escape(pretty(n))}</b>: "
@@ -1865,7 +2054,7 @@ def build(rep, runner: Runner, dev=None):
                        for p in sorted((ROOT / "maps").glob("*.js")))
     frame = parts["frame"].read_text(encoding="utf-8")
     toc = (f'<nav class="contents"><div class="label">In this report</div>{"".join(contents)}</nav>'
-           if len(contents) >= 3 and "data-nav" not in frame else "")   # a side menu or tabs list them already
+           if len(contents) >= 3 and "data-nav" not in frame and not rep.MAP.get("tabs") else "")   # a side menu or tabs list them already
     mast, mast_css = masthead_fill(rep, runner, warns, said, dev)
     warns += control_checks(controls, rep, texts)
     warns += [f"{NOTES_NAME} {c}: no piece shows this note: put [[{c}]] in a bullet or a text box, or delete it"
@@ -1873,9 +2062,28 @@ def build(rep, runner: Runner, dev=None):
     warns += wording_check(rep, said)
     top = [c["html"] for c in controls if c["where"] == "masthead"]
     item_js.append(PAGE_JS)
-    body = fill_places(frame, {"masthead": mast, "controls": "\n".join(top),
+    nav_html = ""
+    tabs = tab_entries(rep)
+    if tabs:
+        if "{{nav}}" not in frame:
+            raise Stop(f'{MAP_NAME} has "tabs" but {parts["frame"].relative_to(ROOT).as_posix()} has no {{{{nav}}}} place. '
+                       "Copy the frame that has it: python run.py shell SH-01")
+        navf = ROOT / str(rep.MAP["nav"])
+        nav_html = navf.read_text(encoding="utf-8")
+        if navf.with_suffix(".css").is_file():
+            item_css.append(navf.with_suffix(".css").read_text(encoding="utf-8").strip())
+        data = json.dumps([{"label": l, "sections": ids} for l, ids in tabs], ensure_ascii=False).replace("</", "<\\/")
+        item_js.append(f"window.__tabs = {data};")
+        if navf.with_suffix(".js").is_file():
+            item_js.append(navf.with_suffix(".js").read_text(encoding="utf-8").strip())
+        sits = str(rep.MAP.get("nav_sits") or "")
+        if sits:
+            frame = re.sub(r"<(\w+)\b([^>]*\bdata-shell=[^>]*)>", lambda mm: f'<{mm.group(1)}{mm.group(2)} data-nav-sits="{sits}">',
+                           frame, count=1)
+    body = fill_places(frame, {"masthead": mast, "controls": "\n".join(top), "nav": nav_html,
                                "sections": answer + toc + "\n".join(secs_html), "footer": footer}, f"page/{parts['frame'].name}")
     host_css, motion = host_assets(rep)
+    motion += "".join("\n" + (ROOT / "motion" / f"{n}.js").read_text(encoding="utf-8").strip() for n in USED_MOTIONS)
     theme = parts["theme"]
     fonts = "\n".join(p.read_text(encoding="utf-8") for p in sorted(theme.parent.glob("*-fonts.css")))
     fonts_css = (ROOT / str(rep.MAP["fonts"])).read_text(encoding="utf-8") if rep.MAP.get("fonts") else ""
@@ -1965,15 +2173,16 @@ def export_data(runner: Runner, args: list, as_json: bool, out: str | None) -> i
 # ------------------------------------------------------------------ the design library
 
 def find_library(rep, given: str | None = None) -> Path:
-    """The design library: --library, report.py LIBRARY, a map's `Design library:` line, design-library
-    beside a .claude folder, Toolkit Update/design-library (searched up from this folder), ~/design-library."""
+    """The design library, looked up at add time only: --library; design-library beside a .claude folder
+    (searched up from this folder); the map's `Design library:` line; Toolkit Update/design-library; ~/design-library.
+    Nothing is remembered in the project."""
     if OFFLINE:
         raise Stop("a build reads nothing from the design library")
     cands, ups = [], [ROOT, *ROOT.parents]
-    for g, base in ((given, Path.cwd()), (str(getattr(rep, "LIBRARY", "") or ""), ROOT)):
-        if g:
-            p = Path(g).expanduser()
-            cands.append(p if p.is_absolute() else base / p)
+    if given:
+        p = Path(given).expanduser()
+        cands.append(p if p.is_absolute() else Path.cwd() / p)
+    cands += [d / "design-library" for d in ups if (d / ".claude").is_dir()]
     for d in ups:
         md = d / "CLAUDE.md"
         if md.is_file():
@@ -1986,26 +2195,8 @@ def find_library(rep, given: str | None = None) -> Path:
     for c in cands:
         c = Path(os.path.normpath(os.path.abspath(c)))      # no "../.." left: Windows limits path length
         if (c / "support" / "item.js").is_file():
-            if given:
-                remember_library(c)
             return c
-    raise Stop("design library not found. Give it once: --library <folder with support/item.js> "
-               "(or LIBRARY = \"<path>\" in report.py)")
-
-
-def remember_library(lib: Path):
-    """--library: written into report.py LIBRARY (relative to this folder) so it is not needed again."""
-    try:
-        rel = Path(os.path.relpath(lib, ROOT)).as_posix()
-    except ValueError:                                   # another drive
-        rel = lib.as_posix()
-    f = ROOT / "report.py"
-    text = f.read_text(encoding="utf-8")
-    new, n = re.subn(r'(?m)^LIBRARY\s*=.*$', lambda _: "LIBRARY = " + json.dumps(rel), text, count=1)
-    if not n:
-        new = text.rstrip("\n") + "\n\n# The design library, for add-section --use and theme.\nLIBRARY = " + json.dumps(rel) + "\n"
-    if new != text:
-        f.write_text(new, encoding="utf-8")
+    raise Stop("design library not found: pass --library <folder with support/item.js>")
 
 
 def node_item(lib: Path, *args) -> str:
@@ -2255,9 +2446,10 @@ def set_map_line(rep, key: str, value: str):
     rep.MAP = m
 
 
-def set_theme(rep, tid: str, given: str | None) -> int:
+def set_theme(rep, tid: str, given: str | None, no_fonts: bool = False) -> int:
     """theme TH-nn: the library theme's files (theme.css, and a theme with its own font: theme-fonts.css and its licence) into
-    page/, the map's theme line written."""
+    page/, the map's theme line written. The theme's `fonts:` line (item.md) names its paired font set: applied unless the map
+    holds one the user chose (a set a theme applied is replaced), or no_fonts."""
     if not re.fullmatch(r"[A-Z]{2}-\d{2,}", tid or ""):
         raise Stop("use: python run.py theme TH-02 (themes: the library's support/index/themes.md)")
     folder, meta = piece_item(find_library(rep, given), tid, "theme")
@@ -2278,10 +2470,18 @@ def set_theme(rep, tid: str, given: str | None) -> int:
                 said.append(f"{old.name} removed (this theme does not embed that font)")
     set_map_line(rep, "theme", "page/theme.css")
     print(f"Theme {tid} ({meta.get('name')}): {', '.join(said)}. The map's theme line names page/theme.css. Next: python run.py report")
+    pair = re.search(r"[A-Z]{2}-\d{2,}", meta.get("fonts", ""))
+    if pair and not no_fonts:
+        fid = pair.group(0)
+        if "fonts" not in rep.MAP or rep.MAP.get("fonts_from") == "theme":
+            set_fonts(rep, fid, given, from_theme=True, quiet=True)
+            print(f"fonts: {fid} applied with this theme; `python run.py fonts <id>` to change, remove the `fonts` line to use the theme's own")
+        else:
+            print(f"fonts: this theme pairs with {fid}; kept the font set already chosen. `python run.py fonts {fid}` to switch")
     return 0
 
 
-def set_fonts(rep, fid: str, given: str | None) -> int:
+def set_fonts(rep, fid: str, given: str | None, from_theme: bool = False, quiet: bool = False) -> int:
     """fonts FS-nn: the library font set's fonts.css (and any licence file) into page/, the map's fonts line written."""
     if not re.fullmatch(r"[A-Z]{2}-\d{2,}", fid or ""):
         raise Stop("use: python run.py fonts FS-03 (font sets: the library's support/index/)")
@@ -2293,8 +2493,16 @@ def set_fonts(rep, fid: str, given: str | None) -> int:
     for n, p in names.items():
         put_page_file(PAGE_DIR / ("fonts.css" if n == "fonts.css" else n), p.read_text(encoding="utf-8"))
         said.append(f"page/{n}")
-    set_map_line(rep, "fonts", "page/fonts.css")
-    print(f"Fonts {fid} ({meta.get('name')}): {', '.join(said)}. The map's fonts line names page/fonts.css; it loads after the theme. Next: python run.py report")
+    m = copy.deepcopy(rep.MAP)
+    m["fonts"] = "page/fonts.css"
+    if from_theme:
+        m["fonts_from"] = "theme"
+    else:
+        m.pop("fonts_from", None)
+    write_map(m)
+    rep.MAP = m
+    if not quiet:
+        print(f"Fonts {fid} ({meta.get('name')}): {', '.join(said)}. The map's fonts line names page/fonts.css; it loads after the theme. Next: python run.py report")
     return 0
 
 
@@ -2331,10 +2539,23 @@ def set_card_frame(rep, cid: str, given: str | None, section: str | None) -> int
     return 0
 
 
+RETIRED = {"SH-02": "tabs and a side rail are `tabs` in page-map.json plus python run.py nav NV-01 (across the top) or NV-02 (down the side)",
+           "SH-03": "tabs and a side rail are `tabs` in page-map.json plus python run.py nav NV-01 (across the top) or NV-02 (down the side)",
+           **{f"LY-0{n}": "layouts round a visual are gone: add the visual (add-section --use ID) and a text box (add-text --use LY-10..LY-15)" for n in (2, 3, 4, 5)},
+           **{f"TB-{n}": "pick another table: see the library's tables index" for n in (10, 16)},
+           **{f"AN-0{n}": "a motion goes on an existing chart: python run.py motion MO-nn --on SECTION" for n in (1, 2, 6, 9)}}
+
+
+def retired_stop(iid: str) -> None:
+    if (iid or "").upper() in RETIRED:
+        raise Stop(f"{iid.upper()} is retired: {RETIRED[iid.upper()]}")
+
+
 def set_shell(rep, sid: str, given: str | None) -> int:
     """shell SH-nn: the library shell's frame.html, .css and .js into page/, the map's frame line written."""
     if not re.fullmatch(r"[A-Z]{2}-\d{2,}", sid or ""):
-        raise Stop("use: python run.py shell SH-01 (shells: the library's support/index/shells.md)")
+        raise Stop("use: python run.py shell SH-01 (the only shell)")
+    retired_stop(sid)
     folder, meta = piece_item(find_library(rep, given), sid, "shell")
     if not (folder / "frame.html").is_file():
         raise Stop(f"{sid} has no frame.html")
@@ -2344,8 +2565,59 @@ def set_shell(rep, sid: str, given: str | None) -> int:
     print(f"Shell {sid} ({meta.get('name')}): {', '.join(said)}. The map's frame line names page/frame.html. The build fills its "
           "places: " + ", ".join(sorted(set(PLACE_RE.findall((PAGE_DIR / 'frame.html').read_text(encoding='utf-8'))))) + ".")
     if "data-nav" in (PAGE_DIR / "frame.html").read_text(encoding="utf-8"):
-        print("  Its menu or tabs list \"The answer\", then each section by its LABEL (in its file), else its title.")
+        print("  Its nav lists \"The answer\", then each section by its LABEL (in its file), else its title.")
     print("Next: python run.py report")
+    return 0
+
+
+def tab_entries(rep) -> list:
+    """The map's tabs, checked: [(label, [page ids])]. A text entry ("text: name") is the text box's element id."""
+    m = rep.MAP
+    tabs = m.get("tabs") or []
+    if not tabs:
+        return []
+    if not str(m.get("nav") or "").strip():
+        raise Stop(f'{MAP_NAME} has "tabs" but no "nav" line: copy a nav (tabs across the top, or a rail down the side): '
+                   "python run.py nav NV-01 (or NV-02)")
+    if not (ROOT / str(m["nav"])).is_file():
+        raise Stop(f'{MAP_NAME} names {m["nav"]} as the nav, but it is missing. Put it back, or copy one: python run.py nav NV-01')
+    listed = [e.strip() for e in flatten_sections(m["sections"])]
+    seen, out = {}, []
+    for t in tabs:
+        ids = []
+        for e in flatten_sections(t["sections"], f'tab "{t["label"]}"'):
+            e = str(e).strip()
+            if e not in listed:
+                raise Stop(f'{MAP_NAME} tab "{t["label"]}": {e} is not in `sections`')
+            if e in seen:
+                raise Stop(f'{MAP_NAME}: {e} is in two tabs ("{seen[e]}" and "{t["label"]}"): keep one')
+            seen[e] = t["label"]
+            n = entry_text(e)
+            ids.append(n if n is not None else e)
+        out.append((str(t["label"]), ids))
+    return out
+
+
+def set_nav(rep, nid: str, given: str | None) -> int:
+    """nav NV-nn: the library nav's nav.html, .css and .js into page/; the map's nav and nav_sits lines written."""
+    if not re.fullmatch(r"[A-Z]{2}-\d{2,}", nid or ""):
+        raise Stop("use: python run.py nav NV-01 (tabs across the top) or NV-02 (a rail down the side)")
+    folder, meta = piece_item(find_library(rep, given), nid, "nav")
+    if not (folder / "nav.html").is_file():
+        raise Stop(f"{nid} has no nav.html")
+    said = []
+    install_piece(folder, {"nav.html": "nav.html", "nav.css": "nav.css", "nav.js": "nav.js"}, said)
+    m = copy.deepcopy(rep.MAP)
+    m["nav"] = "page/nav.html"
+    m["nav_sits"] = meta.get("sits") or "top"
+    write_map(m)
+    rep.MAP = m
+    print(f"Nav {nid} ({meta.get('name')}): {', '.join(said)}. The map's nav line names page/nav.html (sits: {m['nav_sits']}). "
+          'Its tabs come from the map\'s "tabs" line.')
+    frame = ROOT / str(m.get("frame") or "")
+    if not frame.is_file() or "{{nav}}" not in frame.read_text(encoding="utf-8"):
+        print("  This report's frame has no {{nav}} place, so the nav will not show. Copy the frame that has it: python run.py shell SH-01")
+    print("Next: python run.py report" if m.get("tabs") else "Next: add \"tabs\" to page-map.json, then python run.py report")
     return 0
 
 
@@ -2528,7 +2800,7 @@ def _size_hash(f: Path) -> str:
 def update_library(rep) -> int:
     lib = _library_quiet(rep)
     if lib is None:
-        raise Stop("design library not found. Give it once: --library <folder with support/item.js>")
+        raise Stop("design library not found: pass --library <folder with support/item.js>")
     for n in SHARED_FILES:
         src, dst = lib / "support" / n, ROOT / n
         if not src.is_file():
@@ -2566,7 +2838,7 @@ PAGE_JS = r"""/* The page frame, written by run.py: a tabbed page prints (and sc
 HEAD_JS = """  /* script errors, reported by `python run.py shot`; #shot shows every animation's end state */
   window.addEventListener('error', function (e) { var r = document.documentElement;
     r.setAttribute('data-errors', (r.getAttribute('data-errors') || '') + (e.message || 'error') + ' | '); });
-  if (location.hash === '#shot') document.documentElement.classList.add('is-export');
+  if (location.hash === '#shot' || /[?&]shot/.test(location.search)) document.documentElement.classList.add('is-export');
 """
 HEIGHT_JS = """/* the page's height, for `python run.py shot` */
 (function () {
@@ -2609,10 +2881,27 @@ def load_controls(rep, warns: list) -> list:
         out.append({"name": name, "where": str(where), "html": markup, "css": css,
                     "js": ["{\n" + js_text.strip() + "\n}"] if js_text.strip() else [], "js_text": js_text,
                     "id": first_line_id(f)})   # the script sits in a block: its consts stay its own
+    seen = set()
+    for i, ln in enumerate(getattr(rep, "CONTROL_LINES", []), 1):   # one instance per map line; each kind's css and js once
+        kind = ln["kind"]
+        f = CONTROLS_DIR / f"{kind}.html"
+        raw = re.sub(r"^\s*<!--[\s\S]*?-->\s*", "", f.read_text(encoding="utf-8"), count=1).strip()
+        name = f"{kind}-{i}"
+        markup = fill_places(raw, {"name": name, "label": html.escape(ln["label"])}, f"controls/{f.name}")
+        tag = ('<script type="application/json" data-settings>'
+               + json.dumps(ln["settings"], ensure_ascii=False).replace("</", "<\\/") + "</script>")
+        end = re.search(r"</\w+>\s*$", markup)
+        inst = markup[:end.start()] + tag + markup[end.start():] if end else markup + tag
+        css_f, js_f = f.with_suffix(".css"), f.with_suffix(".js")
+        css = [css_f.read_text(encoding="utf-8").strip()] if kind not in seen and css_f.is_file() and css_f.read_text(encoding="utf-8").strip() else []
+        js_text = js_f.read_text(encoding="utf-8").strip() if kind not in seen else ""
+        seen.add(kind)
+        out.append({"name": name, "file": f"controls/{f.name}", "where": ln["place"], "html": inst, "said": markup, "css": css,
+                    "js": ["{\n" + js_text + "\n}"] if js_text else [], "js_text": "", "id": first_line_id(f), "new": True})
     if CONTROLS_DIR.is_dir():
         for f in sorted(CONTROLS_DIR.glob("*.html")):
-            if f.stem not in rep.CONTROLS:
-                warns.append(f"controls/{f.name} is not on the page: add \"{f.stem}\": \"masthead\" (or a section id) to "
+            if f.stem not in rep.CONTROLS and f.stem not in seen and f.name.count(".") == 1:
+                warns.append(f"controls/{f.name} is not on the page: add a line with \"kind\": \"{f.stem}\" to "
                              f"{MAP_NAME} controls, or delete it")
     return out
 
@@ -2622,6 +2911,8 @@ def control_checks(controls: list, rep, texts: list) -> list:
     ids = set(rep.SECTION_IDS) | {t["name"] for t in texts} | {f"{s}_{p}" for s in rep.SECTION_IDS for p in ("body", "visual")}
     out = []
     for c in controls:
+        if c.get("new"):   # a map line: its targets were checked when the map was read
+            continue
         where = f"controls/{c['name']}.js"
         shows, found = const_value(c["js_text"], "shows")
         rows, rfound = const_value(c["js_text"], "rows")
@@ -2674,85 +2965,168 @@ def _target_of(rep, given: str) -> str:
                    f"{', '.join(texts) or 'none'}")
 
 
-def add_control(rep, rest, a) -> int:
-    """add-control NAME --use CL-nn [--in SECTION] [--shows VALUE=TARGET[,TARGET] ...] [--rows SECTION ...]: the library
-    control's control.html, .css and .js copied to controls/NAME.*, its name, shows and rows set at the top of the .js."""
-    use = "use: python run.py add-control NAME --use CL-05 [--in SECTION] --shows VALUE=SECTION[,SECTION] ... [--rows SECTION]"
-    if len(rest) != 1 or not re.fullmatch(r"[a-z][a-z0-9_-]*", rest[0]):
-        raise Stop(f"{use} (NAME: lower case letters, digits, - or _)")
-    name = rest[0]
-    if not re.fullmatch(r"[A-Z]{2}-\d{2,}", a.use or ""):
-        raise Stop(f"{use} (controls: the library's support/index/controls.md)")
-    if a.in_section and a.under_masthead:
-        raise Stop("give --in SECTION or --under-masthead, not both")
-    spec = dict(rep.CONTROLS)
-    if name in spec or (CONTROLS_DIR / f"{name}.html").exists():
-        raise Stop(f"a control named '{name}' is already there ({MAP_NAME}, controls/{name}.html). Pick another NAME")
-    shows: dict = {}
-    for s in a.shows or []:
-        k, eq, v = str(s).partition("=")
-        if not eq or not k.strip():
-            raise Stop(f"--shows {s}: write VALUE=TARGET[,TARGET] (a section id, name or number, a text name, or SECTION.body / "
-                       "SECTION.visual); VALUE= alone keeps the value with nothing shown")
-        shows.setdefault(k.strip(), [])
-        for t in [x.strip() for x in v.split(",") if x.strip()]:
-            tid = _target_of(rep, t)
-            if tid not in shows.setdefault(k.strip(), []):
-                shows[k.strip()].append(tid)
-    rows = []
-    for r in a.rows or []:
-        for t in [x.strip() for x in str(r).split(",") if x.strip()]:
-            sid = _section_of(rep, t)
-            if sid not in rows:
-                rows.append(sid)
-    where = _section_of(rep, a.in_section) if a.in_section else "masthead"
-    folder, meta = piece_item(find_library(rep, a.library), a.use, "control")
-    files = piece_files(folder)
+def kind_of_item(rep, iid: str, library):
+    """(kind, files, meta, folder) of a library control: the kind word is its item.md `kind:` line."""
+    if not re.fullmatch(r"[A-Z]{2}-\d{2,}", iid or ""):
+        raise Stop("give a library control id: python run.py control CL-05 (the library's support/index/controls.md lists them)")
+    folder, meta = piece_item(find_library(rep, library), iid, "control")
+    kind, files = meta.get("kind", "").strip(), piece_files(folder)
+    if not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
+        raise Stop(f"{iid}: its item.md has no `kind:` line, so the kind's files cannot be named: tell the library's owner")
     for need in ("control.html", "control.js"):
         if need not in files:
-            raise Stop(f"{a.use} has no {need} in the library")
-    if meta.get("once", "").lower() == "true":   # item.md: it works once per page (fixed element ids)
-        other = next((f for f in sorted(CONTROLS_DIR.glob("*.html")) if first_line_id(f) == a.use), None) if CONTROLS_DIR.is_dir() else None
-        if other:
-            raise Stop(f"{a.use} works once per page, and controls/{other.name} is one already")
-    label = a.label or re.sub(r"[_-]+", " ", name).strip().capitalize()
-    if a.start not in (None, "open", "closed"):
-        raise Stop("--start is open or closed")
-    markup = fill_places(files["control.html"].read_text(encoding="utf-8"), {"name": name, "label": label}, f"{a.use} control.html")
-    markup = re.split(r"<!--\s*sample target\b", markup, maxsplit=1)[0].rstrip() + "\n"   # the library's preview-only target
-    js, found = files["control.js"].read_text(encoding="utf-8"), True
-    for const, val in (("name", json.dumps(name)), ("shows", json.dumps(shows, ensure_ascii=False)), ("rows", json.dumps(rows))):
-        js, ok = set_const(js, const, val)
-        if not ok:
-            raise Stop(f"{a.use}'s control.js does not open with const name, shows and rows (missing const {const}): tell the library's owner")
-    if a.start:
-        js, ok = set_const(js, "start", json.dumps(a.start))
-        if not ok:
-            raise Stop(f"--start: {a.use}'s control.js has no const start line")
+            raise Stop(f"{iid} has no {need} in the library")
+    return kind, files, meta, folder
+
+
+def sample_line(folder: Path, kind: str, meta: dict) -> dict:
+    """One map line for the kind, from the item's sample.json: its sample targets are written as s1_name, s2_name ..."""
+    try:
+        sj = json.loads((folder / "sample.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        sj = {}
+    st, n = dict(sj.get("settings") or {}), [0]
+
+    def tgt(ts):
+        if not ts:
+            return []
+        n[0] += 1
+        return [f"s{n[0]}_name"]
+    if isinstance(st.get("options"), dict):
+        st["options"] = {o: tgt(ts) for o, ts in st["options"].items()}
+    for k in ("shows", "shows_off", "rows"):
+        if k in st:
+            st[k] = [f"s{i}_name" + (".body" if k != "rows" else "") for i, _ in enumerate(st[k], 1)]
+    return {"kind": kind, "label": sj.get("label") or kind, "place": "masthead", **st}
+
+
+def copy_kind(rep, kind: str, files: dict, again: bool) -> bool:
+    """controls/<kind>.html, .css, .js copied from the library once; False (nothing changed) when the kind is already there."""
+    if (CONTROLS_DIR / f"{kind}.html").exists() and not again:
+        return False
     CONTROLS_DIR.mkdir(exist_ok=True)
-    (CONTROLS_DIR / f"{name}.html").write_text(markup, encoding="utf-8")
-    (CONTROLS_DIR / f"{name}.js").write_text(js, encoding="utf-8")
-    if "control.css" in files and files["control.css"].read_text(encoding="utf-8").strip():
-        (CONTROLS_DIR / f"{name}.css").write_text(files["control.css"].read_text(encoding="utf-8"), encoding="utf-8")
+    for src, ext in (("control.html", "html"), ("control.css", "css"), ("control.js", "js")):
+        if src in files:
+            shutil.copyfile(files[src], CONTROLS_DIR / f"{kind}.{ext}")
+    return True
+
+
+def control_cmd(rep, rest, a) -> int:
+    """control CL-nn [--again]: copy a kind's three files into controls/ (once), and print the line to paste into the map."""
+    kind, files, meta, folder = kind_of_item(rep, rest[0] if len(rest) == 1 else "", a.library)
+    if copy_kind(rep, kind, files, bool(a.again)):
+        print(f"Copied controls/{kind}.html, .css and .js ({rest[0]} {meta.get('name')}).")
+    else:
+        print(f"controls/{kind}.html is already there: nothing changed (--again copies it again, over your edits).")
+    print(f"A line for page-map.json `controls` (replace s1_name, s2_name with your section ids):\n  "
+          + json.dumps(sample_line(folder, kind, meta), ensure_ascii=False))
+    if meta.get("settings"):
+        print(f"  keys of this kind: {meta['settings']}")
+    return 0
+
+
+def add_control(rep, rest, a) -> int:
+    """add-control CL-nn --label W --place masthead|SECTION --option "East=s1,s2" ...: only a shortcut for editing the map:
+    the kind copied if missing, then one line appended to `controls`."""
+    kind, files, meta, folder = kind_of_item(rep, rest[0] if len(rest) == 1 else "", a.library)
+    if not isinstance(rep.MAP["controls"], list):
+        raise Stop("this report's controls are in the older form: python run.py convert-controls first")
+    line = {"kind": kind, "label": a.label or kind.replace("-", " ").capitalize(), "place": a.place or "masthead"}
+    if a.option:
+        opts = {}
+        for o in a.option:
+            k, eq, v = str(o).partition("=")
+            if not eq or not k.strip():
+                raise Stop(f'--option {o}: write "Label=target,target" (a section id, <section>.body, a text name); "Label=" shows nothing')
+            opts[k.strip()] = [x.strip() for x in v.split(",") if x.strip()]
+        line["options"] = opts
+    for key, vals in (("shows", a.shows), ("rows", a.rows)):
+        if vals:
+            line[key] = [x.strip() for v in vals for x in str(v).split(",") if x.strip()]
+    if a.start:
+        line["start"] = a.start
+    said = f"copied controls/{kind}.html, .css, .js" if copy_kind(rep, kind, files, False) else f"controls/{kind}.* was already there"
     new_map = copy.deepcopy(rep.MAP)
-    new_map["controls"][name] = where
+    new_map["controls"].append(line)
+    flat = flatten_sections(new_map["sections"])
+    ids = [s for s in flat if entry_text(s) is None]
+    texts = {entry_text(s): 1 for s in flat if entry_text(s)} | dict.fromkeys(new_map["inside"], 1)
+    control_lines(new_map, ids, texts)   # stops on a target or place that is not on the page, before the map is written
     write_map(new_map)
-    where_said = "under the masthead" if where == "masthead" else f"in section {where}"
-    kind = re.search(r'data-control="([^"]+)"', markup)
-    vals = [m for m in re.findall(r'\bdata-(?:value|k)="([^"]*)"', markup)] or re.findall(r'<input[^>]*type="checkbox"[^>]*value="([^"]*)"', markup)
-    print(f"Added controls/{name}.html, .js and .css ({a.use} {meta.get('name')}), {where_said}.")
-    print(f"  Its script opens with const name, shows, rows. shows: {json.dumps(shows, ensure_ascii=False)}"
-          + ("" if shows or rows else "   (empty: it hides nothing; give --shows VALUE=SECTION, or edit the list in the .js)"))
-    if rows:
-        print(f"  rows: {json.dumps(rows)}. Rows are matched by each table row's data-value: in the table's visual, write "
-              "data-value=\"${r[<column>]}\" on its <tr>")
-    if vals:
-        print(f"  The options in the copy are the library's samples: rewrite them in controls/{name}.html (text and data-value) "
-              f"to the shows values. Values now: {', '.join(vals)}")
-        unknown = [k for k in shows if vals and k not in vals and (kind and kind.group(1) != "toggle")]
-        if unknown:
-            print(f"note: shows names {', '.join(unknown)}, which are not values in the copy: edit the options or the list")
-    print("Next: python run.py report")
+    print(f"Added a {kind} line to {MAP_NAME} controls ({said}).")
+    return 0
+
+
+# ---- convert-controls: the older form (one set of files per control) into map lines
+def old_control_line(rep, name: str, where: str, library):
+    """(map line, kind, files) for an older control recognised by the library id on its file's line 1; else (None, reason, None)."""
+    hf = CONTROLS_DIR / f"{name}.html"
+    iid = first_line_id(hf) or first_line_id(hf.with_suffix(".js"))
+    if not iid:
+        return None, "no library id on line 1 of its files", None
+    try:
+        kind, files, meta, folder = kind_of_item(rep, iid, library)
+    except Stop as e:
+        return None, str(e), None
+    h = hf.read_text(encoding="utf-8")
+    js = hf.with_suffix(".js").read_text(encoding="utf-8") if hf.with_suffix(".js").is_file() else ""
+    shows = const_value(js, "shows")[0]
+    shows = shows if isinstance(shows, dict) else {}
+    rows = const_value(js, "rows")[0]
+    back = lambda t: re.sub(r"_(body|visual)$", r".\1", t)  # noqa: E731
+    ts = lambda v: [back(t) for t in ([v] if isinstance(v, str) else v)]  # noqa: E731
+    lab = re.search(r'class="cl-(?:label|what)"[^>]*>([^<]*)<', h)
+    line = {"kind": kind, "label": html.unescape(lab.group(1)).strip() if lab else name, "place": where}
+    opts = [(m.group(1), html.unescape(re.sub(r"<[^>]+>", "", m.group(3))).strip(), 'aria-selected="true"' in m.group(0) or " selected" in m.group(2))
+            for m in re.finditer(r'<(?:li|button|label|option)\b[^>]*?\bdata-(?:value|k)="([^"]*)"([^>]*)>([\s\S]*?)</(?:li|button|label|option)>', h)]
+    if kind == "toggle":
+        line["shows"] = ts(shows.get("true", []))
+        if shows.get("false"):
+            line["shows_off"] = ts(shows["false"])
+    elif kind == "show-hide":
+        line["shows"] = sorted({t for v in shows.values() for t in ts(v)})
+    elif opts:
+        line["options"] = {text or v: ts(shows.get(v, [])) for v, text, _ in opts}
+        sel = next((text or v for v, text, s in opts if s), None)
+        if sel and sel != next(iter(line["options"])):
+            line["start"] = sel
+    if isinstance(rows, list) and rows:
+        line["rows"] = [back(t) for t in rows]
+    m = re.search(r'^const\s+start\s*=\s*"([^"]*)"', js, re.M)
+    if m and kind in ("show-hide", "toggle"):
+        line["start"] = m.group(1)
+    return line, kind, files
+
+
+def convert_controls_cmd(rep, a) -> int:
+    """convert-controls: an older-form report's controls into map lines (the kind's files from the library; the older files kept as
+    *.old.txt). Nothing changes unless every control is recognised."""
+    old = rep.MAP["controls"]
+    if isinstance(old, list):
+        print("The controls are already map lines: nothing to convert.")
+        return 0
+    lines, kinds, bad = [], {}, []
+    for name, where in old.items():
+        line, kind, files = old_control_line(rep, name, str(where), a.library)
+        if line is None:
+            bad.append(f"{name} ({kind})")
+        else:
+            lines.append(line)
+            kinds[kind] = files
+    if bad:
+        print("Left in the older form (nothing changed; a control with no library id on line 1 cannot be converted): " + "; ".join(bad))
+        return 0
+    for name in old:   # the older files aside first: a kind may carry the same name
+        for ext in ("html", "css", "js"):
+            f = CONTROLS_DIR / f"{name}.{ext}"
+            if f.is_file():
+                f.replace(CONTROLS_DIR / f"{name}.{ext}.old.txt")
+    for kind, files in kinds.items():
+        copy_kind(rep, kind, files, False)
+    new_map = copy.deepcopy(rep.MAP)
+    new_map["controls"] = lines
+    write_map(new_map)
+    print(f"{len(lines)} controls are now lines in {MAP_NAME}; the kinds' files are in controls/; the older files are *.old.txt.")
     return 0
 
 
@@ -2851,6 +3225,53 @@ def load_texts(rep, warns: list) -> list:
             if n not in spec:
                 warns.append(f"texts/{f.name} is not on the page: add \"text: {n}\" to {MAP_NAME} sections (or \"{n}\": "
                              "\"<section id>\" to inside), or delete it")
+    return out
+
+
+ROW_CSS = """/* rows (page-map.json: a nested list in `sections`): a row's entries side by side; stacked in a narrow window and in print */
+.row { display: grid; grid-template-columns: var(--row-cols, 1fr); gap: 0 var(--section-gap); align-items: stretch; padding-top: calc(var(--section-gap) * .8); }
+.row > * { min-width: 0; }
+.row > .sec { border-top: 0; margin-top: 0; padding-top: 0; }
+.row > .text-item { margin-top: 0; grid-row: span 3; }
+.row > .sec { display: grid; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+.row > .sec > * { grid-column: 1; }
+.row > .sec > .sec-head { grid-row: 1; }
+.row > .sec > .sec-controls { grid-row: 2; }
+.row > .sec > .sec-content { grid-row: 3; display: flex; flex-direction: column; min-width: 0; }
+.row > .sec > .sec-content > .body { flex: 1; }
+.row > .sec > .sec-content > .body > .visual { display: flex; flex-direction: column; }
+.row > .sec > .sec-content > .body > .visual > * { flex: 1; }
+.row[data-row-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.sec + .row, .row + .sec, .row + .row { border-top: 1px solid var(--rule); margin-top: calc(var(--section-gap) * .8); }
+.row .sec-head { grid-template-columns: 40px minmax(0, 1fr); }
+.row:not([data-row-count="1"]) .body.lay-side, .row:not([data-row-count="1"]) .body.lay-flip { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "visual"; }
+@media screen and (max-width: 820px) { .row { grid-template-columns: minmax(0, 1fr); gap: var(--section-gap) 0; } }
+@media print { .row { grid-template-columns: minmax(0, 1fr); gap: 14px 0; } .row > * { break-inside: avoid; } }"""
+
+
+def layout_html(rep, texts: list, cells: dict, text_cell, item_css: list) -> list:
+    """The sections and texts in page order as html blocks: a plain entry is full width, a row is <div class="row" data-row="N"
+    data-row-count="K" style="--row-cols: 2fr 1fr"> holding its entries left to right (each with data-section="<id>")."""
+    by_name = {t["name"]: t for t in texts}
+    out, n_rows = [], 0
+    for kind, v in rep.LAYOUT:
+        if kind == "one":
+            t = by_name.get(entry_text(v) or "")
+            if t is None:
+                out.append(cells[v])
+            elif t["where"] != "masthead":
+                out.append(text_cell(t, "text-item after"))
+            continue
+        n_rows += 1
+        cols, inner = [], []
+        for name, share in v:
+            t = by_name.get(entry_text(name) or "")
+            inner.append(cells[name] if t is None else text_cell(t, "text-item"))
+            cols.append(f"{share}fr")
+        out.append(f'<div class="row" data-row="{n_rows}" data-row-count="{len(v)}" style="--row-cols: {" ".join(cols)}">'
+                   + "".join(inner) + "</div>")
+    if n_rows and ROW_CSS not in item_css:
+        item_css.append(ROW_CSS)
     return out
 
 
@@ -3255,7 +3676,7 @@ def _analytic_code(name, src, keys, nums, agg, by, timed, wheres, stubs, sig, pe
     L.append('    # another figure: add a key to m, e.g. m["share"] = ..., then use it in the text as {share}')
     notes = " ".join(([f"{period.title()}s come from {pretty(c).lower()}." for c in keys if timed.get(c) == "date"])
                      + ([f"Only {pretty(src).lower()} where {where_text(wheres)}."] if wheres else []))
-    L += ["    return {", f'        "question": {json.dumps(q)},', f'        "tables": {{"{tname}": t}},',
+    L += ["    return {", f'        "question": {json.dumps(q)},   # reword: the question this section answers', f'        "tables": {{"{tname}": t}},',
           '        "metrics": m,', f'        "notes": {json.dumps(notes)},', "    }"]
     money = bool(first and MONEY_RE.search(first)) and agg != "count"
     f = "$short" if money else ("," if agg == "count" else (",.1f" if agg == "mean" else ",.0f"))
@@ -3345,7 +3766,7 @@ def _own_section(name, src, kind, df, sid, bullets) -> tuple:
          f'    return {{"question": "How many rows fall in each {pretty(col).lower()}?", "tables": {{"{tname}": t}},',
          '            "metrics": m, "notes": ""}', "", "",
          f'TITLE = "{pretty(col)}: {{total:,}} rows in all"   # reword: the finding, as a sentence',
-         f'LABEL = "{pretty(name)}"   # its name in a side menu or a tab (a few words)',
+         f'LABEL = "{pretty(name)}"   # its name in the nav (a few words)',
          *(['BULLETS = [   # reword each; keep the {placeholders}', '    "**Total:** {total:,} rows.",', "]"]
            if bullets else []),
          f'LAYOUT = "{"side" if kind == "chart" else "below"}"   # side, flip (visual left), above or below the text',
@@ -3366,7 +3787,10 @@ def add_section(rep, runner, rest, a) -> int:
     if name in runner.analytics:
         raise Stop(f"a section named '{name}' already exists ({runner.analytics[name][1]}). Pick another NAME")
     a._spot_slots = {}
-    if getattr(a, "layout", None):   # a library layout round the section's boxes: its chart box's own id unless --use
+    if getattr(a, "layout", None):
+        raise Stop("--layout is gone: add the visual (add-section NAME --use ID) and a text box (add-text --use LY-10..LY-15)")
+    retired_stop(a.use)
+    if False:
         lay = a.layout.upper()
         if a.own:
             raise Stop("--layout takes a library visual (--use, or the layout's own chart), not --own")
@@ -3376,7 +3800,7 @@ def add_section(rep, runner, rest, a) -> int:
             (a._spot_slots.__setitem__(k, str(s).partition("=")[2].strip()) if re.match(r"chart-\d+\.", k) else keep.append(s))
         a.slot = keep
         folder, meta = piece_item(find_library(rep, a.library), lay, "layout")
-        boxes = dict(x.strip().split("=", 1) for x in meta.get("boxes", "").split(";") if "=" in x)   # boxes: chart=CT-44; chart-2=TB-16
+        boxes = dict(x.strip().split("=", 1) for x in meta.get("boxes", "").split(";") if "=" in x)   # boxes: chart=CT-44; chart-2=TB-09
         if "layout.html" not in piece_files(folder) or not boxes:
             raise Stop(f"{lay} ({meta.get('name')}) has no layout.html with chart boxes, so a section cannot take it "
                        "(a summary or note is a text box: python run.py add-text)")
@@ -3433,7 +3857,7 @@ def add_section(rep, runner, rest, a) -> int:
         rfile.write_text(old_r, encoding="utf-8")
         print(chk.stdout + chk.stderr[-2000:])
         raise Stop("the new section did not build (above), so nothing was changed")
-    print(f"Added sections/{sid}.py and sections/{sid}.visual.js, {head}, as section {[e for e in new_map['sections'] if entry_text(e) is None].index(sid) + 1} of {len(rep.SECTIONS) + 1}.")
+    print(f"Added sections/{sid}.py and sections/{sid}.visual.js, {head}, as section {[e for e in flatten_sections(new_map['sections']) if entry_text(e) is None].index(sid) + 1} of {len(rep.SECTIONS) + 1}.")
     rep.MAP, rep.SECTION_IDS = new_map, list(rep.SECTION_IDS) + [sid]
     record_card_fits(rep)
     hd = vis_header(vis)
@@ -3510,7 +3934,7 @@ def _head(name, src, sig, wheres, cmp=None) -> list:
 
 def _tail(L, tname, q, notes) -> str:
     L += ['    # another figure: add a key to m, e.g. m["share"] = ..., then use it in the text as {share}',
-          "    return {", f'        "question": {json.dumps(q)},', f'        "tables": {{"{tname}": t}},',
+          "    return {", f'        "question": {json.dumps(q)},   # reword: the question this section answers', f'        "tables": {{"{tname}": t}},',
           '        "metrics": m,', f'        "notes": {json.dumps(notes)},', "    }"]
     return "\n".join(L) + "\n"
 
@@ -3551,6 +3975,41 @@ def _bridge_code(name, src, step, meas, cmp, wheres, top, sig):
           "                 top_step=d.abs().idxmax(), top_change=d[d.abs().idxmax()])"]
     q = f"Which {pretty(step).lower()} moved {pretty(meas).lower()} between {cmp[4]} and {cmp[5]}?"
     return _tail(L, "bridge", q, ""), "bridge"
+
+
+def single_row(note: list) -> bool:
+    """The item's data line asks for one row: a number and a text, each 'one', no slot taking many."""
+    nums = [s for s in note if s["kind"] == "number"]
+    return (bool(note) and not any(s["count"] in ("one or more", "any") for s in note)
+            and len(nums) == 1 and nums[0]["count"] == "one"
+            and any(s["kind"] == "text" and s["count"] == "one" for s in note))
+
+
+CARD_HINTS = {"change": "this period against the one before, as text, e.g. \"Up 5%\"",
+              "status": "good, bad or neutral for the change",
+              "note": "one line under the figure",
+              "unit": "this card's number format, or leave empty"}
+
+
+def _card_code(name, src, meas, agg, label, wheres, manual_slots, sig, recipe_text):
+    """One card: the label, the total of the value column; slots a column cannot fill are MANUAL lines."""
+    col = meas or "value"
+    L = [f"def {name}(src, params):", f'    """Added by add-section: {sig}. One row: one card. Edit freely."""',
+         "    import pandas as pd", f'    df = src("{src}")']
+    for c, op, v, numeric in wheres:
+        op = "==" if op == "=" else op
+        L.append(f'    df = df[df["{c}"] {op} {v!r}]' if numeric else
+                 f'    df = df[df["{c}"].astype(str) {op} {json.dumps(str(v))}]')
+    L.append((f'    value = len(df)' if agg == "count" else f'    value = df["{meas}"].{"mean" if agg == "mean" else "sum"}()') if meas
+             else "    value = 0   # MANUAL: value - the figure this card shows")
+    L.append(f'    t = pd.DataFrame({{"label": [{json.dumps(label)}], "{col}": [value]}})')
+    for s in manual_slots:
+        hint = recipe_text.get(s) or CARD_HINTS.get(s) or "write the words"
+        L.append(f'    t["{s}"] = ""   # MANUAL: {s} - {hint}')
+    L.append('    m = {"total": value}')
+    what = {"sum": f"total {pretty(col).lower()}", "count": f"the number of {pretty(src).lower()}",
+            "mean": f"the average {pretty(col).lower()}"}[agg]
+    return _tail(L, "card", f"What is {what}?" + (f" (where {where_text(wheres)})" if wheres else ""), ""), "card"
 
 
 def _figures_code(name, src, meas, agg, cmp, wheres, with_note, sig):
@@ -3599,6 +4058,7 @@ def _pivot_code(name, src, keys, meas, agg, cmp, wheres, timed, period, top, sig
 def _library_section(rep, runner, name, sid, df, a):
     import pandas as pd
     item_id = a.use.upper()
+    retired_stop(item_id)
     lib = find_library(rep, a.library)
     c = json.loads(node_item(lib, item_id, "--json"))[0]
     if c["type"] not in ("chart", "table", "hero card", "animation"):
@@ -3632,7 +4092,10 @@ def _library_section(rep, runner, name, sid, df, a):
             continue
         req[k.strip()] = [x.strip() for x in v.split(",") if x.strip()]
     kinds = {s["name"]: s["kind"] for s in note}
-    for k, cols in req.items():   # a column slot names columns of the source; a figure may be a number or a metric
+    one_row = single_row(note) and not a.by
+    for k, cols in req.items():
+        if one_row and kinds.get(k) == "text":
+            continue   # a column slot names columns of the source; a figure may be a number or a metric
         for col in cols:
             if kinds.get(k) != "figure" and col not in df.columns:
                 raise Stop(f'column "{col}" is not in {a.source} (its columns: {", ".join(map(str, df.columns))})')
@@ -3677,6 +4140,8 @@ def _library_section(rep, runner, name, sid, df, a):
             cmp, shape = None, "plain"
         if not cmp:
             shape = "plain"
+    if shape == "plain" and one_row:
+        shape = "card"
     sig = f"{a.source} | {item_id} | " + " | ".join(f"{k}={','.join(v)}" for k, v in req.items()) \
         + (f" | {agg}" if nums_in else "") + (f" | by {a.by}" if a.by else "") + (f" | {period}s" if a.period else "") \
         + (f" | top {top}" if top else "") + (f" | compare {a.compare}" if cmp else "") \
@@ -3695,6 +4160,35 @@ def _library_section(rep, runner, name, sid, df, a):
         title = f"{pretty(meas)} went from {{start:{f}}} in {{a_label}} to {{end:{f}}} in {{b_label}}; {{top_step}} moved most"
         pool = [f"**Biggest mover:** {{top_step}}, {{top_change:+{f}}}.",
                 f"**Overall:** {{change:+{f}}}, or {{change_pct:+.0%}}."]
+    elif shape == "card":
+        valcol = (req.get("value") or [None])[0]
+        if valcol is None or valcol not in df.columns or not pd.api.types.is_numeric_dtype(df[valcol]):
+            if valcol:
+                print(f"note: value={valcol} is not a column of '{a.source}'; the value is a MANUAL line")
+            valcol = next((x for x in df.columns if pd.api.types.is_numeric_dtype(df[x]) and not pd.api.types.is_bool_dtype(df[x])
+                           and MONEY_RE.search(str(x))), None) if valcol is None else None
+        meas = valcol
+        given = (req.get("label") or [""])[0]
+        label = a.label or (given if given and given not in df.columns else pretty(meas or "value"))
+        if given in df.columns:
+            print(f"note: label={given} is a column; a card's label is words: use --label \"...\" (typed: {label})")
+        msl = [s["name"] for s in note if s["name"] not in ("label", "value")
+               and (s["count"] == "one" or req.get(s["name"]))]
+        for s in msl:
+            if req.get(s) and req[s][0] in df.columns:
+                print(f"note: {s}={req[s][0]} ignored: {s} is words, written in the section's .py")
+        hints = {k: v["text"] for k, v in recipe_rules(c.get("recipe") or "", note).items() if k in msl}
+        code, tname = _card_code(name, a.source, meas, agg, label, wheres, msl, sig, hints)
+        f = _value_format(meas, agg)
+        slots = {"label": "label", "value": meas or "value", **{s: s for s in msl}}
+        labels, fmts = {meas or "value": pretty(meas or "value")}, {meas or "value": f}
+        keys, many = [], []
+        for s in msl:
+            manual.append((s, s, "text", hints.get(s) or CARD_HINTS.get(s) or "write the words"))
+        if not meas:
+            manual.append(("value", "value", "number", "the figure this card shows"))
+        title = f"{pretty(meas or 'value')}: {{total:{f}}}"
+        pool = []
     elif shape == "figures":
         code, tname = _figures_code(name, a.source, meas, agg, cmp, wheres, "note" in slot_names_, sig)
         slots = {"label": "label", "value": meas}
@@ -3871,8 +4365,8 @@ def _library_section(rep, runner, name, sid, df, a):
     L = [f'"""Section {sid}: one block of the report: its calculation and words. Its visual: {sid}.visual.js."""', "",
          f"DESCRIPTION = {q(desc)}", "", "", code.rstrip("\n"), "", "",
          f"TITLE = {q(title)}   # reword: the finding, as a sentence",
-         f"LABEL = {q(pretty(name))}   # its name in a side menu or a tab (a few words)"]
-    if a.bullets:
+         f"LABEL = {q(pretty(name))}   # its name in the nav (a few words)"]
+    if a.bullets and pool:
         L += ["BULLETS = [   # reword each: what the figure means; keep the {placeholders}"]
         L += [f"    {q(b)}," for b in pool[:a.bullets]] + ["]"]
     L += [f'LAYOUT = "{layout}"   # side, flip (visual left), above or below the text',
@@ -4002,6 +4496,7 @@ def show_item(rep, runner, rest, a) -> int:
     if len(rest) != 1:
         raise Stop("use: python run.py show CT-34 (ids: the design library's support/index/charts.md, tables.md, ...)")
     item_id = rest[0].upper()
+    retired_stop(item_id)
     c = json.loads(node_item(find_library(rep, a.library), item_id, "--json"))[0]
     purpose = " ".join(str(c.get("purpose") or "").split())
     out = [f"{item_id} {c['name']} ({c['type']})", f"  {purpose[:150] + ' ...' if len(purpose) > 150 else purpose}"]
@@ -4036,6 +4531,7 @@ def show_item(rep, runner, rest, a) -> int:
     money = sorted(numbers, key=lambda x: not MONEY_RE.search(str(x)))
     out.append(f"Columns of '{src}' that fit:")
     picks, used = {}, set()
+    one_row = single_row(note)
     for sl in note:
         r = rules.get(sl["name"]) or {}
         if r.get("auto"):
@@ -4043,6 +4539,12 @@ def show_item(rep, runner, rest, a) -> int:
             continue
         if r.get("derived"):
             out.append(f"  {sl['name']:<14} work this out first - {r['text']} (a MANUAL line will say where)")
+            continue
+        if one_row and sl["name"] == "label":
+            out.append(f"  {sl['name']:<14} typed: --label \"...\" (default: the value column's title)")
+            continue
+        if one_row and sl["kind"] == "text":
+            out.append(f"  {sl['name']:<14} worked out in the section's .py (a MANUAL line says what to write)")
             continue
         if sl["kind"] == "text":
             fit = (dates + groups) if re.search(r"month|period|quarter|year|date|age", sl["name"]) else (groups + dates)
@@ -4064,6 +4566,9 @@ def show_item(rep, runner, rest, a) -> int:
         picks = {k: v for k, v in picks.items() if k in ("step", "total")}
         if len(months) >= 2:
             extra = f" --compare {dates[0]}={months[-2]},{months[-1]}"
+    if one_row:
+        picks = {k: v for k, v in picks.items() if k == next((s["name"] for s in note if s["kind"] == "number"), "")}
+        extra = ' --label "Total"'
     cmd += "".join(f" --slot {k}={v}" for k, v in picks.items()) + extra
     shaped = [x for x in picks.values() if x in dates]
     out.append("Add it (NAME: a short lower_snake_case name):")
@@ -4150,12 +4655,28 @@ def inventory(rep, runner) -> int:
         sh = const_value(jf.read_text(encoding="utf-8"), "shows")[0] if jf.is_file() else None
         if isinstance(sh, dict) and any(sh.values()):
             out.append(f"control {k} shows: " + "; ".join(f"{v}={','.join(t)}" for v, t in sh.items()))
+    for ln in getattr(rep, "CONTROL_LINES", []):   # one line per control: kind, label, place, options -> targets
+        opts = ln["settings"].get("options")
+        what = ("; ".join(f"{o} -> {', '.join(t) or 'nothing'}" for o, t in opts.items()) if opts else
+                ", ".join(f"{k} {', '.join(v) if isinstance(v, list) else v}" for k, v in ln["settings"].items()))
+        out.append(f"control {ln['kind']} \"{ln['label']}\" in {ln['place']}: {what}")
+    if ctl:
+        out.append("controls in the older form: " + ", ".join(ctl) + "  (python run.py convert-controls)")
     out += [f"page: theme {ids['theme']}, shell {ids['frame']}, masthead {ids['masthead']}"
             + (f"; fonts {first_line_id(ROOT / rep.MAP['fonts']) or rep.MAP['fonts']}" if rep.MAP.get("fonts") else "")
             + (f"; card frame {first_line_id(ROOT / rep.MAP['card_frame']) or rep.MAP['card_frame']}" if rep.MAP.get("card_frame") else "")
             + "".join(f"; card frame in {k}: {first_line_id(ROOT / v) or v}" for k, v in (rep.MAP.get("card_frames") or {}).items())
-            + (f"; controls: {', '.join(f'{k} ({v})' for k, v in ctl.items())}" if isinstance(ctl, dict) and ctl else "")
+            + (f"; controls (older form): {', '.join(f'{k} ({v})' for k, v in ctl.items())}" if isinstance(ctl, dict) and ctl else "")
             + (f"; texts: {', '.join(f'{k} ({v})' for k, v in txt.items())}" if isinstance(txt, dict) and txt else ""), ""]
+    for k, (n, st) in (getattr(rep, "MOTIONS", None) or {}).items():
+        out.append(f"motion {n} on {k}" + (f" {st}" if st else ""))
+    if rep.MAP.get("nav") or rep.MAP.get("tabs"):
+        out.append(f"nav: {first_line_id(ROOT / str(rep.MAP.get('nav') or '')) or rep.MAP.get('nav') or '(none)'}"
+                   f" (sits: {rep.MAP.get('nav_sits') or 'top'})")
+        for t in rep.MAP.get("tabs") or []:
+            out.append(f"tab {t.get('label')}: {', '.join(str(x) for x in t.get('sections') or [])}")
+    if getattr(rep, "LIBRARY", None):
+        out.append("note: report.py has a LIBRARY line; it is ignored and can be deleted (a report holds no path to the library)")
     live = _live(rep)
     out.append(f"Sections ({len(rep.SECTIONS)}), in order"
                + ("" if live else "; tables and metrics come from running each analytic once") + ":")
@@ -4171,7 +4692,7 @@ def inventory(rep, runner) -> int:
         out.append(f"  -  {sid}.py (not in {MAP_NAME})")
         out.append(_analytic_line(runner, SECTION_FILE_RE.match(sid).group(2), live))
     loose = [f"texts/{f.name}" for f in sorted(TEXTS_DIR.glob("*.visual.js")) if f.name[:-len(".visual.js")] not in rep.TEXTS]         if TEXTS_DIR.is_dir() else []
-    loose += [f"controls/{f.name}" for f in sorted(CONTROLS_DIR.glob("*.html")) if f.stem not in rep.CONTROLS]         if CONTROLS_DIR.is_dir() else []
+    loose += [f"controls/{f.name}" for f in sorted(CONTROLS_DIR.glob("*.html")) if f.stem not in rep.CONTROLS and f.stem not in {l["kind"] for l in rep.CONTROL_LINES}] if CONTROLS_DIR.is_dir() else []
     if loose:
         out.append(f"Files {MAP_NAME} does not list: {', '.join(loose)}")
     if not live:   # the dev labels of texts and controls come from their order on the built page
@@ -4182,7 +4703,7 @@ def inventory(rep, runner) -> int:
                 build(rep, runner, dev)
             extra = [(l, f) for l, f in dev.pieces if not l.startswith("S")]
             if extra:
-                out.append("Texts and controls (dev labels, in page order):")
+                out.append("Texts and controls (dev labels, in page order; S section, T text, F control, A answer):")
                 out += [f"  {l:<26} {f}" for l, f in extra]
         except Exception as e:   # list still answers when the page cannot be built
             out.append(f"Texts and controls: dev labels not shown, the build stops: {str(e).strip().splitlines()[-1] if str(e).strip() else type(e).__name__}")
@@ -4242,6 +4763,7 @@ def swap(rep, runner, rest, a) -> int:
     if len(rest) != 2 or not re.fullmatch(r"[A-Z]{2}-\d{2,}", rest[1].upper()):
         raise Stop(use)
     target, iid = rest[0], rest[1].upper()
+    retired_stop(iid)
     texts = getattr(rep, "TEXTS", None) or {}
     spot = (a.spot or "chart").strip()
     if not re.fullmatch(r"chart(-\d+)?", spot):
@@ -5170,7 +5692,7 @@ def convert_map(rep) -> int:
                 return False
         h_walk(tree, read)
     entries = [str(s) for s in rep.SECTION_IDS] if rep.MAP is None else list(rep.MAP["sections"])
-    controls = dict(getattr(rep, "CONTROLS", None) or {}) if rep.MAP is None else dict(rep.MAP["controls"])
+    controls = dict(getattr(rep, "CONTROLS", None) or {}) if rep.MAP is None else (dict(rep.MAP["controls"]) if isinstance(rep.MAP["controls"], dict) else {})
     inside = {} if rep.MAP is None else dict(rep.MAP["inside"])
     if rep.MAP is None:
         old_texts = getattr(rep, "TEXTS", None) or {}
@@ -5790,7 +6312,7 @@ class Dev:
 
     def control_html(self, c) -> str:
         label = f"{DEV_TOKEN_F[0]}{c['name']}{DEV_TOKEN_F[1]} · {c['name'].replace('_', '-')}"
-        file = f"controls/{c['name']}.html"
+        file = c.get("file") or f"controls/{c['name']}.html"
         self.pieces.append((label, file))
         kind = re.search(r'data-control="([^"]+)"', c["html"])
         vals = len(re.findall(r"\sdata-value=", c["html"]))
@@ -6969,10 +7491,21 @@ PAGE_RECORDER = """<script>(function () {
 })();</script>"""
 
 
-def screenshot(rep, args: list, dev: bool = False) -> int:
+def screenshot(rep, args: list, dev: bool = False, tab: str = "") -> int:
     """shot [OUT.png]: the built report as a PNG, via headless Chrome (then Edge, when a browser writes no picture);
     the page's console errors and failed requests are printed as check: lines. dev: the dev page (labels and marks), built in
-    memory, instead of the report file."""
+    memory, instead of the report file. With `tabs` in the map: one picture per tab, the tab's name in the file name."""
+    labels = [str(x.get("label")) for x in rep.MAP.get("tabs") or [] if isinstance(x, dict) and x.get("label")]
+    if labels and not tab:
+        import tempfile
+        slug = lambda s: re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")  # noqa: E731
+        base = args[0] if args else str(Path(tempfile.gettempdir()) / "report-shots" / f"{ROOT.name}{'_dev' if dev else ''}_shot.png")
+        bp = Path(base)
+        for lab in labels:
+            code = screenshot(rep, [str(bp.with_name(f"{bp.stem}_{slug(lab)}{bp.suffix or '.png'}"))], dev, slug(lab))
+            if code:
+                return code
+        return 0
     import shutil
     import subprocess
     import tempfile
@@ -7009,6 +7542,7 @@ def screenshot(rep, args: list, dev: bool = False) -> int:
         shown = work / "dev-view.html"
         shown.write_text(re.sub(r"<head[^>]*>", lambda m: f'{m.group(0)}\n<base href="{ROOT.as_uri()}/">', text, count=1), encoding="utf-8")
     tried, dom, used = [], "", None
+    frag = f"?shot#tab={tab}" if tab else "#shot"
     try:
         for b in found:
             out.unlink(missing_ok=True)
@@ -7017,12 +7551,12 @@ def screenshot(rep, args: list, dev: bool = False) -> int:
             if hasattr(os, "geteuid") and os.geteuid() == 0:   # Chromium refuses to start as root on Linux without this
                 base.append("--no-sandbox")
             try:   # first the page's own height (the page writes it on <html>), then the picture at that height
-                dom = subprocess.run(base + ["--window-size=1280,900", "--dump-dom", probe.as_uri() + "#shot"],
+                dom = subprocess.run(base + ["--window-size=1280,900", "--dump-dom", probe.as_uri() + frag],
                                      capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout or ""
                 m = re.search(r'data-height="(\d+)"', dom)
                 height = int(m.group(1)) + 4 if m else 750 + 600 * len(rep.SECTIONS)
                 subprocess.run(base + [f"--window-size=1280,{min(height, 16000)}", f"--screenshot={out}",
-                                       shown.as_uri() + "#shot"], capture_output=True, timeout=120)   # every animation in its end state
+                                       shown.as_uri() + frag], capture_output=True, timeout=120)   # every animation in its end state
             except (OSError, subprocess.TimeoutExpired) as e:
                 tried.append(f"{b.name}: {e}")
                 continue
@@ -7069,6 +7603,40 @@ def screenshot(rep, args: list, dev: bool = False) -> int:
     return 0
 
 
+def motion_cmd(rep, rest, a) -> int:
+    """motion MO-nn [--on SECTION] [--set k=v]: copy a motion's motion.js to motion/<name>.js (once); --on adds its map line."""
+    iid = rest[0] if len(rest) == 1 else ""
+    if not re.fullmatch(r"[A-Z]{2}-\d{2,}", iid):
+        raise Stop("give a library motion id: python run.py motion MO-01 (the library's support/index/ lists them)")
+    folder, meta = piece_item(find_library(rep, a.library), iid, "motion")
+    name = meta.get("name", "").strip()
+    if not re.fullmatch(r"[a-z][a-z0-9-]*", name) or not (folder / "motion.js").is_file():
+        raise Stop(f"{iid}: its item.md has no `name:` or the folder has no motion.js: tell the library's owner")
+    dst = ROOT / "motion" / f"{name}.js"
+    if dst.is_file():
+        print(f"motion/{name}.js is already there: nothing changed.")
+    else:
+        dst.parent.mkdir(exist_ok=True)
+        shutil.copyfile(folder / "motion.js", dst)
+        print(f"Copied motion/{name}.js ({iid}).")
+    if a.on:
+        base = a.on.partition(".visual-")
+        sid = _section_of(rep, base[0]) + (base[1] + base[2])
+        st = {}
+        for kv in a.set or []:
+            k, eq, v = str(kv).partition("=")
+            if not eq or not k.strip():
+                raise Stop(f"--set {kv}: write key=value (for focus: on=West)")
+            st[k.strip()] = v
+        new_map = copy.deepcopy(rep.MAP)
+        new_map.setdefault("motion", {})[sid] = {"kind": name, **st} if st else name
+        write_map(new_map)
+        print(f"Added {sid} to {MAP_NAME} motion.")
+    else:
+        print(f'A line for page-map.json `motion`: "<section id>": "{name}"' + (f' (settings: {meta["settings"]})' if meta.get("settings") else ""))
+    return 0
+
+
 def _then_note(rep, rc):
     """After an add from the library: the one line about older shared files."""
     if not rc:
@@ -7077,7 +7645,7 @@ def _then_note(rep, rc):
 
 
 # Commands that build or run the report read nothing from the design library.
-ONLINE = {"theme", "fonts", "card-frame", "masthead", "shell", "add-control", "add-text", "add-section", "swap", "show",
+ONLINE = {"theme", "fonts", "card-frame", "masthead", "shell", "nav", "control", "add-control", "motion", "convert-controls", "add-text", "add-section", "swap", "show",
           "convert", "update-library"}
 
 
@@ -7091,13 +7659,19 @@ def main(argv=None) -> int:
                                                     "section whose table rows it matches")
     for opt in ("--use", "--own", "--source", "--agg", "--by", "--desc", "--library"):
         ap.add_argument(opt, help="with add-section (--library also with theme)")
-    ap.add_argument("--layout", help="with add-section: a library layout round the section's boxes (LY-04)")
+    ap.add_argument("--no-fonts", action="store_true", help="with theme: skip the theme's paired font set")
+    ap.add_argument("--layout", help=argparse.SUPPRESS)
     ap.add_argument("--file", help="with add-text, masthead: the source its figures come from (s2_name::metrics, data/x.csv)")
     ap.add_argument("--col", action="append", help="with masthead: SLOT=COLUMN (also --slot)")
     ap.add_argument("--spot", help="with swap: the box to swap (chart, chart-2)")
-    ap.add_argument("--shows", action="append", help="with add-control: VALUE=SECTION[,SECTION] (a section or a text name)")
-    ap.add_argument("--label", help="with add-control: the words the control shows for its label (default: its name)")
-    ap.add_argument("--start", help="with add-control: open or closed, for a control whose script has const start")
+    ap.add_argument("--shows", action="append", help="with add-control: targets a show-hide or toggle shows (a section, SECTION.body, a text)")
+    ap.add_argument("--label", help="with add-control: the words the control shows for its label (default: its kind); with add-section on a card: the card's label")
+    ap.add_argument("--start", help="with add-control: the line's start (an option's label; open or closed for show-hide)")
+    ap.add_argument("--place", help="with add-control: masthead (default) or a section id")
+    ap.add_argument("--option", action="append", help='with add-control: "Label=target,target" (repeat per option)')
+    ap.add_argument("--on", help="with motion: the section (or SECTION.visual-2) to put the motion on")
+    ap.add_argument("--set", action="append", help="with motion: key=value for the motion (on=West)")
+    ap.add_argument("--again", action="store_true", help="with control: copy the kind's files again, over the ones there")
     ap.add_argument("--slot", action="append", help="with add-section: SLOT=COLUMN or SLOT=COL1,COL2")
     ap.add_argument("--where", action="append", help="with add-section: col=value, col>=value or col<=value")
     ap.add_argument("--bullets", type=int, default=2, help="with add-section: 0 to 3")
@@ -7108,8 +7682,8 @@ def main(argv=None) -> int:
                                     "default last); with add-text: the section it closes")
     ap.add_argument("--dev", action="store_true", help="with shot: picture the dev page (labels and marks)")
     ap.add_argument("--port", type=int, default=0, help="with dev: the port to serve on (default: a free one)")
-    ap.add_argument("--in", dest="in_section", help="with add-control, add-text: the section it goes in (file id, name or number)")
-    ap.add_argument("--under-masthead", action="store_true", help="with add-control, add-text: under the masthead (the default)")
+    ap.add_argument("--in", dest="in_section", help="with add-text: the section it goes in (file id, name or number)")
+    ap.add_argument("--under-masthead", action="store_true", help="with add-text: under the masthead (the default)")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -7127,7 +7701,7 @@ def main(argv=None) -> int:
         if what == ["update-library"]:
             return update_library(rep)
         if what[:1] == ["theme"]:
-            return _then_note(rep, set_theme(rep, what[1] if len(what) > 1 else "", args.library))
+            return _then_note(rep, set_theme(rep, what[1] if len(what) > 1 else "", args.library, args.no_fonts))
         if what[:1] == ["fonts"]:
             return _then_note(rep, set_fonts(rep, what[1] if len(what) > 1 else "", args.library))
         if what[:1] == ["card-frame"]:
@@ -7136,8 +7710,16 @@ def main(argv=None) -> int:
             return _then_note(rep, set_masthead(rep, what[1] if len(what) > 1 else "", args))
         if what[:1] == ["shell"]:
             return _then_note(rep, set_shell(rep, what[1] if len(what) > 1 else "", args.library))
+        if what[:1] == ["nav"]:
+            return _then_note(rep, set_nav(rep, what[1] if len(what) > 1 else "", args.library))
+        if what[:1] == ["control"]:
+            return _then_note(rep, control_cmd(rep, what[1:], args))
+        if what[:1] == ["motion"]:
+            return _then_note(rep, motion_cmd(rep, what[1:], args))
         if what[:1] == ["add-control"]:
             return _then_note(rep, add_control(rep, what[1:], args))
+        if what == ["convert-controls"]:
+            return convert_controls_cmd(rep, args)
         if what == ["dev"]:
             return dev_serve(args.port)
         runner = Runner(rep, load_sections(rep), args.refresh)

@@ -4,6 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { itemJs, itemModule } from './library.mjs';
+import { ROOT } from './py.mjs';
+import { setMapLine } from './pagemap.mjs';
 
 /** The files of a piece folder a project copies (all but item.md, sample.json, preview.html): [{ name, text }]. */
 export function pieceFiles(lib, id, type) {
@@ -28,4 +30,17 @@ export function copyKeeping(dest, text) {
   if (before !== null) fs.writeFileSync(`${dest}.old.txt`, before);
   fs.writeFileSync(dest, text);
   return before === null ? 'written' : 'replaced';
+}
+
+/** Copies font set `id` to Src/ and writes the map's "fonts" line; `from` ('theme') marks who chose it, null clears the mark.
+ *  Returns { info, done }. */
+export function applyFonts(lib, id, from = null) {
+  const info = pieceInfo(lib, id, 'font-set');
+  const done = [];
+  for (const f of pieceFiles(lib, id, 'font-set')) {
+    if (copyKeeping(path.join(ROOT, 'Src', f.name), f.text) !== 'same') done.push(`Src/${f.name}`);
+  }
+  setMapLine('fonts', 'Src/fonts.css');
+  setMapLine('fonts_from', from);
+  return { info, done };
 }

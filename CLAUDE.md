@@ -27,6 +27,8 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Skills: `.claude/skills/`. Agents: `.claude/agents/`. Both at the root of this repo.
 - `design-library/` and `brain/`: beside that `.claude` folder.
 - These are the working copies: edit them here.
+- A finished project holds no link back to `design-library/`: copy from it or run its commands, but a build never reads it. `update-library` refreshes a project's shared drawing code and styles only when asked.
+- A project is small visual files that draw data, `page-map.json` (title, theme, fonts, card frame, order, tabs, controls, motion), and reusable pieces copied in once.
 
 ### Needed before first use (once per machine)
 - Reports: Python with pandas; pyarrow for kept or `.parquet` sources; openpyxl for `.xlsx` sources and Excel exports.

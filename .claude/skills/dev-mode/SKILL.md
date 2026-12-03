@@ -42,7 +42,7 @@ Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.co
 
 Editing
 - Reports, decks: titles, bullets, text. Dashboards: generated commentary only. Figures locked, saved back as placeholders
-- Figure, chart or layout change: ask by label, make it through the tool's own skill. Moving, adding or dropping a piece is an edit to `page-map.json`
+- Figure, chart or layout change: ask by label, make it through the tool's own skill. Moving, adding or dropping a piece, tab, control or motion is an edit to `page-map.json`
 
 Rules
 - Before changing a piece named by label, say in one line what it is now

@@ -10,7 +10,7 @@ const path = require('path');
 
 module.exports = function (I) {
   const LIB = I.LIB;
-  const DIRS = { theme: 'themes', shell: 'shells', masthead: 'mastheads', control: 'controls', slide: 'slides', layout: 'layout', 'font-set': 'font-sets', 'card-frame': 'card-frames' };
+  const DIRS = { theme: 'themes', shell: 'shells', masthead: 'mastheads', control: 'controls', nav: 'nav', motion: 'motion', slide: 'slides', layout: 'layout', 'font-set': 'font-sets', 'card-frame': 'card-frames' };
   const TYPES = Object.keys(DIRS);
   const FOLDER = /^([A-Z]{2}-\d{2,})-(.+)$/;
   const ECHARTS = 'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
@@ -92,6 +92,12 @@ module.exports = function (I) {
 .fit > [data-shell] { flex: 1; min-height: 0; overflow: auto; }
 .chart { position: relative; flex: 1; min-height: 0; }
 .source { display: none; }`,
+    nav: `html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); color: var(--ink); font-family: var(--body-font); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; overflow: auto; }
+.pv-nav[data-nav-sits="side"] { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100%; }
+.pv-nav[data-nav-sits="side"] > .nv { align-self: stretch; }
+.pv-sections { display: grid; align-content: start; gap: 16px; padding: 24px 32px; }
+.source { display: none; }`,
     masthead: `html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
 .fit { width: 1200px; height: 675px; transform-origin: 0 0; box-sizing: border-box; display: flex; flex-direction: column; }
 .chart { position: relative; flex: 1; min-height: 0; }
@@ -164,16 +170,45 @@ module.exports = function (I) {
     }
     const boxes = {};
     p.places.filter(x => x.box).forEach(x => { const vis = v(x.name); if (vis) boxes[x.name] = boxHtml(p, vis, { tag: vis.own && p.kind === 'masthead' ? 'span' : 'div' }); });
+    if (p.kind === 'motion') {   // a motion shows on the library visual its sample.json names (on_item), with the motion applied: data-motion, set by the host from the page map in a project
+      const s = p.sample || {};
+      let it = null; try { it = I.get(s.on_item); } catch (e) { it = null; }
+      const grab = re => ((it && it.text.match(re)) || [''])[0];
+      const settings = JSON.stringify(s.settings || {}).replace(/'/g, '&#39;');
+      return `<div data-item="${s.on_item}">
+<div${it && it.h.type === 'chart' ? ' class="chart"' : ''} data-visual data-motion="${p.h.name}" data-motion-settings='${settings}'>
+${grab(/<script type="text\/x-visual">[\s\S]*?<\/script>/)}
+${grab(/<script type="application\/json" data-rows>[\s\S]*?<\/script>/)}
+</div>
+</div>`;
+    }
+    if (p.kind === 'nav') {   // the nav, and its sample sections beside or under it; the sample tabs reach it as window.__tabs, as a page's do
+      const s = p.sample || {};
+      return `<script>window.__tabs = ${JSON.stringify(s.tabs || [])};</script>\n<div class="pv-nav"${p.h.sits === 'side' ? ' data-nav-sits="side"' : ''}>\n${noNote(p.read('nav.html') || '')}<main class="pv-sections">\n${s.sections || ''}\n</main>\n</div>`;
+    }
     const file = { shell: 'frame.html', masthead: 'masthead.html', control: 'control.html', layout: 'layout.html' }[p.kind];
-    const html = fillPlaces(noNote(p.read(file) || ''), p, boxes);
-    return p.kind === 'control' ? `<div class="lib-panel">\n${html}${(p.sample || {}).target_html ? `\n${p.sample.target_html}` : ''}\n</div>` : html;
+    if (p.kind === 'control') {   // one working instance as a host writes it: {{name}}, {{label}} and script[data-settings] from sample.json
+      const s = p.sample || {}, settings = JSON.stringify(s.settings || {}).replace(/</g, '\\u003c');
+      const one = noNote(p.read(file) || '').replace(/\{\{name\}\}/g, 'pv-' + (p.h.kind || 'control')).replace(/\{\{label\}\}/g, s.label || '').trim()
+        .replace(/(<\/[a-z]+>)$/, `<script type="application/json" data-settings>${settings}</script>$1`);
+      return `<div class="lib-panel">\n${one}${s.target_html ? `\n${s.target_html}` : ''}\n</div>`;
+    }
+    return fillPlaces(noNote(p.read(file) || ''), p, boxes);
+  }
+
+  /* a theme's preview wears its paired font set (item.md "fonts: <FS id>"): that set's fonts.css, loaded after the theme's tokens */
+  function pairLink(p) {
+    if (p.kind !== 'theme' || !p.h.fonts) return '';
+    const dir = fs.existsSync(path.join(LIB, 'items', 'font-sets')) ? fs.readdirSync(path.join(LIB, 'items', 'font-sets')).find(d => d.startsWith(p.h.fonts + '-')) : '';
+    return dir ? `<link rel="stylesheet" href="../../font-sets/${dir}/fonts.css">
+` : '';
   }
 
   function previewOf(p) {
     const up = '../../..', kind = p.kind, theme = kind === 'theme';
-    const css = ({ shell: p.read('frame.css'), masthead: p.read('masthead.css'), control: p.read('control.css'), slide: p.read('slide.css'),
+    const css = ({ shell: p.read('frame.css'), masthead: p.read('masthead.css'), control: p.read('control.css'), nav: p.read('nav.css'), slide: p.read('slide.css'),
       layout: p.read('layout.css'), text: p.read('text.css'), 'card-frame': p.read('frame.css') })[kind] || '';
-    const js = ({ shell: p.read('frame.js'), control: p.read('control.js'), layout: p.read('layout.js') })[kind] || '';
+    const js = ({ shell: p.read('frame.js'), control: p.read('control.js'), nav: p.read('nav.js'), motion: p.read('motion.js'), layout: p.read('layout.js') })[kind] || '';
     const frame = FRAME[kind] ? FRAME[kind] : theme ? FRAME.theme : kind === 'slide' ? FRAME.slide : kind === 'shell' ? FRAME.shell : kind === 'masthead' ? FRAME.masthead : FRAME.kit;
     let body, after = "";
     if (theme) {
@@ -211,7 +246,7 @@ module.exports = function (I) {
 <title>${p.h.id} ${p.h.name}</title>
 <link rel="stylesheet" href="${theme ? './theme.css' : `${up}/support/tokens.css`}">
 ${theme && p.has('theme-fonts.css') ? '<link rel="stylesheet" href="./theme-fonts.css">\n' : ''}<link rel="stylesheet" href="${up}/support/kit.css">
-${kind === 'font-set' ? '<link rel="stylesheet" href="./fonts.css">\n' : ''}${kind === 'slide' ? `<link rel="stylesheet" href="${up}/support/deck.css">\n` : ''}<style id="frame">
+${pairLink(p)}${kind === 'font-set' ? '<link rel="stylesheet" href="./fonts.css">\n' : ''}${kind === 'slide' ? `<link rel="stylesheet" href="${up}/support/deck.css">\n` : ''}${kind === 'motion' ? `<link rel="stylesheet" href="${up}/support/host.css">\n` : ''}<style id="frame">
 ${frame}
 </style>
 <style id="item-css">

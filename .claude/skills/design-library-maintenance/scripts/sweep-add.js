@@ -37,7 +37,7 @@ const I = S.I;                          // <library>/support/item.js
 const args = process.argv.slice(2);
 const opt = k => { const i = args.indexOf(k); return i === -1 ? undefined : args[i + 1]; };
 const target = opt('--target') || 'all', shots = args.includes('--shots'), ALL = args.includes('--all');
-const SMALL = { report: ['CT-34', 'LY-10', 'CL-05', 'MH-01', 'HC-01'], deck: ['CT-34', 'LV-02', 'LY-10', 'HC-01'], dashboard: ['CT-34', 'LY-10', 'SH-02', 'MH-01', 'HC-01'] };   // one chart, one text box, one of control / slide / shell, one hero card, one masthead with figure and chart boxes (not for decks)
+const SMALL = { report: ['CT-34', 'LY-10', 'CL-05', 'MH-01', 'HC-01'], deck: ['CT-34', 'LV-02', 'LY-10', 'HC-01'], dashboard: ['CT-34', 'LY-10', 'NV-02', 'MH-01', 'HC-01'] };   // one chart, one text box, one of control / slide / shell, one hero card, one masthead with figure and chart boxes (not for decks)
 let only = opt('--only') ? opt('--only').split(',') : null;
 const LIMIT = ALL ? 600000 : 60000;   // milliseconds a case may take
 const skills = opt('--skills') || [path.join(__dirname, '..', '..'), path.join(S.LIB, '..', '.claude', 'skills')].find(d => fs.existsSync(path.join(d, 'reports')));
@@ -87,8 +87,11 @@ const variants = id => { const n = noteOf(id); if (!ALL) return ['all']; return 
 const results = [];
 /* the console line is cut at 240 characters; results.txt always holds each line in full */
 const say = res => console.log(`${res.status.padEnd(6)} ${res.tgt.padEnd(9)} ${res.label}${res.why ? '  ' + (res.why.length > 240 ? res.why.slice(0, 237) + '...' : res.why) : ''}`);
-/* refuse: the case should be refused (AN-09): a refusal passes, an add fails. Returns { ok, lines }. */
+/* refuse: the case should be refused (a retired id): a refusal passes, an add fails. Returns { ok, lines }. */
 function run(tgt, label, exe, argv, cwd, refuse) {
+  if (tgt === 'report' && argv[0] === 'run.py') argv = [...argv, '--library', S.LIB];   // a report keeps no library path: each command is told
+  // a dashboard keeps no library path either: each copying command is told (check, dev, build, export read none)
+  if (tgt === 'dashboard' && /^(new-section|swap|theme|fonts|cardframe|nav|motion|frame|new-filter|show|library)\.mjs$/.test(path.basename(String(argv[0])))) argv = [...argv, '--library', S.LIB];
   const r = spawnSync(exe, argv, { cwd, encoding: 'utf8', timeout: LIMIT, shell: false });
   const lines = `${r.stdout || ''}\n${r.stderr || ''}`.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const manual = lines.find(l => /^MANUAL:/.test(l));
@@ -612,14 +615,26 @@ function reportFrame() {
   const tests = {};
   const A = sec('bars'), B = sec('tiles'), el = { a: A, b: B, s: A };
   cls.forEach((id, k) => {
-    const n = id.toLowerCase().replace('-', ''), spec = CL_TESTS[id], shows = {}, rowsFor = [];
+    let n = id.toLowerCase().replace('-', ''); const spec = CL_TESTS[id], shows = {}, rowsFor = [];
     if (spec) Object.entries(spec.blocks).forEach(([b, v]) => {
       if (v[0] === '=') v.slice(1).split('|').forEach(x => { (shows[x] = shows[x] || []).push(el[b]); });
       else if (v[0] === '@') (shows[v.slice(1)] = shows[v.slice(1)] || []).push(A);
       else rowsFor.push(b);
     });
-    const showArgs = Object.entries(shows).flatMap(([v, ts]) => ['--shows', `${v}=${[...new Set(ts)].join(',')}`]).concat(rowsFor.length ? ['--rows', sec('table')] : []);
-    const r = run('report', `${id} control (${k % 2 ? 'in a section' : 'under the masthead'})`, PY, ['run.py', 'add-control', n, '--use', id, ...(k % 2 ? ['--in', A] : []), ...showArgs], rep);
+    // the new command: one `controls` line in the map (add-control is its shortcut); an option per value, or --shows for a toggle
+    const toggle = id === 'CL-08';
+    const optArgs = toggle ? ['--shows', [...new Set(shows.true || [])].join(',')] : Object.entries(shows).flatMap(([v, ts]) => ['--option', `${v}=${[...new Set(ts)].join(',')}`]);
+    const showArgs = optArgs.concat(rowsFor.length ? ['--rows', sec('table')] : []);
+    const r = run('report', `${id} control (${k % 2 ? 'in a section' : 'under the masthead'})`, PY, ['run.py', 'add-control', id, '--label', `Test ${id}`, '--place', k % 2 ? A : 'masthead', ...showArgs], rep);
+    if (r.ok && toggle && shows.false) { const m = mapNow(); m.controls[m.controls.length - 1].shows_off = [...new Set(shows.false)]; fs.writeFileSync(mapFile, JSON.stringify(m, null, 2)); }
+    if (r.ok) {   // one set of three files per kind, one line in the map
+      const kind = (mapNow().controls.slice(-1)[0] || {}).kind, has = e => fs.existsSync(path.join(rep, 'controls', `${kind}.${e}`));
+      const pr = [];
+      if (!kind || !(has('html') && has('css') && has('js'))) pr.push('controls/<kind>.html, .css, .js are not all there');
+      if (mapNow().controls.length !== k + 1) pr.push(`the map's controls list holds ${mapNow().controls.length} lines, want ${k + 1}`);
+      if (pr.length) frameCase(r.res, pr);
+      n = `${kind}-${mapNow().controls.filter(c => c.kind === kind).length}`;   // the instance's data-name on the built page
+    }
     if (!spec) return frameCase(r.res, ['the sweep has no test for it: add one to CL_TESTS in sweep-add.js']);
     if (rowsFor.length) return;   // a row filter: added and built below, its rows not driven by this test
     const blocks = Object.fromEntries(Object.entries(spec.blocks).filter(([b, v]) => el[b] && !/^[#~]/.test(v)));
@@ -676,6 +691,26 @@ function reportFrame() {
     }
     frameCase(r.res, problems, true);
   });
+
+  // a motion on a bar chart section, and tabs with a nav: each one map line, the built page carries it
+  if (!opt('--only')) {
+    const mo = run('report', 'motion MO-02 --on a bar chart section', PY, ['run.py', 'motion', 'MO-02', '--on', A], rep);
+    if (mo.ok) {
+      const pr = [];
+      if (!fs.existsSync(path.join(rep, 'motion')) || !fs.readdirSync(path.join(rep, 'motion')).length) pr.push('no file in motion/');
+      if (!(mapNow().motion || {})[A]) pr.push(`the map's motion has no line for ${A}`);
+      if (build('motion').ok && !/data-motion=/.test(fs.readFileSync(page, 'utf8'))) pr.push('the built page has no data-motion');
+      frameCase(mo.res, pr, true);
+    }
+    const nv = run('report', 'tabs: nav NV-01 + tabs in the map', PY, ['run.py', 'nav', 'NV-01'], rep);
+    if (nv.ok) {
+      const m = mapNow(); m.tabs = [{ label: 'One', sections: [A] }, { label: 'Two', sections: [B, sec('table'), sec('blocks')] }]; fs.writeFileSync(mapFile, JSON.stringify(m, null, 2));
+      const pr = [];
+      if (build('tabs').ok) { const h = fs.readFileSync(page, 'utf8'); if (!/data-nav-kind="tabs"/.test(h) || !/role="tablist"/.test(h)) pr.push('the built page has no nav'); }
+      else pr.push('the report did not build with tabs');
+      frameCase(nv.res, pr, true);
+    }
+  }
 }
 
 /* ---------- deck: deck.js add / animate ---------- */
@@ -699,9 +734,21 @@ function deck() {
     const allWithChart = ALLITEMS.filter(i => i.h.type === 'slide' && i.piece.visuals.some(v => v.spot === 'chart')).map(i => i.h.id);
     withChart.forEach(id => { const c = charts[allWithChart.indexOf(id) % charts.length]; add(`${id} + ${c}`, ['add', d, id, c, '--data', csv, ...slotArgs(noteOf(c), 'all')]); });
     slides.filter(id => !withChart.includes(id)).forEach(id => add(`${id} + CT-34 (no chart spot)`, ['add', d, id, 'CT-34', '--data', csv, ...slotArgs(noteOf('CT-34'), 'all')]));
-    ofType('animation').forEach(id => add(`${id} ${addable(id) ? 'animation' : 'refused (expected)'}`, ['animate', d, id, '--data', csv, ...slotArgs(noteOf(id), 'all')], !addable(id)));
+    ofType('animation').forEach(id => add(`${id} ${addable(id) ? 'animation' : 'refused (expected)'}`, ['add', d, id, '--data', csv, ...slotArgs(noteOf(id), 'all')], !addable(id)));
   }
+  // a motion on a line chart slide: motion/<name>.js, a map line, data-motion on the built page
+  const ln = hasItem('CT-35') && hasItem('MO-01') ? add('CT-35 line chart slide for a motion', ['add', d, 'CT-35', '--id', 'motion-line', '--data', csv, ...slotArgs(noteOf('CT-35'), 'all')]) : null;
+  const mo = ln && ln.ok ? add('motion MO-01 --on a line chart slide', ['motion', d, 'MO-01', '--on', 'motion-line', '--no-build']) : null;
   const built = add('build', ['build', d]);
+  if (mo && mo.ok && built.ok) {
+    const map = JSON.parse(fs.readFileSync(path.join(d, 'page-map.json'), 'utf8')), mdir = path.join(d, 'motion'), pg = fs.readFileSync(path.join(d, 'presentation.html'), 'utf8');
+    const p = [];
+    if (!fs.existsSync(mdir) || !fs.readdirSync(mdir).some(f => /\.js$/.test(f))) p.push('no file in motion/');
+    if (!map.motion || !map.motion['motion-line']) p.push('no motion line in page-map.json');
+    if (!/data-motion/.test(pg)) p.push('the built page has no data-motion');
+    const res = { tgt: 'deck', label: 'motion MO-01: file, map line, data-motion', status: p.length ? 'FAIL' : 'PASS', why: p.join('; ') };
+    results.push(res); say(res);
+  }
   if (built.ok && free.length) {   // each freeform slide: its rows; the deck's head loads its library once
     const page = fs.readFileSync(path.join(d, 'presentation.html'), 'utf8'), head = page.slice(0, page.indexOf('</head>'));
     free.forEach(([id, res, file]) => {
@@ -743,9 +790,6 @@ function dashboard() {
   const dash = path.join(tmp, 'dash');
   // one npm install for the whole sweep (the check loads the sections, which needs the packages)
   if (!run('dashboard', 'setup (one npm install)', PY, [path.join(skills, 'dashboard', 'tools', 'setup.py'), dash, '--title', 'Sweep', '--library', S.LIB], tmp).ok) return;
-  // the scratch dashboard sits in a temp folder: tell its tools where the library is (as --library does once)
-  const cfgFile = path.join(dash, 'dashboard.config.json'), cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {};
-  fs.writeFileSync(cfgFile, JSON.stringify(Object.assign(cfg, { library: S.LIB }), null, 2));
   fs.mkdirSync(path.join(dash, 'Data', 'Current'), { recursive: true });
   fs.copyFileSync(csv, path.join(dash, 'Data', 'Current', 'data.csv'));
   const ns = path.join(dash, 'Tools', 'new-section.mjs');
@@ -794,7 +838,7 @@ function dashboardFrame(dash) {
   const probeJs = path.join(dash, 'Tools', 'probe.mjs');
   if (!fs.existsSync(probeJs) || !fs.existsSync(path.join(dash, 'Tools', 'frame.mjs'))) return;
   const ns = path.join(dash, 'Tools', 'new-section.mjs');
-  const quiet = (a) => spawnSync(process.execPath, a, { cwd: dash, encoding: 'utf8', timeout: 300000 });
+  const quiet = (a) => spawnSync(process.execPath, /^(new-section|swap|theme|fonts|cardframe|nav|motion|frame|new-filter|show|library)\.mjs$/.test(path.basename(a[0])) ? [...a, '--library', S.LIB] : a, { cwd: dash, encoding: 'utf8', timeout: 300000 });
   quiet([ns, 'ctl_bars', '--use', 'CT-34', '--page', 'controls', '--tables', 'data', '--slot', 'label=segment', '--slot', 'value=paid', '--keep-filter', '--new-tab', 'Controls']);
   quiet([ns, 'ctl_line', '--use', 'CT-35', '--page', 'controls', '--tables', 'data', '--slot', 'label=date', '--slot', 'value=paid']);
   quiet([ns, 'ctl_more', '--use', 'CT-34', '--page', 'more', '--tables', 'data', '--slot', 'label=product', '--slot', 'value=paid', '--keep-filter', '--new-tab', 'More']);
@@ -905,27 +949,29 @@ function dashboardFrame(dash) {
       if (sw.status !== 0) { record(`${id} shell`, `npm run shell failed: ${(sw.stdout || sw.stderr).trim().split('\n').pop()}`); continue; }
       const kind = (/data-shell="([^"]+)"/.exec(fs.existsSync(frameFile) ? fs.readFileSync(frameFile, 'utf8') : '') || [])[1];   // the shell's block in frame.html
       let p, why;
-      if (kind === 'tabs') {
-        const tab = (w) => `[data-nav] [role="tab"]:${w}-of-type`;
-        p = probe(page, [{ click: tab('last') }, { settle: true },
-          { read: `document.querySelector('${tab('last')}').getAttribute('aria-selected') === 'true'`, as: 'switched' },
-          { read: `(document.querySelector('#${more} .chart svg') || {}).clientWidth || 0`, as: 'drawn' },
-          { key: 'ArrowLeft' }, { settle: true },
-          { read: `document.activeElement === document.querySelector('${tab('first')}') && document.querySelector('${tab('first')}').getAttribute('aria-selected') === 'true'`, as: 'keys' },
-          { read: `(document.querySelector('#${bars} .chart svg') || {}).clientWidth || 0`, as: 'back' }]);
-        why = p.error || (!p.values.switched ? 'clicking a tab did not show its page' : !(p.values.drawn > 0) ? 'a section first shown by a tab has no drawing' : !p.values.keys ? 'the arrow key did not move to the next tab' : !(p.values.back > 0) ? 'a section shown again has no drawing' : '');
-      } else if (kind === 'side-menu') {
-        p = probe('', [{ read: `document.querySelectorAll('[data-nav] a').length > 0 && document.querySelectorAll('[data-nav] a').length === [...document.querySelectorAll('[data-shell] [data-spot="sections"] > section')].filter(e => !e.hidden).length`, as: 'links' },
-          { click: '[data-nav] a:last-of-type' }, { wait: 150 },
-          { read: `(document.querySelector('[data-nav] a[aria-current]') || {}).textContent === [...document.querySelectorAll('[data-nav] a')].pop().textContent`, as: 'marked' }]);
-        why = p.error || (!p.values.links ? 'the menu does not have one link per page (tab)' : !p.values.marked ? 'a click on a link did not mark it' : '');
-      } else {
+      {
         p = probe('', [{ read: `!document.querySelector('[data-shell] .sh-main > section[hidden]') && document.querySelectorAll('.sh-group').length`, as: 'groups' }]);
         why = p.error || (!(p.values.groups >= 3) ? 'not every page is shown in the one scroll' : '');
       }
       record(`${id} shell (${kind})`, why);
     }
-    if (ofType('shell').length) quiet([path.join(dash, 'Tools', 'frame.mjs'), 'shell', 'SH-03']);
+    // ---- each nav: npm run nav copies it and the page map names it
+    for (const id of ofType('nav')) {
+      const nv = quiet([path.join(dash, 'Tools', 'nav.mjs'), id]);
+      const mapText = ['page-map.json', path.join('Src', 'page-map.json')].map(f => path.join(dash, f)).filter(f => fs.existsSync(f)).map(f => fs.readFileSync(f, 'utf8')).join('');
+      record(`${id} nav`, nv.status !== 0 ? `npm run nav failed: ${(nv.stdout || nv.stderr).trim().split('\n').pop()}` : !fs.existsSync(path.join(dash, 'Src', 'Shell', 'nav.html')) ? 'Src/Shell/nav.html was not written' : !/"nav"\s*:/.test(mapText) ? 'the page map has no nav line' : '');
+    }
+    // ---- one motion: npm run motion copies it to Src/Motion/ and a map line puts it on a bar-chart section; check says OK
+    {
+      const mo = quiet([path.join(dash, 'Tools', 'motion.mjs'), 'MO-02']);
+      const m = fs.existsSync(mapFile) ? JSON.parse(fs.readFileSync(mapFile, 'utf8')) : {};
+      m.motion = Object.assign(m.motion || {}, { [bars]: 'grow' });
+      fs.writeFileSync(mapFile, JSON.stringify(m, null, 2));
+      const ck = quiet([path.join(dash, 'Tools', 'check.mjs')]);
+      const last = (r) => ((r.stdout || r.stderr || '').trim().split('\n').pop());
+      record('MO-02 motion', mo.status !== 0 ? `npm run motion failed: ${last(mo)}` : !fs.existsSync(path.join(dash, 'Src', 'Motion', 'grow.js')) ? 'Src/Motion/grow.js was not written'
+        : ck.status !== 0 || /^ERROR/m.test(ck.stdout || '') ? `check failed: ${((ck.stdout || '').split('\n').find(l => /^ERROR/.test(l)) || last(ck)).trim()}` : '');
+    }
   } finally {
     spawnSync(process.execPath, [path.join(dash, 'Tools', 'stop.mjs')], { cwd: dash, stdio: 'ignore' });
     try { dev.kill(); } catch (e) { /* stopped */ }

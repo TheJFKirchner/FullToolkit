@@ -10,12 +10,11 @@
   },
   "frame": "page/frame.html",
   "masthead": "page/masthead.html",
-  "controls": {
-    "view": "masthead"
-  },
+  "controls": [
+    {"kind": "dropdown", "label": "Show", "place": "masthead", "options": {"All sections": ["s2_paid_by_type", "s1_paid_by_month"], "By month only": ["s1_paid_by_month"], "By claim type only": ["s2_paid_by_type"]}}
+  ],
   "sections": [
-    "s1_paid_by_month",
-    "s2_paid_by_type",
+    ["s1_paid_by_month:3", "s2_paid_by_type:2"],
     "text: summary"
   ],
   "inside": {}

@@ -28,10 +28,13 @@ Thumbs.db
 node_modules/
 
 # Design library: local hashes of project words
-.claude/skills/design-library-maintenance/denylist.json
+design-library/support/denylist.json
 
 # Brain: the index each wiki gets (team wiki and personal wiki, wherever they are)
 **/brain-work/
 
 # Test runs: output of the tests in plans/
 test-runs/
+
+# Local backup files
+*.old.txt

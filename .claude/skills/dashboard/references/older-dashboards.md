@@ -19,10 +19,12 @@ npm install
 npm run check
 ```
 
+An existing dashboard with its own frame (an older side-menu or tabs copy) keeps working unchanged; to move it: `npm run shell -- SH-01`, then `npm run nav -- NV-01` or `NV-02`.
+
 A dashboard already on this skill's machinery: `npm run convert`; it writes `page-map.json` (tabs and their sections from each section's `tab:`, each filter's place from its `place`).
 
 What it does:
-- Config fields and `Src/Shell/*.jsx` -> `Src/Shell/frame.html` and `Src/Shell/masthead.html`; the masthead's words go to the map (`title`, `description`, `prepared_by`, `date`, `logo`); a `{asOf}` period -> the period box `Src/Shell/masthead.visual.js` (file `"meta"`, `value = "as_of_month"`: "Sep 2026"). The old words showed the full date: `value = "as_of_date"`. The settings are deleted.
+- Config fields and `Src/Shell/*.jsx` -> `Src/Shell/frame.html` (SH-01; an old tabs or side-menu shell also gets NV-01 or NV-02) and `Src/Shell/masthead.html`; the masthead's words go to the map (`title`, `description`, `prepared_by`, `date`, `logo`); a `{asOf}` period -> the period box `Src/Shell/masthead.visual.js` (file `"meta"`, `value = "as_of_month"`: "Sep 2026"). The old words showed the full date: `value = "as_of_date"`. The settings are deleted.
 - A `{updated}` date leaves the date spot in `masthead.html` empty (note printed). To keep "Updated <date>": `data-visual-file="updated.visual.js"` on the date spot, and that file with `file = "meta"`, `value = "updated_date"`, `format = "text"` (`change-theme-or-layout.md`).
 - `Themes/` and `"theme"` -> `Src/theme.css` (the library's block for that id; no such theme: rebuilt from `tokens.json` with a MANUAL line). A report's `themeOverrides` become tokens (`"--blue"`); its `"theme"` goes.
 - Each config filter -> `Src/Filters/<name>.filter.jsx` (the dashboard's own control copy kept, the header added) and its place in the map; the other control copies go but CL-01 and CL-05.

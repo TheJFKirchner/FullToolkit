@@ -232,7 +232,7 @@ async function main() {
       const id = m.meta.id;
       imports.push(`import * as m${i} from '../Src/Sections/${id}.jsx';`);
       const tabId = tabOf ? tabOf[id] : m.meta.tab;   // the report's own tab, else the dashboard tab page-map.json puts it on
-      imports.push(`const s${i} = { ...m${i}, meta: { ...m${i}.meta, tab: ${JSON.stringify(tabId ?? null)} } };`);
+      imports.push(`const s${i} = { ...m${i}, meta: { ...m${i}.meta, tab: ${JSON.stringify(tabId ?? null)}${m.meta.noTitle ? ', noTitle: true' : ''}${!tabOf && m.meta.row ? `, row: ${JSON.stringify(m.meta.row)}, share: ${Number(m.meta.share) || 1}` : ''} } };`);   // a page-map row stays a row (a report's own tabs: no rows)
       const own = report.notes?.[id];
       const text = typeof own === 'string' ? own : own === false ? null : sectionNote(m);
       if (text) notes.push(`${JSON.stringify(id)}: ${JSON.stringify(text)}`);

@@ -1,7 +1,7 @@
 # Add a summary or a note
 
 - A text box is a script, `texts/<name>.visual.js`, like a hero card: its header names one row of figures, its function returns the sentences, figures included, as `h.html`.
-- Its place is in `page-map.json`: `"text: <name>"` in `sections` (full width, at that place), or a line in `inside` (within a section). Its own styles: `texts/<name>.css`.
+- Its place is in `page-map.json`: `"text: <name>"` in `sections` (full width, at that place), or a line in `inside` (within a section). Its own styles, if any: `texts/<name>.css`.
 
 Pick one (the library's `support/index/layout.md`)
 - Summaries: LY-10 answer and three findings, LY-11 what changed, why, what to look at next, LY-12 a compact band.

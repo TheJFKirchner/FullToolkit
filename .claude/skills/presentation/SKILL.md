@@ -1,11 +1,11 @@
 ---
 name: presentation
-description: Build or change a slide deck (reveal.js HTML) from existing work - an analysis report, a dashboard, the project's data and scripts, a plan - by copying slides, charts, tables and animations from the design library as visual scripts that read the project's data files. Use for "make a deck / slides / presentation / readout on ...", or to change, restyle or refresh a deck. Not for .pptx, and not for a written report (that is the reports skill).
+description: Build or change a slide deck (reveal.js HTML) from existing work - an analysis report, a dashboard, the project's data and scripts, a plan - by copying slides, charts, tables, hero cards and motions from the design library as visual scripts that read the project's data files. Use for "make a deck / slides / presentation / readout on ...", or to change, restyle or refresh a deck. Not for .pptx, and not for a written report (that is the reports skill).
 ---
 
 # Presentation
 
-One HTML file per deck, built from one file per slide. Each chart, table, hero card, text box or animation is a visual script (the design library's `support/chart-scripts.md`) that reads a chart-ready table in the project's `data/` folder or a report table. Its top says where its data comes from; edit it there. Refresh: rerun the data script, rebuild.
+One HTML file per deck, built from one file per slide. Each chart, table, hero card, text box or animated chart is a visual script (the design library's `support/chart-scripts.md`) that reads a chart-ready table in the project's `data/` folder or a report table. Its top says where its data comes from; edit it there. Refresh: rerun the data script, rebuild.
 
 ## A deck on disk
 
@@ -13,9 +13,12 @@ One HTML file per deck, built from one file per slide. Each chart, table, hero c
 decks/<name>/
   page-map.json                the deck's title, its theme file and its slides in order                                edit
   slides/<name>.html           one slide; each visual sits in a spot as <div data-visual-file="<name>.visual.js">      edit
-  slides/<name>.visual.js      the slide's visual script: header names the data file and columns                       edit
+  slides/<name>.visual.js      the slide's visual: one file, its css inside; header names the data file and columns    edit
   slides/<name>.visual-2.js    a second box on the slide (CH-06's chart-2, a text box beside a chart)                    edit
+  motion/<name>.js             a motion, copied when added (draw-in.js); the map's `motion` line names it             edit
   theme.css                    the theme, copied from the library                                                      edit
+  fonts.css, card-frame.css    the font set and card frame, when chosen (`fonts`, `card-frame`)                        send it with the deck
+  host-libraries.json          the drawing libraries the host files load                                               never edit
   styles.css                   spacing and sizes                                                                       edit
   presentation.html            built from the map and slides/ by every build                                           send it; never edit
   host-runtime.js, host-motion.js, host.css   the shared drawing code and styles; copied from the library once, when the deck is made   never edit
@@ -39,13 +42,14 @@ Which slides, in what order. Move, drop, retitle: edit it.
 - `title`: bottom bar; 30 characters at most.
 - `theme`: this deck's own copy. Line 1 names the library theme. Only the `theme` command takes a library id; the map names the copied file.
 - `fonts` (optional): `"fonts": "fonts.css"`, the font set for the whole deck. `deck.js fonts <deck> <FS id>` copies it and writes the line. No line: the theme's fonts.
-- `card_frame` (optional): `"card_frame": "card-frame.css"`, the outside of every hero card. `deck.js card-frame <deck> <CF id>` copies it and writes the line. No line: the standard card. One slide's card in another frame: `"card_frames": { "hero-total": "card-frame-editorial.css" }` (`card-frame <deck> <CF id> --in hero-total`).
-- A hero card's script and css never set a font, a border, a fill or a text size: change the font set or the frame.
+- `card_frame` (optional): `"card_frame": "card-frame.css"`, the outside of every hero card and table. `deck.js card-frame <deck> <CF id>` copies it and writes the line. No line: the standard card. One slide's card in another frame: `"card_frames": { "hero-total": "card-frame-editorial.css" }` (`card-frame <deck> <CF id> --in hero-total`).
+- A hero card's file never set a font, a border, a fill or a text size: change the font set or the frame.
+- `motion` (optional): `{ "paid-by-month": "draw-in" }`: slide, then the motion. The file `motion/<name>.js`, copied by `deck.js motion <deck> <MO id>`. Plays when the slide is shown. Motions: draw-in, grow, count-up, focus (`{ "kind": "focus", "on": "West" }`). A motion never brings a chart (an animated chart is added like any chart slide).
 - A listed name with no slide file: the build stops and names it.
 - An older deck keeps its file names (`02-paid-by-month`); their numbers mean nothing now.
-- A build reads nothing from the design library: every piece is this deck's own copy, the shared files included. `deck.js update-library <deck>` replaces the shared files with the library's and says what changed; only when asked, or when `add` says the deck's shared files are older than the library's and the new slide does not draw right.
+- A build reads nothing from the design library: every piece is this deck's own copy, the shared files included (`host-tools/`: the build's own code, about 95 KB). `deck.js update-library <deck>` replaces the shared files with the library's and says what changed; only when asked, or when `add` says the deck's shared files are older than the library's and the new slide does not draw right.
 
-- Send `presentation.html`, `styles.css`, `theme.css`, `fonts.css` and each card-frame css the map lists (and any licence file). It needs internet. One offline file: the `offline-html` skill.
+- Send `presentation.html`, `styles.css`, `theme.css`, `motion/`, `fonts.css`, each card-frame css the map lists, the host files (and any licence file). It needs internet. One offline file: the `offline-html` skill.
 - Sources are named from the project folder (two above `decks/<name>/`): `data/<table>.csv` or `.json`, `reports/<report>::<section>::<table>`, or `reports/<report>::<section>::metrics` (that section's metrics as one row).
 
 ## Notes
@@ -92,7 +96,7 @@ Which slides, in what order. Move, drop, retitle: edit it.
 | Move or drop a slide; change the deck's title | `page-map.json` ("The page map", above); then `node <skill>/scripts/deck.js build <deck>` |
 | Start a new deck | `references/make-a-deck.md` |
 | Add a slide, chart, table, hero card or text box | `references/add-a-slide.md` |
-| Add an animation | `references/add-an-animation.md` |
+| Add a motion, or an animated chart | `references/add-an-animation.md` |
 | Reword a slide, change or swap its visual, placeholders, data for a slide's words | `references/change-a-slide.md` |
 | Dev mode: labels, marks, reword by clicking | `references/dev-mode.md` |
 | A visual the library lacks | `references/make-your-own-slide.md` |

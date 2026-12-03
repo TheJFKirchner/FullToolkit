@@ -3,7 +3,7 @@
 Only when the user likes a visual or asks to save it. Never by hand.
 
 - Find the section: `npm run status` (its id; its visual is `Src/Sections/<id>.visual.js`).
-- Library: the project map's `Design library:` line, else `design-library` beside `.claude`.
+- Library: `design-library` beside a `.claude` folder above the dashboard, else ask for the folder.
 - Launch `design-librarian` with:
   - Library: `<library folder>`
   - Visuals: dashboard section `<id>` in `<dashboard folder>` (`Src/Sections/<id>.visual.js`)

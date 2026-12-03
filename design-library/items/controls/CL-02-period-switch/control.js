@@ -1,25 +1,38 @@
 // CL-02 period-switch, copied from the design library. Edit freely.
-const name  = "period";
-const shows = {"m":["s2_monthly"],"q":["s3_three_month"],"y":["s4_twelve_month"]};   // value: [the section ids or text names it shows]; a target listed here shows only for its value
-const rows  = [];   // sections whose table rows (tbody tr) are matched by each row's data-value
-
-/* Segmented switch (one choice): a press sends item:change from the root ([data-control="segmented"]) with the button's
-   data-k, then applies its shows (a one-value control). No element ids: any number per page. */
+/* Segmented switch (one choice): one button per option, in order; the first is pressed unless start names another. A press sends item:change
+   from the root with the option's label, then applies the options' targets (a one-value control). Any number per page. */
 (function () {
-  /* shows: what this control shows and hides, from the consts at the top. Keys are values; targets are section ids
-     or text names; rows lists sections whose table rows (tbody tr) are matched by each row's data-value (by its text for a
-     search). how: 'one' (a listed target shows only while the value lists it), 'list' (while any chosen value lists it, or
-     nothing is chosen), 'range', 'dates', 'search' (rows only). A target listed nowhere is always shown; an id not on the page
-     is skipped. Sets hidden; when anything changed, fires item:layout from the control. */
-  function itemShows(root, value, how) {
-    var map = shows, changed = false, n = { shown: 0, total: 0 };
+  /* settings: the page map line's settings, written by the host in each instance as script[data-settings]:
+     { options: { "<option label>": ["<target id>", ...] }, shows: [...], start: "...", rows: [...], label: "..." } (only the keys that line has). */
+  function settingsOf(root) {
+    var s = root.querySelector('script[data-settings]'), v = {};
+    try { v = JSON.parse(s ? s.textContent : '{}') || {}; } catch (e) { v = {}; }
+    return v;
+  }
+  function optionsOf(root) { return root.hasAttribute('data-options') ? root : root.querySelector('[data-options]'); }
+  function uid(p) { uid.n = (uid.n || 0) + 1; return p + '-' + uid.n + '-' + Math.random().toString(36).slice(2, 6); }
+  function fire(root, value) {   /* one bubbling event from the instance's root */
+    root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || root.getAttribute('data-control'), value: value } }));
+  }
+  function ready(kind, make) {   /* every instance of this kind on the page, once each */
+    Array.prototype.forEach.call(document.querySelectorAll('[data-control="' + kind + '"]:not([data-ready])'), function (root) {
+      root.setAttribute('data-ready', '');
+      make(root, settingsOf(root));
+    });
+  }
+  /* shows: targets are listed by the settings (options, or rows for table rows matched by each row's data-value). how: 'one' (a listed
+     target shows only while the value lists it), 'list' (while any chosen value lists it, or nothing is chosen), 'range', 'dates',
+     'search' (rows only). A target listed nowhere is always shown; an id not on the page is skipped. Sets hidden (a control owns it;
+     tabs use data-tab-hidden); when anything changed, fires item:layout from the control. */
+  function itemShows(root, st, value, how) {
+    var map = st.options || {}, changed = false, n = { shown: 0, total: 0 };
     var vals = value == null || value === '' || typeof value === 'object' && !Array.isArray(value) ? [] : [].concat(value).map(String), on = {}, listed = {};
     function set(el, hide) { if (el.hidden !== hide) { el.hidden = hide; changed = true; } }
     if (how === 'one' || how === 'list') Object.keys(map).forEach(function (k) {
       [].concat(map[k]).forEach(function (t) { listed[t] = 1; if (vals.indexOf(k) !== -1 || (how === 'list' && !vals.length)) on[t] = 1; });
     });
     Object.keys(listed).forEach(function (t) { var el = document.getElementById(t); if (el) set(el, !on[t]); });
-    [].concat(rows).forEach(function (t) {
+    [].concat(st.rows || []).forEach(function (t) {
       var el = document.getElementById(t);
       if (el) Array.prototype.forEach.call(el.querySelectorAll('tbody tr'), function (tr) {
         var v = tr.getAttribute('data-value'), show = true;
@@ -31,16 +44,16 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
         set(tr, !show); n.total++; if (show) n.shown++;
       });
     });
-    if (changed) {
-      root.dispatchEvent(new CustomEvent('item:layout', { bubbles: true }));
-    }
+    if (changed) root.dispatchEvent(new CustomEvent('item:layout', { bubbles: true }));
     return n;
   }
-  function fire(root, value) {   /* how a host wires the control: one bubbling event from its root */
-    root.dispatchEvent(new CustomEvent('item:change', { bubbles: true, detail: { id: root.getAttribute('data-name') || root.id || root.getAttribute('data-control'), value: value } }));
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('[data-control][data-name="' + name + '"]:not([data-ready])'), function (root) {
-    root.setAttribute('data-ready', '');
+  ready('switch', function (root, st) {
+    var labels = Object.keys(st.options || {}), start = labels.indexOf(st.start) !== -1 ? st.start : labels[0];
+    var box = optionsOf(root);
+    labels.forEach(function (l) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('data-k', l); b.setAttribute('aria-pressed', String(l === start)); b.textContent = l; box.appendChild(b);
+    });
     var buttons = Array.prototype.slice.call(root.querySelectorAll('button[data-k]'));
     function chosen() { var b = buttons.filter(function (x) { return x.getAttribute('aria-pressed') === 'true'; })[0]; return b ? b.getAttribute('data-k') : null; }
     buttons.forEach(function (b) {
@@ -50,7 +63,7 @@ const rows  = [];   // sections whose table rows (tbody tr) are matched by each 
         fire(root, b.getAttribute('data-k'));
       });
     });
-    root.addEventListener('item:change', function (e) { itemShows(root, e.detail.value, 'one'); });
-    itemShows(root, chosen(), 'one');
+    root.addEventListener('item:change', function (e) { itemShows(root, st, e.detail.value, 'one'); });
+    itemShows(root, st, chosen(), 'one');
   });
 })();

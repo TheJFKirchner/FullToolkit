@@ -6,6 +6,13 @@ p, li, dd, blockquote { text-wrap: pretty; }
 /* The shared card. Sizes come from variables a card frame sets; the values after the commas are the defaults. */
 .lib-card { background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-top: 8px solid var(--card-accent, var(--blue)); border-radius: var(--radius); padding: var(--card-pad, 18px 22px 20px); min-width: 0; transition: box-shadow .15s; }
 .lib-card:hover { box-shadow: 3px 3px 0 var(--shadow); }
+/* A card is a size container: in a narrow column (rows of cards) its figure and small lines scale down with the card's own width, and long words wrap. A wide card keeps the frame's sizes. */
+.lib-card { container-type: inline-size; overflow-wrap: anywhere; }
+.lib-card * { min-width: 0; }
+.lib-card :is(img, svg, canvas, table, .lib-meter, .lib-tick) { max-width: 100%; }
+.lib-card .lib-card-figure { font-size: min(var(--card-figure-size, 44px), max(22px, 20cqw)); }
+.lib-card .lib-card-delta { font-size: min(var(--card-delta-size, 14px), max(12px, 7cqw)); white-space: normal; }
+.lib-card .lib-card-note { font-size: min(var(--card-note-size, 14px), max(12px, 7cqw)); }
 .lib-card.good { --card-accent: var(--good); } .lib-card.bad { --card-accent: var(--bad); } .lib-card.neutral { --card-accent: var(--neutral); }
 .lib-card.lead { background: var(--tint); border-color: var(--tint); }
 .lib-card-label { font-family: var(--body-font); font-size: var(--card-label-size, 12px); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }

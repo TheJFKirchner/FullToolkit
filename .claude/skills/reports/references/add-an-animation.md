@@ -1,20 +1,22 @@
-# Add an animation
+# Add a motion
 
-- An animation is added like a chart (`add-a-chart.md`): its visual script in `sections/sN_<name>.visual.js`, its motion script in the `.py` as `SCRIPT`.
-- It plays once when it scrolls into view and gets a Replay button. In print, screenshots and with reduced motion it shows its end state.
+- A motion plays once on a chart, table or figure the report already has, as it scrolls into view; it gets a Replay button. Print, screenshots and reduced motion show the end state. It never brings a chart.
 
-Step 1: pick one
-- The library's `support/index/animations.md`. Only ones that fit a report (not AN-09), and only ones with a visual script.
+Step 1: copy it
+- `python run.py motion MO-02` copies `motion/<name>.js` (once). Shortcut: `--on s2_name` also writes the map line (`--set on=West` for a setting).
+- Older report: `python run.py update-library` first (the runtime must know motions).
 
-Step 2: add it (in the report folder)
-```
-python run.py show AN-06
-python run.py add-section focus_region --use AN-06 --source claims --slot label=region --slot value=paid_amount
-```
-- Shaping options as for a chart (`--period`, `--top`, `--by`, `--agg`, `--where`, `--compare`).
+Step 2: one line in `page-map.json`
+- `"motion": { "s1_name": "draw-in", "s2_name": "grow", "s3_name": { "kind": "focus", "on": "West" } }`
+- A section's second box: `"s2_name.visual-2": "grow"`.
+- The build stops when a section is not on the page or `motion/<name>.js` is missing.
 
-Count up a section's figures
-- In its `.py`: `MOTION = "count-up"`. Every big figure (`.lib-big`) counts up to the value it shows.
+The four (`support/index/motion.md` has the ids)
+- `draw-in` (MO-01): line charts.
+- `grow` (MO-02): bars and columns, stacked too.
+- `count-up` (MO-03): big figures in cards and tables.
+- `focus` (MO-04): one category stays in colour; `on` names it (default: the largest).
 
-Step 3: build and look
+- `MOTION = "count-up"` in a section's `.py` still works; the map line wins.
+- An animated chart (`support/index/animations.md`) is a chart: `add-a-chart.md`.
 - `python run.py report`, `python run.py shot` (end state). Open the page to see it play.

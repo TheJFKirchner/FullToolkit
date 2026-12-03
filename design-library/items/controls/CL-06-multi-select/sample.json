@@ -1,6 +1,21 @@
 {
-  "places": {
-    "name": "status",
-    "label": "Status"
-  }
+  "label": "Status",
+  "settings": {
+    "options": {
+      "Pending": [
+        "sample_pending"
+      ],
+      "Settled": [
+        "sample_settled"
+      ],
+      "Disputed": [
+        "sample_disputed"
+      ]
+    },
+    "start": [
+      "Pending"
+    ],
+    "all": "All statuses"
+  },
+  "target_html": "<p id=\"sample_pending\">Pending section</p>\n<p id=\"sample_settled\">Settled section</p>\n<p id=\"sample_disputed\">Disputed section</p>"
 }

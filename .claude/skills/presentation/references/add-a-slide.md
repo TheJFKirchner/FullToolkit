@@ -5,7 +5,7 @@
 ## What add writes
 
 - `slides/<name>.html`: the library slide (or a plain slide) with its spot `<div data-item="CT-34" data-visual-file="<name>.visual.js" data-spot="chart"></div>`.
-- `slides/<name>.visual.js`: the item's visual script, header filled:
+- `slides/<name>.visual.js`: the item's visual in one file (the library's file without its sample, its own css inside), header filled:
   ```js
   // CT-34 plain-bars, copied from the design library. Edit freely.
   // data: label (text, one); value (number, one or more)

@@ -627,10 +627,10 @@ function reportFrame() {
     const showArgs = optArgs.concat(rowsFor.length ? ['--rows', sec('table')] : []);
     const r = run('report', `${id} control (${k % 2 ? 'in a section' : 'under the masthead'})`, PY, ['run.py', 'add-control', id, '--label', `Test ${id}`, '--place', k % 2 ? A : 'masthead', ...showArgs], rep);
     if (r.ok && toggle && shows.false) { const m = mapNow(); m.controls[m.controls.length - 1].shows_off = [...new Set(shows.false)]; fs.writeFileSync(mapFile, JSON.stringify(m, null, 2)); }
-    if (r.ok) {   // one set of three files per kind, one line in the map
+    if (r.ok) {   // one file per kind, one line in the map
       const kind = (mapNow().controls.slice(-1)[0] || {}).kind, has = e => fs.existsSync(path.join(rep, 'controls', `${kind}.${e}`));
       const pr = [];
-      if (!kind || !(has('html') && has('css') && has('js'))) pr.push('controls/<kind>.html, .css, .js are not all there');
+      if (!kind || !has('js')) pr.push('controls/<kind>.js is not there');
       if (mapNow().controls.length !== k + 1) pr.push(`the map's controls list holds ${mapNow().controls.length} lines, want ${k + 1}`);
       if (pr.length) frameCase(r.res, pr);
       n = `${kind}-${mapNow().controls.filter(c => c.kind === kind).length}`;   // the instance's data-name on the built page

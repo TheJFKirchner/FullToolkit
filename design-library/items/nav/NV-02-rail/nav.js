@@ -4,6 +4,32 @@
    in no entry is never touched). The current one is marked (aria-current="page"); arrow keys, Home and End move between them; the choice is kept in the
    address as #tab=<label slug>. After a switch it fires item:tab ({ id, label }) and item:layout from the nav's root and calls ItemHost.resize(); before
    printing every section shows. The list is rebuilt on item:layout (the current one is marked again), so a page may change window.__tabs and fire item:layout. */
+export const html = `
+<nav class="nv" data-nav-kind="rail" aria-label="Sections">
+<div class="nv-list" data-nav></div>
+</nav>
+`;
+
+export const css = `
+.nv[data-nav-kind="rail"] { position: sticky; top: 0; box-sizing: border-box; max-height: 100vh; overflow-y: auto; background: var(--menu); color: var(--on-menu); border-right: 1px solid var(--rule); font-family: var(--body-font); }
+.nv[data-nav-kind="rail"] .nv-list { display: flex; flex-direction: column; gap: 4px; padding: 24px 12px; }
+.nv[data-nav-kind="rail"] a { box-sizing: border-box; display: flex; align-items: center; flex: none; min-height: 44px; padding: 0 12px; border-radius: var(--radius); font-size: 15px; font-weight: 600; line-height: 1.25; text-decoration: none; color: var(--on-menu); transition: background .15s, padding-left .15s; }
+.nv[data-nav-kind="rail"] a:not([aria-current]):hover { background: var(--tint); color: var(--navy); padding-left: 20px; }
+.nv[data-nav-kind="rail"] a[aria-current="page"] { background: var(--on-menu); color: var(--menu); }
+.nv[data-nav-kind="rail"] a:focus-visible { outline: 3px solid var(--on-menu); outline-offset: 2px; }
+/* narrow screen: the rail folds to one scrolling row across the top */
+@media (max-width: 760px) {
+  .nv[data-nav-kind="rail"] { z-index: 3; max-height: none; overflow-y: visible; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .nv[data-nav-kind="rail"] .nv-list { flex-direction: row; gap: 6px; padding: 8px 12px; overflow-x: auto; }
+  .nv[data-nav-kind="rail"] a { padding: 0 14px; white-space: nowrap; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-menu) 35%, var(--menu)); }
+  .nv[data-nav-kind="rail"] a:not([aria-current]):hover { padding-left: 14px; }
+  .nv[data-nav-kind="rail"] a[aria-current="page"] { box-shadow: none; }
+}
+@media print { .nv[data-nav-kind="rail"] { display: none; } }
+[data-tab-hidden] { display: none !important; }
+@media print { [data-tab-hidden] { display: block !important; } }
+`;
+
 (function () {
   function resize() { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); else if (window.itemRedraw) window.itemRedraw(); }
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }

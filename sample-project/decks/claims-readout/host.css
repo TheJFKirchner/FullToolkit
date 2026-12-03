@@ -22,6 +22,13 @@ p, li, dd, blockquote { text-wrap: pretty; }
 /* The shared card. Sizes come from variables a card frame sets; the values after the commas are the defaults. */
 .lib-card { background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-top: 8px solid var(--card-accent, var(--blue)); border-radius: var(--radius); padding: var(--card-pad, 18px 22px 20px); min-width: 0; transition: box-shadow .15s; }
 .lib-card:hover { box-shadow: 3px 3px 0 var(--shadow); }
+/* A card is a size container: in a narrow column (rows of cards) its figure and small lines scale down with the card's own width, and long words wrap. A wide card keeps the frame's sizes. */
+.lib-card { container-type: inline-size; overflow-wrap: anywhere; }
+.lib-card * { min-width: 0; }
+.lib-card :is(img, svg, canvas, table, .lib-meter, .lib-tick) { max-width: 100%; }
+.lib-card .lib-card-figure { font-size: min(var(--card-figure-size, 44px), max(22px, 20cqw)); }
+.lib-card .lib-card-delta { font-size: min(var(--card-delta-size, 14px), max(12px, 7cqw)); white-space: normal; }
+.lib-card .lib-card-note { font-size: min(var(--card-note-size, 14px), max(12px, 7cqw)); }
 .lib-card.good { --card-accent: var(--good); } .lib-card.bad { --card-accent: var(--bad); } .lib-card.neutral { --card-accent: var(--neutral); }
 .lib-card.lead { background: var(--tint); border-color: var(--tint); }
 .lib-card-label { font-family: var(--body-font); font-size: var(--card-label-size, 12px); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
@@ -73,6 +80,22 @@ p, li, dd, blockquote { text-wrap: pretty; }
 .lib-panel:hover { box-shadow: 3px 3px 0 var(--shadow); }
 .lib-panel h2 { margin: 0; font: var(--heading-weight) 18px var(--heading-font); color: var(--navy); } .lib-panel .cap { margin: 3px 0 10px; font-size: 14px; color: var(--muted); }
 .lib-panelhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+/* A table wears a card frame as a hero card does: its box is .lib-card.lib-card--table, its title the .lib-card-label. Every colour and size comes from the frame's variables. */
+.lib-card--table { --tbl-rule: color-mix(in srgb, var(--card-ink, var(--ink)) 14%, transparent); --tbl-rule-strong: color-mix(in srgb, var(--card-ink, var(--ink)) 40%, transparent); --tbl-tint: color-mix(in srgb, var(--card-ink, var(--ink)) 7%, transparent); color: var(--card-ink, var(--ink)); padding: 16px 20px 14px; box-sizing: border-box; min-width: 0; }
+.lib-card--table[data-card-frame="data-sheet"] { padding: 0 16px 6px; }
+.lib-card--table[data-card-frame="exhibit"] { padding: 14px 16px 12px 40px; }
+.lib-card--table[data-card-frame="exhibit"]::before { width: 26px; font-size: 11px; }
+.lib-card--table > .lib-card-label, .lib-card--table[data-card-frame] > .lib-card-label { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 16px; line-height: 22px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--card-ink, var(--navy)); }
+.lib-card--table[data-card-frame="data-sheet"] > .lib-card-label { align-self: stretch; margin: 0 -16px 8px; padding: 9px 16px; box-sizing: border-box; background: var(--tint); border-bottom: 1px solid var(--chart-muted); }
+.lib-card--table .cap { margin: 3px 0 10px; font-size: 13px; line-height: 18px; color: var(--card-muted, var(--muted)); }
+.lib-card--table[data-card-frame="data-sheet"] .cap { margin-top: 0; }
+.lib-card--table .lib-table { width: 100%; table-layout: auto; }
+.lib-card--table .lib-table th { font-size: 12px; line-height: 16px; letter-spacing: .04em; white-space: normal; color: var(--card-muted, var(--muted)); padding: 6px 10px; border-bottom: 2px solid var(--tbl-rule-strong); }
+.lib-card--table .lib-table td { font-size: 13.5px; line-height: 18px; white-space: nowrap; color: var(--card-ink, var(--ink)); padding: 6px 10px; border-bottom: 1px solid var(--tbl-rule); font-variant-numeric: tabular-nums; }
+.lib-card--table .lib-table td.left { white-space: normal; }
+.lib-card--table .lib-table tbody tr:hover, .lib-card--table .lib-table tr.on { background: var(--tbl-tint); }
+.lib-card--table .lib-table tbody td:hover { box-shadow: inset 0 0 0 1.5px var(--tbl-rule-strong); }
+.lib-card--table .lib-table tfoot td { font-weight: 700; border-top: 2px solid var(--tbl-rule-strong); border-bottom: none; background: var(--tbl-tint); }
 .lib-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
 .lib-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.45; color: var(--muted); }
 .lib-source { margin: 8px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }

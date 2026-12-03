@@ -1,0 +1,5 @@
+{
+  "title": "Claims sample: paid claims by month and claim type",
+  "tabs": ["overview", "detail"],
+  "filters": { "claim_type": {} }
+}

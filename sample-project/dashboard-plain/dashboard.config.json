@@ -1,0 +1,8 @@
+{
+  "project": "dashboard",
+  "dataSource": "Sample claims data; paid claims by paid month",
+  "staleDays": 7,
+  "server": {
+    "port": 8766
+  }
+}

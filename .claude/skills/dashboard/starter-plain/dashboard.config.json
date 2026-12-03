@@ -1,0 +1,8 @@
+{
+  "project": "dashboard",
+  "dataSource": "",
+  "staleDays": 7,
+  "server": {
+    "port": 8766
+  }
+}

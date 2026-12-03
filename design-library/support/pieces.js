@@ -1,7 +1,8 @@
 /**
  * Folder items: themes, shells, mastheads, controls, slides, layouts and text boxes (one folder per item). Part of support/item.js,
  * which loads it and re-exports what it returns: pieces, pieceOf, readPiece, previewOf, filesOf, runPiece, parseThemeCss, pieceTheme, sizeOf.
- * A folder items/<type folder>/<id>-<name>/ holds item.md, the piece's .html .css .js, one <spot>.visual.js per box and sample.json
+ * A folder items/<type folder>/<id>-<name>/ holds item.md, the piece's .html .css .js (a control or nav: one control.js or nav.js
+ * holding all three, split by splitOneFile), one <spot>.visual.js per box and sample.json
  * (shape: .claude/skills/design-library-maintenance/references/piece-folders.md). The checks are in that skill's build-index.js (pieceProblems).
  * preview.html in each folder is written by the build from these files; it loads the shared engine, tokens and kit styles from support/.
  */
@@ -32,6 +33,22 @@ module.exports = function (I) {
   }
   const placesIn = text => [...new Set([...String(text || '').matchAll(/\{\{([A-Za-z][\w-]*)\}\}/g)].map(m => m[1]))];
 
+  /* a control or nav is one file (control.js, nav.js): its top comments, export const html = `...`; export const css = `...`;
+     then its behaviour. -> { html, css, js }: html and css as the text inside the quotes (null when missing), js the file
+     without the two exports, as a page runs it */
+  const ONE_FILE = { control: 'control.js', nav: 'nav.js' };
+  function splitOneFile(text) {
+    let js = String(text || '').split('\r\n').join('\n');
+    const take = name => {
+      const m = js.match(new RegExp('^export const ' + name + ' = `\\n?([\\s\\S]*?)`;[ \\t]*\\n(?:[ \\t]*\\n)?', 'm'));
+      if (!m) return null;
+      js = js.replace(m[0], '');
+      return m[1];
+    };
+    const html = take('html'), css = take('css');
+    return { html, css, js };
+  }
+
   /* the folder on disk */
   function readPiece(dir) {
     const folder = path.basename(dir), typeDir = path.basename(path.dirname(dir));
@@ -45,8 +62,11 @@ module.exports = function (I) {
       const text = read(n), id = (text.match(/^\/\/ ([A-Z]{2}-\d{2,}) /) || [])[1] || null;
       return { spot: n.replace(/\.visual\.js$/, ''), file: n, text, id, own: id === h.id };
     });
+    const oneName = ONE_FILE[h.type], one = oneName && names.includes(oneName) ? splitOneFile(read(oneName)) : null;
+    /* part('html' | 'css' | 'js'): a control's or nav's markup, styles and behaviour, from its one file */
+    const part = ext => (one ? one[ext] : null);
     return { dir, folder, typeDir, rel: `items/${typeDir}/${folder}/preview.html`, folderRel: `items/${typeDir}/${folder}`, file: path.join(dir, 'preview.html'),
-      h, md, kind, names, read, has: n => names.includes(n), sample, sampleError, visuals, places: parsePlaces(h.places), isPiece: true };
+      h, md, kind, names, read, part, oneFile: oneName || null, has: n => names.includes(n), sample, sampleError, visuals, places: parsePlaces(h.places), isPiece: true };
   }
   let CACHE = null;
   function pieces(fresh) {
@@ -184,12 +204,12 @@ ${grab(/<script type="application\/json" data-rows>[\s\S]*?<\/script>/)}
     }
     if (p.kind === 'nav') {   // the nav, and its sample sections beside or under it; the sample tabs reach it as window.__tabs, as a page's do
       const s = p.sample || {};
-      return `<script>window.__tabs = ${JSON.stringify(s.tabs || [])};</script>\n<div class="pv-nav"${p.h.sits === 'side' ? ' data-nav-sits="side"' : ''}>\n${noNote(p.read('nav.html') || '')}<main class="pv-sections">\n${s.sections || ''}\n</main>\n</div>`;
+      return `<script>window.__tabs = ${JSON.stringify(s.tabs || [])};</script>\n<div class="pv-nav"${p.h.sits === 'side' ? ' data-nav-sits="side"' : ''}>\n${p.part('html') || ''}<main class="pv-sections">\n${s.sections || ''}\n</main>\n</div>`;
     }
-    const file = { shell: 'frame.html', masthead: 'masthead.html', control: 'control.html', layout: 'layout.html' }[p.kind];
+    const file = { shell: 'frame.html', masthead: 'masthead.html', layout: 'layout.html' }[p.kind];
     if (p.kind === 'control') {   // one working instance as a host writes it: {{name}}, {{label}} and script[data-settings] from sample.json
       const s = p.sample || {}, settings = JSON.stringify(s.settings || {}).replace(/</g, '\\u003c');
-      const one = noNote(p.read(file) || '').replace(/\{\{name\}\}/g, 'pv-' + (p.h.kind || 'control')).replace(/\{\{label\}\}/g, s.label || '').trim()
+      const one = (p.part('html') || '').replace(/\{\{name\}\}/g, 'pv-' + (p.h.kind || 'control')).replace(/\{\{label\}\}/g, s.label || '').trim()
         .replace(/(<\/[a-z]+>)$/, `<script type="application/json" data-settings>${settings}</script>$1`);
       return `<div class="lib-panel">\n${one}${s.target_html ? `\n${s.target_html}` : ''}\n</div>`;
     }
@@ -206,9 +226,9 @@ ${grab(/<script type="application\/json" data-rows>[\s\S]*?<\/script>/)}
 
   function previewOf(p) {
     const up = '../../..', kind = p.kind, theme = kind === 'theme';
-    const css = ({ shell: p.read('frame.css'), masthead: p.read('masthead.css'), control: p.read('control.css'), nav: p.read('nav.css'), slide: p.read('slide.css'),
+    const css = ({ shell: p.read('frame.css'), masthead: p.read('masthead.css'), control: p.part('css'), nav: p.part('css'), slide: p.read('slide.css'),
       layout: p.read('layout.css'), text: p.read('text.css'), 'card-frame': p.read('frame.css') })[kind] || '';
-    const js = ({ shell: p.read('frame.js'), control: p.read('control.js'), nav: p.read('nav.js'), motion: p.read('motion.js'), layout: p.read('layout.js') })[kind] || '';
+    const js = ({ shell: p.read('frame.js'), control: p.part('js'), nav: p.part('js'), motion: p.read('motion.js'), layout: p.read('layout.js') })[kind] || '';
     const frame = FRAME[kind] ? FRAME[kind] : theme ? FRAME.theme : kind === 'slide' ? FRAME.slide : kind === 'shell' ? FRAME.shell : kind === 'masthead' ? FRAME.masthead : FRAME.kit;
     let body, after = "";
     if (theme) {
@@ -277,5 +297,5 @@ ${js ? `<script id="item-js">\n${js.trim()}\n</script>\n` : ''}<script src="${up
     });
   }
 
-  return { pieces, pieceOf, readPiece, previewOf, markupOf, filesOf, runPiece, parseThemeCss, pieceTheme, sizeOf, readMd, parsePlaces, placesIn, PIECE_DIRS: DIRS, PIECE_TYPES: TYPES, NOT_COPIED, boxHtml };
+  return { pieces, pieceOf, readPiece, previewOf, markupOf, filesOf, runPiece, parseThemeCss, pieceTheme, sizeOf, readMd, parsePlaces, placesIn, splitOneFile, ONE_FILE, PIECE_DIRS: DIRS, PIECE_TYPES: TYPES, NOT_COPIED, boxHtml };
 };

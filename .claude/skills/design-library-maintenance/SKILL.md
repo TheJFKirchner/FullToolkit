@@ -43,8 +43,8 @@ What a project gets, by type:
 | Type | Files in the project | In the page map |
 | --- | --- | --- |
 | Chart, table, hero card, animated chart | 1: its `.visual.js` | its section's place |
-| Control (CL) | 3 per kind, once | one line per use |
-| Tabs or rail (NV) | 3, once | `tabs`, `nav` |
+| Control (CL) | 1 per kind (`controls/<kind>.js`), once | one line per use |
+| Tabs or rail (NV) | 1 (`nav.js`), once | `tabs`, `nav` |
 | Motion (MO) | 1 per motion, once | one line per visual |
 | Theme, font set, card frame | 1 css each | `theme`, `fonts`, `card_frame` |
 | Frame (SH), masthead (MH) | its files, once | `frame`, `masthead`, the words |
@@ -74,7 +74,7 @@ What a project gets, by type:
 - Colours and fonts only as tokens (`var(--blue)`, `var(--good)`, `var(--body-font)` ...), so every item takes any theme. No company names, except the imported themes TH-04 to TH-07, named by the owner.
 - Charts, tables, hero cards and animated charts are one box (script plus sample rows); the file is the script, its `sample` and optional `css`. A text box (LY-10 to LY-15) is one box, its sentences in the script.
 - Slides: every chart or table box is a `<spot>.visual.js` naming the library visual it came from (`data-item` on its spot); no typed figure in a table cell. Words in text, bullets, figure and headline spots are sample wording (figures allowed); a box's sample labels match them ("2023", "Q1" are fine in slides). No visual fits: make the CT or TB item first.
-- Mastheads: a `{{place}}` for each word; `{{period}}` is a box (`period.visual.js`); any other box the design has (a lead card, a trend) is its own `.visual.js` and place. The frame: places `{{masthead}}`, `{{controls}}`, `{{sections}}`, `{{footer}}`, `{{nav}}`; no navigation inside it. Controls: three files per kind; `control.js` reads each instance's settings from its `data-settings` script, nothing typed for one use. Nav (NV): `nav.js` builds its links from `window.__tabs`. Motion (MO): `motion.js` registers in `window.__motions`. Details: `references/piece-folders.md`, `design-library/support/using-items.md`.
+- Mastheads: a `{{place}}` for each word; `{{period}}` is a box (`period.visual.js`); any other box the design has (a lead card, a trend) is its own `.visual.js` and place. The frame: places `{{masthead}}`, `{{controls}}`, `{{sections}}`, `{{footer}}`, `{{nav}}`; no navigation inside it. Controls: one file per kind, `control.js` (top comments, `export const html`, `export const css`, then its script); it reads each instance's settings from its `data-settings` script, nothing typed for one use. Nav (NV): one file, `nav.js`, same shape; it builds its links from `window.__tabs`. Motion (MO): `motion.js` registers in `window.__motions`. Details: `references/piece-folders.md`, `design-library/support/using-items.md`.
 - Saved items (by the librarian): 4 to 6 sample rows, made-up round values, no dates, no real names or wording.
 - Hand-made items (`support/original-samples.txt`): as little data as draws the visual properly, made-up round values, no real names.
 - A saved report, deck or dashboard visual is the project's `.visual.js` with `file = "sample"`, role-named columns and made-up rows; never the project's rows, labels or words.

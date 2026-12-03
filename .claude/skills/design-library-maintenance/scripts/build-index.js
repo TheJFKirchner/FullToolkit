@@ -291,9 +291,9 @@ function itemProblems(it, ctx = context()) {
 
 /* ---------- folder items: themes, shells, mastheads, controls, slides, layouts, text boxes (references/piece-folders.md) ----------
    Each message names the fix. Written for item.js check as well (support/item.js calls pieceProblems). */
-const NEED = { theme: ['theme.css'], 'font-set': ['fonts.css'], 'card-frame': ['frame.css'], shell: ['frame.html', 'frame.css'], masthead: ['masthead.html', 'masthead.css'], control: ['control.html', 'control.css', 'control.js'], nav: ['nav.html', 'nav.css', 'nav.js'], motion: ['motion.js'],
+const NEED = { theme: ['theme.css'], 'font-set': ['fonts.css'], 'card-frame': ['frame.css'], shell: ['frame.html', 'frame.css'], masthead: ['masthead.html', 'masthead.css'], control: ['control.js'], nav: ['nav.js'], motion: ['motion.js'],
   slide: ['slide.html'], layout: ['layout.html', 'layout.css'], text: ['text.visual.js', 'text.css'] };
-const HTML_OF = { shell: 'frame.html', masthead: 'masthead.html', control: 'control.html', nav: 'nav.html', slide: 'slide.html', layout: 'layout.html' };
+const HTML_OF = { shell: 'frame.html', masthead: 'masthead.html', control: "control.js's html", nav: "nav.js's html", slide: 'slide.html', layout: 'layout.html' };
 const NEEDED_PLACES = { shell: ['masthead', 'controls', 'nav', 'sections', 'footer'], masthead: ['title'], control: ['name', 'label'] };
 const stripComments = t => String(t || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"`])\/\/[^\n]*/g, '$1');
 const kitLines = () => S.KIT_CSS.split('\n').map(l => l.trim()).filter(l => l.length >= 60);
@@ -346,8 +346,16 @@ function pieceProblems(p, ctx = context()) {
     const t = p.read(f);
     if (/id="item-engine"|ItemEngineInside|<style id="tokens"|<style id="kit-css"|--[a-z-]+\s*:\s*#[0-9a-fA-F]{3,8}\s*;/.test(t) || kit.some(l => t.includes(l))) say(`the shared engine, tokens or kit styles are in ${f}; delete them (preview.html loads them from support/)`);
   });
+  // ---- a control or nav is one file: top comments, export const html = `...`;, export const css = `...`;, then its behaviour
+  if (p.oneFile && p.has(p.oneFile)) {
+    const f = p.oneFile;
+    if (p.part('html') === null) say(`${f} has no export const html = \`...\`; (the markup of one instance)`);
+    if (p.part('css') === null) say(`${f} has no export const css = \`...\`; (its styles)`);
+    if (/^\s*export/m.test(p.part('js') || '')) say(`${f}: only html and css are exported; the behaviour below them is plain script`);
+    [['html', p.part('html')], ['css', p.part('css')]].forEach(([k, t]) => { if (['`', String.fromCharCode(92), '${'].some(c => String(t || '').includes(c))) say(`${f}'s ${k} holds a backtick, a backslash or \${: it is plain quoted text`); });
+  }
   // ---- places: the files and item.md say the same list
-  const htmlName = HTML_OF[kind], html = htmlName ? p.read(htmlName) || '' : '';
+  const htmlName = HTML_OF[kind], html = p.oneFile ? p.part('html') || '' : htmlName ? p.read(htmlName) || '' : '';
   const inFiles = I.placesIn(html), listed = p.places.filter(x => x.name).map(x => x.name);
   inFiles.filter(n => !listed.includes(n)).forEach(n => say(`place {{${n}}} is not listed in item.md`));
   listed.filter(n => !inFiles.includes(n)).forEach(n => say(`place ${n} is listed but in no file`));
@@ -443,25 +451,25 @@ function pieceProblems(p, ctx = context()) {
     if (!on || !I.isVisual(I.blockOf(on.text))) say('sample.json "on_item" must name a library chart, table or hero card the preview applies it to');
   }
   if (kind === 'nav') {
-    const js = stripComments(p.read('nav.js') || ''), css = stripComments(p.read('nav.css') || '');
+    const js = stripComments(p.part('js') || ''), css = stripComments(p.part('css') || '');
     if (!/data-nav-kind="[^"]+"/.test(html)) say('no root carrying data-nav-kind="<name>"');
     let hasList = false;
     I.walk(I.parse(html), n => {
       if (I.attr(n, 'data-nav') !== null) { hasList = true; if (!EMPTY_EL(n)) say('the data-nav element must be empty: nav.js fills it from window.__tabs'); }
-      (n.children || []).forEach(c => { if (typeof c === 'string' && c.replace(/<!--[\s\S]*?-->/g, '').trim()) say(`nav.html holds typed text ("${c.trim().slice(0, 30)}"): the labels come from window.__tabs`); });
+      (n.children || []).forEach(c => { if (typeof c === 'string' && c.replace(/<!--[\s\S]*?-->/g, '').trim()) say(`nav.js's html holds typed text ("${c.trim().slice(0, 30)}"): the labels come from window.__tabs`); });
     });
     if (!hasList) say('no data-nav element: add an empty list element marked data-nav that nav.js fills from window.__tabs');
     if (/getElementById\(\s*['"`]|querySelector(All)?\(\s*['"`]#|\bs\d+_\w+|\b(run\.py|deck\.js)\b/i.test(js)) say('nav.js names a section or a tool: it reads section ids only from window.__tabs');
     if (!/__tabs/.test(js)) say('nav.js does not read window.__tabs');
     if (!/addEventListener\(\s*['"]item:layout['"]/.test(js) || !/['"]item:tab['"]/.test(js) || !/dispatchEvent\([^;]*['"]item:layout['"]/.test(js)) say('nav.js must rebuild on item:layout and fire item:tab and item:layout after a switch');
     if (!/beforeprint/.test(js)) say('nav.js does not show every section before printing (beforeprint)');
-    if (!/:focus-visible/.test(css)) say('nav.css has no visible :focus-visible');
-    if (!/min-height:\s*(4\d|[5-9]\d)px/.test(css)) say('nav.css: targets must be at least 40px tall (min-height: 44px)');
-    if (/font-family:\s*(?!\s|var\(|inherit)/.test(css)) say('nav.css names a font: use var(--body-font)');
-    if (!/@media[^{]*max-width/.test(css)) say('nav.css has no narrow-screen rule (@media (max-width: ...))');
+    if (!/:focus-visible/.test(css)) say("nav.js's css has no visible :focus-visible");
+    if (!/min-height:\s*(4\d|[5-9]\d)px/.test(css)) say("nav.js's css: targets must be at least 40px tall (min-height: 44px)");
+    if (/font-family:\s*(?!\s|var\(|inherit)/.test(css)) say("nav.js's css names a font: use var(--body-font)");
+    if (!/@media[^{]*max-width/.test(css)) say("nav.js's css has no narrow-screen rule (@media (max-width: ...))");
   }
   if (kind === 'control') {   // one set of files per kind of control; each use is a page-map line (references/piece-folders.md)
-    const code = stripComments(p.read('control.js') || ''), css = stripComments(p.read('control.css') || ''), htmlText = (html || '').replace(/<!--[\s\S]*?-->/g, '');
+    const code = stripComments(p.part('js') || ''), css = stripComments(p.part('css') || ''), htmlText = (html || '').replace(/<!--[\s\S]*?-->/g, '');
     if (!h.kind) say('item.md has no "kind: <the word used in the page map>"');
     else {
       if (!/^[a-z][a-z-]*$/.test(h.kind)) say('kind: one lowercase word (hyphens allowed)');
@@ -481,16 +489,16 @@ function pieceProblems(p, ctx = context()) {
     if (s.label) words.add(String(s.label));
     Object.keys(st.options || {}).forEach(k => { words.add(k); [].concat(st.options[k]).forEach(x => words.add(String(x))); });
     [...String(s.target_html || '').matchAll(/\bid="([^"]+)"/g)].forEach(m => words.add(m[1]));
-    [['control.html', htmlText], ['control.css', css], ['control.js', code]].forEach(([fn, text]) => {
+    [["control.js's html", htmlText], ["control.js's css", css], ["control.js's behaviour", code]].forEach(([fn, text]) => {
       [...words].filter(w => w.length >= 3).forEach(w => {
         if (new RegExp('(^|[^\\w-])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\w-])').test(text)) say(`${fn} holds "${w}", a word of the sample: nothing in a control's files is about one use; it lives in sample.json`);
       });
     });
     if (/\bdata-name="(?!\{\{name\}\})/.test(htmlText) || /\[data-name\b/.test(css + code)) say('a control file names an instance (data-name): the host makes the name; select by data-control="<kind>"');
-    if (/<script[^>]*data-settings/.test(htmlText)) say('control.html holds a script[data-settings]: the host writes it in each instance');
+    if (/<script[^>]*data-settings/.test(htmlText)) say("control.js's html holds a script[data-settings]: the host writes it in each instance");
     if (s.settings === undefined) say('sample.json has no "settings"');
     if (!/<button\b|<input\b|<select\b|<textarea\b|createElement\(\s*['"](button|input|select|textarea)['"]/.test(htmlText + code)) say('a control needs a real <button>, <input> or <select>, not a clickable <div> or <span>');
-    if (!/:focus-visible/.test(css)) say('control.css has no visible :focus-visible rule: add [data-control="<kind>"] button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }');
+    if (!/:focus-visible/.test(css)) say(`control.js's css has no visible :focus-visible rule: add [data-control="<kind>"] button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }`);
     if (!/aria-(pressed|selected|checked|expanded)/.test(htmlText + code)) (ctx.warnings || WARNINGS).push(`${p.folderRel}: control has no pressed or selected state attribute (aria-pressed, aria-selected, aria-checked or aria-expanded): a screen reader cannot tell which option is on; set one in control.js, or ignore this for an input or an action button`);
     let root = null; const optEls = [];
     I.walk(I.parse(html), n => { if (n.tag === '#root') return; if (I.attr(n, 'data-control') !== null && !root) root = n; if (I.attr(n, 'data-options') !== null) optEls.push(n); });
@@ -499,8 +507,8 @@ function pieceProblems(p, ctx = context()) {
       if (I.attr(root, 'data-name') !== '{{name}}') say('the root\'s data-name must be {{name}}');
       if (h.kind && I.attr(root, 'data-control') !== h.kind) say(`the root's data-control must be the kind: data-control="${h.kind}"`);
     }
-    if (h.options && !optEls.length) say('item.md lists options: control.html needs an empty element marked data-options');
-    if (!h.options && optEls.length) say('control.html has data-options but item.md has no "options:" line');
+    if (h.options && !optEls.length) say("item.md lists options: control.js's html needs an empty element marked data-options");
+    if (!h.options && optEls.length) say("control.js's html has data-options but item.md has no 'options:' line");
     optEls.forEach(n => { if (!EMPTY_EL(n)) say('the data-options element must be empty: options come from the settings; sample options live in sample.json'); });
     if (h.settings) h.settings.replace(/\([^)]*\)/g, '').split(/[;,]/).map(x => x.trim()).filter(Boolean).forEach(k => { if (!new RegExp('\\b' + k + '\\b').test(code)) say(`item.md names the setting ${k} but control.js never reads it`); });
   }

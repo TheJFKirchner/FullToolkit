@@ -7,6 +7,12 @@ description: Make a new dashboard (tabs, filters and charts on live data) or cha
 
 A web page of tabs, sections and filters on tables of data. Python works out every figure; each section's visual script draws its rows.
 
+## Two forms
+
+- **Plain** (every new dashboard): no npm, Python only. Has `app.js` and `sections/<id>/` folders. Read `references/plain-dashboard.md` first. Of this page: "The page map" (its keys), "Notes" and "Rules" apply, except where that page says otherwise; every `npm run ...` here is `python run.py ...` there.
+- **npm** (has `Src/` and `package.json`): the rest of this page and its other reference pages.
+- An npm-form dashboard into the plain form: `python run.py convert`, in `references/plain-dashboard.md`.
+
 ## Folder
 
 ```
@@ -125,6 +131,9 @@ What is on the dashboard, and where. Move, drop, retitle: edit it. Never a secti
 - Never build inside OneDrive or another synced folder.
 
 ## Read this
+
+- A new dashboard, or any plain-form dashboard: everything is in `references/plain-dashboard.md`. Of the pages below, only these also apply to it: `add-a-summary-or-note.md` (which text items), `make-your-own-section.md` (how a visual is written), `save-a-visual-to-the-library.md`, `add-generated-commentary.md`.
+- The table below: npm-form dashboards.
 
 | To do this | Read |
 | --- | --- |

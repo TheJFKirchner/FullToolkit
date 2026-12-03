@@ -622,8 +622,8 @@ items/<type folder>/<id>-<name>/
 - A place is a piece of the page or a word from the page map, never a figure. A figure shows only through a box.
 - Line 1 of every file: `<id> <name>, copied from the design library. Edit freely.` as a comment.
 - Type files: theme `theme.css` (one `:root` block, the series as `--series-1: var(--navy)` ..., colours kept once; a font adds
-  `theme-fonts.css` and its licence `.txt`); shell `frame.html .css`; nav `nav.html .css .js`; masthead `masthead.html .css`, `period.visual.js`;
-  control `control.html .css .js`; motion `motion.js`; slide `slide.html`; text box `text.visual.js`, `text.css`.
+  `theme-fonts.css` and its licence `.txt`); shell `frame.html .css`; nav `nav.js` (html, css and script in one file); masthead `masthead.html .css`, `period.visual.js`;
+  control `control.js` (html, css and script in one file); motion `motion.js`; slide `slide.html`; text box `text.visual.js`, `text.css`.
 - `item.md` lines a tool reads for a difference between items: `boxes: chart=CT-44; chart-2=TB-09` (the library visual each
   box holds), `sits: top` (a summary or a nav's place), `once: true` (a control that works once per page).
 - `item.js files <id>` lists what a tool copies (all files less `item.md`, `sample.json`, `preview.html`).
@@ -744,7 +744,7 @@ The library has one shell, SH-01: `frame.html` with the places `{{masthead}}`, `
 
 ### 14.5 Controls
 
-Three files per kind: `control.html` (root `data-control="<kind>"`, `data-name="{{name}}"`, the sample options, `{{label}}`), `control.css`, `control.js`. `control.js` reads each instance's settings from its `<script type="application/json" data-settings>` and applies them on load and on each change (set `hidden`, fire `item:layout`, send `item:change`). A use of a control is one line in the project's `page-map.json`; no tool strips lines from `control.js`. A difference between kinds is an `item.md` line (`once: true`). A table visual writes `data-value="${r[col]}"` on its rows for row matching.
+One file per kind, `control.js`: `export const html` (root `data-control="<kind>"`, `data-name="{{name}}"`, an empty `data-options` element, `{{label}}`), `export const css`, then its script, which reads each instance's settings from its `<script type="application/json" data-settings>` and applies them on load and on each change (set `hidden`, fire `item:layout`, send `item:change`). A use of a control is one line in the project's `page-map.json`; no tool strips lines from `control.js`. A difference between kinds is an `item.md` line (`once: true`). A table visual writes `data-value="${r[col]}"` on its rows for row matching.
 
 ### 14.6 Filters in a dashboard
 
@@ -795,7 +795,7 @@ custom properties over the block.
 | Slide | Any `[data-echart]`; a chart or table spot that is not a box naming an existing visual item (`data-item`, `<spot>.visual.js`); a `<td>` holding a typed figure. Words in text, bullets, figure and headline spots are sample wording the author overwrites; a box's sample labels match them |
 | Masthead | An optional place not alone in its own element; a typed `period` place (it is a box); a box other than the period not naming a library chart, table or hero card in `boxes:` |
 | Shell | A missing `{{masthead}}`, `{{controls}}`, `{{nav}}`, `{{sections}}` or `{{footer}}` place; a nav of its own |
-| Nav | Not `sits: top` or `sits: side`; `nav.html` with typed labels or a non-empty `data-nav`; `nav.js` not reading `window.__tabs`, naming a section or a tool, or not rebuilding on `item:layout` and firing `item:tab` |
+| Nav | Not `sits: top` or `sits: side`; its html with typed labels or a non-empty `data-nav`; its script not reading `window.__tabs`, naming a section or a tool, or not rebuilding on `item:layout` and firing `item:tab` |
 | Control | Typed consts (`name`, `shows`, `rows`) in `control.js` instead of reading `script[data-settings]`; naming a section or a tool; touching `data-tab-hidden`; not finding every `[data-control]`, sending `item:change` and firing `item:layout`; the root's `data-name` not `{{name}}` |
 | Motion | `motion.js` not wrapped in one function registering `window.__motions["<name>"]` |
 | Theme | A token of the default theme missing; a `--series-N` token that is not `var(--<colour token>)`; a colour repeated outside `theme.css`; a font file that is more than `@font-face` rules or has no licence `.txt` |

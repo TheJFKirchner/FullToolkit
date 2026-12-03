@@ -1249,10 +1249,17 @@ function newFolder(type, h, o) {
     'sample.json': sampleJson({ title: 'Page title: what the page answers', description: 'One or two lines saying what the page answers and for whom.', date: 'Month year', prepared_by: 'Planning and Analysis' }, { period: { sample: [{ through: 'June' }] } }) },
     preview: ['masthead: title, description and a meta row with the period box, date and author; each optional place alone in its element'] };
   if (type === 'control') { const kind = String(h.name).toLowerCase().replace(/[^a-z-]+/g, '-').replace(/^-+|-+$/g, '') || 'choice'; return { files: { 'item.md': mdText(h, { places: 'name; label', kind, options: 'the buttons, in order; each lists the targets shown after it is pressed' }),
-    'control.html': FH(h, `<div class="lib-btnrow" data-control="${kind}" data-name="{{name}}" aria-label="{{label}}" data-options></div>`),
-    'control.css': FC(h, `[data-control="${kind}"] { margin: 0; }
+    'control.js': FJ(h, FT_CONTROL_JS.replace('KIND', kind).replace('(function () {', `export const html = \`
+<div class="lib-btnrow" data-control="${kind}" data-name="{{name}}" aria-label="{{label}}" data-options></div>
+\`;
+
+export const css = \`
+[data-control="${kind}"] { margin: 0; }
 [data-control="${kind}"] button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-[data-control="${kind}"] button[aria-pressed="true"] { background: var(--navy); color: var(--paper); }`), 'control.js': FJ(h, FT_CONTROL_JS.replace('KIND', kind)),
+[data-control="${kind}"] button[aria-pressed="true"] { background: var(--navy); color: var(--paper); }
+\`;
+
+(function () {`)),
     'sample.json': JSON.stringify({ label: 'Choice', settings: { options: { First: ['sample_first'], Second: ['sample_second'] } }, target_html: '<p id="sample_first">First section</p>\n<p id="sample_second">Second section</p>' }, null, 2) + '\n' }, preview: ['control: one working instance built from sample.json; the options and what they show live in the page map'] }; }
   if (type === 'nav') {   // a copy of the first nav item (the tabs), to edit; sits: top, or side for a rail
     const src = path.join(LIB, 'items', 'nav'), from = fs.existsSync(src) ? fs.readdirSync(src).find(d => d.startsWith('NV-01-')) : null;

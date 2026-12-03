@@ -9,7 +9,8 @@ description: Entry point for dev mode, the author's view of a report, deck or da
 | --- | --- | --- |
 | Report | `python run.py dev` | `reports/references/dev-mode.md` |
 | Deck | `node <skill>/scripts/deck.js dev <deck>` | `presentation/references/dev-mode.md` |
-| Dashboard | `npm run dev` (`?dev=1`) | `dashboard/references/dev-mode.md` |
+| Dashboard, npm form (`Src/`) | `npm run dev` (`?dev=1`) | `dashboard/references/dev-mode.md` |
+| Dashboard, plain form (`app.js`, `sections/<id>/`) | `python server.py --dev` (`?dev=1`) | `dashboard/references/plain-dashboard.md`, "Dev mode" |
 
 Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.config.json` = dashboard; else ask. `page-map.json` is in all three: it does not tell them apart.
 
@@ -37,11 +38,11 @@ Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.co
 - Parts: `<label>.<part>` (`S5.chart`). A pasted reference line names the file: open it
 - `S5.chart` is the section's or slide spot's `.visual.js` (`sections/s5_<name>.visual.js`, `slides/<name>.visual.js`, `Src/Sections/<id>.visual.js`): its header names the data and columns, its run checks show on the source card
 - A figure typed in a visual script is marked stronger red (static check); every other figure in a visual comes from rows
-- Bare label: `python run.py list`, `deck.js list <deck>`, `npm run status`
+- Bare label: `python run.py list`, `deck.js list <deck>`, `npm run status` (plain dashboard: `python run.py status`)
 - A deck slide's number is its place in `page-map.json`'s `slides`: it changes when the map does. Match on the name when they disagree, and say so
 
 Editing
-- Reports, decks: titles, bullets, text. Dashboards: generated commentary only. Figures locked, saved back as placeholders
+- Reports, decks: titles, bullets, text. Dashboards, npm form: generated commentary only. Dashboards, plain form: notes, and a section's headline, note lines and basis. Figures locked, saved back as placeholders
 - Figure, chart or layout change: ask by label, make it through the tool's own skill. Moving, adding or dropping a piece, tab, control or motion is an edit to `page-map.json`
 
 Rules

@@ -3,6 +3,41 @@
    last date; today when absent), ending on it; settings.earliest is the first allowed day; settings.start picks the range
    shown first. A start after the end is flagged and sends nothing. Each valid change sends item:change from the root
    with { from, to, preset } (ISO dates; preset is the quick range's key or null). Any number per page. */
+export const html = `
+<div class="cl-dates" data-control="date-range" data-name="{{name}}" role="group">
+<span class="cl-label">{{label}}</span>
+<div class="cl-line"><div class="cl-quick" role="group" aria-label="Quick ranges"><button type="button" data-range="3" aria-pressed="false">Last 3 months</button><button type="button" data-range="6" aria-pressed="false">Last 6 months</button><button type="button" data-range="ytd" aria-pressed="false">Year to date</button><button type="button" data-range="12" aria-pressed="false">Last 12 months</button></div>
+<div class="cl-fields"><label class="cl-field"><span>From</span><input type="date" class="cl-from"></label><label class="cl-field"><span>To</span><input type="date" class="cl-to"></label></div></div>
+<p class="cl-err" role="alert"></p>
+</div>
+`;
+
+export const css = `
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.cl-dates { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .cl-dates { --cl-h: 44px; } }
+.sh-controls .cl-dates { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.cl-dates:focus-visible, .cl-dates :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.cl-dates:disabled, .cl-dates :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .cl-dates, .cl-dates * { transition: none !important; } }
+.cl-dates { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
+.cl-label { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-muted); }
+.cl-dates .cl-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.cl-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl-quick button { min-height: var(--cl-h); padding: 0 12px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); cursor: pointer; transition: background .12s, color .12s; }
+.cl-quick button:hover { background: var(--cl-soft); }
+.cl-quick button[aria-pressed="true"] { color: var(--cl-on-fg); background: var(--cl-on); }
+.cl-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.cl-field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--cl-muted); }
+.cl-field input { min-height: var(--cl-h); box-sizing: border-box; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); }
+.cl-field input:hover { background: var(--cl-soft); }
+.cl-field input[aria-invalid="true"] { border-style: dashed; border-width: 2px; }
+.cl-err { margin: 0; font-size: 13px; font-weight: 600; color: var(--bad); }
+.sh-controls .cl-err { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.cl-err:not(:empty)::before { content: "! "; font-weight: 700; }
+.cl-err:empty { display: none; }
+`;
+
 (function () {
   /* settings: the page map line's settings, written by the host in each instance as script[data-settings]:
      { options: { "<option label>": ["<target id>", ...] }, shows: [...], start: "...", rows: [...], label: "..." } (only the keys that line has). */

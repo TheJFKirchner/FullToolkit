@@ -18,14 +18,14 @@ reports/claims-review/
   sections/_shared.py         thresholds and helpers the sections share          edit
   texts/<name>.visual.js      a summary or note: one row of figures at the top, its sentences below (add-text)   edit
   texts/<name>.css            that text's own styles, if it has any              edit
-  controls/<kind>.html, .css, .js   a kind of reader input (dropdown, buttons, show-hide): three files per kind, read its options from the map   rarely
+  controls/<kind>.js          a kind of reader input (dropdown, buttons, show-hide): one file per kind (markup, styles, script), reads its options from the map   rarely
   motion/<name>.js            a motion (draw-in, grow, count-up, focus); one file per motion   never edit
   page/theme.css              the theme                                          edit
   page/fonts.css              the font set, with its licence files               rarely
   page/settings.css           spacing, widths, the report's own look             edit
   page/frame.html             the frame: `{{masthead}}`, `{{controls}}`, `{{sections}}`, `{{footer}}` (its own .css and .js beside it; the answer box opens the sections)   rarely
   page/masthead.html          the page top: `{{title}}`, `{{description}}`, `{{prepared_by}}`, `{{date}}`, `{{logo}}`, `{{period}}` (its own .css beside it)   rarely
-  page/nav.html               the tabs: across the top or a rail down the side (its own .css and .js beside it); only with `tabs`   rarely
+  page/nav.js                 the tabs: across the top or a rail down the side (markup, styles, script in one file); only with `tabs`   rarely
   page/masthead.visual.js     the masthead's period box, when it reads the data (any other masthead box: page/masthead.<spot>.visual.js)   edit
   host-runtime.js, host.css, host-motion.js   the shared drawing code and styles; copied from the library once, when the report is made   never edit
   run.py                      the tool                                          never edit
@@ -61,16 +61,18 @@ What is on the page, and where. Move, drop, retitle: edit it. Never a long file.
 - `no_title`: a list of section ids that show no title and no number on the page (a hero card that repeats its title). Numbering skips it: titled sections read 01, 02 ... The title stays for dev mode and checks; "How this was made" lists it without a number; "In this report" leaves it out. An id with no section stops the build. In a row, visuals line up across the row (title and body rows are shared) and cards stretch to equal height.
 - Move: move the line. Drop: delete the line, and its name from any control's `shows` and any `inside` line (files stay; `python run.py list` names unlisted files). Add commands write the line.
 - `tabs` (optional): `[ { "label": "Paid", "sections": ["s1_paid_by_month", "s3_table"] }, { "label": "Denied", "sections": ["s2_denied"] } ]`. One tab per entry, in order. A section in no tab: above the tabs, always shown. No `tabs`: one page. Every tab section must also be in top-level `sections` (the build stops otherwise); that list sets the order.
-- `nav`: `"nav": "page/nav.html"` (its `.css` and `.js` beside it): how the tabs look. `python run.py nav <NV id>` copies it: tabs across the top, or a rail down the side. `tabs` with no `nav`: the build stops and names the command.
+- `nav`: `"nav": "page/nav.js"` (one file): how the tabs look. `python run.py nav <NV id>` copies it: tabs across the top, or a rail down the side. `tabs` with no `nav`: the build stops and names the command.
 - Move a section to another tab: move its name. New tab: add an entry.
 - `inside`: a text box within a section: text name, then section.
 - `text_kinds`: written by `add-text` (summary, beside, plain). Leave it.
 - `controls`: a list, one line per control: `{ "kind": "dropdown", "label": "Region", "place": "masthead", "options": { "East": ["s1_east"], "West": ["s2_west"] } }`.
-  - `kind`: the files `controls/<kind>.html`, `.css`, `.js`. One set per kind, however many controls use it. `python run.py control <CL id>` copies a kind.
+  - `kind`: the file `controls/<kind>.js`. One per kind, however many controls use it. `python run.py control <CL id>` copies a kind.
   - `place`: `"masthead"` or a section id.
-  - `options`: option, then what it shows: section ids, `<section>.body`, text names.
+  - `options`: option, then what it shows: section ids, `<section>.body`, text names. An option shows what it lists and hides every other target the control names; `"All": []` hides everything, so an "all" option lists every target.
+  - A section hidden in a row takes no space; the rest of the row fills it.
   - Show/hide: `{ "kind": "show-hide", "label": "detail table", "place": "s3_table", "shows": ["s3_table.body"], "start": "closed" }`.
-  - Another look: copy the kind's three files as `<kind>-2`, edit, `"kind": "<kind>-2"`.
+  - Another look: copy `controls/<kind>.js` as `<kind>-2.js`, edit, `"kind": "<kind>-2"`.
+  - Older reports (`<kind>.html`, `.css`, `.js`; `page/nav.html`): still build.
 - `motion`: `{ "s1_paid_by_month": "draw-in" }`: section, then the motion. The file `motion/<name>.js`, copied by `python run.py motion <MO id>`. Motions: draw-in (lines), grow (bars), count-up (figures), focus (`{ "kind": "focus", "on": "West" }`).
 - A control or a motion is never a new command or a new file per use: a line here.
 - `title`, `description`, `prepared_by`, `date`, `logo`: masthead words, filled every build. Empty: closes up. `title` is also the page's `<title>`.

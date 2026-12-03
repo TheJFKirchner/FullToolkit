@@ -37,8 +37,8 @@ traceback (not a STOP: line) whose last lines are in this file.
   python run.py nav NV-01        copy a design-library nav (tabs across the top, NV-02: a rail down the side) into page/; the map's
                                  "tabs" line says what each tab shows (the frame needs a {{nav}} place: shell SH-01)
   python run.py control CL-05 [--again]
-                                 copy a design-library control's kind (dropdown, show-hide ...) into controls/<kind>.html, .css, .js,
-                                 once (--again copies again); prints the line to paste into page-map.json `controls`
+                                 copy a design-library control's kind (dropdown, show-hide ...) into controls/<kind>.js (its markup,
+                                 styles and script in one file), once (--again copies again); prints the line to paste into page-map.json `controls`
   python run.py add-control CL-05 --label "Region" [--place masthead|SECTION] [--option "East=s1,s2" ...] [--shows T,T]
                                  [--rows SECTION] [--start X]: only a shortcut for editing the map: copies the kind if missing,
                                  appends one line to `controls`
@@ -234,7 +234,7 @@ def read_map():
         raise Stop(f'{MAP_NAME}: "card_frames" is {{"<section id>": "page/card-frame-<name>.css"}}')
     for k in ("nav", "nav_sits"):
         if k in m and not isinstance(m[k], str):
-            raise Stop(f'{MAP_NAME}: "{k}" is a file name in quotes ("page/nav.html"), "nav_sits" is "top" or "side"')
+            raise Stop(f'{MAP_NAME}: "{k}" is a file name in quotes ("page/nav.js"), "nav_sits" is "top" or "side"')
     if "tabs" in m and not (isinstance(m["tabs"], list) and all(
             isinstance(t, dict) and isinstance(t.get("label"), str) and isinstance(t.get("sections"), list)
             and all(isinstance(x, (str, list)) for x in t["sections"]) for t in m["tabs"])):
@@ -392,7 +392,9 @@ def control_lines(m: dict, ids: list, texts: dict) -> list:
     out = []
     for n, ln in enumerate(m["controls"], 1):
         kind, where = ln["kind"].strip(), f'line {n} ({ln["kind"]})'
-        miss = [e for e in ("html", "js") if not (ROOT / "controls" / f"{kind}.{e}").is_file()]
+        js_f = ROOT / "controls" / f"{kind}.js"
+        miss = ["js"] if not js_f.is_file() else [] if split_one_file(js_f.read_text(encoding="utf-8"))[0] is not None else \
+            [e for e in ("html",) if not (ROOT / "controls" / f"{kind}.{e}").is_file()]
         if miss:
             raise Stop(f'{MAP_NAME} controls {where}: no files for the kind "{kind}" (controls/{kind}.{miss[0]} is missing). '
                        "Copy it from the library: python run.py control CL-..")
@@ -1865,7 +1867,7 @@ def build(rep, runner: Runner, dev=None):
               f'<p class="headline"{h_attrs}>{h_inner}</p><p class="basis">{rich(basis)}</p>'
               f'{a_bul}{a_kpi}</section>')
 
-    # controls (controls/NAME.html, placed by page-map.json): under the masthead or inside a section; each lists in
+    # controls (controls/<kind>.js, placed by page-map.json): under the masthead or inside a section; each lists in
     # its own const shows what it shows and hides
     controls = load_controls(rep, warns)
     item_css, item_js, item_libs, item_maps = [], [], [], []
@@ -2068,14 +2070,18 @@ def build(rep, runner: Runner, dev=None):
         if "{{nav}}" not in frame:
             raise Stop(f'{MAP_NAME} has "tabs" but {parts["frame"].relative_to(ROOT).as_posix()} has no {{{{nav}}}} place. '
                        "Copy the frame that has it: python run.py shell SH-01")
-        navf = ROOT / str(rep.MAP["nav"])
-        nav_html = navf.read_text(encoding="utf-8")
-        if navf.with_suffix(".css").is_file():
-            item_css.append(navf.with_suffix(".css").read_text(encoding="utf-8").strip())
+        navf = ROOT / str(rep.MAP["nav"])   # page/nav.js: markup, styles and script in one file; older: page/nav.html, .css, .js
+        nav_html, nav_css, nav_js = split_one_file(navf.read_text(encoding="utf-8")) if navf.suffix == ".js" else (None, None, None)
+        if nav_html is None:
+            nav_html = navf.with_suffix(".html").read_text(encoding="utf-8")
+            nav_css = navf.with_suffix(".css").read_text(encoding="utf-8") if navf.with_suffix(".css").is_file() else ""
+            nav_js = navf.with_suffix(".js").read_text(encoding="utf-8") if navf.with_suffix(".js").is_file() else ""
+        if nav_css.strip():
+            item_css.append(nav_css.strip())
         data = json.dumps([{"label": l, "sections": ids} for l, ids in tabs], ensure_ascii=False).replace("</", "<\\/")
         item_js.append(f"window.__tabs = {data};")
-        if navf.with_suffix(".js").is_file():
-            item_js.append(navf.with_suffix(".js").read_text(encoding="utf-8").strip())
+        if nav_js.strip():
+            item_js.append(nav_js.strip())
         sits = str(rep.MAP.get("nav_sits") or "")
         if sits:
             frame = re.sub(r"<(\w+)\b([^>]*\bdata-shell=[^>]*)>", lambda mm: f'<{mm.group(1)}{mm.group(2)} data-nav-sits="{sits}">',
@@ -2334,6 +2340,19 @@ def piece_item(lib: Path, iid: str, kind: str):
 def piece_files(folder: Path) -> dict:
     """The files a tool copies: every file of the folder but item.md, sample.json and preview.html."""
     return {p.name: p for p in sorted(folder.iterdir()) if p.is_file() and p.name not in PIECE_SKIP}
+
+
+def split_one_file(text: str):
+    """A control's or nav's one file (controls/<kind>.js, page/nav.js): (html, css, script). html and css are the text inside
+    its `export const html = `...`;` and `export const css = `...`;`; script is the rest, as the page runs it. html is None
+    for an older file (the three-file form: <name>.html, .css, .js)."""
+    text, out = text.replace("\r\n", "\n"), {}
+    for part in ("html", "css"):
+        m = re.search(r"^export const " + part + r" = `\n?([\s\S]*?)`;[ \t]*\n(?:[ \t]*\n)?", text, re.M)
+        if m:
+            out[part] = m.group(1)
+            text = text[:m.start()] + text[m.end():]
+    return out.get("html"), out.get("css", ""), text
 
 
 def first_line_id(path: Path) -> str:
@@ -2599,20 +2618,21 @@ def tab_entries(rep) -> list:
 
 
 def set_nav(rep, nid: str, given: str | None) -> int:
-    """nav NV-nn: the library nav's nav.html, .css and .js into page/; the map's nav and nav_sits lines written."""
+    """nav NV-nn: the library nav's nav.js (markup, styles and script in one file) into page/; the map's nav and nav_sits
+    lines written. An older page/nav.html and .css are put aside as *.old.txt."""
     if not re.fullmatch(r"[A-Z]{2}-\d{2,}", nid or ""):
         raise Stop("use: python run.py nav NV-01 (tabs across the top) or NV-02 (a rail down the side)")
     folder, meta = piece_item(find_library(rep, given), nid, "nav")
-    if not (folder / "nav.html").is_file():
-        raise Stop(f"{nid} has no nav.html")
+    if not (folder / "nav.js").is_file():
+        raise Stop(f"{nid} has no nav.js")
     said = []
-    install_piece(folder, {"nav.html": "nav.html", "nav.css": "nav.css", "nav.js": "nav.js"}, said)
+    install_piece(folder, {"nav.js": "nav.js", "nav.html": "nav.html", "nav.css": "nav.css"}, said)
     m = copy.deepcopy(rep.MAP)
-    m["nav"] = "page/nav.html"
+    m["nav"] = "page/nav.js"
     m["nav_sits"] = meta.get("sits") or "top"
     write_map(m)
     rep.MAP = m
-    print(f"Nav {nid} ({meta.get('name')}): {', '.join(said)}. The map's nav line names page/nav.html (sits: {m['nav_sits']}). "
+    print(f"Nav {nid} ({meta.get('name')}): {', '.join(said)}. The map's nav line names page/nav.js (sits: {m['nav_sits']}). "
           'Its tabs come from the map\'s "tabs" line.')
     frame = ROOT / str(m.get("frame") or "")
     if not frame.is_file() or "{{nav}}" not in frame.read_text(encoding="utf-8"):
@@ -2827,8 +2847,10 @@ def shared_older_note(rep) -> None:
             return
 
 
-PAGE_JS = r"""/* The page frame, written by run.py: a tabbed page prints (and screenshots) every section, its charts drawn at their size. */
+PAGE_JS = r"""/* The page frame, written by run.py: a tabbed page prints (and screenshots) every section, its charts drawn at their size;
+   a control that hid or showed something (item:layout) redraws the charts to their new width (a row's entries fill it). */
 (function () {
+  document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });
   if (!document.querySelector('[data-shell="tabs"]')) return;
   var all = function (on) { document.documentElement.classList.toggle('all-tabs', on); if (window.ItemHost) window.ItemHost.draw(); };
   window.addEventListener('beforeprint', function () { all(true); });
@@ -2866,7 +2888,8 @@ def page_html(rep, parts: dict, body: str, title: str, css: dict, scripts: dict)
     return head + body + "\n" + tail
 
 
-# Controls: controls/<name>.html (the library control's markup, with its options), .css and .js. The .js opens with
+# Controls: controls/<kind>.js, one file per kind (markup, styles, script); one instance per page-map line. Older form below:
+# controls/<name>.html (the library control's markup, with its options), .css and .js. The .js opens with
 # `const name`, `const shows` (value: [section ids and text names]) and `const rows` (sections whose table rows it matches);
 # the script below applies them. The map's `controls` line says where it shows.
 
@@ -2884,24 +2907,30 @@ def load_controls(rep, warns: list) -> list:
     seen = set()
     for i, ln in enumerate(getattr(rep, "CONTROL_LINES", []), 1):   # one instance per map line; each kind's css and js once
         kind = ln["kind"]
-        f = CONTROLS_DIR / f"{kind}.html"
-        raw = re.sub(r"^\s*<!--[\s\S]*?-->\s*", "", f.read_text(encoding="utf-8"), count=1).strip()
+        f = CONTROLS_DIR / f"{kind}.js"   # one file: markup, styles, script; an older kind: <kind>.html, .css, .js
+        one_html, one_css, one_js = split_one_file(f.read_text(encoding="utf-8"))
+        if one_html is None:
+            f = CONTROLS_DIR / f"{kind}.html"
+            one_html = re.sub(r"^\s*<!--[\s\S]*?-->\s*", "", f.read_text(encoding="utf-8"), count=1)
+            css_f, js_f = f.with_suffix(".css"), f.with_suffix(".js")
+            one_css = css_f.read_text(encoding="utf-8") if css_f.is_file() else ""
+            one_js = js_f.read_text(encoding="utf-8") if js_f.is_file() else ""
+        raw = one_html.strip()
         name = f"{kind}-{i}"
         markup = fill_places(raw, {"name": name, "label": html.escape(ln["label"])}, f"controls/{f.name}")
         tag = ('<script type="application/json" data-settings>'
                + json.dumps(ln["settings"], ensure_ascii=False).replace("</", "<\\/") + "</script>")
         end = re.search(r"</\w+>\s*$", markup)
         inst = markup[:end.start()] + tag + markup[end.start():] if end else markup + tag
-        css_f, js_f = f.with_suffix(".css"), f.with_suffix(".js")
-        css = [css_f.read_text(encoding="utf-8").strip()] if kind not in seen and css_f.is_file() and css_f.read_text(encoding="utf-8").strip() else []
-        js_text = js_f.read_text(encoding="utf-8").strip() if kind not in seen else ""
+        css = [one_css.strip()] if kind not in seen and (one_css or "").strip() else []
+        js_text = (one_js or "").strip() if kind not in seen else ""
         seen.add(kind)
         out.append({"name": name, "file": f"controls/{f.name}", "where": ln["place"], "html": inst, "said": markup, "css": css,
                     "js": ["{\n" + js_text + "\n}"] if js_text else [], "js_text": "", "id": first_line_id(f), "new": True})
     if CONTROLS_DIR.is_dir():
-        for f in sorted(CONTROLS_DIR.glob("*.html")):
-            if f.stem not in rep.CONTROLS and f.stem not in seen and f.name.count(".") == 1:
-                warns.append(f"controls/{f.name} is not on the page: add a line with \"kind\": \"{f.stem}\" to "
+        for stem in sorted({f.stem for f in list(CONTROLS_DIR.glob("*.html")) + list(CONTROLS_DIR.glob("*.js")) if f.name.count(".") == 1}):
+            if stem not in rep.CONTROLS and stem not in seen:
+                warns.append(f"controls/{stem}.js is not on the page: add a line with \"kind\": \"{stem}\" to "
                              f"{MAP_NAME} controls, or delete it")
     return out
 
@@ -2973,9 +3002,8 @@ def kind_of_item(rep, iid: str, library):
     kind, files = meta.get("kind", "").strip(), piece_files(folder)
     if not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
         raise Stop(f"{iid}: its item.md has no `kind:` line, so the kind's files cannot be named: tell the library's owner")
-    for need in ("control.html", "control.js"):
-        if need not in files:
-            raise Stop(f"{iid} has no {need} in the library")
+    if "control.js" not in files:
+        raise Stop(f"{iid} has no control.js in the library")
     return kind, files, meta, folder
 
 
@@ -3001,23 +3029,27 @@ def sample_line(folder: Path, kind: str, meta: dict) -> dict:
 
 
 def copy_kind(rep, kind: str, files: dict, again: bool) -> bool:
-    """controls/<kind>.html, .css, .js copied from the library once; False (nothing changed) when the kind is already there."""
-    if (CONTROLS_DIR / f"{kind}.html").exists() and not again:
+    """controls/<kind>.js (markup, styles and script in one file) copied from the library once; False (nothing changed) when
+    the kind is already there. An older kind's controls/<kind>.html and .css are put aside as *.old.txt."""
+    if (CONTROLS_DIR / f"{kind}.js").exists() and not again:
         return False
     CONTROLS_DIR.mkdir(exist_ok=True)
     for src, ext in (("control.html", "html"), ("control.css", "css"), ("control.js", "js")):
+        dest = CONTROLS_DIR / f"{kind}.{ext}"
         if src in files:
-            shutil.copyfile(files[src], CONTROLS_DIR / f"{kind}.{ext}")
+            shutil.copyfile(files[src], dest)
+        elif dest.is_file():
+            dest.replace(dest.with_name(dest.name + ".old.txt"))
     return True
 
 
 def control_cmd(rep, rest, a) -> int:
-    """control CL-nn [--again]: copy a kind's three files into controls/ (once), and print the line to paste into the map."""
+    """control CL-nn [--again]: copy a kind's file into controls/ (once), and print the line to paste into the map."""
     kind, files, meta, folder = kind_of_item(rep, rest[0] if len(rest) == 1 else "", a.library)
     if copy_kind(rep, kind, files, bool(a.again)):
-        print(f"Copied controls/{kind}.html, .css and .js ({rest[0]} {meta.get('name')}).")
+        print(f"Copied controls/{kind}.js ({rest[0]} {meta.get('name')}): its markup, styles and script.")
     else:
-        print(f"controls/{kind}.html is already there: nothing changed (--again copies it again, over your edits).")
+        print(f"controls/{kind}.js is already there: nothing changed (--again copies it again, over your edits).")
     print(f"A line for page-map.json `controls` (replace s1_name, s2_name with your section ids):\n  "
           + json.dumps(sample_line(folder, kind, meta), ensure_ascii=False))
     if meta.get("settings"):
@@ -3045,7 +3077,7 @@ def add_control(rep, rest, a) -> int:
             line[key] = [x.strip() for v in vals for x in str(v).split(",") if x.strip()]
     if a.start:
         line["start"] = a.start
-    said = f"copied controls/{kind}.html, .css, .js" if copy_kind(rep, kind, files, False) else f"controls/{kind}.* was already there"
+    said = f"copied controls/{kind}.js" if copy_kind(rep, kind, files, False) else f"controls/{kind}.js was already there"
     new_map = copy.deepcopy(rep.MAP)
     new_map["controls"].append(line)
     flat = flatten_sections(new_map["sections"])
@@ -3245,6 +3277,11 @@ ROW_CSS = """/* rows (page-map.json: a nested list in `sections`): a row's entri
 .sec + .row, .row + .sec, .row + .row { border-top: 1px solid var(--rule); margin-top: calc(var(--section-gap) * .8); }
 .row .sec-head { grid-template-columns: 40px minmax(0, 1fr); }
 .row:not([data-row-count="1"]) .body.lay-side, .row:not([data-row-count="1"]) .body.lay-flip { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "visual"; }
+/* an entry hidden by a control (hidden; the display rules above would keep it on screen) or a tab (data-tab-hidden) takes no
+   space: the entries left share the row equally, and a row with nothing left goes (not when every tab is shown) */
+.row > [hidden], .row > .sec > [hidden] { display: none; }
+@media screen { html:not(.is-export):not(.all-tabs) .row:not(:has(> :not([hidden]):not([data-tab-hidden]))) { display: none; } }
+@media screen and (min-width: 821px) { .row:has(> [hidden]), html:not(.is-export):not(.all-tabs) .row:has(> [data-tab-hidden]) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
 @media screen and (max-width: 820px) { .row { grid-template-columns: minmax(0, 1fr); gap: var(--section-gap) 0; } }
 @media print { .row { grid-template-columns: minmax(0, 1fr); gap: 14px 0; } .row > * { break-inside: avoid; } }"""
 
@@ -3985,6 +4022,23 @@ def single_row(note: list) -> bool:
             and any(s["kind"] == "text" and s["count"] == "one" for s in note))
 
 
+ITEM_KINDS = {"HC": "hero card", "CT": "chart", "TB": "table", "AN": "animation"}
+
+
+def one_row_item(item_id: str, c: dict, note: list) -> tuple[bool, str]:
+    """Whether add-section writes one row (a hero card whose data line is one label and one figure: one row, one card) or one
+    row per label value (charts, tables, animations: grouped). A data line's "one" is one column per slot, not one row, so
+    it never decides alone. -> (one row, why it is unclear: grouped rows and a MANUAL line; "" when clear)."""
+    kind, said = c.get("type"), ITEM_KINDS.get(item_id[:2].upper())
+    if kind != said:
+        return False, f"{item_id} is listed as a {kind or 'thing of no type'} but its id says {said or 'neither'}"
+    if kind == "hero card":
+        return single_row(note), ""
+    if any(s["kind"] == "number" for s in note) and not any(s["kind"] == "text" and s["count"] == "one" for s in note):
+        return False, f"{item_id} has no label slot to group by"
+    return False, ""
+
+
 CARD_HINTS = {"change": "this period against the one before, as text, e.g. \"Up 5%\"",
               "status": "good, bad or neutral for the change",
               "note": "one line under the figure",
@@ -4092,7 +4146,8 @@ def _library_section(rep, runner, name, sid, df, a):
             continue
         req[k.strip()] = [x.strip() for x in v.split(",") if x.strip()]
     kinds = {s["name"]: s["kind"] for s in note}
-    one_row = single_row(note) and not a.by
+    one_row, unclear = one_row_item(item_id, c, note)
+    one_row = one_row and not a.by
     for k, cols in req.items():
         if one_row and kinds.get(k) == "text":
             continue   # a column slot names columns of the source; a figure may be a number or a metric
@@ -4324,6 +4379,10 @@ def _library_section(rep, runner, name, sid, df, a):
             title, pool = f"{pretty(keys[0])}: {{rows}} rows", ["**Rows:** {rows}."]
         else:
             title, pool = "Placeholder: fill the slots, then reword this title", ["**Point:** reword."]
+    if unclear and shape != "card":   # grouped by default; the line says what to check
+        cl = code.splitlines()
+        cl.insert(2, f"    # MANUAL: rows - {unclear}: this gives one row per label value; check that is what {item_id} draws")
+        code = "\n".join(cl) + "\n"
     ns: dict = {}
     exec(code, ns)
     try:
@@ -4386,6 +4445,9 @@ def _library_section(rep, runner, name, sid, df, a):
         at = next((i for i, ln in enumerate(lines, 1) if col and ln.lstrip().startswith(f't["{col}"]')), 0)
         if at:
             said.append(f"MANUAL: {slot} not filled - edit sections/{sid}.py:{at}: {todo}")
+    at = next((i for i, ln in enumerate(lines, 1) if ln.lstrip().startswith("# MANUAL: rows - ")), 0)
+    if at:
+        said.append(f"MANUAL: rows - edit sections/{sid}.py:{at}: {unclear}; check one row per label value is what it draws")
     return text, vis, f"{item_id} {c['name']}", said
 
 
@@ -4531,7 +4593,7 @@ def show_item(rep, runner, rest, a) -> int:
     money = sorted(numbers, key=lambda x: not MONEY_RE.search(str(x)))
     out.append(f"Columns of '{src}' that fit:")
     picks, used = {}, set()
-    one_row = single_row(note)
+    one_row = one_row_item(item_id, c, note)[0]
     for sl in note:
         r = rules.get(sl["name"]) or {}
         if r.get("auto"):
@@ -4692,7 +4754,7 @@ def inventory(rep, runner) -> int:
         out.append(f"  -  {sid}.py (not in {MAP_NAME})")
         out.append(_analytic_line(runner, SECTION_FILE_RE.match(sid).group(2), live))
     loose = [f"texts/{f.name}" for f in sorted(TEXTS_DIR.glob("*.visual.js")) if f.name[:-len(".visual.js")] not in rep.TEXTS]         if TEXTS_DIR.is_dir() else []
-    loose += [f"controls/{f.name}" for f in sorted(CONTROLS_DIR.glob("*.html")) if f.stem not in rep.CONTROLS and f.stem not in {l["kind"] for l in rep.CONTROL_LINES}] if CONTROLS_DIR.is_dir() else []
+    loose += [f"controls/{f.name}" for f in sorted(list(CONTROLS_DIR.glob("*.html")) + list(CONTROLS_DIR.glob("*.js"))) if f.name.count(".") == 1 and f.stem not in rep.CONTROLS and f.stem not in {l["kind"] for l in rep.CONTROL_LINES} and not (f.suffix == ".js" and f.with_suffix(".html").is_file())] if CONTROLS_DIR.is_dir() else []
     if loose:
         out.append(f"Files {MAP_NAME} does not list: {', '.join(loose)}")
     if not live:   # the dev labels of texts and controls come from their order on the built page
@@ -5622,12 +5684,13 @@ def convert_controls(rep, shows_by_control: dict, a) -> int:
         old.write_text(text, encoding="utf-8")
         head = f"<!-- {iid} {meta.get('name')}, copied from the design library. Edit freely. -->\n"
         f.write_text(head + markup + "\n", encoding="utf-8")
-        js = files["control.js"].read_text(encoding="utf-8")
+        _, lib_css, js = split_one_file(files["control.js"].read_text(encoding="utf-8"))
         for const, val in (("name", json.dumps(f.stem)), ("shows", json.dumps(shows, ensure_ascii=False)), ("rows", json.dumps(rows))):
             js, _ = set_const(js, const, val)
         f.with_suffix(".js").write_text(js, encoding="utf-8")
-        if "control.css" in files:
-            f.with_suffix(".css").write_text(files["control.css"].read_text(encoding="utf-8"), encoding="utf-8")
+        if lib_css or "control.css" in files:
+            f.with_suffix(".css").write_text(f"/* {iid} {meta.get('name')}, copied from the design library. Edit freely. */\n" + lib_css
+                                             if lib_css else files["control.css"].read_text(encoding="utf-8"), encoding="utf-8")
         done += 1
         print(f"controls/{f.name}: split into {f.name} (its markup and options), {f.stem}.css and {f.stem}.js ({iid}'s script, "
               f"shows {json.dumps(shows, ensure_ascii=False)}); the old file is {old.name}")

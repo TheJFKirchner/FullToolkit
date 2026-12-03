@@ -1,6 +1,28 @@
 // CL-04 buttons, copied from the design library. Edit freely.
 /* Buttons: one button per option, in order (the first is the main action, the others secondary). A press sends item:change from the row with
    the option's label, then applies the options' targets (a one-value control). No option is chosen until one is pressed, unless start names one. */
+export const html = `
+<div class="lib-btnrow" role="group" data-control="buttons" data-name="{{name}}" aria-label="{{label}}" data-options></div>
+`;
+
+export const css = `
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.lib-btnrow { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .lib-btnrow { --cl-h: 44px; } }
+.sh-controls .lib-btnrow { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.lib-btnrow:focus-visible, .lib-btnrow :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.lib-btnrow:disabled, .lib-btnrow :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .lib-btnrow, .lib-btnrow * { transition: none !important; } }
+.lib-btnrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.lib-btnrow .lib-btn, .lib-btnrow .lib-mini { min-height: var(--cl-h); box-sizing: border-box; margin: 0; padding: 0 18px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; border: 1.5px solid var(--cl-line); border-radius: var(--radius); cursor: pointer; transition: background .12s, color .12s, border-color .12s; }
+.lib-btnrow .lib-btn.pri { color: var(--cl-on-fg); background: var(--cl-on); border-color: var(--cl-on); }
+.lib-btnrow .lib-btn.pri:hover { background: color-mix(in srgb, var(--cl-on) 82%, var(--cl-on-fg)); border-color: color-mix(in srgb, var(--cl-on) 82%, var(--cl-on-fg)); }
+.lib-btnrow .lib-btn.sec, .lib-btnrow .lib-mini { color: var(--cl-fg); background: var(--cl-bg); }
+.lib-btnrow .lib-btn.sec:hover, .lib-btnrow .lib-mini:hover { color: var(--cl-fg); background: var(--cl-soft); }
+.lib-btnrow .lib-mini { padding: 0 12px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.lib-btnrow button:active { transform: translateY(1px); }
+`;
+
 (function () {
   /* settings: the page map line's settings, written by the host in each instance as script[data-settings]:
      { options: { "<option label>": ["<target id>", ...] }, shows: [...], start: "...", rows: [...], label: "..." } (only the keys that line has). */

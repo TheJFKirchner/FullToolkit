@@ -2,6 +2,31 @@
 /* Range gate: two sliders between min and max (settings); the rows of the sections in settings.rows stay shown while their data-value is
    within the bounds (live as a slider moves), with a count of rows shown. When a slider is let go, item:change from the root
    with { low, high }. Any number per page. */
+export const html = `
+<div class="lib-gate" role="group" aria-label="{{label}}" data-control="range" data-name="{{name}}"><span class="cl-label" aria-hidden="true">{{label}}</span>
+<div class="cl-row"><label><span>From</span><input type="range" class="cl-lo" step="1"><output class="cl-lo-o"></output></label>
+<label><span>to</span><input type="range" class="cl-hi" step="1"><output class="cl-hi-o"></output></label>
+<span aria-live="polite" class="cl-shown"></span></div></div>
+`;
+
+export const css = `
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.lib-gate { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .lib-gate { --cl-h: 44px; } }
+.sh-controls .lib-gate { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.lib-gate:focus-visible, .lib-gate :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.lib-gate:disabled, .lib-gate :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .lib-gate, .lib-gate * { transition: none !important; } }
+.lib-gate { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; font-size: 14px; color: var(--cl-text); }
+.cl-label { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-muted); }
+.lib-gate .cl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; min-height: var(--cl-h); }
+.lib-gate label { display: inline-flex; align-items: center; gap: 10px; min-height: var(--cl-h); font-weight: 600; color: var(--cl-fg); }
+.lib-gate input[type="range"] { width: 160px; height: var(--cl-h); margin: 0; accent-color: var(--cl-ring); cursor: pointer; border-radius: var(--radius); }
+.lib-gate output { min-width: 3ch; font-weight: 700; color: var(--cl-fg); font-variant-numeric: tabular-nums; }
+.lib-gate .cl-shown { font-size: 13px; color: var(--cl-muted); }
+.lib-gate label:has(input:disabled) { opacity: .45; } .lib-gate input:disabled { opacity: 1; }
+`;
+
 (function () {
   /* settings: the page map line's settings, written by the host in each instance as script[data-settings]:
      { options: { "<option label>": ["<target id>", ...] }, shows: [...], start: "...", rows: [...], label: "..." } (only the keys that line has). */

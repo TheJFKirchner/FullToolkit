@@ -366,7 +366,6 @@ p, li, dd, blockquote { text-wrap: pretty; }
   }
 </style>
 <style id="item-css">
-/* CL-05 dropdown, copied from the design library. Edit freely. */
 /* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
 .cl-select { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
 @media (pointer: coarse) { .cl-select { --cl-h: 44px; } }
@@ -424,6 +423,11 @@ p, li, dd, blockquote { text-wrap: pretty; }
 .sec + .row, .row + .sec, .row + .row { border-top: 1px solid var(--rule); margin-top: calc(var(--section-gap) * .8); }
 .row .sec-head { grid-template-columns: 40px minmax(0, 1fr); }
 .row:not([data-row-count="1"]) .body.lay-side, .row:not([data-row-count="1"]) .body.lay-flip { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "visual"; }
+/* an entry hidden by a control (hidden; the display rules above would keep it on screen) or a tab (data-tab-hidden) takes no
+   space: the entries left share the row equally, and a row with nothing left goes (not when every tab is shown) */
+.row > [hidden], .row > .sec > [hidden] { display: none; }
+@media screen { html:not(.is-export):not(.all-tabs) .row:not(:has(> :not([hidden]):not([data-tab-hidden]))) { display: none; } }
+@media screen and (min-width: 821px) { .row:has(> [hidden]), html:not(.is-export):not(.all-tabs) .row:has(> [data-tab-hidden]) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
 @media screen and (max-width: 820px) { .row { grid-template-columns: minmax(0, 1fr); gap: var(--section-gap) 0; } }
 @media print { .row { grid-template-columns: minmax(0, 1fr); gap: 14px 0; } .row > * { break-inside: avoid; } }
 </style>
@@ -546,7 +550,7 @@ export default (rows, h, files) => h.html`
 <script type="application/json" data-rows>{"s1_paid_by_month::metrics": [{"total": 10996297.379999999, "largest": 719392.8, "largest_label": "May 2026", "smallest": 320472.39, "smallest_label": "Dec 2025", "groups": 24, "latest": 527868.93, "latest_label": "Sep 2026"}], "s2_paid_by_type::metrics": [{"total": 10996297.38, "largest": 8228157.2, "largest_label": "professional", "smallest": 2768140.18, "smallest_label": "facility", "groups": 2, "share": 0.7482661586585793, "line_share": 0.8015257469802924}]}</script>
 </div>
 </div></div></main>
-<footer class="sh-foot sh-col" data-spot="footer"><div class="foot-body"><h3>How this was made</h3><div class="foot-grid"><div><h4>Data</h4><ul><li><b>Claims</b>: 8,731 rows</li></ul></div><div><h4>What each section answers</h4><ul><li><b>01</b> How does total paid amount vary by paid date? <i>Months come from paid date.</i></li><li><b>02</b> How does total paid amount vary by claim type?</li></ul></div></div><p class="foot-line">Every figure and chart is drawn from the data when the report is built (2026-12-03 10:05).</p></div></footer>
+<footer class="sh-foot sh-col" data-spot="footer"><div class="foot-body"><h3>How this was made</h3><div class="foot-grid"><div><h4>Data</h4><ul><li><b>Claims</b>: 8,731 rows</li></ul></div><div><h4>What each section answers</h4><ul><li><b>01</b> How does total paid amount vary by paid date? <i>Months come from paid date.</i></li><li><b>02</b> How does total paid amount vary by claim type?</li></ul></div></div><p class="foot-line">Every figure and chart is drawn from the data when the report is built (2026-12-03 14:15).</p></div></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
@@ -756,8 +760,10 @@ export default (rows, h, files) => h.html`
 }
 </script>
 <script>
-/* The page frame, written by run.py: a tabbed page prints (and screenshots) every section, its charts drawn at their size. */
+/* The page frame, written by run.py: a tabbed page prints (and screenshots) every section, its charts drawn at their size;
+   a control that hid or showed something (item:layout) redraws the charts to their new width (a row's entries fill it). */
 (function () {
+  document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });
   if (!document.querySelector('[data-shell="tabs"]')) return;
   var all = function (on) { document.documentElement.classList.toggle('all-tabs', on); if (window.ItemHost) window.ItemHost.draw(); };
   window.addEventListener('beforeprint', function () { all(true); });

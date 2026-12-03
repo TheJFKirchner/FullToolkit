@@ -4,6 +4,28 @@
    in no entry is never touched). The current one is marked (role tab, aria-selected); arrow keys, Home and End move between them; the choice is kept in the
    address as #tab=<label slug>. After a switch it fires item:tab ({ id, label }) and item:layout from the nav's root and calls ItemHost.resize(); before
    printing every section shows. The list is rebuilt on item:layout (the current one is marked again), so a page may change window.__tabs and fire item:layout. */
+export const html = `
+<div class="nv" data-nav-kind="tabs">
+<div class="nv-list" role="tablist" aria-label="Sections" data-nav></div>
+</div>
+`;
+
+export const css = `
+.nv[data-nav-kind="tabs"] { position: sticky; top: 0; z-index: 3; background: var(--paper); border-bottom: 1px solid var(--rule); font-family: var(--body-font); }
+.nv[data-nav-kind="tabs"] .nv-list { display: flex; gap: 4px; padding: 0 24px; overflow-x: auto; }
+.nv[data-nav-kind="tabs"] [role="tab"] { flex: none; min-height: 48px; margin-bottom: -1px; padding: 12px 16px 9px; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; color: var(--muted); background: transparent; border: 0; border-bottom: 3px solid transparent; cursor: pointer; transition: color .12s, background .12s; }
+.nv[data-nav-kind="tabs"] [role="tab"]:hover { color: var(--navy); background: var(--tint); }
+.nv[data-nav-kind="tabs"] [role="tab"][aria-selected="true"] { color: var(--navy); border-bottom-color: var(--blue); }
+.nv[data-nav-kind="tabs"] [role="tab"]:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+@media (max-width: 640px) {
+  .nv[data-nav-kind="tabs"] .nv-list { padding: 0 8px; }
+  .nv[data-nav-kind="tabs"] [role="tab"] { padding: 12px 12px 9px; font-size: 14px; }
+}
+@media print { .nv[data-nav-kind="tabs"] { display: none; } }
+[data-tab-hidden] { display: none !important; }
+@media print { [data-tab-hidden] { display: block !important; } }
+`;
+
 (function () {
   function resize() { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); else if (window.itemRedraw) window.itemRedraw(); }
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }

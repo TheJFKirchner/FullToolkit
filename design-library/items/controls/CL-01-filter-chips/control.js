@@ -1,6 +1,25 @@
 // CL-01 filter-chips, copied from the design library. Edit freely.
 /* Filter chips: one chip per option, in order, each with a remove button. Removing a chip moves focus to the next chip's button
    (or the previous one) and sends item:change with the labels of the chips left, then applies the options' targets (a list control). Any number per page. */
+export const html = `
+<div class="lib-chips" role="group" data-control="chips" data-name="{{name}}" aria-label="{{label}}" data-options></div>
+`;
+
+export const css = `
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.lib-chips { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .lib-chips { --cl-h: 44px; } }
+.sh-controls .lib-chips { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.lib-chips:focus-visible, .lib-chips :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.lib-chips:disabled, .lib-chips :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .lib-chips, .lib-chips * { transition: none !important; } }
+.lib-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lib-chip { display: inline-flex; align-items: stretch; gap: 0; min-height: var(--cl-h); box-sizing: border-box; padding: 0 0 0 12px; font-size: 14px; font-weight: 600; line-height: calc(var(--cl-h) - 3px); white-space: nowrap; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); overflow: visible; }
+.lib-chip button { display: grid; place-items: center; width: calc(var(--cl-h) - 4px); height: auto; margin-left: 10px; padding: 0; font: inherit; color: inherit; background: transparent; border: 0; border-left: 1px solid color-mix(in srgb, var(--cl-line) 40%, transparent); border-radius: 0; cursor: pointer; transition: background .12s, color .12s; }
+.lib-chip button:hover, .lib-chip button:active { background: var(--cl-on); color: var(--cl-on-fg); }
+.lib-chip:has(button:disabled) { opacity: .45; } .lib-chip button:disabled { opacity: 1; background: transparent; color: inherit; }
+`;
+
 (function () {
   /* settings: the page map line's settings, written by the host in each instance as script[data-settings]:
      { options: { "<option label>": ["<target id>", ...] }, shows: [...], start: "...", rows: [...], label: "..." } (only the keys that line has). */

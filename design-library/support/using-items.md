@@ -121,7 +121,7 @@ The top of a report or dashboard page. The root carries `data-masthead="<kind>"`
 
 ### Controls (CL)
 
-Three files per kind (`control.html`, `.css`, `.js`). The root carries `data-control="<kind>"` and `data-name="{{name}}"`. `control.js` reads each instance's settings (what it shows and hides) from its `<script type="application/json" data-settings>`; a use is one line in a project's `page-map.json`. It sets `hidden`, fires `item:layout` and sends a bubbling `item:change` from its root, `detail: { id: <data-name>, value }`. A table visual writes `data-value="${r[col]}"` on its rows for row matching. `on-band` on the root for a band of the host's own.
+One file per kind, `control.js`: top comments, `export const html` (one instance's markup), `export const css`, then its script. The root carries `data-control="<kind>"` and `data-name="{{name}}"`. `control.js` reads each instance's settings (what it shows and hides) from its `<script type="application/json" data-settings>`; a use is one line in a project's `page-map.json`. It sets `hidden`, fires `item:layout` and sends a bubbling `item:change` from its root, `detail: { id: <data-name>, value }`. A table visual writes `data-value="${r[col]}"` on its rows for row matching. `on-band` on the root for a band of the host's own.
 
 | Control | `detail.value` |
 | --- | --- |

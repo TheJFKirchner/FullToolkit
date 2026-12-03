@@ -32,7 +32,8 @@ Read by every session and subagent in this repo. How the main conversation behav
 
 ### Needed before first use (once per machine)
 - Reports: Python with pandas; pyarrow for kept or `.parquet` sources; openpyxl for `.xlsx` sources and Excel exports.
-- Dashboards: Node.js; Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas.
+- Dashboards, plain form (every new one): Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas. No Node.js.
+- Dashboards, npm form (older ones, with `Src/`): also Node.js.
 - Decks, design library: Node.js.
 - Screenshots: Chrome or Edge (hidden Edge writes no picture on some machines; Chrome then). Opening a report, deck or library item: internet (charts load from a CDN).
 - Agents: a sign-in that allows the `sonnet` and `haiku` models.

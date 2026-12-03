@@ -1,14 +1,14 @@
 # Add a reader input (a control)
 
 - A control changes what is shown, never the data.
-- One set of three files per kind (`controls/<kind>.html`, `.css`, `.js`); one line per control in `page-map.json`, `controls`. Never a new file per use.
+- One file per kind (`controls/<kind>.js`: markup, styles, script); one line per control in `page-map.json`, `controls`. Never a new file per use.
 - Kinds: the library's `support/index/controls.md` (CL-05 dropdown, CL-06 multi-select, CL-10 show-hide ...). Never a link to the library: the files are the report's copies.
 
 Copy a kind (from the library)
 ```
 python run.py control CL-05
 ```
-- Copies the three files once. Run again: says so, changes nothing (`--again` copies over your edits).
+- Copies the file once. Run again: says so, changes nothing (`--again` copies over your edits).
 - Prints a line to paste into the map, and the keys of that kind.
 
 Add a line
@@ -28,7 +28,7 @@ Add a line
 - A second control of a kind is another line; no new files.
 
 Another look
-- Copy the kind's files as `<kind>-2.html`, `.css`, `.js`; edit them (and `data-control` in the html, the kind word in the js); use `"kind": "<kind>-2"`.
+- Copy `controls/<kind>.js` as `<kind>-2.js`; edit it (`data-control` in its html, the kind word in its script); use `"kind": "<kind>-2"`.
 
 Older form
 - `controls` as an object, one set of files per control, still builds. `python run.py list` says "older form".

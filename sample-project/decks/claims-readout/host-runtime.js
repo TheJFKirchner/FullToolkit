@@ -188,9 +188,13 @@
     var exp = src.match(/^[ \t]*export\s+default\b/gm) || [];
     if (exp.length !== 1) throw new Error(exp.length ? 'more than one export default' : 'no export default: a visual script ends in export default (rows, h, files) => ...');
     if (/^[ \t]*import\b/m.test(src)) throw new Error('a visual script imports nothing');
-    if (/^[ \t]*export\b(?!\s+default\b)/m.test(src)) throw new Error('a visual script has one export: its export default');
-    return new Function('"use strict";\n' + src.replace(/^([ \t]*)export\s+default\s*/m, '$1return '))();
+    if (/^[ \t]*export\b(?!\s+(default|const)\b)/m.test(src)) throw new Error('a visual script exports consts (css, sample) and one export default');
+    return new Function('"use strict";\n' + src.replace(/^([ \t]*)export\s+const\s/gm, '$1const ').replace(/^([ \t]*)export\s+default\s*/m, '$1return '))();
   }
+  /* the visual's own css: its `export const css = `...`;` block, as text ('' when it has none) */
+  function cssOf(text) { var m = /^export const css = `([\s\S]*?)`;[ \t]*$/m.exec(String(text || '')); return m ? m[1].replace(/\\([\\`$])/g, '$1') : ''; }
+  /* the css block is styles, not script: the lint reads the text with it blanked (same line count) */
+  function blankCss(text) { return String(text).replace(/^export const css = `[\s\S]*?`;[ \t]*$/m, function (b) { return b.replace(/[^\n]/g, ''); }); }
   function lineOf(e) { var m = /<anonymous>:(\d+):(\d+)/.exec(String(e && e.stack || '')); return m ? +m[1] - OFFSET : null; }
   function kindOf(out) {
     if (typeof out === 'function') return 'draw';
@@ -215,7 +219,7 @@
       var at = lineOf(e);
       res.error = (e && e.message ? e.message : String(e)) + (at ? ' (line ' + at + ')' : '');
     }
-    res.checks = lint(text, files, opts, hd).map(function (c) { return nodata && c === 'const file: a source is a "string"' ? NODATA : c; })
+    res.checks = lint(blankCss(text), files, opts, hd).map(function (c) { return nodata && c === 'const file: a source is a "string"' ? NODATA : c; })
       .concat(res.error ? (nodata ? [] : ['the script failed: ' + res.error]) : checks(res.out, rows, hd));
     if (!res.error) res.charts.forEach(function (o, i) { checks(o, null, hd).forEach(function (m) { var w = /^warning: /.test(m); res.checks.push((w ? 'warning: ' : '') + 'chart ' + (i + 1) + ' in the HTML: ' + m.replace(/^warning: /, '')); }); });
     return res;
@@ -364,7 +368,7 @@
     }
     return c;
   }
-  return { header: header, helpers: helpers, run: run, checks: checks, lint: lint, format: format, fmt: fmt, cellValue: cellValue, tokens: tokens,
+  return { cssOf: cssOf, header: header, helpers: helpers, run: run, checks: checks, lint: lint, format: format, fmt: fmt, cellValue: cellValue, tokens: tokens,
     kindOf: kindOf, parseNote: parseNote, specOk: specOk, specFor: specFor, stringsOf: stringsOf, title: title, Html: Html };
   })();
   if (typeof module === 'object' && module && module.exports) module.exports = core;
@@ -925,6 +929,47 @@
       requestAnimationFrame(step);
     });
   }
+  /* A visual's `export const css` goes onto the page once, every selector under the box's own scope (data-vscope on the box).
+     Each selector of a comma list is prefixed on its own; @media and @supports blocks are scoped inside; other at-rules
+     (@keyframes, @font-face) stay as written. `.fit > [data-visual]` and `[data-visual]` mean the box itself. A selector that
+     reaches outside the box (html, body, :root, any other `.fit` rule) is dropped. */
+  var scopeN = 0;
+  function scopeSel(x, pre) {
+    x = x.trim();
+    if (!x) return null;
+    if (/^\.play\b/.test(x)) return pre + x;
+    if (/^(\.fit\s*>\s*)?\[data-visual\]/.test(x)) return x.replace(/^(\.fit\s*>\s*)?\[data-visual\]/, pre);
+    if (/^(html|body|:root|\.fit)\b/.test(x)) return null;
+    return pre + ' ' + x;
+  }
+  function scopeCss(css, pre) {
+    css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    var out = '', i = 0;
+    while (i < css.length) {
+      var open = css.indexOf('{', i); if (open === -1) break;
+      var sel = css.slice(i, open).trim(), depth = 1, j = open + 1;
+      while (j < css.length && depth) { if (css[j] === '{') depth++; else if (css[j] === '}') depth--; j++; }
+      var body = css.slice(open + 1, j - 1);
+      if (/^@(media|supports)/.test(sel)) out += sel + ' {' + scopeCss(body, pre) + '}\n';
+      else if (/^@/.test(sel)) out += sel + ' {' + body + '}\n';
+      else {
+        var list = sel.split(/,(?![^(]*\))/).map(function (x) { return scopeSel(x, pre); }).filter(Boolean);
+        if (list.length) out += list.join(', ') + ' {' + body + '}\n';
+      }
+      i = j;
+    }
+    return out;
+  }
+  function putCss(box, text) {
+    var css = core.cssOf(text);
+    if (css === (box._css || '')) return;
+    box._css = css;
+    if (!box._scope) { box._scope = 'vs' + (++scopeN); box.setAttribute('data-vscope', box._scope); }
+    var st = document.querySelector('style[data-vscope-css="' + box._scope + '"]');
+    if (!css) { if (st) st.remove(); return; }
+    if (!st) { st = document.createElement('style'); st.setAttribute('data-vscope-css', box._scope); document.head.appendChild(st); }
+    st.textContent = scopeCss(css, '[data-vscope="' + box._scope + '"]');
+  }
   function failed(box, msg) { var h = holderFor(box, 'html'); h.className = 'visual-out visual-failed'; h.textContent = 'This chart failed: ' + msg; }
   /* Draws one visual box. text and files replace the box's own script and rows (a dashboard passes them on every data change);
      with neither, the box's script tags are read. A box with no script yet (an empty deck spot) draws nothing. Returns the run. */
@@ -934,6 +979,7 @@
     if (files && typeof files === 'object') box._files = files;
     var t = box._text != null ? box._text : sourceOf(box);
     if (t == null || !String(t).trim()) return null;
+    putCss(box, t);
     var r = core.run(t, box._files || rowsOf(box), drawTheme(box)), kind = r.error ? 'fail' : core.kindOf(r.out);
     if (kind === 'option' && !lib()) { r.error = 'ECharts is not loaded on this page'; r.checks.push('the script failed: ' + r.error); kind = 'fail'; }
     try {
@@ -944,7 +990,7 @@
         var h = holderFor(box, 'html'); h.className = 'visual-out'; h.innerHTML = r.out;
         drawSubs(box, h, r.charts, !!(animate && animate(box)), name || themeName || newTheme());
         tableTips(box);
-        if (box.getAttribute('data-motion') === 'count-up') countUp(box);
+        if (box.getAttribute('data-motion') === 'count-up' && !(window.__motions && window.__motions['count-up'])) countUp(box);   /* older pages: no count-up motion copied, so the runtime's own */
       } else if (kind === 'draw') {
         r.out(holderFor(box, 'draw'));
         labelChart(box, null, visualTable(r.header, (box._files || rowsOf(box))[r.header.file]));
@@ -996,6 +1042,55 @@
     rows: function (box) { return box ? box._files || rowsOf(box) : {}; },
     core: core, header: core.header, helpers: core.helpers, format: core.format, fmt: core.fmt, echarts: (window.ItemHost && window.ItemHost.echarts) || null };
   window.addEventListener('beforeprint', function () { Array.prototype.forEach.call(document.querySelectorAll(BOXES + ', [data-sub-chart]'), function (b) { if (b._chart) b._chart.dispatchAction({ type: 'hideTip' }); }); });
+  /* ---------- motions (items/motion/): a box carrying data-motion="<name>" (and data-motion-settings='{"on":"West"}') plays the motion
+     registered as window.__motions["<name>"] ONCE, as it scrolls into view, and gets a Replay button. The motion is called
+     function (box, ctx) with ctx = { kind: "echarts" | "html" | "draw", chart, charts, option, rows, settings, done() }.
+     Print, screenshots, html.is-export and prefers-reduced-motion: the visual stays as drawn and the motion does not run
+     (Replay still plays, except in an export). A name that is not registered: the visual is left as drawn, one console warning. ---------- */
+  var reduceMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false }, motionWarned = {};
+  function motionCtx(box) {
+    var c = chart(box), charts = box._chart ? [box._chart] : (box._subs || []).map(function (s) { return s._chart; }).filter(Boolean);
+    var kind = box._holderKind === 'draw' ? 'draw' : box._holderKind === 'html' ? 'html' : c ? 'echarts' : 'html', o = null, settings = {};
+    try { o = c ? c.getOption() : null; } catch (e) { o = null; }
+    try { settings = JSON.parse(box.getAttribute('data-motion-settings') || '{}') || {}; } catch (e) { settings = {}; }
+    return { kind: kind, chart: c, charts: charts, option: o, rows: box._files || rowsOf(box), settings: settings, done: function () { box._motionBusy = false; } };
+  }
+  function playMotion(box, explicit) {
+    var fn = window.__motions && window.__motions[box.getAttribute('data-motion')];
+    if (!fn || root.classList.contains('is-export') || (reduceMq.matches && !explicit)) return;
+    if (explicit) {
+      if (reduceMq.matches) root.classList.add('forced');
+      if (box.hasAttribute('data-visual')) drawVisual(box, null, null, null, newTheme()); else draw();   /* back to the drawn state first */
+    }
+    var ctx = motionCtx(box);
+    box._motionBusy = true;
+    try { fn(box, ctx); } catch (e) { box._motionBusy = false; if (window.console) console.warn('motion "' + box.getAttribute('data-motion') + '" failed: ' + e.message); }
+  }
+  function armMotions() {
+    var io = null;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-motion]'), function (box) {
+      var name = box.getAttribute('data-motion');
+      if (box._motionArmed) return;
+      if (!window.__motions || !window.__motions[name]) {
+        if (name !== 'count-up' && !motionWarned[name] && window.console) { motionWarned[name] = true; console.warn('motion "' + name + '" is not registered: the visual is left as drawn (copy motion/' + name + '.js into the page)'); }
+        return;
+      }
+      box._motionArmed = true;
+      if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+      if (!box.querySelector('.item-replay') && box.getAttribute('data-replay') !== 'off') {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'item-replay'; b.textContent = 'Replay'; b.style.top = 'auto'; b.style.bottom = '6px';   /* bottom right: the top right holds a chart's legend and end labels */
+        b.addEventListener('click', function () { playMotion(box, true); });
+        box.appendChild(b);
+      }
+      if (!window.IntersectionObserver) { playMotion(box, false); return; }
+      io = io || new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); playMotion(e.target, false); } }); }, { threshold: 0.4 });
+      io.observe(box);
+    });
+  }
+  window.addEventListener('item:draw', armMotions);
+  if (document.readyState === 'complete') setTimeout(armMotions, 0); else window.addEventListener('load', function () { setTimeout(armMotions, 0); });
+  window.addEventListener('beforeprint', function () { if (document.querySelector('[data-motion]')) draw(); });
   if (window.ItemEngineInside) return;   /* inside a library item its engine drives drawing and motion */
   window.ItemEngine = { motion: function () { return false; }, play: function () {}, force: function () {}, chart: chart, redraw: function () { draw(); } };
   window.itemRedraw = window.ItemEngine.redraw;

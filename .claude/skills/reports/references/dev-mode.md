@@ -15,7 +15,7 @@ Step 2: read the labels (the same label is in `python run.py list`, beside the f
   | --- | --- | --- |
   | `S5 · paid-by-month` | a section | its file `sections/s5_paid_by_month.py` |
   | `T1 · exec-summary` | a text box (summary, note, callout) | its place in the map and `texts/exec-summary.visual.js` |
-  | `F1 · region` | a control | its line in the map's `controls` and `controls/<kind>.*` |
+  | `F1 · region` | a control | its line in the map's `controls` and `controls/<kind>.js` |
   | `A · answer` | the answer box | fixed; its card: Details: File `report.py`, Figures, Built |
   Parts show on hover: `S5.title`, `S5.chart` (or `.table`, `.tiles`), `S5.bullets`, `S5.bullet-2`, `S5.basis`; a text's `T1.headline`, `T1.bullet-2`; the answer box `A.headline`, `A.bullet-1` (the `A.bullet-N` parts exist only when the answer has bullets).
   A label is hidden until the mouse is over its piece or the label itself, or a text in the piece is being edited (nothing on the page moves when it appears); it stays while its card is pinned.

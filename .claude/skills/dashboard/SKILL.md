@@ -55,6 +55,9 @@ What is on the dashboard, and where. Move, drop, retitle: edit it. Never a secti
 - `filters`: filter name, then `"dashboard"` (under the masthead), `"tab:<tab id>"` (top of that tab) or `"section:<section id>"` (that section's header). `new-filter` writes the line.
 - `title`, `description`, `prepared_by`, `date`, `logo`: masthead words. Empty: closes up.
 - `theme`, `frame`, `masthead`: this dashboard's own copies. Line 1 names the library item. Only `npm run theme`, `shell` and `masthead` take a library id; the map names the copied file.
+- `fonts` (optional): `"fonts": "Src/fonts.css"`, the font set for the whole dashboard. `npm run fonts -- <FS id>` copies it and writes the line. No line: the theme's fonts.
+- `card_frame` (optional): `"card_frame": "Src/card-frame.css"`, the outside of every hero card. `npm run card-frame -- <CF id>` copies it and writes the line. No line: the standard card. One section's card in another frame: `"card_frames": { "s1_summary": "Src/card-frame-editorial.css" }` (`npm run card-frame -- <CF id> --in s1_summary`).
+- A hero card's script and css never set a font, a border, a fill or a text size: change the font set or the frame.
 - `npm run check` errors: a listed name with no file, a section listed twice, a filter file with no place, a `{{...}}` unfilled.
 - Width: the section's `meta` (`size: 'half'`), not the map.
 - Parallel workers: `new-section ... --files-only` (map untouched); whoever assigned the sections lists them in the map, then `check`.
@@ -84,13 +87,21 @@ What is on the dashboard, and where. Move, drop, retitle: edit it. Never a secti
 - A text box is a section like any other: its `.visual.js` reads one row of figures and returns the sentences.
 - Every filter change: new rows, the script runs again, the visual redraws.
 - One small file per piece (frame, masthead, period box, each filter, theme, each visual), its top saying what it was copied from and, where it shows data, where the data comes from. The map says where each piece sits.
-- `Src/Lib/host-runtime.js` and `Src/host.css` are the library's; dev, build, export and check copy them in fresh. Never edit them.
+- `Src/Lib/host-runtime.js` and `Src/host.css` (shared drawing code and styles): copied from the library once, when the dashboard is made. Never edit them. Dev, build, export and check read nothing from the library: a library change never reaches a built dashboard.
+- `npm run update-library`: replaces them with the library's and says what changed. Only when asked, or when `new-section` says the dashboard's shared files are older than the library's and the new visual does not draw right.
 - ECharts 6.1.0 (pinned in package.json).
 
 ## Rules
 
 - Agree who it is for, the questions and the sections (one message, one yes) before building.
 - Every visual starts from a library item (`--use <id>`) or a blank (`--own chart|html`); never from nothing.
+- Picking a visual to add:
+  - Named: use it.
+  - One or two, not named: builder picks from the type's index page. Reports the pick and the runner-up.
+  - Wrong pick: swap.
+  - Subject unclear: ask what it shows.
+  - Three or more, or a new dashboard: `design-advisor`.
+  - Own design: only when asked, or nothing fits.
 - A section's title is its finding, a live sentence (`headline`), true under every filter. Switching words: `Src/Lib/words.js`.
 - A chart has a bullet adding what the title does not; each tab opens with a summary (text section).
 - Figures in words come from metrics, never typed. A visual takes every figure from a column.

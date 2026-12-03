@@ -1,36 +1,38 @@
 /* TH-02 dark, copied from the design library. Edit freely. */
 :root {
-  --blue: #4DA3E0;
+  --blue: #46A0DF;
   --navy: #F2F5F8;
-  --green: #7BC96A;
-  --teal: #38C6C1;
-  --orange: #F7A35C;
-  --ink: #DCE3EA;
-  --muted: #93A1AF;
-  --rule: #33414F;
-  --wash: #1B2632;
-  --paper: #111A23;
-  --chart-muted: #3F4E5E;
-  --chart-grid: #26323F;
+  --green: #69C255;
+  --teal: #62D3CF;
+  --orange: #F7A45E;
+  --ink: #E4EAF0;
+  --muted: #9FABB8;
+  --rule: #3E4F5F;
+  --wash: #0D141B;
+  --paper: #17222D;
+  --chart-muted: #586D83;
+  --chart-grid: #283542;
   --heading-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
   --body-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --heading-weight: 600;
-  --good: #7BC96A;
-  --bad: #F7A35C;
-  --neutral: #93A1AF;
-  --track: #26323F;
-  --tint: #1B2E40;
-  --shadow: #05090D;
+  --good: #9BE8B0;
+  --bad: #FF98A8;
+  --neutral: #97A4B2;
+  --track: #304050;
+  --tint: #223A52;
+  --shadow: #020406;
   --band: #1E3A52;
   --on-band: #F2F5F8;
-  --menu: #0B1219;
+  --menu: #080D12;
   --on-menu: #DCE3EA;
   --radius: 2px;
 
   /* the chart series, in order: each points at a colour above */
   --series-1: var(--blue);
-  --series-2: var(--green);
+  --series-2: var(--orange);
   --series-3: var(--teal);
-  --series-4: var(--orange);
-  --series-5: var(--muted);
+  --series-4: var(--navy);
+  --series-5: var(--green);
+  --series-6: var(--muted);
 }

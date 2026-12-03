@@ -482,10 +482,17 @@ html.is-export .item-replay { display: none; } @media print { .item-replay { dis
 h1, h2, h3, h4, h5, h6, caption, figcaption, .lib-lab, [data-spot="headline"], [data-spot="title"] { text-wrap: balance; }
 p, li, dd, blockquote { text-wrap: pretty; }
 .lib-lab { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.lib-card { background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-top: 8px solid var(--blue); border-radius: var(--radius); padding: 18px 22px 20px; min-width: 0; transition: box-shadow .15s; }
+/* The shared card. Sizes come from variables a card frame sets; the values after the commas are the defaults. */
+.lib-card { background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-top: 8px solid var(--card-accent, var(--blue)); border-radius: var(--radius); padding: var(--card-pad, 18px 22px 20px); min-width: 0; transition: box-shadow .15s; }
 .lib-card:hover { box-shadow: 3px 3px 0 var(--shadow); }
-.lib-card.good { border-top-color: var(--good); } .lib-card.bad { border-top-color: var(--bad); } .lib-card.neutral { border-top-color: var(--neutral); }
+.lib-card.good { --card-accent: var(--good); } .lib-card.bad { --card-accent: var(--bad); } .lib-card.neutral { --card-accent: var(--neutral); }
 .lib-card.lead { background: var(--tint); border-color: var(--tint); }
+.lib-card-label { font-family: var(--body-font); font-size: var(--card-label-size, 12px); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.lib-card-figure { font: var(--heading-weight) var(--card-figure-size, 44px)/1 var(--heading-font); color: var(--navy); font-variant-numeric: tabular-nums; margin: var(--card-gap, 8px) 0; }
+.lib-card-figure.mono { font-family: var(--mono-font, ui-monospace, Consolas, monospace); }
+.lib-card-delta { font-family: var(--body-font); font-size: var(--card-delta-size, 14px); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lib-card-delta.good { color: var(--good); } .lib-card-delta.bad { color: var(--bad); } .lib-card-delta.neutral { color: var(--neutral); }
+.lib-card-note { font-family: var(--body-font); font-size: var(--card-note-size, 14px); color: var(--muted); font-variant-numeric: tabular-nums; }
 .lib-big { font: var(--heading-weight) 52px/1 var(--heading-font); color: var(--navy); font-variant-numeric: tabular-nums; margin: 8px 0; }
 .lib-sub { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lib-said { font-size: 15px; color: var(--muted); margin: 8px 0 14px; }

@@ -329,7 +329,7 @@ function itemProblems(it, ctx = context()) {
 
 /* ---------- folder items: themes, shells, mastheads, controls, slides, layouts, text boxes (references/piece-folders.md) ----------
    Each message names the fix. Written for item.js check as well (support/item.js calls pieceProblems). */
-const NEED = { theme: ['theme.css'], shell: ['frame.html', 'frame.css'], masthead: ['masthead.html', 'masthead.css'], control: ['control.html', 'control.css', 'control.js'],
+const NEED = { theme: ['theme.css'], 'font-set': ['fonts.css'], 'card-frame': ['frame.css'], shell: ['frame.html', 'frame.css'], masthead: ['masthead.html', 'masthead.css'], control: ['control.html', 'control.css', 'control.js'],
   slide: ['slide.html'], layout: ['layout.html', 'layout.css'], text: ['text.visual.js', 'text.css'] };
 const HTML_OF = { shell: 'frame.html', masthead: 'masthead.html', control: 'control.html', slide: 'slide.html', layout: 'layout.html' };
 const NEEDED_PLACES = { shell: ['masthead', 'controls', 'sections', 'footer'], masthead: ['title'], control: ['name', 'label'] };
@@ -375,7 +375,7 @@ function pieceProblems(p, ctx = context()) {
   });
   // ---- no shared engine, tokens or kit styles in any file (preview.html loads them from support/)
   const kit = kitLines();
-  p.names.filter(f => /\.(html|css|js)$/.test(f) && f !== 'preview.html' && f !== 'theme.css' && f !== 'theme-fonts.css').forEach(f => {
+  p.names.filter(f => /\.(html|css|js)$/.test(f) && f !== 'preview.html' && f !== 'theme.css' && f !== 'theme-fonts.css' && f !== 'fonts.css').forEach(f => {
     const t = p.read(f);
     if (/id="item-engine"|ItemEngineInside|<style id="tokens"|<style id="kit-css"|--[a-z-]+\s*:\s*#[0-9a-fA-F]{3,8}\s*;/.test(t) || kit.some(l => t.includes(l))) say(`the shared engine, tokens or kit styles are in ${f}; delete them (preview.html loads them from support/)`);
   });
@@ -501,8 +501,25 @@ function pieceProblems(p, ctx = context()) {
       if (!lic || !p.has(lic)) say('an embedded font needs its licence .txt in the theme folder, named in theme-fonts.css (themes/<file>.txt)');
     }
   }
+  if (kind === 'font-set') {
+    const fc = p.read('fonts.css') || '', plain = fc.replace(/\/\*[\s\S]*?\*\//g, ''), root = (plain.match(/:root\s*\{([\s\S]*?)\}/) || [])[1];
+    if (root === undefined) say('fonts.css holds no :root block');
+    else ['--heading-font', '--body-font', '--mono-font'].forEach(k => { if (!new RegExp(`(^|[;\\s])${k}\\s*:`).test(root)) say(`fonts.css does not set ${k}`); });
+    if (/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(plain.replace(/url\(data:[^)]*\)/g, ''))) say('fonts.css holds a colour; a font set sets fonts only');
+    if (/(^|[;{\s])--(?!heading-font|body-font|mono-font)[\w-]+\s*:/.test(root || '')) say('fonts.css sets a token other than --heading-font, --body-font, --mono-font');
+    const face = /@font-face\s*\{\s*font-family:\s*"[^"]+";(?:\s*[a-z-]+:\s*[^;{}()]+;)*\s*src:\s*url\(data:font\/woff2;base64,[A-Za-z0-9+/]+=*\)\s*format\("woff2"\);(?:\s*[a-z-]+:\s*[^;{}()]+;)*\s*\}/g;
+    if (plain.replace(/:root\s*\{[\s\S]*?\}/, '').replace(face, '').trim()) say('fonts.css may hold one :root block and @font-face rules with woff2 data: URIs');
+    if (/@font-face/.test(plain) && !p.names.some(f => /\.txt$/.test(f))) say('an embedded font needs its licence .txt in the folder');
+  }
+  if (kind === 'card-frame') {
+    const fc = (p.read('frame.css') || '').replace(/\/\*[\s\S]*?\*\//g, ''), want = `[data-card-frame="${h.name}"]`;
+    fc.replace(/\{[^{}]*\}/g, '{').split('{').map(s => s.trim()).filter(Boolean).forEach(sel => {
+      if (!sel.split(',').every(s => s.trim().startsWith(want))) say(`frame.css: the rule "${sel.slice(0, 40)}" does not start with ${want}`);
+    });
+    if (!fc.trim()) say('frame.css holds no rule');
+  }
   // ---- the rule, any type: data only through a box; no old marks
-  p.names.filter(f => /\.(html|css|js)$/.test(f) && f !== 'preview.html' && f !== 'theme-fonts.css').forEach(f => {
+  p.names.filter(f => /\.(html|css|js)$/.test(f) && f !== 'preview.html' && f !== 'theme-fonts.css' && f !== 'fonts.css').forEach(f => {
     const plain = (p.read(f) || '').replace(/<!--[\s\S]*?-->/g, '');
     if (/\bdata-echart\b/.test(plain)) say(`${f}: a static chart ([data-echart]) shows data without a script: make it a box (a spot naming a library visual item and its .visual.js)`);
     if (/\bdata-draw\b/.test(plain)) say(`${f}: an old freeform box ([data-draw]): a box whose script returns a draw function`);
@@ -510,7 +527,7 @@ function pieceProblems(p, ctx = context()) {
     if (/<script type="text\/x-visual"|<script[^>]*data-rows/.test(plain)) say(`${f}: a box's script and rows are files (<spot>.visual.js, sample.json), not markup`);
   });
   // ---- colours and fonts only through tokens; nothing from outside; text and motion checks
-  const own = p.names.filter(f => /\.(html|css|js)$/.test(f) && !/\.visual\.js$/.test(f) && !['preview.html', 'theme.css', 'theme-fonts.css'].includes(f));
+  const own = p.names.filter(f => /\.(html|css|js)$/.test(f) && !/\.visual\.js$/.test(f) && !['preview.html', 'theme.css', 'theme-fonts.css', 'fonts.css'].includes(f));
   own.forEach(f => {
     const body = (p.read(f) || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
     const hex = body.match(/(?<![&\w])#[0-9a-fA-F]{3,8}\b/);

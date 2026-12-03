@@ -37,10 +37,11 @@ export const listedSections = (root = ROOT) => [...new Set(mapTabs(root).flatMap
 /** The map as text, laid out the way the spec shows it: masthead words on one line, filters on one line, a tab per line. */
 export function mapText(map) {
   const q = (v) => JSON.stringify(v ?? '');
-  const known = ['title', 'description', 'prepared_by', 'date', 'logo', 'theme', 'frame', 'masthead', 'filters', 'tabs'];
+  const known = ['title', 'description', 'prepared_by', 'date', 'logo', 'theme', 'fonts', 'frame', 'masthead', 'card_frame', 'card_frames', 'filters', 'tabs'];
   const lines = ['{', `  "title": ${q(map.title)},`, `  "description": ${q(map.description)}, "prepared_by": ${q(map.prepared_by)}, "date": ${q(map.date)}, "logo": ${q(map.logo)},`];
   const parts = [];
-  for (const k of ['theme', 'frame', 'masthead']) if (map[k]) parts.push(`  "${k}": ${q(map[k])},`);
+  for (const k of ['theme', 'fonts', 'frame', 'masthead', 'card_frame']) if (map[k]) parts.push(`  "${k}": ${q(map[k])},`);
+  if (map.card_frames && Object.keys(map.card_frames).length) parts.push(`  "card_frames": ${JSON.stringify(map.card_frames)},`);
   lines.push(...parts);
   for (const k of Object.keys(map)) if (!known.includes(k)) lines.push(`  ${JSON.stringify(k)}: ${JSON.stringify(map[k])},`);
   const filters = Object.entries(map.filters ?? {});
@@ -61,7 +62,7 @@ export function writeMap(map, root = ROOT) {
   fs.writeFileSync(MAP_FILE(root), mapText(map));
 }
 
-/** Sets one line of the map (theme, frame, masthead: a path from the dashboard folder, with forward slashes), or takes it
+/** Sets one line of the map (theme, fonts, card_frame, frame, masthead: a path from the dashboard folder, with forward slashes), or takes it
  *  out with null. Returns false when there is no map yet (npm run convert writes the lines when it writes the map). */
 export function setMapLine(key, value, root = ROOT) {
   const map = readMap(root).map;
@@ -112,4 +113,15 @@ export function readOldIndex(text) {
   const list = /export\s+default\s+\[([\s\S]*?)\]\s*;/.exec(text)?.[1] ?? '';
   const order = [...list.replace(/\/\/.*$/gm, '').matchAll(/[A-Za-z_$][\w$]*/g)].map((m) => file[m[0]]).filter(Boolean);
   return { tabs, order, isOld: /export\s+default\s+\[/.test(text) };
+}
+
+/** Sets or (null) takes out one section's line of the map's "card_frames" object; the object goes when it is empty. */
+export function setCardFrameIn(section, value, root = ROOT) {
+  const map = readMap(root).map;
+  if (!map) return false;
+  const all = { ...(map.card_frames ?? {}) };
+  if (value === null) delete all[section]; else all[section] = String(value).split(path.sep).join('/');
+  if (Object.keys(all).length) map.card_frames = all; else delete map.card_frames;
+  writeMap(map, root);
+  return true;
 }

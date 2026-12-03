@@ -22,8 +22,11 @@
  *   node deck.js list <deck>
  *   node deck.js dev <deck> [--port N]      the deck in dev mode on 127.0.0.1: labels, marks, click a text to reword it
  *   node deck.js theme <deck> <TH id>
+ *   node deck.js fonts <deck> <FS id>       the deck's font set: fonts.css, loaded after the theme
+ *   node deck.js card-frame <deck> <CF id> [--in <slide>]   the outside of hero cards and tables: card-frame.css (one slide: card-frame-<slide>.css)
  *   node deck.js place <deck> <slide> left|right|full
  *   node deck.js build <deck>               runs each visual script on its data; new data: rerun the data script, build
+ *   node deck.js update-library <deck>      replace the deck's own host-runtime.js, host-motion.js, host.css with the library's (one line per file)
  *   node deck.js check <deck> [--browser <path>]
  *
  * <deck> is the deck folder (or its presentation.html). page-map.json holds the deck's title, its theme file (theme.css) and its slides
@@ -54,7 +57,7 @@ const spotFor = (itemId, spots) => isTextBox(itemId) ? spots.find(s => /^(text|b
 const PERIOD = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(\s*'?\d{2,4})?$|^\d{4}[-/]\d{1,2}(-\d{1,2})?$|^q[1-4]\s*'?\d{2,4}$|^\d{4}\s*q[1-4]$|^\d{4}$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 const SAMPLE = /Sample values|Heading: what|Caption: the|What is measured, the period and the basis|"(Group|Measure|Part|Item) [A-Z]"/;
-const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'at', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'spot', 'library', 'browser', 'port']);
+const VALUE_FLAGS = new Set(['title', 'theme', 'after', 'at', 'id', 'section', 'headline', 'data', 'from', 'slot', 'format', 'spot', 'library', 'browser', 'port', 'in']);
 const BROWSERS = [   // Chrome first: hidden Edge writes no picture on some machines
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
@@ -320,10 +323,11 @@ function findLibrary(dir, given, quiet) {
 }
 /* The drawing-library files a slide may load: the pinned addresses in the design library's LIBRARIES (support/item.js), the
    only ones a library item hands out, as the report template and the dashboard take them. null when no library is found. */
+const LIBS_FILE = 'host-libraries.json';   // the deck's own copy of the pinned list, written with the shared files
+function libraryUrls(l) { try { const I = require(inLib(l, 'item.js')); return I.LIBRARY_URLS || (I.LIBRARIES || []).flatMap(x => x.urls || []); } catch (e) { return null; } }
+function writeLibs(dir, l) { const u = libraryUrls(l); if (u) writeText(path.join(dir, LIBS_FILE), JSON.stringify(u, null, 2) + '\n'); return !!u; }
 function pinnedScripts(dir) {
-  const l = findLibrary(dir, null, true);
-  if (!l) return null;
-  try { const I = require(inLib(l, 'item.js')); return I.LIBRARY_URLS || (I.LIBRARIES || []).flatMap(x => x.urls || []); } catch (e) { return null; }
+  try { const u = JSON.parse(fs.readFileSync(path.join(dir, LIBS_FILE), 'utf8')); return Array.isArray(u) ? u : null; } catch (e) { return null; }
 }
 let ITEM = null;
 function lib(dir, given) { if (!ITEM) { const l = findLibrary(dir, given); ITEM = require(inLib(l, 'item.js')); ITEM.folder = l; } return ITEM; }
@@ -499,7 +503,7 @@ function shell(o) {
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
   <link rel="stylesheet" href="styles.css">
-${o.theme ? `  <link rel="stylesheet" href="${escA(o.theme)}">\n` : ''}${o.fonts ? `  <link rel="stylesheet" href="${escA(o.fonts)}">\n` : ''}${o.css ? `  <style id="item-css">\n${o.css}\n  </style>\n` : ''}  <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+${o.theme ? `  <link rel="stylesheet" href="${escA(o.theme)}">\n` : ''}${o.fonts ? `  <link rel="stylesheet" href="${escA(o.fonts)}">\n` : ''}${(o.setFonts ? `  <link rel="stylesheet" href="${escA(o.setFonts)}">\n` : '')}${(o.frameFiles || []).map(f => `  <link rel="stylesheet" href="${escA(f)}">\n`).join('')}${o.css ? `  <style id="item-css">\n${o.css}\n  </style>\n` : ''}  <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
 ${(o.srcs || []).map(u => `  <script src="${u}"></script>\n`).join('')}</head>
 <body>
   <div class="reveal">
@@ -514,7 +518,7 @@ ${o.slides}
   <script id="deck-engine">
     ${ENGINE}
   </script>
-${o.motion ? `  <script id="host-motion">\n${o.motion}\n  </script>\n` : ''}${o.js.map(j => `  <script class="item-js">\n${j}\n  </script>\n`).join('')}${(o.maps || []).map(m => `  <script class="item-map">\n${m}\n  </script>\n`).join('')}  <script id="host-runtime">
+${o.motion ? `  <script id="host-motion">\n${o.motion}\n  </script>\n` : ''}${o.frameScript ? `  <script id="card-frames">\n${o.frameScript}\n  </script>\n` : ''}${o.js.map(j => `  <script class="item-js">\n${j}\n  </script>\n`).join('')}${(o.maps || []).map(m => `  <script class="item-map">\n${m}\n  </script>\n`).join('')}  <script id="host-runtime">
 ${o.runtime}
   </script>
 </body>
@@ -547,19 +551,52 @@ function refreshHost(dir) {
       writeText(css, eol === -1 ? t.replace(/\s*$/, '\n') + VISUAL_CSS + '\n' : t.slice(0, eol + 1) + VISUAL_CSS + '\n' + t.slice(eol + 1));
     }
   }
-  const l = findLibrary(dir, null, true);
-  if (!l) { HOST_NOTE = `No design library found: the deck uses its own copy of host-runtime.js${fs.existsSync(path.join(dir, 'host-motion.js')) ? ', host-motion.js' : ''} and host.css.`; return; }
-  HOST_NOTE = '';
-  // compared and written by writeText: the library's copy and the deck's can carry different line endings (CRLF on Windows)
-  ['host-runtime.js', 'host-motion.js'].forEach(f => { const s = inLib(l, f); if (fs.existsSync(s)) writeText(path.join(dir, f), fs.readFileSync(s, 'utf8')); });
-  const host = inLib(l, 'host.css');
-  if (!fs.existsSync(css) || !fs.existsSync(host)) return;
-  const text = fs.readFileSync(css, 'utf8').replace(/\r\n/g, '\n'), mark = '/* ---- host.css, copied from the design library ---- */', end = '/* ---- library items on a slide (deck.js) ---- */';
-  const a = text.indexOf(mark), b = text.indexOf(end);
-  if (a === -1 || b === -1) return;
-  writeText(css, text.slice(0, a + mark.length) + '\n' + fs.readFileSync(host, 'utf8').replace(/\r\n/g, '\n').trim() + '\n\n' + text.slice(b));
+  // The deck's own copies (HOST_FILES) are all a build reads. A deck made before they were stored lacks some: the first build copies
+  // those in from the library once and says so; with no library then, it stops and names them.
+  const missing = HOST_FILES.concat(LIBS_FILE).filter(f => !fs.existsSync(path.join(dir, f)));
+  if (missing.length) {
+    const l = findLibrary(dir, null, true);
+    const must = missing.filter(f => f !== 'host-motion.js');   // host-motion.js: only a deck with moving slides needs it (render stops then)
+    if (!l && must.length) stop(`this deck lacks its own copy of ${must.join(', ')} and no design library was found to copy ${must.length === 1 ? 'it' : 'them'} from once. Add --library <folder>, or a "Design library: <path>" line to the project's CLAUDE.md, or put the file${must.length === 1 ? '' : 's'} in ${dir}`);
+    const got = l ? missing.filter(f => f !== LIBS_FILE && fs.existsSync(inLib(l, f))) : [];
+    got.forEach(f => writeText(path.join(dir, f), fs.readFileSync(inLib(l, f), 'utf8')));
+    if (l && !fs.existsSync(path.join(dir, LIBS_FILE)) && writeLibs(dir, l)) got.push(LIBS_FILE);
+    if (got.length) console.log(`First build of this deck with its own shared files: copied ${got.join(', ')} from the design library once; later builds read the deck's copies (update-library refreshes them).`);
+  }
+  syncHostCss(dir);
 }
-let HOST_NOTE = '';
+/* host.css lives in the deck as host.css; styles.css carries it inline between two marks, rewritten from the deck's copy. */
+const HOST_FILES = ['host-runtime.js', 'host-motion.js', 'host.css'];
+const HOST_MARK = '/* ---- host.css, copied from the design library ---- */', HOST_END = '/* ---- library items on a slide (deck.js) ---- */';
+function syncHostCss(dir) {
+  const css = path.join(dir, 'styles.css'), host = path.join(dir, 'host.css');
+  if (!fs.existsSync(css) || !fs.existsSync(host)) return;
+  const text = fs.readFileSync(css, 'utf8').replace(/\r\n/g, '\n');
+  const a = text.indexOf(HOST_MARK), b = text.indexOf(HOST_END);
+  if (a === -1 || b === -1) return;
+  writeText(css, text.slice(0, a + HOST_MARK.length) + '\n' + fs.readFileSync(host, 'utf8').replace(/\r\n/g, '\n').trim() + '\n\n' + text.slice(b));
+}
+const norm = f => { try { return fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); } catch (e) { return null; } };
+/* update-library <deck>: the deck's shared files become the library's. One line per file. */
+function cmdUpdateLibrary(a) {
+  const dir = deckOf(a.pos[0]), l = findLibrary(dir, a.opt.library);
+  HOST_FILES.forEach(f => {
+    const s = inLib(l, f), d = path.join(dir, f);
+    if (!fs.existsSync(s)) { console.log(`${f}: not in the library, left as it is`); return; }
+    if (norm(s) === norm(d)) { console.log(`${f}: unchanged`); return; }
+    writeText(d, fs.readFileSync(s, 'utf8'));
+    console.log(`${f}: updated`);
+  });
+  syncHostCss(dir);
+  if (writeLibs(dir, l)) console.log(`${LIBS_FILE}: refreshed`);
+}
+/* After a command that adds from the library: one line when the deck's shared files differ from the library's. Refreshes nothing. */
+function olderNotice(dir, given) {
+  const l = findLibrary(dir, given, true);
+  if (!l) return;
+  if (HOST_FILES.some(f => fs.existsSync(inLib(l, f)) && norm(inLib(l, f)) !== norm(path.join(dir, f))))
+    console.log(`The deck's shared files are older than the library's; if the new slide does not draw right, run ${ME} update-library "${dir}"`);
+}
 /* A change to one slide rebuilds presentation.html unless --no-build is given: workers changing slides side by side
    each pass it, and one build runs when every change is in. */
 const NOT_BUILT = 'The deck was not rebuilt (--no-build): run build when every change is in.';
@@ -610,6 +647,68 @@ function noteProblems(dir, parts, out) {
     if (!used.has(n.id)) NOTE_WARN.push(`${NOTES_FILE}: ${n.id} is shown by no slide`);
   });
 }
+/* The map's "fonts" file (a font set, after the theme so it wins) and its "card_frame" / "card_frames" files (the outside of a hero card or table).
+   A listed file that is missing stops the build. A frame's name is read from its css: [data-card-frame="<name>"]. */
+const FRAME_WARN = [];
+function mapFile(dir, name, key) {
+  const f = path.join(dir, name);
+  if (!fs.existsSync(f)) stop(`${MAP_FILE} lists ${key} "${name}" but ${f} is not there. Run ${ME} ${key === 'fonts' ? 'fonts' : 'card-frame'} "${dir}" <${key === 'fonts' ? 'FS' : 'CF'} id> to write it, or remove the line`);
+  return f;
+}
+function fontsFile(dir, map) { if (!map || !map.fonts) return null; mapFile(dir, map.fonts, 'fonts'); return map.fonts; }
+const frameName = f => (fs.readFileSync(f, 'utf8').match(/\[data-card-frame="([^"]+)"\]/) || [])[1] || null;
+function cardFrames(dir, map, parts) {
+  FRAME_WARN.length = 0;
+  const out = { files: [], script: '' };
+  if (!map || (!map.card_frame && !map.card_frames)) return out;
+  const cfg = { all: null, slides: {}, skip: [] };
+  const take = (file, key) => { const f = mapFile(dir, file, key); const n = frameName(f); if (!n) stop(`${f} has no rule starting [data-card-frame="<name>"]: it is not a card frame`); if (!out.files.includes(file)) out.files.push(file); return n; };
+  if (map.card_frame) cfg.all = take(map.card_frame, 'card_frame');
+  // "standard": recorded by add / card-frame for a slide whose visual does not fit the chosen frame (the build reads no library to tell)
+  Object.entries(map.card_frames || {}).forEach(([slide, file]) => { if (file === 'standard') cfg.skip.push(slide); else cfg.slides[slide] = take(file, 'card_frames'); });
+  const mk = () => `(function () {
+  var C = ${JSON.stringify(cfg)};
+  function tag() {   /* cards are drawn by script: each top-level .lib-card (hero card or table box) gets its frame's name, its slide's own or the default */
+    Array.prototype.forEach.call(document.querySelectorAll('.lib-card'), function (c) {
+      if (c.parentElement && c.parentElement.closest('.lib-card')) return;   /* a card inside a card gets no second frame */
+      var s = c.closest('section[id]'), n = s && C.skip.indexOf(s.id) < 0 && (C.slides[s.id] || C.all);
+      if (n && c.getAttribute('data-card-frame') !== n) c.setAttribute('data-card-frame', n);
+    });
+  }
+  tag();
+  new MutationObserver(tag).observe(document.body, { childList: true, subtree: true });
+})();`;
+  out.script = mk();
+  return out;
+}
+/* At add / swap / card-frame time (the library is read here, never at build): a slide whose library visual (table, hero card) lists frames that do not include
+   the slide's frame is recorded as "standard" under card_frames in page-map.json. Prints a warning per such slide; true when the map changed. */
+function recordFrameFits(dir, I) {
+  const map = readMap(dir);
+  if (!map || (!map.card_frame && !map.card_frames)) return false;
+  const before = JSON.stringify(map.card_frames || {});
+  const cf = Object.assign({}, map.card_frames || {});
+  Object.keys(cf).forEach(k => { if (cf[k] === 'standard') delete cf[k]; });
+  const nameOf = file => { const f = path.join(dir, file); return fs.existsSync(f) ? frameName(f) : null; };
+  const all = map.card_frame ? nameOf(map.card_frame) : null;
+  slideFiles(dir).forEach(f => {
+    const text = fs.readFileSync(path.join(dir, 'slides', f), 'utf8'), id = (text.match(/<section\b[^>]*\bid="([^"]*)"/) || [])[1];
+    if (!id) return;
+    const name = cf[id] ? nameOf(cf[id]) : all;
+    if (!name) return;
+    ((text.match(/data-from="([^"]*)"/) || [])[1] || '').split(/\s+/).filter(Boolean).forEach(hc => {
+      const it = getItemOr(I, hc), fr = it && it.h && it.h.frames;
+      if (fr && !/^any$/i.test(fr.trim()) && !fr.split(/[;,]/).map(x => x.trim()).includes(name) && cf[id] !== 'standard') {
+        cf[id] = 'standard';
+        console.log(`warning: slides/${f}: ${hc} lists frames "${fr.trim()}", not "${name}": it shows in the standard card (recorded in ${MAP_FILE} as "card_frames": ${id}: standard)`);
+      }
+    });
+  });
+  if (JSON.stringify(cf) === before) return false;
+  if (Object.keys(cf).length) map.card_frames = cf; else delete map.card_frames;
+  writeMap(dir, map);
+  return true;
+}
 function render(dir, opt) {
   const files = slideFiles(dir);
   freshData();
@@ -628,10 +727,13 @@ function render(dir, opt) {
     .flatMap(x => (visualOf(dir, x) || { header: { loads: [] } }).header.loads)));   // a freeform visual's drawing library (// loads:)
   const map = readMap(dir), themeFile = map && map.theme ? map.theme : null;
   if (themeFile && !fs.existsSync(path.join(dir, themeFile))) stop(`${MAP_FILE} names the theme file "${themeFile}" but ${path.join(dir, themeFile)} is not there. Run ${ME} theme "${dir}" <TH id> to write one`);
+  const cf = cardFrames(dir, map, parts);
   const html = shell({
     title: titleOf(dir),
     theme: themeFile,
     fonts: themeFile && fs.existsSync(path.join(dir, 'theme-fonts.css')) ? 'theme-fonts.css' : null,
+    setFonts: fontsFile(dir, map),
+    frameFiles: cf.files, frameScript: cf.script,
     css: uniq(parts.flatMap(p => p.styles)).join('\n'),
     js: uniq(parts.flatMap(p => p.scripts)),
     srcs: uniq(parts.flatMap(p => p.srcs || []).concat(loads)).filter(u => pinned.includes(u)),
@@ -652,9 +754,10 @@ function build(dir, quiet) {
   writeText(path.join(dir, 'presentation.html'), html);   // slide files and host copies checked out with CRLF come in beside LF text: one ending, unwritten when unchanged
   const problems = checkStatic(dir, parts);
   if (quiet) return problems;
-  console.log(`Built ${path.join(dir, 'presentation.html')}: ${files.length} slide${files.length === 1 ? '' : 's'}.${HOST_NOTE ? ' ' + HOST_NOTE : ''}`);
+  console.log(`Built ${path.join(dir, 'presentation.html')}: ${files.length} slide${files.length === 1 ? '' : 's'}.`);
   if (problems.length) console.log(`\n${problems.length} to fix (file:line):\n${problems.map(p => '  ' + p).join('\n')}`);
   else console.log('Static checks: nothing to fix.');
+  FRAME_WARN.forEach(w => console.log(`warning: ${w}`));
   const vw = visWarnings();
   if (vw) console.log(vw);
   const old = oldCopies(dir);
@@ -2719,8 +2822,10 @@ function chartPlace(text) {
 }
 function cmdList(a) {
   const dir = deckOf(a.pos[0]);
-  const files = slideFiles(dir);
+  const files = slideFiles(dir), lm = readMap(dir) || {};
   console.log(`${titleOf(dir)}: ${files.length} slides in ${path.join(dir, 'slides')}`);
+  console.log(`Fonts: ${lm.fonts || 'the theme\'s'}`);
+  console.log(`Card frame: ${lm.card_frame || 'standard'}${lm.card_frames ? `; own: ${Object.entries(lm.card_frames).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}`);
   files.forEach((f, i) => {
     const t = fs.readFileSync(path.join(dir, 'slides', f), 'utf8');
     const h = (t.match(/data-spot="headline"[^>]*>([\s\S]*?)<\/(h[12]|blockquote|p)>/) || t.match(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/) || [])[1] || '(no headline)';
@@ -2731,6 +2836,38 @@ function cmdList(a) {
   });
   const un = unlistedSlides(dir);
   if (un.length) console.log(`\n${un.length} to fix:\n${un.map(f => '  ' + unlistedLine(f)).join('\n')}`);
+}
+/* deck.js fonts / card-frame: the library item's files copied into the deck, the map line written. */
+function copyPiece(dir, I, id, type, label, prefix, file, dest) {
+  if (!new RegExp(`^${prefix}-\\d{2,}$`).test(id || '')) stop(`${label} is a library id such as ${prefix}-01 (${ME} files lists a folder's files)`);
+  const p = I.pieceOf(id);
+  if (!p || p.h.type !== type) stop(`no ${label} ${id} in the library`);
+  if (!p.has(file)) stop(`${label} ${id} has no ${file}`);
+  writeText(path.join(dir, dest), p.read(file));
+  const lic = p.names.filter(n => /\.(txt|md)$/.test(n) && n !== 'item.md');
+  lic.forEach(n => fs.copyFileSync(path.join(p.dir, n), path.join(dir, n)));
+  return { p, lic };
+}
+function cmdFonts(a) {
+  const dir = deckOf(a.pos[0]), map = readMap(dir);
+  if (!map) stop(`${dir} has no ${MAP_FILE}: an old-form deck. Run once: ${ME} convert "${dir}"`);
+  const { p, lic } = copyPiece(dir, lib(dir, a.opt.library), a.pos[1], 'font-set', 'font set', 'FS', 'fonts.css', 'fonts.css');
+  map.fonts = 'fonts.css'; writeMap(dir, map);
+  console.log(`Font set ${p.h.id} (${p.h.name}) is in fonts.css, listed in ${MAP_FILE} as "fonts"; the page loads it after the theme.${lic.length ? ` Its licence is beside it (${lic.join(', ')}).` : ''} Send fonts.css${lic.length ? ' and the licence' : ''} with the deck. Open presentation.html again; build to link it.`);
+  if (!a.opt['no-build']) build(dir, true);
+}
+function cmdCardFrame(a) {
+  const dir = deckOf(a.pos[0]), map = readMap(dir);
+  if (!map) stop(`${dir} has no ${MAP_FILE}: an old-form deck. Run once: ${ME} convert "${dir}"`);
+  let slide = null;
+  if (a.opt.in) { const files = slideFiles(dir); slide = readSlide(dir, files[findSlide(dir, files, a.opt.in)]).id; if (!slide) stop(`slide "${a.opt.in}" has no id`); }
+  const dest = slide ? `card-frame-${slide}.css` : 'card-frame.css';
+  const { p } = copyPiece(dir, lib(dir, a.opt.library), a.pos[1], 'card-frame', 'card frame', 'CF', 'frame.css', dest);
+  if (slide) map.card_frames = Object.assign(map.card_frames || {}, { [slide]: dest }); else map.card_frame = dest;
+  writeMap(dir, map);
+  recordFrameFits(dir, lib(dir, a.opt.library));
+  console.log(`Card frame ${p.h.id} (${p.h.name}) is in ${dest}, listed in ${MAP_FILE} as ${slide ? `"card_frames": ${slide}` : '"card_frame"'}. Send it with the deck.`);
+  if (!a.opt['no-build']) build(dir, true);
 }
 function cmdTheme(a) {
   const dir = deckOf(a.pos[0]);
@@ -2799,7 +2936,7 @@ function cmdNew(a) {
   fs.writeFileSync(path.join(dir, 'styles.css'), stylesCss(fs.readFileSync(inLib(I.folder, 'host.css'), 'utf8')));
   themeFiles(dir, theme, 'theme.css');
   writeMap(dir, { title: a.opt.title, theme: 'theme.css', slides: [] });
-  fs.copyFileSync(inLib(I.folder, 'host-runtime.js'), path.join(dir, 'host-runtime.js'));
+  HOST_FILES.forEach(f => { if (fs.existsSync(inLib(I.folder, f))) fs.copyFileSync(inLib(I.folder, f), path.join(dir, f)); }); writeLibs(dir, I.folder);   // the deck's own shared files
   fs.writeFileSync(path.join(dir, 'presentation.html'), `<title>${esc(a.opt.title)}</title>`);
   build(dir, true);
   console.log(`Made ${dir}: presentation.html (built), page-map.json (no slides yet), theme.css (${theme.id} ${theme.name}), styles.css (spacing and sizes), slides/ (empty). Title: "${a.opt.title}".`);
@@ -3024,7 +3161,7 @@ function cmdCheck(a) {
 function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const a = parseArgs(rest);
-  const run = { new: cmdNew, show: cmdShow, add: cmdAdd, swap: cmdSwap, data: cmdData, animate: cmdAnimate, own: cmdOwn, list: cmdList, dev: cmdDev, theme: cmdTheme, place: cmdPlace, check: cmdCheck, convert: cmdConvert,
+  const run = { new: cmdNew, show: cmdShow, add: cmdAdd, swap: cmdSwap, data: cmdData, animate: cmdAnimate, own: cmdOwn, list: cmdList, dev: cmdDev, theme: cmdTheme, fonts: cmdFonts, 'card-frame': cmdCardFrame, place: cmdPlace, check: cmdCheck, convert: cmdConvert, 'update-library': cmdUpdateLibrary,
     refill: () => stop(`refill is gone: nothing in a slide holds data now. Rerun the script that writes the data, then ${ME} build <deck> (references/refresh-the-data.md)`),
     build: x => {
       const d = deckOf(x.pos[0]), p = path.join(d, 'presentation.html');
@@ -3033,6 +3170,8 @@ function main() {
     } }[cmd];
   if (!run) { console.log(fs.readFileSync(__filename, 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim()); process.exit(cmd ? 1 : 0); }
   run(a);
+  if (['add', 'swap'].includes(cmd) && a.pos[0]) { try { const d = deckOf(a.pos[0]); if (recordFrameFits(d, lib(d, a.opt.library)) && !a.opt['no-build']) build(d, true); } catch (e) { /* no frames, no library */ } }
+  if (['add', 'swap', 'animate', 'theme', 'fonts', 'card-frame'].includes(cmd) && a.pos[0]) { try { olderNotice(deckOf(a.pos[0]), a.opt.library); } catch (e) { /* no deck folder to compare */ } }
 }
 module.exports = { resolveDeck, devPage, writeText, CHECKER, spaceWarnings, SPACE };
 if (require.main === module) main();

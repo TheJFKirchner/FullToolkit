@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, pythonCommand } from './py.mjs';
-import { findLibrary, itemJs } from './library.mjs';
+import { findLibrary, notifyOlder, itemJs } from './library.mjs';
 
 const SECTIONS = path.join(ROOT, 'Src', 'Sections');
 const argv = process.argv.slice(2);
@@ -46,6 +46,7 @@ const shown = spawnSync(pythonCommand(), [path.join('Analysis', 'check.py'), '--
 let rows = null;
 try { rows = JSON.parse(shown.stdout).data?.rows ?? null; } catch { rows = null; }
 const lib = findLibrary(opts.library && opts.library !== 'true' ? opts.library : null);
+notifyOlder(lib);
 const tmp = path.join(ROOT, 'Data', `.rows-${sid}.json`);
 const args = ['script', id, '--from', vfile, '--file', sid, ...cols.flatMap((c) => ['--col', c])];
 if (Array.isArray(rows)) {

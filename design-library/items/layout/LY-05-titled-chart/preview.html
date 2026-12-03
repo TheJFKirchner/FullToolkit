@@ -1,9 +1,9 @@
 <!doctype html>
-<!-- LY-05 note-and-source: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<!-- LY-05 titled-chart: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>LY-05 note-and-source</title>
+<title>LY-05 titled-chart</title>
 <link rel="stylesheet" href="../../../support/tokens.css">
 <link rel="stylesheet" href="../../../support/kit.css">
 <style id="frame">
@@ -16,8 +16,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 .pv-beside > .chart { flex: 2 1 380px; min-width: 0; min-height: 260px; }
 </style>
 <style id="item-css">
-/* LY-05 note-and-source, copied from the design library. Edit freely. */
-.lib-panel { flex: 1; display: flex; flex-direction: column; } .chart { min-height: 260px; }
+/* LY-05 titled-chart, copied from the design library. Edit freely. */
+.lib-panel { flex: 1; display: flex; flex-direction: column; padding: 20px 24px; }
+.lib-panel h2 { line-height: 1.3; }
+.lib-panel .cap { margin: 4px 0 16px; line-height: 1.4; }
+.chart { min-height: 260px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
 </head>
@@ -58,8 +61,7 @@ export default (rows, h) => {
 </script>
 <script type="application/json" data-rows>{"sample":[{"group":"Jan","current":44,"prior":40},{"group":"Feb","current":47,"prior":42},{"group":"Mar","current":52,"prior":45},{"group":"Apr","current":55,"prior":44},{"group":"May","current":58,"prior":47},{"group":"Jun","current":62,"prior":48}]}</script>
 </div>
-<p class="lib-note">The gap opened in March and has widened each month since, to its largest in June.</p>
-<p class="lib-source">Data through June · month the value was recorded · sample data</p></section>
+</section>
 
 <!-- ITEM:END -->
 </div>

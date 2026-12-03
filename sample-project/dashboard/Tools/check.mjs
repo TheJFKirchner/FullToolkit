@@ -1,5 +1,5 @@
 // npm run check (also runs first in npm run build). No server needed.
-// First copies the library's current host-runtime.js and host.css in (Tools/library.mjs).
+// Reads nothing from the design library (the dashboard's own copies are used).
 // Fails on: no page-map.json (npm run convert), a name in it with no file, a section listed twice, a filter file with
 // no place in it, bad section meta, sections without an analytic, analytics that
 // fail with every filter at "All", note refs that render as [missing: ...], sections that load data; an old-form
@@ -15,9 +15,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, loadProject, printResults, readJson, validateProject, validateReport } from './project.mjs';
-import { refreshFromLibrary } from './library.mjs';
 
-refreshFromLibrary('check');   // the library's current host-runtime.js and host.css (one copy rule)
 let p;
 try {
   p = await loadProject();

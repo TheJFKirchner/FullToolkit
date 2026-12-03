@@ -10,7 +10,7 @@
  *   node save-item.js dashboard-section --dashboard <dashboard folder> --section <section id or file>
  *   node save-item.js slide             --deck <deck.html> --slide <id|n> --group <FR|EX|LV|CH|CP|BD|UN|DE|BK>
  *   node save-item.js theme             --from <theme item id> --name <name>        (a copy to edit: a theme folder)
- *   node save-item.js new <chart|table|hero-card|animation|layout|text|masthead|shell|control|slide|theme> --name <name> [--group XX]
+ *   node save-item.js new <chart|table|hero-card|animation|layout|text|masthead|shell|control|slide|theme|font-set|card-frame> --name <name> [--group XX]
  *     charts, tables, hero cards and animations are one file; layouts, text boxes, mastheads, shells, controls, slides and themes are a
  *     folder (items/<type folder>/<id>-<name>/, design-library/support/pieces.js, references/piece-folders.md)
  *   node save-item.js new chart --freeform [d3|chartjs|plotly|vega-lite|svg] --name <name>
@@ -60,7 +60,7 @@ const cmd = f => {
 };
 const ECHARTS = 'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
 const TYPES = I.TYPES;
-const PREFIX = { chart: 'CT', table: 'TB', 'hero card': 'HC', animation: 'AN', layout: 'LY', masthead: 'MH', shell: 'SH', control: 'CL', theme: 'TH' };
+const PREFIX = { chart: 'CT', table: 'TB', 'hero card': 'HC', animation: 'AN', layout: 'LY', masthead: 'MH', shell: 'SH', control: 'CL', theme: 'TH', 'font-set': 'FS', 'card-frame': 'CF' };
 const GROUPS = ['FR', 'EX', 'LV', 'CH', 'CP', 'BD', 'UN', 'DE', 'BK'];
 const DEFAULT_THEME = I.DEFAULT_THEME;
 
@@ -108,6 +108,17 @@ function deckCss(theme) {
    library page needs: fit to the frame, motion and Replay, theme fonts, and the messages from gallery.html. */
 const RUNTIME = fs.readFileSync(path.join(LIB, 'support', 'host-runtime.js'), 'utf8').split('\r\n').join('\n').trim();
 if (/<\/script/i.test(RUNTIME)) { console.error('STOP: support/host-runtime.js holds the text "</script" (in a comment or string); it would end the engine\'s script tag in every item. Write it another way.'); process.exit(1); }
+/* The card frames (items/card-frames/CF-*), read once: the engine carries them so a #frame=<name> link works on an item's own page;
+   the gallery sends the same css in its messages. First by id is the default frame. */
+const FRAME_LIST = (() => {
+  const d = path.join(LIB, 'items', 'card-frames');
+  if (!fs.existsSync(d)) return [];
+  return fs.readdirSync(d).filter(f => /^CF-\d+-/.test(f) && fs.existsSync(path.join(d, f, 'frame.css'))).sort().map(f => {
+    const name = ((fs.readFileSync(path.join(d, f, 'item.md'), 'utf8').match(/^name:\s*(.+)$/m)) || [])[1];
+    return name && { name: name.trim(), css: fs.readFileSync(path.join(d, f, 'frame.css'), 'utf8').replace(/^\/\*[^\n]*\*\/\r?\n/, '').trim() };
+  }).filter(Boolean);
+})();
+const FRAMES_JS = JSON.stringify(FRAME_LIST).replace(/</g, '\\u003c');
 const ENGINE = `window.ItemEngineInside = true;
 ${RUNTIME}
 (function () {
@@ -183,19 +194,73 @@ ${RUNTIME}
   if (window.parent !== window) window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.defaultPrevented) window.parent.postMessage({ escape: true }, '*'); });
   window.addEventListener('message', function (e) {
     if (e.data && e.data.replay) return replay(!!e.data.explicit);
+    if (e.data && e.data.frame) { if (ownFrame) return; frameWant = e.data.frame.name; if (e.data.frame.css) frameCss[frameWant] = e.data.frame.css; putFrame(); fit(); return; }
+    if (e.data && e.data.fontset !== undefined) { if (ownFonts) return; var fw = setFonts(e.data.fontset); if (fw) fw.then(function () { fit(); draw(false); }); else { fit(); draw(false); } return; }
     var t = e.data && e.data.theme;
     if (!t || body.hasAttribute('data-own-theme')) return;
-    Object.keys(t.css || {}).forEach(function (k) { root.style.setProperty(k, t.css[k]); });
+    Object.keys(t.css || {}).forEach(function (k) { if (!(ownFonts && /font/.test(k))) root.style.setProperty(k, t.css[k]); });
     if (t.series) root.style.setProperty('--series', t.series.join(' '));
-    var w = faces(t.fonts);
+    var w = ownFonts ? null : faces(t.fonts), w2 = setCss ? setFonts(setCss) : null;   /* a chosen font set goes on after the theme */
+    if (w && w2) w = Promise.all([w, w2]); else w = w || w2;
     if (w) w.then(function () { fit(); draw(false); }); else draw(false);
   });
   /* Any item that opts into motion (body or one element marked data-animate) gets the Replay control, in a strip
      of its own above the content (never on it). In the index grid (#grid) the strip is left out: cards are clicked. */
   var strip = 0, grid = /(^|[#&])grid(&|$)/.test(location.hash);
+  /* Card frames (hero cards): a frame's css sits in style#card-frame-live and data-card-frame="<name>" goes on every top-level
+     .lib-card, again after every redraw. A name the card's header (frames:) does not list shows the first frame. A font set's css
+     goes in style#fontset-live and its :root variables on the page after the theme's, so it wins. Both come as a message
+     ({frame: {name, css}}, {fontset: css}) or a link (#frame=<name>, #fontset=<css>), as the theme does. */
+  /* a card-frame item keeps its own frame and a font-set item its own fonts, whatever is sent (body[data-own-frame], body[data-own-fonts]) */
+  var ownFrame = body.hasAttribute('data-own-frame'), ownFonts = body.hasAttribute('data-own-fonts');
+  var FRAMES = ${FRAMES_JS};
+  var frameWant = FRAMES.length ? FRAMES[0].name : '', frameCss = {}, setCss = '', setProps = [];
+  FRAMES.forEach(function (f) { frameCss[f.name] = f.css; });
+  function frameFits(name) {
+    for (var n = document.firstChild, f = 'any'; n; n = n.nextSibling) if (n.nodeType === 8) {
+      n.nodeValue.split(String.fromCharCode(10)).forEach(function (l) { if (l.indexOf('frames:') === 0) f = l.slice(7).trim(); });
+    }
+    return !f || f === 'any' || f.split(/[;,]/).map(function (s) { return s.trim(); }).indexOf(name) !== -1;
+  }
+  function putFrame() {
+    if (ownFrame) return false;
+    var cards = document.querySelectorAll('.lib-card'); if (!cards.length) return;
+    var name = frameFits(frameWant) ? frameWant : (FRAMES.length ? FRAMES[0].name : frameWant);
+    var s = document.getElementById('card-frame-live');
+    if (!s) { s = document.createElement('style'); s.id = 'card-frame-live'; document.head.appendChild(s); }
+    if (s.textContent !== (frameCss[name] || '')) s.textContent = frameCss[name] || '';
+    var changed = false;
+    Array.prototype.forEach.call(cards, function (c) {
+      if (c.parentElement && c.parentElement.closest('.lib-card')) return;
+      if (c.getAttribute('data-card-frame') !== name) { c.setAttribute('data-card-frame', name); changed = true; }
+    });
+    return changed;
+  }
+  function setFonts(text) {
+    var s = document.getElementById('fontset-live');
+    setProps.forEach(function (k) { root.style.removeProperty(k); }); setProps = [];
+    if (!text) { if (s) s.parentNode.removeChild(s); setCss = ''; return null; }
+    setCss = text;
+    if (!s) { s = document.createElement('style'); s.id = 'fontset-live'; document.head.appendChild(s); }
+    if (s.textContent !== text) s.textContent = text;
+    for (var at = text.indexOf(':root'); at !== -1;) {
+      var a = text.indexOf('{', at), b = text.indexOf('}', a);
+      if (a === -1 || b === -1) break;
+      text.slice(a + 1, b).split(';').forEach(function (d) {
+        var i = d.indexOf(':'), k = i > 0 ? d.slice(0, i).trim() : '';
+        if (k.slice(0, 2) === '--') { root.style.setProperty(k, d.slice(i + 1).trim()); setProps.push(k); }
+      });
+      at = text.indexOf(':root', b);
+    }
+    return waitFor(s);
+  }
+  var lf = (location.hash.match(/(?:^#|&)frame=([^&]+)/) || [])[1], ls = (location.hash.match(/(?:^#|&)fontset=([^&]+)/) || [])[1];
+  if (lf) { try { frameWant = decodeURIComponent(lf); } catch (e) { /* keep the default */ } }
+  if (ls && !ownFonts) { try { setFonts(decodeURIComponent(ls)); } catch (e) { /* keep the theme's font */ } }
+  if (window.MutationObserver) new MutationObserver(function () { if (putFrame()) fit(); }).observe(body, { childList: true, subtree: true });
   var linked = (location.hash.match(/(?:^#|&)theme=([^&]+)/) || [])[1];
   if (linked && !body.hasAttribute('data-own-theme')) {
-    try { var lt = JSON.parse(decodeURIComponent(linked)); Object.keys(lt.css || {}).forEach(function (k) { root.style.setProperty(k, lt.css[k]); }); if (lt.series) root.style.setProperty('--series', lt.series.join(' ')); faces(lt.fonts); } catch (e) { /* a theme id, not tokens: keep the default */ }
+    try { var lt = JSON.parse(decodeURIComponent(linked)); Object.keys(lt.css || {}).forEach(function (k) { if (!(ownFonts && /font/.test(k))) root.style.setProperty(k, lt.css[k]); }); if (lt.series) root.style.setProperty('--series', lt.series.join(' ')); if (!ownFonts) faces(lt.fonts); } catch (e) { /* a theme id, not tokens: keep the default */ }
   }
   if (document.querySelector('[data-animate]') && !grid) {
     strip = 40;
@@ -227,7 +292,7 @@ ${RUNTIME}
   };
   window.itemRedraw = window.ItemEngine.redraw;
   window.addEventListener('resize', function () { fit(); draw(false); });
-  H.tableTips(); fit(); replay(); fit();   /* fit again: a visual table or hero card exists only after the first draw */
+  H.tableTips(); fit(); replay(); putFrame(); fit();   /* fit again: a visual table or hero card exists only after the first draw */
 })();`;
 
 const page = (h, theme, head, body, animate) => `<!doctype html>
@@ -240,7 +305,7 @@ ${tokensBlock(theme)}
 ${head}
 <script src="${ECHARTS}"></script>
 </head>
-<body${h.type === 'theme' ? ' data-own-theme' : ''}${animate || h.type === 'animation' ? ' data-animate' : ''}>
+<body${h.type === 'theme' ? ' data-own-theme' : ''}${h.type === 'card-frame' ? ' data-own-frame' : ''}${h.type === 'font-set' ? ' data-own-fonts' : ''}${animate || h.type === 'animation' ? ' data-animate' : ''}>
 ${body}
 <script id="item-engine">
 ${ENGINE}
@@ -288,10 +353,17 @@ const CHART_BLOCK = () => `${CHART_CSS('.fit')}\n${WRAP_CSS}`;
 const KIT_CSS = `.fit { font-family: var(--body-font); color: var(--ink); }
 ${WRAP_CSS}
 .lib-lab { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.lib-card { background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-top: 8px solid var(--blue); border-radius: var(--radius); padding: 18px 22px 20px; min-width: 0; transition: box-shadow .15s; }
+/* The shared card. Sizes come from variables a card frame sets; the values after the commas are the defaults. */
+.lib-card { background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-top: 8px solid var(--card-accent, var(--blue)); border-radius: var(--radius); padding: var(--card-pad, 18px 22px 20px); min-width: 0; transition: box-shadow .15s; }
 .lib-card:hover { box-shadow: 3px 3px 0 var(--shadow); }
-.lib-card.good { border-top-color: var(--good); } .lib-card.bad { border-top-color: var(--bad); } .lib-card.neutral { border-top-color: var(--neutral); }
+.lib-card.good { --card-accent: var(--good); } .lib-card.bad { --card-accent: var(--bad); } .lib-card.neutral { --card-accent: var(--neutral); }
 .lib-card.lead { background: var(--tint); border-color: var(--tint); }
+.lib-card-label { font-family: var(--body-font); font-size: var(--card-label-size, 12px); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.lib-card-figure { font: var(--heading-weight) var(--card-figure-size, 44px)/1 var(--heading-font); color: var(--navy); font-variant-numeric: tabular-nums; margin: var(--card-gap, 8px) 0; }
+.lib-card-figure.mono { font-family: var(--mono-font, ui-monospace, Consolas, monospace); }
+.lib-card-delta { font-family: var(--body-font); font-size: var(--card-delta-size, 14px); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lib-card-delta.good { color: var(--good); } .lib-card-delta.bad { color: var(--bad); } .lib-card-delta.neutral { color: var(--neutral); }
+.lib-card-note { font-family: var(--body-font); font-size: var(--card-note-size, 14px); color: var(--muted); font-variant-numeric: tabular-nums; }
 .lib-big { font: var(--heading-weight) 52px/1 var(--heading-font); color: var(--navy); font-variant-numeric: tabular-nums; margin: 8px 0; }
 .lib-sub { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lib-said { font-size: 15px; color: var(--muted); margin: 8px 0 14px; }
@@ -335,6 +407,22 @@ ${WRAP_CSS}
 .lib-panel:hover { box-shadow: 3px 3px 0 var(--shadow); }
 .lib-panel h2 { margin: 0; font: var(--heading-weight) 18px var(--heading-font); color: var(--navy); } .lib-panel .cap { margin: 3px 0 10px; font-size: 14px; color: var(--muted); }
 .lib-panelhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+/* A table wears a card frame as a hero card does: its box is .lib-card.lib-card--table, its title the .lib-card-label. Every colour and size comes from the frame's variables. */
+.lib-card--table { --tbl-rule: color-mix(in srgb, var(--card-ink, var(--ink)) 14%, transparent); --tbl-rule-strong: color-mix(in srgb, var(--card-ink, var(--ink)) 40%, transparent); --tbl-tint: color-mix(in srgb, var(--card-ink, var(--ink)) 7%, transparent); color: var(--card-ink, var(--ink)); padding: 16px 20px 14px; box-sizing: border-box; min-width: 0; }
+.lib-card--table[data-card-frame="data-sheet"] { padding: 0 16px 6px; }
+.lib-card--table[data-card-frame="exhibit"] { padding: 14px 16px 12px 40px; }
+.lib-card--table[data-card-frame="exhibit"]::before { width: 26px; font-size: 11px; }
+.lib-card--table > .lib-card-label, .lib-card--table[data-card-frame] > .lib-card-label { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 16px; line-height: 22px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--card-ink, var(--navy)); }
+.lib-card--table[data-card-frame="data-sheet"] > .lib-card-label { align-self: stretch; margin: 0 -16px 8px; padding: 9px 16px; box-sizing: border-box; background: var(--tint); border-bottom: 1px solid var(--chart-muted); }
+.lib-card--table .cap { margin: 3px 0 10px; font-size: 13px; line-height: 18px; color: var(--card-muted, var(--muted)); }
+.lib-card--table[data-card-frame="data-sheet"] .cap { margin-top: 0; }
+.lib-card--table .lib-table { width: 100%; table-layout: auto; }
+.lib-card--table .lib-table th { font-size: 12px; line-height: 16px; letter-spacing: .04em; white-space: normal; color: var(--card-muted, var(--muted)); padding: 6px 10px; border-bottom: 2px solid var(--tbl-rule-strong); }
+.lib-card--table .lib-table td { font-size: 13.5px; line-height: 18px; white-space: nowrap; color: var(--card-ink, var(--ink)); padding: 6px 10px; border-bottom: 1px solid var(--tbl-rule); font-variant-numeric: tabular-nums; }
+.lib-card--table .lib-table td.left { white-space: normal; }
+.lib-card--table .lib-table tbody tr:hover, .lib-card--table .lib-table tr.on { background: var(--tbl-tint); }
+.lib-card--table .lib-table tbody td:hover { box-shadow: inset 0 0 0 1.5px var(--tbl-rule-strong); }
+.lib-card--table .lib-table tfoot td { font-weight: 700; border-top: 2px solid var(--tbl-rule-strong); border-bottom: none; background: var(--tbl-tint); }
 .lib-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
 .lib-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.45; color: var(--muted); }
 .lib-source { margin: 8px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -496,8 +584,9 @@ const value  = ["measure_a", "measure_b"];
 const format = ",";
 
 export default (rows, h) => h.html\`
-<div class="lib-panel">
-<div class="lib-panelhead"><div><h2>Heading: what the table shows</h2><p class="cap">Caption: the measure and the period</p></div><button type="button" class="lib-mini" data-csv>CSV</button></div>
+<div class="lib-panel lib-card lib-card--table">
+<h2 class="lib-card-label"><span>Heading: what the table shows</span><button type="button" class="lib-mini" data-csv>CSV</button></h2>
+<p class="cap">Caption: the measure and the period</p>
 <table class="lib-table">
 <thead><tr><th class="left">\${h.title(label)}</th>\${value.map(c => h.html\`<th>\${h.title(c)}</th>\`)}</tr></thead>
 <tbody>\${rows.map(r => h.html\`<tr><td class="left">\${r[label]}</td>\${value.map(c => h.html\`<td>\${h.format(r[c], format)}</td>\`)}</tr>\`)}</tbody>
@@ -1076,6 +1165,10 @@ function newFolder(type, h, o) {
   const five = BASE.map((v, i) => ({ group: `Group ${LETTERS[i]}`, measure_a: v }));
   const ct = () => libVisual('CT-34');
   if (type === 'theme') { const t = themeFolder(o.from || DEFAULT_THEME, h); return { files: t.files, preview: [`theme: a copy of ${o.from || DEFAULT_THEME}'s tokens and series order${t.fonts ? ', with its embedded font' : ''}, to edit`] }; }
+  if (type === 'font-set') return { files: { 'item.md': mdText(h), 'fonts.css': FC(h, `:root {\n  --heading-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;\n  --body-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;\n  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;\n}`) },
+    preview: ['font set: the three font tokens, set to the default stack; put the fonts in'] };
+  if (type === 'card-frame') return { files: { 'item.md': mdText(h), 'frame.css': FC(h, `[data-card-frame="${h.name}"] {\n  --card-pad: 16px;\n  --card-label-size: 12px;\n  --card-figure-size: 32px;\n  --card-delta-size: 13px;\n  --card-note-size: 12px;\n  --card-gap: 6px;\n  border: 1px solid var(--rule);\n  border-radius: 8px;\n  background: var(--paper);\n}`) },
+    preview: ['card frame: the outside of a hero card (border, radius, fill) and its six size variables, to edit'] };
   if (type === 'shell') return { files: { 'item.md': mdText(h, { places: 'masthead; controls (optional); sections; footer (optional)' }),
     'frame.html': FH(h, `<div class="sh" data-shell="readout">\n<div class="sh-mast" data-spot="masthead">{{masthead}}</div>\n<div class="sh-controls" data-spot="controls">{{controls}}</div>\n<main class="sh-main" data-spot="sections">{{sections}}</main>\n<footer class="sh-foot" data-spot="footer">{{footer}}</footer>\n</div>`),
     'frame.css': FC(h, FT_SHELL_CSS),
@@ -1282,9 +1375,9 @@ function cli() {
   if (kind === 'new') {
     const t = String(args[1] || '').replace(/-/g, ' ');
     const asked = { chart: 'chart', table: 'table', 'hero card': 'hero card', hero: 'hero card', animation: 'animation', layout: 'layout', text: 'text', masthead: 'masthead', shell: 'shell', control: 'control', slide: 'slide', theme: 'theme' }[t];
-    if (!asked) stop('new <chart|table|hero-card|animation|layout|text|masthead|shell|control|slide|theme> --name <name> [--group XX for a slide] [--freeform d3|chartjs|plotly|vega-lite|svg for a chart in any library]');
+    if (!asked) stop('new <chart|table|hero-card|animation|layout|text|masthead|shell|control|slide|theme|font-set|card-frame> --name <name> [--group XX for a slide] [--freeform d3|chartjs|plotly|vega-lite|svg for a chart in any library]');
     if (!opt('--name')) stop('new needs --name <short-descriptive-name>, such as bars-by-group-highlight');
-    if (['layout', 'text', 'masthead', 'shell', 'control', 'slide', 'theme'].includes(asked)) {   // a folder item
+    if (['layout', 'text', 'masthead', 'shell', 'control', 'slide', 'theme', 'font-set', 'card-frame'].includes(asked)) {   // a folder item
       const ftype = asked === 'text' ? 'layout' : asked;
       let fid;
       if (asked === 'slide') { const g = (opt('--group') || '').toUpperCase(); if (!GROUPS.includes(g)) stop(`a slide needs --group ${GROUPS.join('|')}`); fid = nextId(g); } else fid = nextId(PREFIX[ftype]);
@@ -1402,6 +1495,6 @@ function cli() {
   }
   stop('first argument: slide | chart (--deck) | report-section | dashboard-section | theme | new | purpose | recipe | rename (see the top of this file)');
 }
-module.exports = { LIB, SKILL, I, TYPES, PREFIX, GROUPS, DEFAULT_THEME, ECHARTS, ENGINE, KIT_CSS, CHART_CSS, CHART_BLOCK, WRAP_CSS, HOST_CSS, PERIOD, readHeader, header, items, catalog, nextId, themeOf, fontsOf, tokensBlock, deckCss,
+module.exports = { FRAME_LIST, LIB, SKILL, I, TYPES, PREFIX, GROUPS, DEFAULT_THEME, ECHARTS, ENGINE, KIT_CSS, CHART_CSS, CHART_BLOCK, WRAP_CSS, HOST_CSS, PERIOD, readHeader, header, items, catalog, nextId, themeOf, fontsOf, tokensBlock, deckCss,
   slideItem, kitItem, visualItem, libraryForm, themeItem, neutralChart, neutralHtml, hash, isCode, echartsWords, CSV_JS };
 if (require.main === module) cli();

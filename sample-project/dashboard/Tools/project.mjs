@@ -11,7 +11,7 @@ import * as format from '../Src/Lib/format.js';
 import { SAMPLE_WORDS } from '../Src/Lib/fill.js';
 import { metaRow } from '../Src/Lib/dates.js';
 import { ROOT, pythonCommand, readJsonFile } from './py.mjs';
-import { itemModule, libraryOrNull, runtimeCore, themeTokens as visualTheme } from './library.mjs';
+import { runtimeCore, themeTokens as visualTheme } from './library.mjs';
 import { TYPES, TYPE_CONTROLS, controlOf, typeOf, validValue, startValue } from '../Src/Filters/kinds.js';
 import { FRAME_FILE, MASTHEAD_FILE, PLACES, frameText, readFilters, readTheme } from './headers.mjs';
 import { FRAME_PLACES, fillPlaces, mastheadValues, placeNames } from '../Src/Lib/places.js';
@@ -317,8 +317,6 @@ function visualTools(config) {
   let core = null;
   let item = null;
   try { core = runtimeCore(ROOT); } catch (e) { tools = { error: e.message }; return tools; }
-  const lib = libraryOrNull(null) ?? (config.library ? path.resolve(ROOT, config.library) : null);
-  try { if (lib && fs.existsSync(path.join(lib, 'support', 'item.js'))) item = itemModule(lib); } catch { item = null; }
   let words = SAMPLE_WORDS;
   try { if (item) words = item.sampleWords(); } catch { /* the built-in list */ }
   tools = { core, item, words, theme: visualTheme(core, ROOT) };
@@ -463,6 +461,9 @@ export function validateProject(p) {
   }
   for (const name of Object.keys(p.map.filters ?? {})) if (!p.FILTERS[name]) errors.push(`page-map.json: filters lists "${name}", which has no file Src/Filters/${name}.filter.jsx`);
   for (const k of ['theme', 'frame', 'masthead']) if (p.map[k] && !fs.existsSync(path.join(ROOT, String(p.map[k])))) errors.push(`page-map.json: "${k}" is ${p.map[k]}, which is not there`);
+  for (const k of ['fonts', 'card_frame']) if (p.map[k] && !fs.existsSync(path.join(ROOT, String(p.map[k])))) errors.push(`page-map.json: "${k}" is ${p.map[k]}, which is not there (npm run ${k === 'fonts' ? 'fonts -- <FS id>' : 'card-frame -- <CF id>'} copies it)`);
+  if (p.map.card_frames && typeof p.map.card_frames === 'object') for (const [sec, f] of Object.entries(p.map.card_frames)) if (String(f) !== 'standard' && !fs.existsSync(path.join(ROOT, String(f)))) errors.push(`page-map.json: card_frames "${sec}" is ${f}, which is not there (npm run card-frame -- <CF id> --in ${sec} copies it)`);
+  cardFrameWarnings(p, warnings);
 
   for (const mod of p.registry ?? []) {
     const meta = mod?.meta;
@@ -781,4 +782,12 @@ export function validateReport(name, report, p) {
 export function printResults({ errors, warnings }) {
   for (const w of warnings) console.log(`WARN  ${w}`);
   for (const e of errors) console.log(`ERROR ${e}`);
+}
+
+/** A section recorded as "standard" under card_frames in the page map (npm run card-frame and npm run new-section write it
+ *  when its library item does not suit the chosen frame): it is drawn without the card frame. Reads no library. */
+function cardFrameWarnings(p, warnings) {
+  for (const [id, f] of Object.entries(p.map.card_frames ?? {})) {
+    if (String(f) === 'standard') warnings.push(`section ${id}: its library item does not suit the chosen card frame; it is drawn in the standard card (page-map.json card_frames)`);
+  }
 }

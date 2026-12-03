@@ -15,31 +15,32 @@ recipe: fitted: a log-linear fit to the complete periods; actual: empty for inco
 <style id="tokens">:root {
   --blue: #0170BC;
   --navy: #002D72;
-  --green: #56A944;
-  --teal: #00A9A5;
-  --orange: #F68621;
+  --green: #519E40;
+  --teal: #009E9A;
+  --orange: #E57209;
   --ink: #1F2A37;
   --muted: #5B6770;
-  --rule: #D9E2EA;
-  --wash: #F4F8FB;
+  --rule: #C7D4E0;
+  --wash: #EEF3F8;
   --paper: #FFFFFF;
-  --chart-muted: #C3CDD6;
-  --chart-grid: #E8EDF2;
+  --chart-muted: #8397AA;
+  --chart-grid: #E4E9EF;
   --heading-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
   --body-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --heading-weight: 600;
-  --good: #2E7D32;
-  --bad: #B45309;
-  --neutral: #8A96A0;
-  --track: #E8EDF2;
+  --good: #256529;
+  --bad: #A8231C;
+  --neutral: #616D78;
+  --track: #DDE4EC;
   --tint: #EAF3FA;
-  --shadow: #C9D4DE;
+  --shadow: #A1B4C6;
   --band: #002D72;
   --on-band: #FFFFFF;
   --menu: #FFFFFF;
   --on-menu: #002D72;
   --radius: 2px;
-  --series: --blue --navy --green --teal --muted;
+  --series: --blue --orange --navy --teal --muted --green;
 }</style>
 <style id="frame">
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--body-font); }
@@ -499,7 +500,14 @@ window.ItemEngineInside = true;
   /* ================= the page part ================= */
   var root = document.documentElement;
   function css(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
-  function series() { return css('--series').split(/\s+/).filter(Boolean).map(css); }
+  /* the chart colours in order: the tokens --series-1, --series-2 ... of a theme.css (each points at a colour token), else the older
+     --series list of token names (set by a theme message from the library page) */
+  function series() {
+    var list = css('--series').split(/\s+/).filter(Boolean);
+    if (list.length) return list.map(css);
+    for (var i = 1, out = []; css('--series-' + i); i++) out.push(css('--series-' + i));
+    return out;
+  }
   function resolve(o) {
     Object.keys(o).forEach(function (k) {
       var v = o[k];
@@ -1196,19 +1204,73 @@ window.ItemEngineInside = true;
   if (window.parent !== window) window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.defaultPrevented) window.parent.postMessage({ escape: true }, '*'); });
   window.addEventListener('message', function (e) {
     if (e.data && e.data.replay) return replay(!!e.data.explicit);
+    if (e.data && e.data.frame) { if (ownFrame) return; frameWant = e.data.frame.name; if (e.data.frame.css) frameCss[frameWant] = e.data.frame.css; putFrame(); fit(); return; }
+    if (e.data && e.data.fontset !== undefined) { if (ownFonts) return; var fw = setFonts(e.data.fontset); if (fw) fw.then(function () { fit(); draw(false); }); else { fit(); draw(false); } return; }
     var t = e.data && e.data.theme;
     if (!t || body.hasAttribute('data-own-theme')) return;
-    Object.keys(t.css || {}).forEach(function (k) { root.style.setProperty(k, t.css[k]); });
+    Object.keys(t.css || {}).forEach(function (k) { if (!(ownFonts && /font/.test(k))) root.style.setProperty(k, t.css[k]); });
     if (t.series) root.style.setProperty('--series', t.series.join(' '));
-    var w = faces(t.fonts);
+    var w = ownFonts ? null : faces(t.fonts), w2 = setCss ? setFonts(setCss) : null;   /* a chosen font set goes on after the theme */
+    if (w && w2) w = Promise.all([w, w2]); else w = w || w2;
     if (w) w.then(function () { fit(); draw(false); }); else draw(false);
   });
   /* Any item that opts into motion (body or one element marked data-animate) gets the Replay control, in a strip
      of its own above the content (never on it). In the index grid (#grid) the strip is left out: cards are clicked. */
   var strip = 0, grid = /(^|[#&])grid(&|$)/.test(location.hash);
+  /* Card frames (hero cards): a frame's css sits in style#card-frame-live and data-card-frame="<name>" goes on every top-level
+     .lib-card, again after every redraw. A name the card's header (frames:) does not list shows the first frame. A font set's css
+     goes in style#fontset-live and its :root variables on the page after the theme's, so it wins. Both come as a message
+     ({frame: {name, css}}, {fontset: css}) or a link (#frame=<name>, #fontset=<css>), as the theme does. */
+  /* a card-frame item keeps its own frame and a font-set item its own fonts, whatever is sent (body[data-own-frame], body[data-own-fonts]) */
+  var ownFrame = body.hasAttribute('data-own-frame'), ownFonts = body.hasAttribute('data-own-fonts');
+  var FRAMES = [{"name":"standard","css":"[data-card-frame=\"standard\"] { --card-pad: 18px 22px 20px; --card-gap: 8px; --card-label-size: 12px; --card-figure-size: 44px; --card-delta-size: 14px; --card-note-size: 14px; }"},{"name":"hairline","css":"[data-card-frame=\"hairline\"] { --card-pad: 16px 20px 20px; --card-gap: 12px; --card-label-size: 12px; --card-figure-size: 46px; --card-delta-size: 14px; --card-note-size: 14px; background: transparent; border: 0; border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--rule); border-radius: 0; }\n[data-card-frame=\"hairline\"]:hover { box-shadow: none; }"},{"name":"tabbed","css":"[data-card-frame=\"tabbed\"] { --card-pad: 28px 20px 16px; --card-gap: 6px; --card-label-size: 11.5px; --card-figure-size: 44px; --card-delta-size: 14px; --card-note-size: 13px; position: relative; margin-top: 24px; background: var(--paper); border: 1px solid var(--chart-muted); border-radius: 0; }\n[data-card-frame=\"tabbed\"]:hover { box-shadow: none; }\n[data-card-frame=\"tabbed\"] .lib-card-label { position: absolute; left: -1px; top: -22px; height: 22px; box-sizing: border-box; max-width: calc(100% + 1px); padding: 0 22px 0 12px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; background: var(--navy); color: var(--paper); letter-spacing: .08em; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%); }"},{"name":"editorial","css":"[data-card-frame=\"editorial\"] { --card-pad: 14px 0 0; --card-gap: 12px; --card-label-size: 12px; --card-figure-size: 60px; --card-delta-size: 15px; --card-note-size: 16px; background: transparent; border: 0; border-top: 3px solid var(--ink); border-radius: 0; }\n[data-card-frame=\"editorial\"]:hover { box-shadow: none; }\n[data-card-frame=\"editorial\"] .lib-card-note { font-style: italic; color: var(--ink); line-height: 1.4; }"},{"name":"statement","css":"[data-card-frame=\"statement\"] { --card-pad: 0 0 0 18px; --card-gap: 4px; --card-label-size: 13px; --card-figure-size: 54px; --card-delta-size: 14px; --card-note-size: 13px; background: transparent; border: 0; border-left: 1px solid var(--ink); border-radius: 0; display: flex; flex-direction: column; }\n[data-card-frame=\"statement\"]:hover { box-shadow: none; }\n[data-card-frame=\"statement\"] .lib-card-figure { order: -1; margin-top: 0; }\n[data-card-frame=\"statement\"] .lib-card-label { text-transform: none; letter-spacing: 0; color: var(--ink); }"},{"name":"glass","css":"[data-card-frame=\"glass\"] { --card-pad: 34px 34px 30px; --card-gap: 14px; --card-label-size: 15px; --card-figure-size: 52px; --card-delta-size: 14px; --card-note-size: 14px; --card-ink: var(--ink); --card-muted: color-mix(in srgb, var(--ink) 82%, var(--paper)); position: relative; isolation: isolate; display: flex; flex-direction: column; color: var(--ink); border: 0; border-radius: 28px; background: radial-gradient(60% 70% at 10% 6%, color-mix(in srgb, var(--blue) 75%, transparent), transparent 72%), radial-gradient(55% 65% at 94% 98%, color-mix(in srgb, var(--teal) 75%, transparent), transparent 72%), radial-gradient(45% 50% at 90% 8%, color-mix(in srgb, var(--green) 50%, transparent), transparent 72%), var(--tint); }\r\n[data-card-frame=\"glass\"]:hover { box-shadow: none; }\r\n[data-card-frame=\"glass\"]::before { content: \"\"; position: absolute; inset: 8px; z-index: -1; border-radius: 20px; background: linear-gradient(160deg, color-mix(in srgb, var(--paper) 80%, transparent), color-mix(in srgb, var(--paper) 64%, transparent)); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); border: 1px solid color-mix(in srgb, var(--on-band) 55%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--on-band) 65%, transparent), 0 10px 24px -14px var(--shadow); }\r\n[data-card-frame=\"glass\"] .lib-card-label { text-transform: none; letter-spacing: 0; font-weight: 600; line-height: 20px; color: var(--card-muted); }\r\n[data-card-frame=\"glass\"] .lib-card-figure { letter-spacing: -.03em; margin-bottom: 18px; }\r\n[data-card-frame=\"glass\"] .lib-card-delta { align-self: flex-start; padding: 5px 11px; border-radius: 999px; line-height: 16px; font-weight: 600; background: color-mix(in srgb, var(--paper) 72%, transparent); border: 1px solid color-mix(in srgb, var(--card-accent, var(--blue)) 65%, transparent); }\r\n[data-card-frame=\"glass\"] .lib-card-delta.good { color: color-mix(in srgb, var(--good) 72%, var(--ink)); }\r\n[data-card-frame=\"glass\"] .lib-card-delta.bad { color: color-mix(in srgb, var(--bad) 72%, var(--ink)); }\r\n[data-card-frame=\"glass\"] .lib-card-note { margin-top: auto; padding-top: 16px; line-height: 20px; color: var(--card-muted); }"},{"name":"data-sheet","css":"[data-card-frame=\"data-sheet\"] { --card-pad: 0 16px; --card-gap: 8px; --card-label-size: 11px; --card-figure-size: 36px; --card-delta-size: 13px; --card-note-size: 12px; --card-ink: var(--ink); --card-muted: var(--muted); display: flex; flex-direction: column; overflow: hidden; background: var(--paper); border: 1px solid var(--chart-muted); border-radius: 2px; }\r\n[data-card-frame=\"data-sheet\"]:hover { box-shadow: none; }\r\n[data-card-frame=\"data-sheet\"] > :last-child:not(.lib-card-note) { margin-bottom: 14px; }\r\n[data-card-frame=\"data-sheet\"] .lib-card-label { margin: 0 -16px; padding: 9px 16px; line-height: 16px; letter-spacing: .1em; color: var(--ink); background: var(--tint); border-bottom: 1px solid var(--chart-muted); }\r\n[data-card-frame=\"data-sheet\"] .lib-card-figure { margin: 16px 0 8px; font-family: var(--mono-font); letter-spacing: -.02em; color: var(--ink); }\r\n[data-card-frame=\"data-sheet\"] .lib-card-delta { font-weight: 700; line-height: 18px; margin-bottom: 14px; }\r\n[data-card-frame=\"data-sheet\"] .lib-card-note { margin: auto -16px 0; padding: 8px 16px; line-height: 16px; border-top: 1px solid var(--rule); background: color-mix(in srgb, var(--wash) 65%, var(--paper)); }"},{"name":"exhibit","css":"[data-card-frame=\"exhibit\"] { --card-pad: 14px 16px 12px 54px; --card-gap: 8px; --card-label-size: 13px; --card-figure-size: 40px; --card-delta-size: 13px; --card-note-size: 11.5px; --card-ink: var(--ink); --card-muted: var(--muted); position: relative; counter-increment: exhibit; display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--ink); border-radius: 0; }\n[data-card-frame=\"exhibit\"]:hover { box-shadow: none; }\n[data-card-frame=\"exhibit\"]::before { content: counter(exhibit, decimal-leading-zero); position: absolute; left: 0; top: 0; bottom: 0; width: 38px; box-sizing: border-box; padding-top: 14px; text-align: center; font: 700 13px/17px var(--mono-font); color: var(--ink); background: var(--tint); border-right: 1px solid var(--ink); }\n[data-card-frame=\"exhibit\"] .lib-card-label { text-transform: none; letter-spacing: 0; line-height: 16px; color: var(--ink); }\n[data-card-frame=\"exhibit\"] .lib-card-figure { color: var(--ink); margin-top: 12px; }\n[data-card-frame=\"exhibit\"] .lib-card-delta { line-height: 16px; margin-bottom: 12px; }\n[data-card-frame=\"exhibit\"] .lib-card-note { margin-top: auto; padding-top: 7px; border-top: 1px dotted var(--muted); line-height: 16px; }"},{"name":"ledger-rule","css":"[data-card-frame=\"ledger-rule\"] { --card-pad: 10px 2px 10px; --card-gap: 6px; --card-label-size: 11px; --card-figure-size: 30px; --card-delta-size: 12.5px; --card-note-size: 11.5px; --card-ink: var(--ink); --card-muted: var(--muted); display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto 1fr; column-gap: 12px; background: transparent; border: 0; border-top: 1px solid var(--ink); border-bottom: 3px double var(--ink); border-radius: 0; }\r\n[data-card-frame=\"ledger-rule\"]:hover { box-shadow: none; }\r\n[data-card-frame=\"ledger-rule\"] > * { grid-column: 1 / -1; }\r\n[data-card-frame=\"ledger-rule\"] .lib-card-label { grid-column: 1; align-self: baseline; letter-spacing: .08em; line-height: 30px; color: var(--ink); }\r\n[data-card-frame=\"ledger-rule\"] .lib-card-figure { grid-column: 2; align-self: baseline; margin: 0; text-align: right; font-family: var(--mono-font); letter-spacing: -.02em; color: var(--ink); }\r\n[data-card-frame=\"ledger-rule\"] .lib-card-delta { margin-top: 8px; padding-top: 6px; border-top: 1px dotted var(--muted); text-align: right; font-family: var(--mono-font); line-height: 16px; }\r\n[data-card-frame=\"ledger-rule\"] .lib-card-note { align-self: end; margin-top: 12px; line-height: 16px; }"},{"name":"soft-large","css":"[data-card-frame=\"soft-large\"] { --card-pad: 32px 32px 28px; --card-gap: 16px; --card-label-size: 15px; --card-figure-size: 56px; --card-delta-size: 14px; --card-note-size: 14px; --card-ink: var(--ink); --card-muted: var(--muted); display: flex; flex-direction: column; background: var(--paper); border: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); border-radius: 28px; box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow) 45%, transparent), 0 12px 24px -10px color-mix(in srgb, var(--shadow) 70%, transparent), 0 36px 48px -28px color-mix(in srgb, var(--shadow) 85%, transparent); }\r\n[data-card-frame=\"soft-large\"]:hover { box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow) 45%, transparent), 0 16px 28px -10px color-mix(in srgb, var(--shadow) 80%, transparent), 0 40px 52px -28px color-mix(in srgb, var(--shadow) 90%, transparent); }\r\n[data-card-frame=\"soft-large\"] .lib-card-label { text-transform: none; letter-spacing: 0; font-weight: 500; line-height: 20px; }\r\n[data-card-frame=\"soft-large\"] .lib-card-figure { font-weight: 700; letter-spacing: -.03em; margin-bottom: 20px; }\r\n[data-card-frame=\"soft-large\"] .lib-card-delta { align-self: flex-start; padding: 6px 12px; border-radius: 999px; line-height: 16px; font-weight: 600; background: color-mix(in srgb, var(--card-accent, var(--blue)) 13%, var(--paper)); }\r\n[data-card-frame=\"soft-large\"] .lib-card-delta.good { color: color-mix(in srgb, var(--good) 80%, var(--ink)); }\r\n[data-card-frame=\"soft-large\"] .lib-card-delta.bad { color: color-mix(in srgb, var(--bad) 80%, var(--ink)); }\r\n[data-card-frame=\"soft-large\"] .lib-card-note { margin-top: auto; padding-top: 16px; line-height: 20px; }"}];
+  var frameWant = FRAMES.length ? FRAMES[0].name : '', frameCss = {}, setCss = '', setProps = [];
+  FRAMES.forEach(function (f) { frameCss[f.name] = f.css; });
+  function frameFits(name) {
+    for (var n = document.firstChild, f = 'any'; n; n = n.nextSibling) if (n.nodeType === 8) {
+      n.nodeValue.split(String.fromCharCode(10)).forEach(function (l) { if (l.indexOf('frames:') === 0) f = l.slice(7).trim(); });
+    }
+    return !f || f === 'any' || f.split(/[;,]/).map(function (s) { return s.trim(); }).indexOf(name) !== -1;
+  }
+  function putFrame() {
+    if (ownFrame) return false;
+    var cards = document.querySelectorAll('.lib-card'); if (!cards.length) return;
+    var name = frameFits(frameWant) ? frameWant : (FRAMES.length ? FRAMES[0].name : frameWant);
+    var s = document.getElementById('card-frame-live');
+    if (!s) { s = document.createElement('style'); s.id = 'card-frame-live'; document.head.appendChild(s); }
+    if (s.textContent !== (frameCss[name] || '')) s.textContent = frameCss[name] || '';
+    var changed = false;
+    Array.prototype.forEach.call(cards, function (c) {
+      if (c.parentElement && c.parentElement.closest('.lib-card')) return;
+      if (c.getAttribute('data-card-frame') !== name) { c.setAttribute('data-card-frame', name); changed = true; }
+    });
+    return changed;
+  }
+  function setFonts(text) {
+    var s = document.getElementById('fontset-live');
+    setProps.forEach(function (k) { root.style.removeProperty(k); }); setProps = [];
+    if (!text) { if (s) s.parentNode.removeChild(s); setCss = ''; return null; }
+    setCss = text;
+    if (!s) { s = document.createElement('style'); s.id = 'fontset-live'; document.head.appendChild(s); }
+    if (s.textContent !== text) s.textContent = text;
+    for (var at = text.indexOf(':root'); at !== -1;) {
+      var a = text.indexOf('{', at), b = text.indexOf('}', a);
+      if (a === -1 || b === -1) break;
+      text.slice(a + 1, b).split(';').forEach(function (d) {
+        var i = d.indexOf(':'), k = i > 0 ? d.slice(0, i).trim() : '';
+        if (k.slice(0, 2) === '--') { root.style.setProperty(k, d.slice(i + 1).trim()); setProps.push(k); }
+      });
+      at = text.indexOf(':root', b);
+    }
+    return waitFor(s);
+  }
+  var lf = (location.hash.match(/(?:^#|&)frame=([^&]+)/) || [])[1], ls = (location.hash.match(/(?:^#|&)fontset=([^&]+)/) || [])[1];
+  if (lf) { try { frameWant = decodeURIComponent(lf); } catch (e) { /* keep the default */ } }
+  if (ls && !ownFonts) { try { setFonts(decodeURIComponent(ls)); } catch (e) { /* keep the theme's font */ } }
+  if (window.MutationObserver) new MutationObserver(function () { if (putFrame()) fit(); }).observe(body, { childList: true, subtree: true });
   var linked = (location.hash.match(/(?:^#|&)theme=([^&]+)/) || [])[1];
   if (linked && !body.hasAttribute('data-own-theme')) {
-    try { var lt = JSON.parse(decodeURIComponent(linked)); Object.keys(lt.css || {}).forEach(function (k) { root.style.setProperty(k, lt.css[k]); }); if (lt.series) root.style.setProperty('--series', lt.series.join(' ')); faces(lt.fonts); } catch (e) { /* a theme id, not tokens: keep the default */ }
+    try { var lt = JSON.parse(decodeURIComponent(linked)); Object.keys(lt.css || {}).forEach(function (k) { if (!(ownFonts && /font/.test(k))) root.style.setProperty(k, lt.css[k]); }); if (lt.series) root.style.setProperty('--series', lt.series.join(' ')); if (!ownFonts) faces(lt.fonts); } catch (e) { /* a theme id, not tokens: keep the default */ }
   }
   if (document.querySelector('[data-animate]') && !grid) {
     strip = 40;
@@ -1240,7 +1302,7 @@ window.ItemEngineInside = true;
   };
   window.itemRedraw = window.ItemEngine.redraw;
   window.addEventListener('resize', function () { fit(); draw(false); });
-  H.tableTips(); fit(); replay(); fit();   /* fit again: a visual table or hero card exists only after the first draw */
+  H.tableTips(); fit(); replay(); putFrame(); fit();   /* fit again: a visual table or hero card exists only after the first draw */
 })();
 </script>
 </body>

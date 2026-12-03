@@ -27,6 +27,14 @@ Order, tabs, filter places, title, masthead words: `page-map.json` (the skill's 
 - Another place following the data (the date): in `masthead.html` put `<span data-visual-file="<name>.visual.js"></span>` where `{{date}}` is, and write `Src/Shell/<name>.visual.js` (`file = "meta"`, e.g. `value = "updated_date"`).
 - Another masthead: `npm run masthead -- MH-02 [--col value=as_of_date]`. The words stay (they are in the map), and so does `masthead.visual.js`; `--col` only to change the period box's column.
 
+## Fonts: `Src/fonts.css`
+
+- Whole dashboard, loaded after the theme: `npm run fonts -- <FS id>` (the map's `fonts` line).
+
+## Card frame: `Src/card-frame.css`
+
+- Outside of hero cards: `npm run card-frame -- <CF id> [--in <section>]` (`--in`: that section only, `Src/card-frame-<name>.css`, the map's `card_frames`).
+
 ## The copies
 
 - `theme`, `shell` and `masthead` each replace this dashboard's copy and keep the one before as `<file>.old.txt` (nothing reads it; redo hand edits, then delete it).

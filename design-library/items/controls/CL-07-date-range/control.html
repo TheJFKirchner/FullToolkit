@@ -1,7 +1,7 @@
 <!-- CL-07 date-range, copied from the design library. Edit freely. -->
 <div class="cl-dates" data-control="daterange" data-name="{{name}}" data-latest="2026-08-31" data-earliest="2024-01-01" data-preset="6" role="group">
 <span class="cl-label">{{label}}</span>
-<div class="cl-quick" role="group" aria-label="Quick ranges"><button type="button" data-range="3" aria-pressed="false">Last 3 months</button><button type="button" data-range="6" aria-pressed="false">Last 6 months</button><button type="button" data-range="ytd" aria-pressed="false">Year to date</button><button type="button" data-range="12" aria-pressed="false">Last 12 months</button></div>
-<div class="cl-fields"><label class="cl-field">From<input type="date" class="cl-from"></label><span class="cl-dash" aria-hidden="true">to</span><label class="cl-field">To<input type="date" class="cl-to"></label></div>
+<div class="cl-line"><div class="cl-quick" role="group" aria-label="Quick ranges"><button type="button" data-range="3" aria-pressed="false">Last 3 months</button><button type="button" data-range="6" aria-pressed="false">Last 6 months</button><button type="button" data-range="ytd" aria-pressed="false">Year to date</button><button type="button" data-range="12" aria-pressed="false">Last 12 months</button></div>
+<div class="cl-fields"><label class="cl-field"><span>From</span><input type="date" class="cl-from"></label><label class="cl-field"><span>To</span><input type="date" class="cl-to"></label></div></div>
 <p class="cl-err" role="alert"></p>
 </div>

@@ -73,6 +73,9 @@ if (asJson) {
 
 const line = (s = '') => console.log(s);
 line(`${dashboardTitle()}   (theme ${readTheme()?.id ?? 'none: Src/theme.css missing'}; analysis server port ${config.server?.port ?? 8765})`);
+const mp = p?.map ?? {};
+if (mp.fonts) line(`Fonts: ${mp.fonts}`);
+if (mp.card_frame || Object.keys(mp.card_frames ?? {}).length) line(`Card frame: ${mp.card_frame ?? 'none'}${Object.keys(mp.card_frames ?? {}).length ? `; own in ${Object.entries(mp.card_frames).map(([k, v]) => `${k} (${v})`).join(', ')}` : ''}`);
 line(`Check: ${result.errors.length ? `${result.errors.length} error(s)` : 'OK'}, ${result.warnings.length} warning(s)`);
 for (const e of result.errors) line(`  ERROR ${e}`);
 for (const w of result.warnings.slice(0, 3)) line(`  warn  ${w}`);

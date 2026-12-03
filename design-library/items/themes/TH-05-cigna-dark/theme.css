@@ -1,26 +1,27 @@
 /* TH-05 cigna-dark, copied from the design library. Edit freely. */
 :root {
-  --blue: #7D96FF;
+  --blue: #6986FF;
   --navy: #FFFFFF;
-  --green: #D0D9FF;
-  --teal: #A9BBFF;
-  --orange: #03CC54;
+  --green: #DEE5FF;
+  --teal: #ACBEFF;
+  --orange: #03C551;
   --ink: #E6ECFF;
-  --muted: #AEB9D9;
-  --rule: #2E4483;
-  --wash: #08163F;
-  --paper: #0E2160;
-  --chart-muted: #4E62A0;
-  --chart-grid: #1E3473;
+  --muted: #A4B1D4;
+  --rule: #344C93;
+  --wash: #060F30;
+  --paper: #0D1F5C;
+  --chart-muted: #566CAD;
+  --chart-grid: #1D3370;
   --heading-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --body-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --heading-weight: 700;
-  --good: #3FD98A;
-  --bad: #FFA24D;
-  --neutral: #8D99B8;
-  --track: #1E3473;
-  --tint: #1A3280;
-  --shadow: #020818;
+  --good: #9BEBC2;
+  --bad: #FFAE64;
+  --neutral: #9FAAC3;
+  --track: #233C85;
+  --tint: #1A3590;
+  --shadow: #01040F;
   --band: #0033FF;
   --on-band: #FFFFFF;
   --menu: #0033FF;
@@ -29,8 +30,9 @@
 
   /* the chart series, in order: each points at a colour above */
   --series-1: var(--blue);
-  --series-2: var(--teal);
-  --series-3: var(--green);
-  --series-4: var(--orange);
-  --series-5: var(--muted);
+  --series-2: var(--green);
+  --series-3: var(--orange);
+  --series-4: var(--navy);
+  --series-5: var(--chart-muted);
+  --series-6: var(--teal);
 }

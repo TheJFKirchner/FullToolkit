@@ -15,6 +15,16 @@ node <skill>/scripts/deck.js theme <deck> TH-04
 - A theme with its own font (TH-04 to TH-07) copies its licence beside the deck; switching away removes it.
 - Ids: the library's `support/index/themes.md`. An unknown id stops.
 
+## Font set and card frame
+
+```
+node <skill>/scripts/deck.js fonts <deck> <FS id>
+node <skill>/scripts/deck.js card-frame <deck> <CF id> [--in <slide>]
+```
+
+- `fonts`: the whole deck's fonts, in `fonts.css`. Send it with the deck.
+- `card-frame`: the outside of hero cards (border, fill), in `card-frame.css`; `--in` for one slide. Send it with the deck.
+
 ## Spacing and sizes
 
 `styles.css`:

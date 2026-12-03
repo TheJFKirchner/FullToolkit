@@ -10,8 +10,10 @@ Add it (in the report folder; needs Node.js)
 ```
 python run.py add-control view --use CL-05 --shows month=s1_paid_by_month --shows type=s2_paid_by_type,summary
 python run.py add-control region --use CL-06 --in s3_table --rows s3_table
+python run.py add-control detail --use CL-10 --in s3_table --shows open=s3_table.body --shows closed= --label "detail table" --start closed
 ```
-- `--shows <value>=<target>[,<target>]`: a target is a section (file id, name or number) or a text name.
+- `--shows <value>=<target>[,<target>]`: a target is a section (file id, name or number) or a text name. `<section>.body` is the section's content below its header (the control stays); `<section>.visual` only its visual. They are the page ids `<section id>_body`, `_visual`. `<value>=` alone keeps the value with nothing shown. A target not on the page stops the build.
+- `--label "words"`: the control's label (default: its name). `--start open|closed`: for a control whose script has `const start`.
 - `--rows <section>`: that section's table rows are matched by the control's value.
 - `--in <section>`: in that section's header, above its visual; default under the masthead. Either way it writes the control's line in the map; move it later by changing that line.
 - It prints the value it sends, the options in the copy and the list written.

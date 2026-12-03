@@ -17,11 +17,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 </style>
 <style id="item-css">
 /* CL-04 buttons, copied from the design library. Edit freely. */
-/* on the coloured controls band: same look as the solid and line buttons, no class swap */
-.sh-controls .lib-btn.pri { background: var(--on-band); color: var(--band); border-color: var(--on-band); }
-.sh-controls .lib-btn.pri:hover { background: var(--tint); border-color: var(--tint); }
-.sh-controls .lib-btn.sec, .sh-controls .lib-mini { background: transparent; color: var(--on-band); border-color: var(--on-band); }
-.sh-controls .lib-btn.sec:hover, .sh-controls .lib-mini:hover { background: var(--tint); color: var(--navy); }
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.lib-btnrow { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .lib-btnrow { --cl-h: 44px; } }
+.sh-controls .lib-btnrow { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.lib-btnrow:focus-visible, .lib-btnrow :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.lib-btnrow:disabled, .lib-btnrow :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .lib-btnrow, .lib-btnrow * { transition: none !important; } }
+.lib-btnrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.lib-btnrow .lib-btn, .lib-btnrow .lib-mini { min-height: var(--cl-h); box-sizing: border-box; margin: 0; padding: 0 18px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; border: 1.5px solid var(--cl-line); border-radius: var(--radius); cursor: pointer; transition: background .12s, color .12s, border-color .12s; }
+.lib-btnrow .lib-btn.pri { color: var(--cl-on-fg); background: var(--cl-on); border-color: var(--cl-on); }
+.lib-btnrow .lib-btn.pri:hover { background: color-mix(in srgb, var(--cl-on) 82%, var(--cl-on-fg)); border-color: color-mix(in srgb, var(--cl-on) 82%, var(--cl-on-fg)); }
+.lib-btnrow .lib-btn.sec, .lib-btnrow .lib-mini { color: var(--cl-fg); background: var(--cl-bg); }
+.lib-btnrow .lib-btn.sec:hover, .lib-btnrow .lib-mini:hover { color: var(--cl-fg); background: var(--cl-soft); }
+.lib-btnrow .lib-mini { padding: 0 12px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.lib-btnrow button:active { transform: translateY(1px); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
 </head>
@@ -29,7 +39,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <div class="fit">
 <!-- ITEM:START -->
 <div class="lib-panel">
-<div class="lib-btnrow" data-control="buttons" data-name="actions" aria-label="Actions"><button type="button" class="lib-btn pri" data-value="primary">Primary action</button><button type="button" class="lib-btn sec" data-value="secondary">Secondary</button><button type="button" class="lib-mini" data-value="csv">CSV</button></div>
+<div class="lib-btnrow" role="group" data-control="buttons" data-name="actions" aria-label="Actions"><button type="button" class="lib-btn pri" data-value="primary">Primary action</button><button type="button" class="lib-btn sec" data-value="secondary">Secondary</button><button type="button" class="lib-mini" data-value="csv">CSV</button></div>
 
 </div>
 <!-- ITEM:END -->

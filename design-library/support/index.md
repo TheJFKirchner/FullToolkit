@@ -138,6 +138,15 @@ One line per item: id, type, name, purpose, the drawing library it uses (`EChart
 - HC-13 | hero card | build-up-rows | A proposed rate change with the three drivers that build it as signed bars from a zero line, checked against the indicated rate; use it in a renewal readout so the underwriter sees the final figure and what made it in one card. | library: HTML/CSS | data: label (text, one); value (text, one); against (text, one); compare (text, optional); status (text, one); basis (text, optional); step (text, one); step-points (text, one); step-left (number, one); step-width (number, one); total-left (number, one); total-width (number, one)
 - HC-14 | hero card | ratio-centre-bar | An actual-to-expected ratio as a bar from 1.00 with the band of normal variation for its credibility, and a plain-words reading; use it to say whether experience really ran above or below the pricing basis or is within chance. | library: HTML/CSS | data: label (text, one); value (text, one); change (text, one); compare (text, optional); status (text, one); reading (text, optional); band-left (number, one); band-width (number, one); bar-left (number, one); bar-width (number, one); band-key (text, optional); basis (text, optional); scale-low (text, one); scale-mid (text, one); scale-high (text, one)
 - HC-15 | hero card | figure-tiles | Use to lead with a few headline figures: plain tiles, each a label, a big figure and a note line, with an optional status colour on the top bar. | library: HTML/CSS | data: label (text, one); value (number, one); note (text, optional); status (text, optional); unit (text, optional)
+- HC-16 | hero card | split-figure-context | Use for a headline figure that needs its comparisons beside it: a centred figure panel on the left, three labelled comparisons on the right. | library: HTML/CSS | data: label (text, one); value (number, one); unit (text, one); ctx1_label (text, one); ctx1 (number, one); ctx2_label (text, one); ctx2 (number, one); ctx3_label (text, one); ctx3 (number, one); ctx3_change (text, optional); status (text, optional)
+- HC-17 | hero card | lead-three | Use to open a report or dashboard where one figure matters most: a lead card with a sentence, and exactly three smaller figures with their change below it. | library: HTML/CSS | data: label (text, one); value (number, one); unit (text, one); note (text, optional); change (number, optional); change_note (text, optional); status (text, optional)
+- HC-18 | hero card | ledger | Use for a headline figure backed by three named values, read like a statement: the figure, then name and right-aligned value rows. | library: HTML/CSS | data: label (text, one); value (number, one); unit (text, one); name1 (text, one); v1 (number, one); name2 (text, one); v2 (number, one); name3 (text, one); v3 (number, one)
+- HC-19 | hero card | target-band | Use to show a figure against its target: a progress band along the card's bottom edge, filled to the figure's share of target, with a tick at the target. | library: HTML/CSS | data: label (text, one); value (number, one); target (number, one); note (text, optional)
+- HC-20 | hero card | ring-gauge | Use to show how far a figure has come toward its target: a ring filled to the share, the figure inside it, the label and target beside. | library: HTML/CSS | data: label (text, one); value (number, one); target (number, one); note (text, optional)
+- HC-21 | hero card | top-three | Use to show the three largest items of one measure: ranked rows, each a name, a value and a share bar. | library: HTML/CSS | data: label (text, one); name (text, one); value (number, one); share (number, optional)
+- HC-22 | hero card | dense-strip | Use for a compact bar of many measures side by side, each a label, a figure and its change. | library: HTML/CSS | data: label (text, one); value (number, one); change (text, one); status (text, optional); unit (text, optional)
+- HC-23 | hero card | fill-level | Use when a share of a whole is the point: the card fills from the bottom to the figure's share, with a dashed line at the target. | library: HTML/CSS | data: label (text, one); value (number, one); share (number, one); target (number, optional); note (text, optional); status (text, optional); unit (text, optional)
+- HC-24 | hero card | figure-change | Use for a plain headline figure: a label, a big figure, its change coloured good or bad, and one note line. | library: HTML/CSS | data: label (text, one); value (number, one); change (text, one); status (text, optional); note (text, optional); unit (text, optional)
 
 ## Animations (`items/animations/`)
 
@@ -156,14 +165,14 @@ One line per item: id, type, name, purpose, the drawing library it uses (`EChart
 
 - LY-02 | layout | rail-menu | Section links down the side of a page, the current one filled, others shifting slightly on hover. | library: HTML/CSS
 - LY-03 | layout | panel-pair | Two panels side by side, each a finding over its chart, stacking when the page is narrow. | library: ECharts
-- LY-04 | layout | finding-panel | A panel framing a chart under its finding, with Show table / Show chart flip, Download all, a note and a source line. | library: ECharts
-- LY-05 | layout | note-and-source | The written takeaway under a chart and the small source line naming data-through date and basis. | library: ECharts
+- LY-04 | layout | finding-panel | A panel framing a chart under its finding, with Show table / Show chart flip and Download all. | library: ECharts
+- LY-05 | layout | titled-chart | Use for a single chart under its own title in a bordered panel. | library: ECharts
 - LY-10 | layout | summary-answer-findings | An executive summary for the top of a report or dashboard page: the answer as a one-line headline, a short lede and three numbered key findings side by side (stacked when narrow); pick it when the reader needs the answer and its reasons more than an action. | library: HTML/CSS | data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure); figure_4 (number, figure); figure_5 (number, figure)
 - LY-11 | layout | summary-change-why-act | An executive summary as a three-column brief (what changed, why, what to look at next), each column one figure and one or two sentences, stacked when narrow; the third label becomes "What to do" only when the data supports a recommendation; pick it when the page leads to a decision or a next look. | library: HTML/CSS | data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure); figure_4 (number, figure)
 - LY-12 | layout | summary-band-figures | A one-band executive summary: one sentence with its figures inline and two or three supporting figures beside it (below it when narrow); pick it for dashboards and short pages where the summary must take little height. | library: HTML/CSS | data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure); figure_4 (number, figure); figure_5 (number, figure); figure_6 (number, figure); figure_7 (number, figure); figure_8 (number, figure)
 - LY-13 | layout | note-findings-list | Body notes as a short findings list under a heading, each bullet a bold lead-in and one sentence with its figure; pick it for the regular commentary under a section or chart. | library: HTML/CSS | data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure); figure_4 (number, figure); figure_5 (number, figure)
 - LY-14 | layout | note-callout | A callout that sets one caveat or implication apart from the body text, with an accent bar and a short label (class "implication" turns the amber caveat blue); pick it when one point must not be missed, never for routine notes. | library: HTML/CSS | data: figure (number, figure); figure_2 (text, figure)
-- LY-15 | layout | note-beside-chart | A note panel to sit beside any chart (a label, a short heading, two or three sentences with their figures, a source line), dropping below the chart when narrow; its chart is a sample for the preview, so a host puts its own chart beside the note or takes the note alone; pick it when the words explain one chart rather than the whole section. | library: ECharts | data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure)
+- LY-15 | layout | note-beside-chart | A note panel to sit beside any chart (a label, a short heading, two or three sentences with their figures), dropping below the chart when narrow; its chart is a sample for the preview, so a host puts its own chart beside the note or takes the note alone; pick it when the words explain one chart rather than the whole section. | library: ECharts | data: figure (number, figure); figure_2 (number, figure); figure_3 (number, figure)
 
 ## Mastheads (`items/mastheads/`)
 
@@ -171,6 +180,8 @@ One line per item: id, type, name, purpose, the drawing library it uses (`EChart
 - MH-02 | masthead | executive-band | A full-width band masthead with a strong title, a short description, a quiet meta row and the logo on the right, for the top of a report or dashboard read by executives. | library: HTML/CSS | data: value (text, figure)
 - MH-03 | masthead | report-cover | An editorial cover masthead on white: logo and period above a large title, the description as a standfirst, then a ruled meta row, for written reports and readouts that open like a document. | library: HTML/CSS | data: value (text, figure)
 - MH-04 | masthead | compact-bar | A one-line masthead bar with the logo, title and a short description on the left and the data period, date and author on the right, for dashboards where vertical space matters. | library: HTML/CSS | data: value (text, figure)
+- MH-05 | masthead | document-strip | Use for the top of a dense working report: one slim row on the page's own background, title and a short description on the left, who prepared it, the date and the data period as a quiet labelled list on the right, a hairline below. | library: HTML/CSS | data: value (text, figure)
+- MH-06 | masthead | executive-cover | Use for the top of a report or dashboard read by executives: a tall tinted cover with the data period as an eyebrow, a large title over a short accent rule, the description as a standfirst, the logo top right and a footer row for who prepared it and the date. | library: HTML/CSS | data: value (text, figure)
 
 ## Shells (`items/shells/`)
 
@@ -189,6 +200,7 @@ One line per item: id, type, name, purpose, the drawing library it uses (`EChart
 - CL-07 | control | date-range | A from and to date pair with quick ranges counted back from the data's latest date, flagging a start after the end, on white or on the band, for choosing the period a page shows. | library: HTML/CSS
 - CL-08 | control | toggle | An on and off switch with its label and state written beside it, on white or on the band, for showing or hiding one thing on a page such as last year's line or estimates. | library: HTML/CSS
 - CL-09 | control | search-box | A search box with a magnifier and a clear button that sends what is typed after a short pause, with Esc to clear, on white or on the band, for narrowing a long list or table by name. | library: HTML/CSS
+- CL-10 | control | show-hide | Use for a button that hides or reveals a table or other information, reading Show or Hide before its label, on white or on the band. | library: HTML/CSS
 
 ## Themes (`items/themes/`)
 
@@ -196,6 +208,28 @@ One line per item: id, type, name, purpose, the drawing library it uses (`EChart
 - TH-02 | theme | dark | Example dark theme: light text on a deep slate page, for screens in a dim room. | library: HTML/CSS
 - TH-03 | theme | print-grey | Example greyscale theme for print: black and greys only, serif headings, no colour needed. | library: HTML/CSS
 - TH-04 | theme | cigna-light | Imported james-themes look: navy text, brand-blue band, white side menu, Barlow, rounded cards with status top bars. | library: HTML/CSS
-- TH-05 | theme | cigna-dark | Imported james-themes look made fully dark: deep navy page and cards, light text, a blue-only category palette, Barlow, rounded cards. | library: HTML/CSS
+- TH-05 | theme | cigna-dark | Imported james-themes look made fully dark: deep navy page and cards, light text, a blue category palette with one green accent, Barlow, rounded cards. | library: HTML/CSS
 - TH-06 | theme | evernorth-light | Imported james-themes look: deep-teal text, teal band, white side menu, Barlow, rounded cards with status top bars. | library: HTML/CSS
 - TH-07 | theme | evernorth-dark | Imported james-themes look made fully dark: deep teal page and cards, light text, a teal-only category palette, Barlow, rounded cards. | library: HTML/CSS
+
+## Font-sets (`items/font-sets/`)
+
+- FS-01 | font-set | segoe | Use when the output should look like a Windows office document: Segoe UI for headings, figures, labels and text, Consolas for aligned figures. | library: HTML/CSS
+- FS-02 | font-set | calibri | Use when the output should match Word and Excel defaults: Calibri for every role including figures, Consolas for aligned figures. | library: HTML/CSS
+- FS-03 | font-set | georgia-segoe | Use for a more editorial look: Georgia for headings and big figures, Segoe UI for labels, text and charts. | library: HTML/CSS
+- FS-04 | font-set | libre-franklin | Use for a newspaper-style sans look: Libre Franklin for every role, Consolas for aligned figures. | library: HTML/CSS
+- FS-05 | font-set | source-serif-plex-sans | Use for a serif-headed look: Source Serif 4 for headings and big figures, IBM Plex Sans for labels, text and charts. | library: HTML/CSS
+- FS-06 | font-set | plex-sans-plex-mono | Use for a technical look: IBM Plex Sans for headings, labels and text, IBM Plex Mono for aligned figures. | library: HTML/CSS
+
+## Card-frames (`items/card-frames/`)
+
+- CF-01 | card-frame | standard | Use as the default card outside: the bordered card with a coloured top bar, at the shared sizes. | library: HTML/CSS
+- CF-02 | card-frame | hairline | Use for an open row of figures with no box, a heavy rule on top and hairline dividers between cards. | library: HTML/CSS
+- CF-03 | card-frame | tabbed | Use for a grey-bordered card whose label sits in an angled tab on the top edge. | library: HTML/CSS
+- CF-04 | card-frame | editorial | Use for a magazine look: no box, a heavy top rule, a larger figure and an italic note. | library: HTML/CSS
+- CF-05 | card-frame | statement | Use for a statement figure: no box, a thin rule down the left side, the figure large and the label under it. | library: HTML/CSS
+- CF-07 | card-frame | glass | Use for a frosted pane over a soft colour field, with the change line in a pill, for a lead figure that should stand out. | library: HTML/CSS
+- CF-08 | card-frame | data-sheet | Use for a spec-sheet look: the label in a tinted header strip, a monospaced figure in the body and the note in a footer strip. | library: HTML/CSS
+- CF-09 | card-frame | exhibit | Use for a formal exhibit look: a square ink-lined box with a tinted gutter down the left that numbers the cards. | library: HTML/CSS
+- CF-10 | card-frame | ledger-rule | Use for compact figures in a column: a rule above, a double rule below, the label at left and a monospaced figure at right. | library: HTML/CSS
+- CF-11 | card-frame | soft-large | Use for a large, soft tile: big rounded corners on a layered shadow, a sentence-case label and the change line in a filled pill. | library: HTML/CSS

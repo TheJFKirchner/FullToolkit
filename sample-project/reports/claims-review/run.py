@@ -8,7 +8,7 @@ traceback (not a STOP: line) whose last lines are in this file.
   python run.py                  run every section's analytic; print question, metrics, table columns
   python run.py NAME [NAME ...]  run only those (a section name or file id) [--rows N]
   python run.py report           build <folder>.html: each section's sections/sN_NAME.visual.js and the rows it names go
-                                 into the page, drawn by host-runtime.js (copied from the library at every build)
+                                 into the page, drawn by host-runtime.js (the report's own copy; python run.py update-library refreshes it)
   python run.py show ID          a library item's parts, the columns that fit them, an add-section to copy
   python run.py add-section NAME --use ID --source SRC --slot SLOT=COL[,COL] ...
         [--agg sum|mean|count] [--by COL] [--where COL=VALUE] [--desc "..."] [--bullets N] [--after SECTION]
@@ -29,16 +29,22 @@ traceback (not a STOP: line) whose last lines are in this file.
                                  the visual of a section (or a text box, by name) replaced by another library item; keeps
                                  its data, asks only for the columns the new item needs
   python run.py theme TH-02      copy a design-library theme (theme.css, and its font) into page/ and name it in the map
+  python run.py fonts FS-03      copy a design-library font set (fonts.css) into page/ and name it in the map; loaded after the theme
+  python run.py card-frame CF-04 [--in SECTION]
+                                 copy a design-library card frame into page/ and name it in the map: the outside of every
+                                 card and table, or only those of one section
   python run.py masthead MH-02 [--file SRC --col value=COL]
                                  copy a design-library masthead (the page top) into page/; its words are in the map;
                                  --file: its period box reads that source (page/masthead.visual.js)
   python run.py shell SH-02      copy a design-library shell (the page frame: one column, side menu, tabs) into page/
   python run.py add-control NAME --use CL-05 [--in SECTION] [--shows VALUE=TARGET[,TARGET] ...] [--rows SECTION]
+                                 [--label WORDS] [--start open|closed]; a target: a section, a text, SECTION.body, SECTION.visual
                                  copy a design-library control into controls/NAME.html, .css, .js; its const shows says which
                                  sections and texts each value shows
   python run.py add-text NAME --use LY-14 [--in SECTION | --after SECTION] [--file SRC] --slot figure=COL ...
                                  copy a design-library summary or note into texts/NAME.visual.js: a script reading one row
                                  of figures (SECTION::metrics by default) and returning its sentences
+  python run.py update-library   replace host-runtime.js, host.css and host-motion.js with the library's; one line per file
   python run.py shot [OUT.png]   screenshot the built report with Chrome (Edge if Chrome writes none); prints
                                  the page's script errors and failed requests; --dev: the dev page instead
   python run.py dev              dev mode: serves the report on 127.0.0.1 with a label on every piece, marked words and
@@ -48,8 +54,7 @@ traceback (not a STOP: line) whose last lines are in this file.
                                  --out FILE.xlsx: a workbook, one sheet per table when TABLE is left out
   --refresh                      pull sources listed in KEEP again
 
-Sources and tables are held in memory for one run. Nothing is written except the report, host-runtime.js (and the
-library's host-runtime.js), CSV files a section exports, sources listed in KEEP (saved in
+Sources and tables are held in memory for one run. Nothing is written except the report, CSV files a section exports, sources listed in KEEP (saved in
 data/), and a --out file.
 Adding from the library, swap and changing the theme need Node.js; building does not (with Node on the path, a
 build also runs each visual script in Node for its run checks).
@@ -60,6 +65,7 @@ import argparse
 import copy
 import datetime as dt
 import difflib
+import hashlib
 import html
 import importlib.util
 import json
@@ -139,7 +145,7 @@ def load_report():
 MAP_NAME = "page-map.json"
 OLD_NAMES = ("SECTIONS", "CONTROLS", "TEXTS")   # report.py names the map replaced
 MAP_WORDS = ("title", "description", "prepared_by", "date", "logo")
-MAP_ORDER = MAP_WORDS + ("theme", "frame", "masthead", "controls", "sections", "inside")
+MAP_ORDER = MAP_WORDS + ("theme", "fonts", "card_frame", "card_frames", "text_kinds", "frame", "masthead", "controls", "sections", "inside")
 MAP_SPOT = {"title": "title", "description": "description", "prepared_by": "prepared-by", "date": "date", "logo": "logo"}
 TEXT_ENTRY = re.compile(r"^text:\s*([a-z][a-z0-9_-]*)$")
 
@@ -168,6 +174,13 @@ def read_map():
                            ("sections", list, '["s1_name", "text: name", ...]'), ("inside", dict, '{"<text>": "<section id>"}')):
         if not isinstance(m.setdefault(k, kind()), kind):
             raise Stop(f'{MAP_NAME}: "{k}" is {shape}')
+    for k in ("fonts", "card_frame"):
+        if k in m and not isinstance(m[k], str):
+            raise Stop(f'{MAP_NAME}: "{k}" is a file name in quotes ("page/{"fonts" if k == "fonts" else "card-frame"}.css")')
+    if "card_frames" in m and not (isinstance(m["card_frames"], dict) and all(isinstance(v, str) for v in m["card_frames"].values())):
+        raise Stop(f'{MAP_NAME}: "card_frames" is {{"<section id>": "page/card-frame-<name>.css"}}')
+    if "text_kinds" in m and not (isinstance(m["text_kinds"], dict) and all(v in ("summary", "beside", "plain") for v in m["text_kinds"].values())):
+        raise Stop(f'{MAP_NAME}: "text_kinds" is {{"<text>": "summary", "beside" or "plain"}}')
     if not all(isinstance(x, str) for x in m["sections"]) or not all(
             isinstance(v, str) for k in ("controls", "inside") for v in m[k].values()):
         raise Stop(f"{MAP_NAME}: sections, controls and inside hold only text")
@@ -260,9 +273,11 @@ def map_add_section(m: dict, sid: str, after: str | None):
         ent.insert(text_run_end(ent, ent.index(after)), sid)
 
 
-def map_add_text(m: dict, name: str, where: str):
+def map_add_text(m: dict, name: str, where: str, kind_of: str = ""):
     """The text's line: first in `sections` (under the masthead); after a section's texts; or in `inside`."""
     kind, _, sid = where.partition(" ")
+    if kind_of:   # what the library says of this text box, kept here so a build reads nothing from the library
+        m.setdefault("text_kinds", {})[name] = kind_of
     if kind == "masthead":
         m["sections"].insert(0, f"text: {name}")
     elif kind == "after":
@@ -1399,6 +1414,7 @@ process.stdin.on('data', d => { s += d; }).on('end', () => {
 });
 """
 RUN_CHECKS = {"on": True}
+OFFLINE = False   # set by main for commands that build: they read nothing from the design library
 
 
 def node_checks(text: str, files: dict):
@@ -1484,6 +1500,92 @@ def visual_checks(v: dict, files: dict, rep, basis: str = "") -> list:
     return checks
 
 
+FRAME_SEL = re.compile(r'\[data-card-frame="([^"]+)"\]')
+FRAME_JS = """// card frame: hero cards and tables are drawn in the browser, so each top-level .lib-card gets its frame name when it appears
+(function () {
+  function mark(box) {
+    var name = box.getAttribute('data-frame-name');
+    Array.prototype.forEach.call(box.querySelectorAll('.lib-card'), function (c) {
+      if (!c.parentElement.closest('.lib-card') && c.getAttribute('data-card-frame') !== name) c.setAttribute('data-card-frame', name);
+    });
+  }
+  function all() { Array.prototype.forEach.call(document.querySelectorAll('[data-frame-name]'), mark); }
+  all();
+  new MutationObserver(all).observe(document.body, { childList: true, subtree: true });
+})();"""
+
+
+def frame_files(rep) -> dict:
+    """The card frames the map lists: { section id or "": (file name, frame name, css) }; a listed file that is missing stops."""
+    out = {}
+    pairs = ([("", rep.MAP["card_frame"])] if rep.MAP.get("card_frame") else []) + list((rep.MAP.get("card_frames") or {}).items())
+    for sid, name in pairs:
+        if name == "standard":   # "<section>": "standard": this card does not fit the frame, so it has the standard card
+            continue
+        f = ROOT / name
+        if not f.is_file():
+            raise Stop(f'{MAP_NAME} names {name} as a card frame, but {name} is missing. Put it back, or copy another: '
+                       'python run.py card-frame <id>')
+        css = f.read_text(encoding="utf-8")
+        m = FRAME_SEL.search(css) or re.match(r"/\*\s*[A-Z]{2}-\d+\s+([\w-]+)", css)
+        if not m:
+            raise Stop(f'{name}: no frame name (its rules start [data-card-frame="<name>"])')
+        out[sid] = (name, m.group(1), css)
+    return out
+
+
+def hero_frames(rep, iid: str) -> str:
+    """The `frames:` line of a hero card's or table's header in the library ("any" when it has none or is not found)."""
+    try:
+        lib = find_library(rep, RUN_CHECKS.get("library"))
+    except Stop:
+        return "any"
+    for f in sorted((lib / "items").glob(f"*/{iid}-*.html")):
+        for ln in f.read_text(encoding="utf-8").splitlines()[:30]:
+            if m := re.match(r"^frames:\s*(.*)$", ln):
+                return m.group(1).strip() or "any"
+    return "any"
+
+
+def record_card_fits(rep) -> None:
+    """After a hero card, table or card frame is added: each one whose item lists frames without the frame it would get is
+    written as "<section>": "standard" under card_frames (with the warning, once); one that now fits loses that line."""
+    mp = copy.deepcopy(rep.MAP)
+    cf = mp.get("card_frames") or {}
+    for sid in [s for s, v in cf.items() if v == "standard"]:
+        del cf[sid]
+    rep.MAP = mp
+    got = frame_files(rep)
+    for sid in rep.SECTION_IDS:
+        iid = first_line_id(SECTIONS_DIR / f"{sid}.visual.js") if (SECTIONS_DIR / f"{sid}.visual.js").is_file() else ""
+        pick = got.get(sid) or got.get("")
+        if not iid or iid[:2] not in ("HC", "TB") or not pick:
+            continue
+        ok = hero_frames(rep, iid)
+        if ok.lower() != "any" and pick[1] not in [x.strip() for x in re.split(r"[;,]", ok) if x.strip()]:
+            cf[sid] = "standard"
+            print(f"note: sections/{sid}.py: {iid} fits the frames {ok}, not {pick[1]}: the standard card is used for it")
+    if cf:
+        mp["card_frames"] = cf
+    else:
+        mp.pop("card_frames", None)
+    write_map(mp)
+    rep.MAP = mp
+
+
+def card_frame_attr(rep, sec: dict, iid: str, warns: list) -> str:
+    """data-frame-name for a section's visual box (the page's frame, or this section's own), else ''. The page script
+    tags the top-level .lib-card boxes drawn inside it; a chart has none."""
+    got = frame_files(rep)
+    sid = sec["file"][:-3] if str(sec.get("file", "")).endswith(".py") else str(sec.get("file", ""))
+    pick = got.get(sid) or got.get("")
+    if not pick:
+        return ""
+    if (rep.MAP.get("card_frames") or {}).get(sid) == "standard":   # recorded when the card or the frame was added
+        return ""
+    return f' data-frame-name="{html.escape(pick[1], quote=True)}"'
+
+
 def visual_box(v: dict, files: dict, motion: str = "", tag: str = "div", attrs: str = "") -> str:
     """The box the page's runtime draws: the script and the rows of every source it names."""
     text, hd = v["text"], v["header"]
@@ -1531,7 +1633,8 @@ def visual_html(sec: dict, res: dict, filler, where: str, warns: list, said: lis
     part = f' data-dv-part="{dev_part}.{kind}"' if dev_part else ""
     bpart = f' data-dv-part="{dev_part}.basis"' if dev_part else ""
     key = str(sec.get("key") or "").strip() if main else ""
-    return (f'<div data-item="{html.escape(iid or "own-" + res["name"])}"{style}{part}>\n{box}\n'
+    fr = card_frame_attr(rep, sec, iid, warns) if main else ""
+    return (f'<div data-item="{html.escape(iid or "own-" + res["name"])}"{style}{part}{fr}>\n{box}\n'
             + (key + "\n" if key else "")
             + (f'<p class="basis"{bpart}>{rich(basis)}</p>\n' if basis else "") + "</div>")
 
@@ -1713,7 +1816,7 @@ def build(rep, runner: Runner, dev=None):
         exp = f'<p class="export">Full list, saved beside this report: {"; ".join(links)}</p>' if links else ""
         if not (bul or vis or kpi):
             raise Stop(f"{where}: add bullets or a visual")
-        parts = (f'<div class="text">{bul}</div>' if bul else "") + (f'<div class="visual">{vis}</div>' if vis else "")
+        parts = (f'<div class="text">{bul}</div>' if bul else "") + (f'<div class="visual" id="{sid}_visual">{vis}</div>' if vis else "")
         lay = layout if (bul and vis) else "one"
         label = str(sec.get("label") or "").strip()
         attrs = f' data-label="{html.escape(label, quote=True)}"' if label else ""
@@ -1725,7 +1828,7 @@ def build(rep, runner: Runner, dev=None):
             pill = dev.section_pill(sec, res, rep, filler, where)
         secs_html.append(
             f'<section class="sec" id="{sid}"{attrs}>{pill}<div class="sec-head"><span class="num">{i:02d}</span>'
-            f'<h2{h2_attrs}>{h2_inner}</h2></div>{ctl}{kpi}<div class="body lay-{lay}">{parts}</div>{exp}</section>')
+            f'<h2{h2_attrs}>{h2_inner}</h2></div>{ctl}<div class="sec-content" id="{sid}_body">{kpi}<div class="body lay-{lay}">{parts}</div>{exp}</div></section>')
         if after:   # a "text: name" line is its own full-width block at its place in the order, in no section
             secs_html.append(after)
         contents.append(f'<a href="#{sid}"><span class="num">{i:02d}</span>{html.escape(title)}</a>')
@@ -1775,7 +1878,12 @@ def build(rep, runner: Runner, dev=None):
     host_css, motion = host_assets(rep)
     theme = parts["theme"]
     fonts = "\n".join(p.read_text(encoding="utf-8") for p in sorted(theme.parent.glob("*-fonts.css")))
+    fonts_css = (ROOT / str(rep.MAP["fonts"])).read_text(encoding="utf-8") if rep.MAP.get("fonts") else ""
+    frames_css = "\n".join(dict.fromkeys(c for _, _, c in frame_files(rep).values()))
+    if frames_css and "data-frame-name=" in body:
+        item_js.append(FRAME_JS)
     page = page_html(rep, parts, body, rep.TITLE, {
+        "fonts": fonts_css, "frames": frames_css,
         "theme": theme.read_text(encoding="utf-8") + ("\n" + fonts if fonts else ""), "host": host_css, "masthead": mast_css,
         "frame": parts["frame"].with_suffix(".css").read_text(encoding="utf-8") if parts["frame"].with_suffix(".css").is_file() else "",
         "settings": parts["settings"].read_text(encoding="utf-8"), "items": "\n".join(item_css).replace("</", "<\\/")}, {
@@ -1859,6 +1967,8 @@ def export_data(runner: Runner, args: list, as_json: bool, out: str | None) -> i
 def find_library(rep, given: str | None = None) -> Path:
     """The design library: --library, report.py LIBRARY, a map's `Design library:` line, design-library
     beside a .claude folder, Toolkit Update/design-library (searched up from this folder), ~/design-library."""
+    if OFFLINE:
+        raise Stop("a build reads nothing from the design library")
     cands, ups = [], [ROOT, *ROOT.parents]
     for g, base in ((given, Path.cwd()), (str(getattr(rep, "LIBRARY", "") or ""), ROOT)):
         if g:
@@ -2171,6 +2281,56 @@ def set_theme(rep, tid: str, given: str | None) -> int:
     return 0
 
 
+def set_fonts(rep, fid: str, given: str | None) -> int:
+    """fonts FS-nn: the library font set's fonts.css (and any licence file) into page/, the map's fonts line written."""
+    if not re.fullmatch(r"[A-Z]{2}-\d{2,}", fid or ""):
+        raise Stop("use: python run.py fonts FS-03 (font sets: the library's support/index/)")
+    folder, meta = piece_item(find_library(rep, given), fid, "font-set")
+    names = piece_files(folder)
+    if "fonts.css" not in names:
+        raise Stop(f"{fid} has no fonts.css")
+    said = []
+    for n, p in names.items():
+        put_page_file(PAGE_DIR / ("fonts.css" if n == "fonts.css" else n), p.read_text(encoding="utf-8"))
+        said.append(f"page/{n}")
+    set_map_line(rep, "fonts", "page/fonts.css")
+    print(f"Fonts {fid} ({meta.get('name')}): {', '.join(said)}. The map's fonts line names page/fonts.css; it loads after the theme. Next: python run.py report")
+    return 0
+
+
+def set_card_frame(rep, cid: str, given: str | None, section: str | None) -> int:
+    """card-frame CF-nn [--in SECTION]: frame.css into page/card-frame.css (or card-frame-<name>.css for one section), written
+    in the map as card_frame (or under card_frames)."""
+    if not re.fullmatch(r"[A-Z]{2}-\d{2,}", cid or ""):
+        raise Stop("use: python run.py card-frame CF-04 [--in <section id>] (card frames: the library's support/index/)")
+    folder, meta = piece_item(find_library(rep, given), cid, "card-frame")
+    if "frame.css" not in piece_files(folder):
+        raise Stop(f"{cid} has no frame.css")
+    text = (folder / "frame.css").read_text(encoding="utf-8")
+    m = FRAME_SEL.search(text)
+    if not m:
+        raise Stop(f'{cid}: frame.css has no [data-card-frame="<name>"] rule')
+    if section:
+        sid = next((i for i in rep.SECTION_IDS if section in (i, i.split("_", 1)[-1]) or i.startswith(section + "_")), None)
+        if sid is None:
+            raise Stop(f"--in {section}: not a section of page-map.json ({', '.join(rep.SECTION_IDS)})")
+        dest = f"page/card-frame-{m.group(1)}.css"
+        put_page_file(ROOT / dest, text)
+        mp = copy.deepcopy(rep.MAP)
+        mp.setdefault("card_frames", {})[sid] = dest
+        write_map(mp)
+        rep.MAP = mp
+        print(f"Card frame {cid} ({meta.get('name')}): {dest}. The map's card_frames line for {sid} names it. Next: python run.py report")
+        record_card_fits(rep)
+        return 0
+    else:
+        put_page_file(PAGE_DIR / "card-frame.css", text)
+        set_map_line(rep, "card_frame", "page/card-frame.css")
+        print(f"Card frame {cid} ({meta.get('name')}): page/card-frame.css. The map's card_frame line names it. Next: python run.py report")
+    record_card_fits(rep)
+    return 0
+
+
 def set_shell(rep, sid: str, given: str | None) -> int:
     """shell SH-nn: the library shell's frame.html, .css and .js into page/, the map's frame line written."""
     if not re.fullmatch(r"[A-Z]{2}-\d{2,}", sid or ""):
@@ -2298,6 +2458,9 @@ def page_files(rep) -> dict:
             raise Stop(f'{MAP_NAME} names {name} as the {key}, but {name} is missing. Put it back, or copy another: '
                        f'python run.py {cmd.split()[0]} <id>')
         out[key] = ROOT / name
+    name = str(rep.MAP.get("fonts") or "")
+    if name and not (ROOT / name).is_file():
+        raise Stop(f'{MAP_NAME} names {name} as the fonts, but {name} is missing. Put it back, or copy another: python run.py fonts <id>')
     if not (PAGE_DIR / "settings.css").is_file():
         raise Stop("page/settings.css is missing: spacing, widths and the report's own look. Copy it from the skill's template/")
     out["settings"] = PAGE_DIR / "settings.css"
@@ -2305,10 +2468,8 @@ def page_files(rep) -> dict:
 
 
 def host_assets(rep) -> tuple:
-    """(host.css, host-motion.js) from the library's support/: the styles and the animation player every copied item needs."""
-    lib = find_library(rep, RUN_CHECKS.get("library"))
-    got = [(lib / "support" / n).read_text(encoding="utf-8").strip() for n in ("host.css", "host-motion.js")]
-    return got[0], got[1]
+    """(host.css, host-motion.js): this report's own copies beside run.py. Nothing is read from the library."""
+    return ((ROOT / "host.css").read_text(encoding="utf-8").strip(), (ROOT / "host-motion.js").read_text(encoding="utf-8").strip())
 
 
 def page_theme() -> dict:
@@ -2329,23 +2490,69 @@ def page_theme() -> dict:
     return {"css": css, "series": series}
 
 
-def copy_runtime(rep) -> str:
-    """Every build: the library's host-runtime.js into this folder. -> a note when the library is not found (the report's own
-    copy is used)."""
+SHARED_FILES = ("host-runtime.js", "host.css", "host-motion.js")
+
+
+def _library_quiet(rep):
+    """The library folder, or None; ignores the build's no-library rule (used only by the copy commands)."""
+    global OFFLINE
+    old, OFFLINE = OFFLINE, False
     try:
-        lib = find_library(rep, RUN_CHECKS.get("library"))
+        return find_library(rep, RUN_CHECKS.get("library"))
     except Stop:
-        lib = None
-    rt = ROOT / "host-runtime.js"
+        return None
+    finally:
+        OFFLINE = old
+
+
+def copy_runtime(rep) -> str:
+    """Every build: the report's own shared files only. A file missing (a report made before they were copied) is copied from
+    the library once, with one line saying so; no library then: the build stops and names the files."""
+    missing = [n for n in SHARED_FILES if not (ROOT / n).is_file()]
+    if not missing:
+        return ""
+    lib = _library_quiet(rep)
+    if lib is None or any(not (lib / "support" / n).is_file() for n in missing):
+        raise Stop(f"this report needs its own copy of {', '.join(missing)} beside run.py, and the design library is not found to copy "
+                   "them from: give it once with python run.py report --library <folder with support/item.js>")
+    for n in missing:
+        shutil.copyfile(lib / "support" / n, ROOT / n)
+    return f"note: copied {', '.join(missing)} from the design library once; later builds use these copies (python run.py update-library to refresh)"
+
+
+def _size_hash(f: Path) -> str:
+    b = f.read_bytes()
+    return f"{len(b)} bytes, {hashlib.sha1(b).hexdigest()[:8]}"
+
+
+def update_library(rep) -> int:
+    lib = _library_quiet(rep)
     if lib is None:
-        if not rt.is_file():
-            raise Stop("host-runtime.js is not beside run.py and the design library is not found: give it once with "
-                       "python run.py report --library <folder with support/item.js>")
-        return "note: design library not found; this build uses the report's own copy of host-runtime.js"
-    src = (lib / "support" / "host-runtime.js").read_text(encoding="utf-8")
-    if not rt.is_file() or rt.read_text(encoding="utf-8") != src:
-        rt.write_text(src, encoding="utf-8")
-    return ""
+        raise Stop("design library not found. Give it once: --library <folder with support/item.js>")
+    for n in SHARED_FILES:
+        src, dst = lib / "support" / n, ROOT / n
+        if not src.is_file():
+            raise Stop(f"{n} is not in the library's support/")
+        if dst.is_file() and dst.read_bytes() == src.read_bytes():
+            print(f"{n}: unchanged")
+            continue
+        old = _size_hash(dst) if dst.is_file() else "none"
+        shutil.copyfile(src, dst)
+        print(f"{n}: updated ({old} -> {_size_hash(dst)})")
+    return 0
+
+
+def shared_older_note(rep) -> None:
+    """After an add from the library: one line when any shared file here differs from the library's. Nothing is refreshed."""
+    lib = _library_quiet(rep)
+    if lib is None:
+        return
+    for n in SHARED_FILES:
+        s, d = lib / "support" / n, ROOT / n
+        if s.is_file() and d.is_file() and s.read_bytes() != d.read_bytes():
+            print("note: this report's shared files (host-runtime.js, host.css, host-motion.js) are older than the library's; "
+                  "if the new piece does not draw right, run python run.py update-library")
+            return
 
 
 PAGE_JS = r"""/* The page frame, written by run.py: a tabbed page prints (and screenshots) every section, its charts drawn at their size. */
@@ -2377,7 +2584,8 @@ def page_html(rep, parts: dict, body: str, title: str, css: dict, scripts: dict)
     head = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f"<title>{html.escape(title)}</title>\n<script>\n{HEAD_JS}</script>\n"
-            + block("style", "tokens", css["theme"]) + block("style", "host-css", css["host"])
+            + block("style", "tokens", css["theme"]) + block("style", "page-fonts", css.get("fonts", ""))
+            + block("style", "host-css", css["host"]) + block("style", "card-frames", css.get("frames", ""))
             + block("style", "masthead-css", css["masthead"]) + block("style", "frame-css", css["frame"])
             + block("style", "page-settings", css["settings"]) + block("style", "item-css", css["items"])
             + "</head>\n<body>\n")
@@ -2411,7 +2619,7 @@ def load_controls(rep, warns: list) -> list:
 
 def control_checks(controls: list, rep, texts: list) -> list:
     """A check: line for a control whose script does not open with its consts, and for a target that is not on the page."""
-    ids = set(rep.SECTION_IDS) | {t["name"] for t in texts}
+    ids = set(rep.SECTION_IDS) | {t["name"] for t in texts} | {f"{s}_{p}" for s in rep.SECTION_IDS for p in ("body", "visual")}
     out = []
     for c in controls:
         where = f"controls/{c['name']}.js"
@@ -2428,8 +2636,8 @@ def control_checks(controls: list, rep, texts: list) -> list:
         for k, targets in shows.items():
             for t in targets if isinstance(targets, list) else [targets]:
                 if t not in ids:
-                    out.append(f'{where}: shows "{k}" lists "{t}", which is not a section id or text name on the page '
-                               f"(sections: {', '.join(rep.SECTION_IDS) or 'none'})")
+                    raise Stop(f'{where}: shows "{k}" lists "{t}", which is not a section id, a text name, or a section\'s '
+                               f"<id>_body / <id>_visual on the page (sections: {', '.join(rep.SECTION_IDS) or 'none'})")
         for t in rows:
             if t not in rep.SECTION_IDS:
                 out.append(f'{where}: rows lists "{t}", which is not a section')
@@ -2451,10 +2659,14 @@ def _section_of(rep, given: str) -> str:
 
 
 def _target_of(rep, given: str) -> str:
-    """A shows target: a section (file id, name or number) or a text name."""
+    """A shows target: a section (file id, name or number), a text name, or <section>.body / <section>.visual (its content
+    or its visual; the page ids <section id>_body, <section id>_visual)."""
     texts = getattr(rep, "TEXTS", None) or {}
     if given in texts:
         return given
+    base, dot, part = given.rpartition(".")
+    if dot and part in ("body", "visual"):
+        return f"{_section_of(rep, base)}_{part}"
     try:
         return _section_of(rep, given)
     except Stop:
@@ -2479,8 +2691,10 @@ def add_control(rep, rest, a) -> int:
     shows: dict = {}
     for s in a.shows or []:
         k, eq, v = str(s).partition("=")
-        if not eq or not k.strip() or not v.strip():
-            raise Stop(f"--shows {s}: write VALUE=SECTION[,SECTION] (a section id, name or number, or a text name)")
+        if not eq or not k.strip():
+            raise Stop(f"--shows {s}: write VALUE=TARGET[,TARGET] (a section id, name or number, a text name, or SECTION.body / "
+                       "SECTION.visual); VALUE= alone keeps the value with nothing shown")
+        shows.setdefault(k.strip(), [])
         for t in [x.strip() for x in v.split(",") if x.strip()]:
             tid = _target_of(rep, t)
             if tid not in shows.setdefault(k.strip(), []):
@@ -2501,13 +2715,20 @@ def add_control(rep, rest, a) -> int:
         other = next((f for f in sorted(CONTROLS_DIR.glob("*.html")) if first_line_id(f) == a.use), None) if CONTROLS_DIR.is_dir() else None
         if other:
             raise Stop(f"{a.use} works once per page, and controls/{other.name} is one already")
-    label = re.sub(r"[_-]+", " ", name).strip().capitalize()
+    label = a.label or re.sub(r"[_-]+", " ", name).strip().capitalize()
+    if a.start not in (None, "open", "closed"):
+        raise Stop("--start is open or closed")
     markup = fill_places(files["control.html"].read_text(encoding="utf-8"), {"name": name, "label": label}, f"{a.use} control.html")
+    markup = re.split(r"<!--\s*sample target\b", markup, maxsplit=1)[0].rstrip() + "\n"   # the library's preview-only target
     js, found = files["control.js"].read_text(encoding="utf-8"), True
     for const, val in (("name", json.dumps(name)), ("shows", json.dumps(shows, ensure_ascii=False)), ("rows", json.dumps(rows))):
         js, ok = set_const(js, const, val)
         if not ok:
             raise Stop(f"{a.use}'s control.js does not open with const name, shows and rows (missing const {const}): tell the library's owner")
+    if a.start:
+        js, ok = set_const(js, "start", json.dumps(a.start))
+        if not ok:
+            raise Stop(f"--start: {a.use}'s control.js has no const start line")
     CONTROLS_DIR.mkdir(exist_ok=True)
     (CONTROLS_DIR / f"{name}.html").write_text(markup, encoding="utf-8")
     (CONTROLS_DIR / f"{name}.js").write_text(js, encoding="utf-8")
@@ -2572,7 +2793,37 @@ def text_traits(rep, iid: str) -> dict:
     return _TRAITS[iid]
 
 
+def fill_text_kinds(rep) -> None:
+    """A map made before text_kinds: the first build writes the missing entries once, from the library item's meta, or, with no
+    library, inferred (a text under `inside` is beside; the first under the masthead is the summary). One line says which."""
+    have = rep.MAP.get("text_kinds") or {}
+    miss = [n for n in rep.TEXTS if n not in have]
+    if not miss:
+        return
+    lib = _library_quiet(rep)
+    kinds, how = dict(have), ""
+    for n in miss:
+        kind = str(rep.TEXTS[n]).partition(" ")[0]
+        iid = first_line_id(TEXTS_DIR / f"{n}.visual.js")
+        folder = item_folder(lib, iid) if lib is not None and iid else None
+        if folder is not None:
+            how = "from the design library"
+            k = "summary" if item_meta(folder).get("sits") == "top" and kind == "masthead" else                 "beside" if kind == "in" and (folder / "chart.visual.js").is_file() else "plain"
+        else:
+            how = how or "inferred without the library"
+            first = not any(v == "summary" for v in kinds.values()) and n == next(
+                (m for m, w in rep.TEXTS.items() if str(w).startswith("masthead")), None)
+            k = "summary" if first else "beside" if kind == "in" else "plain"
+        kinds[n] = k
+    mp = copy.deepcopy(rep.MAP)
+    mp["text_kinds"] = kinds
+    write_map(mp)
+    rep.MAP = mp
+    print(f"note: wrote text_kinds for {', '.join(miss)} into {MAP_NAME} once ({how}); later builds read only the map", file=sys.stderr)
+
+
 def load_texts(rep, warns: list) -> list:
+    fill_text_kinds(rep)
     spec = rep.TEXTS   # page-map.json `sections` ("text: NAME") and `inside` (apply_map checked each file and place)
     out = []
     for name, where in spec.items():
@@ -2584,9 +2835,9 @@ def load_texts(rep, warns: list) -> list:
         iid = item_id_of(hd)
         css_f = TEXTS_DIR / f"{name}.css"
         css = [css_f.read_text(encoding="utf-8")] if css_f.is_file() else []
-        traits = text_traits(rep, iid) if iid else {"sits": "", "beside": False}
-        summary = kind == "masthead" and traits["sits"] == "top"
-        beside = kind == "in" and traits["beside"]
+        tk = (rep.MAP.get("text_kinds") or {}).get(name, "")   # from the map; the library is not read
+        summary = kind == "masthead" and tk == "summary"
+        beside = kind == "in" and tk == "beside"
         if summary and any(t["summary"] for t in out):
             raise Stop(f"texts/{name}.visual.js is a second summary under the masthead; a page has one answer. Take one out of {MAP_NAME}")
         if beside and any(t["beside"] and t["section"] == sid for t in out):
@@ -2830,7 +3081,7 @@ def add_text(rep, runner, rest, a) -> int:
     if "text.css" in files and files["text.css"].read_text(encoding="utf-8").strip():
         (TEXTS_DIR / f"{name}.css").write_text(files["text.css"].read_text(encoding="utf-8"), encoding="utf-8")
     new_map = copy.deepcopy(rep.MAP)
-    map_add_text(new_map, name, where)
+    map_add_text(new_map, name, where, "summary" if top and where == "masthead" else "beside" if beside and where.startswith("in ") else "plain")
     write_map(new_map)
     said_where = ("under the masthead, in place of the answer box" if top and where == "masthead"
                   else "under the masthead" if where == "masthead"
@@ -3183,6 +3434,8 @@ def add_section(rep, runner, rest, a) -> int:
         print(chk.stdout + chk.stderr[-2000:])
         raise Stop("the new section did not build (above), so nothing was changed")
     print(f"Added sections/{sid}.py and sections/{sid}.visual.js, {head}, as section {[e for e in new_map['sections'] if entry_text(e) is None].index(sid) + 1} of {len(rep.SECTIONS) + 1}.")
+    rep.MAP, rep.SECTION_IDS = new_map, list(rep.SECTION_IDS) + [sid]
+    record_card_fits(rep)
     hd = vis_header(vis)
     print(f"The visual, sections/{sid}.visual.js (edit freely; its header names the rows and columns it reads):")
     for ln in vis.split("\n")[:hd["lines"]]:
@@ -3892,7 +4145,15 @@ def inventory(rep, runner) -> int:
     ids = {k: (first_line_id(ROOT / str(rep.MAP.get(k) or "")) or "(none)") for k in ("theme", "frame", "masthead")}
     ctl = getattr(rep, "CONTROLS", None) or {}
     txt = getattr(rep, "TEXTS", None) or {}
+    for k in ctl if isinstance(ctl, dict) else []:   # what each control shows (its const shows)
+        jf = CONTROLS_DIR / f"{k}.js"
+        sh = const_value(jf.read_text(encoding="utf-8"), "shows")[0] if jf.is_file() else None
+        if isinstance(sh, dict) and any(sh.values()):
+            out.append(f"control {k} shows: " + "; ".join(f"{v}={','.join(t)}" for v, t in sh.items()))
     out += [f"page: theme {ids['theme']}, shell {ids['frame']}, masthead {ids['masthead']}"
+            + (f"; fonts {first_line_id(ROOT / rep.MAP['fonts']) or rep.MAP['fonts']}" if rep.MAP.get("fonts") else "")
+            + (f"; card frame {first_line_id(ROOT / rep.MAP['card_frame']) or rep.MAP['card_frame']}" if rep.MAP.get("card_frame") else "")
+            + "".join(f"; card frame in {k}: {first_line_id(ROOT / v) or v}" for k, v in (rep.MAP.get("card_frames") or {}).items())
             + (f"; controls: {', '.join(f'{k} ({v})' for k, v in ctl.items())}" if isinstance(ctl, dict) and ctl else "")
             + (f"; texts: {', '.join(f'{k} ({v})' for k, v in txt.items())}" if isinstance(txt, dict) and txt else ""), ""]
     live = _live(rep)
@@ -4594,7 +4855,7 @@ SETTINGS_CSS = r"""/* Page settings and the report's own look: change them freel
   .kpi-value { font-size: 30px; line-height: 1.1; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .kpi-label { font-size: 13px; color: var(--ink); margin-top: 4px; font-weight: 600; }
   .kpi-note { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
-  .sec > .kpis { margin: 4px 0 22px; }
+  .sec .sec-content > .kpis { margin: 4px 0 22px; }
 
   /* bullets */
   .bullets { list-style: none; margin: 0; padding: 0; max-width: 46em; }
@@ -5059,6 +5320,9 @@ def convert(rep, runner, a) -> int:
     settings and SECTIONS, CONTROLS, TEXTS into page-map.json, WHEN and data-when into the controls' lists, texts/*.html into
     .visual.js, page.html into page/ files, each control into .html, .css and .js, each FRAME into a .frame.html."""
     import tempfile
+    note = copy_runtime(rep)   # the shared files: this report's own copies, from the library once
+    if note:
+        print(note)
     try:
         lib = find_library(rep, a.library)
     except Stop:
@@ -6805,6 +7069,18 @@ def screenshot(rep, args: list, dev: bool = False) -> int:
     return 0
 
 
+def _then_note(rep, rc):
+    """After an add from the library: the one line about older shared files."""
+    if not rc:
+        shared_older_note(rep)
+    return rc
+
+
+# Commands that build or run the report read nothing from the design library.
+ONLINE = {"theme", "fonts", "card-frame", "masthead", "shell", "add-control", "add-text", "add-section", "swap", "show",
+          "convert", "update-library"}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", nargs="*", help="nothing, analytic names, report, list, add-section, theme, shot or data")
@@ -6820,6 +7096,8 @@ def main(argv=None) -> int:
     ap.add_argument("--col", action="append", help="with masthead: SLOT=COLUMN (also --slot)")
     ap.add_argument("--spot", help="with swap: the box to swap (chart, chart-2)")
     ap.add_argument("--shows", action="append", help="with add-control: VALUE=SECTION[,SECTION] (a section or a text name)")
+    ap.add_argument("--label", help="with add-control: the words the control shows for its label (default: its name)")
+    ap.add_argument("--start", help="with add-control: open or closed, for a control whose script has const start")
     ap.add_argument("--slot", action="append", help="with add-section: SLOT=COLUMN or SLOT=COL1,COL2")
     ap.add_argument("--where", action="append", help="with add-section: col=value, col>=value or col<=value")
     ap.add_argument("--bullets", type=int, default=2, help="with add-section: 0 to 3")
@@ -6839,19 +7117,27 @@ def main(argv=None) -> int:
         except (AttributeError, ValueError):
             pass
     RUN_CHECKS["library"] = args.library
+    global OFFLINE
+    OFFLINE = (args.what[:1] or [""])[0] not in ONLINE
     try:
         rep = load_report()
         what = args.what
         if what != ["convert"]:
             need_map(rep)
+        if what == ["update-library"]:
+            return update_library(rep)
         if what[:1] == ["theme"]:
-            return set_theme(rep, what[1] if len(what) > 1 else "", args.library)
+            return _then_note(rep, set_theme(rep, what[1] if len(what) > 1 else "", args.library))
+        if what[:1] == ["fonts"]:
+            return _then_note(rep, set_fonts(rep, what[1] if len(what) > 1 else "", args.library))
+        if what[:1] == ["card-frame"]:
+            return _then_note(rep, set_card_frame(rep, what[1] if len(what) > 1 else "", args.library, args.in_section))
         if what[:1] == ["masthead"]:
-            return set_masthead(rep, what[1] if len(what) > 1 else "", args)
+            return _then_note(rep, set_masthead(rep, what[1] if len(what) > 1 else "", args))
         if what[:1] == ["shell"]:
-            return set_shell(rep, what[1] if len(what) > 1 else "", args.library)
+            return _then_note(rep, set_shell(rep, what[1] if len(what) > 1 else "", args.library))
         if what[:1] == ["add-control"]:
-            return add_control(rep, what[1:], args)
+            return _then_note(rep, add_control(rep, what[1:], args))
         if what == ["dev"]:
             return dev_serve(args.port)
         runner = Runner(rep, load_sections(rep), args.refresh)
@@ -6860,11 +7146,11 @@ def main(argv=None) -> int:
         if what[:1] == ["_check"] and len(what) == 2:
             return check_section(rep, runner, what[1])
         if what[:1] == ["add-section"]:
-            return add_section(rep, runner, what[1:], args)
+            return _then_note(rep, add_section(rep, runner, what[1:], args))
         if what == ["convert"]:
             return convert(rep, runner, args)
         if what[:1] == ["add-text"]:
-            return add_text(rep, runner, what[1:], args)
+            return _then_note(rep, add_text(rep, runner, what[1:], args))
         if what[:1] == ["swap"]:
             return swap(rep, runner, what[1:], args)
         if what[:1] == ["show"]:

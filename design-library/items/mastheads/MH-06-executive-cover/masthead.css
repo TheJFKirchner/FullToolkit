@@ -1,0 +1,32 @@
+/* MH-06 executive-cover, copied from the design library. Edit freely. */
+/* the cover runs edge to edge under a bar of the band colour; its contents sit on the page's content column */
+.xc { --gut: max(40px, calc((100% - (var(--page-width, 1040px) - 80px)) / 2)); --xc-fill: color-mix(in srgb, var(--band) 7%, var(--paper)); font-family: var(--body-font); display: flex; flex-direction: column; box-sizing: border-box; padding: 32px var(--gut) 0; background: var(--xc-fill); color: var(--ink); border-top: 6px solid var(--band); border-bottom: 1px solid var(--rule); }
+/* top row: the period as an eyebrow on the title's edge, the logo held to the right with clear space around it */
+.xc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px 48px; min-height: 40px; margin-bottom: 40px; }
+.xc-top:not(:has(.xc-logo)) { min-height: 0; margin-bottom: 16px; }   /* no logo: the eyebrow closes up to the title */
+.xc-top:not(:has(*)) { display: none; }
+.xc-eyebrow { margin: 0; padding-top: 4px; font-size: 13px; line-height: 1.4; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--navy); }
+.xc-logo { flex: none; margin-left: auto; color: var(--navy); }
+.xc-logo > * { display: block; width: auto; height: 40px; max-width: 200px; }
+.xc h1 { margin: 0; max-width: 17em; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 48px; line-height: 1.08; letter-spacing: -.02em; color: var(--navy); text-wrap: balance; overflow-wrap: break-word; }
+.xc h1::after { content: ""; display: block; width: 64px; margin-top: 24px; border-top: 4px solid var(--blue); }   /* the short accent rule */
+.xc-stand { margin: 24px 0 0; max-width: 36em; font-size: 20px; line-height: 1.5; font-weight: 400; color: var(--ink); text-wrap: pretty; }
+/* footer row: a hairline across the column, then who and when on one quiet line; a wrapped line starts with no separator */
+.xc-foot { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 4px; margin-top: 48px; padding: 14px 0 16px; border-top: 1px solid color-mix(in srgb, var(--band) 22%, var(--paper)); overflow: clip; }
+.xc-foot:not(:has(.xc-f)) { margin-top: 0; padding: 0 0 48px; border-top: 0; }   /* no footer: the cover still closes with its own space */
+.xc-f { display: flex; align-items: baseline; gap: 8px; margin: 0 0 0 -17px; padding: 0 33px 0 16px; border-left: 1px solid color-mix(in srgb, var(--band) 22%, var(--paper)); font-size: 14px; line-height: 1.4; font-weight: 500; color: var(--ink); }
+.xc-f::before { content: attr(data-label); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.xc-eyebrow:empty, .xc-logo:empty, .xc-stand:empty, .xc-f:empty { display: none; }
+@media (max-width: 900px) { .xc h1 { font-size: 40px; line-height: 1.1; } }
+@media (max-width: 640px) {
+  .xc { --gut: 16px; padding-top: 24px; }
+  .xc-top { align-items: center; min-height: 32px; margin-bottom: 28px; }
+  .xc-top:not(:has(.xc-logo)) { margin-bottom: 12px; }
+  .xc-eyebrow { padding-top: 0; font-size: 12px; }
+  .xc-logo > * { height: 32px; }
+  .xc h1 { font-size: 32px; line-height: 1.12; }
+  .xc h1::after { width: 48px; margin-top: 16px; }
+  .xc-stand { margin-top: 16px; font-size: 18px; }
+  .xc-foot { margin-top: 32px; }
+  .xc-foot:not(:has(.xc-f)) { padding-bottom: 32px; }
+}

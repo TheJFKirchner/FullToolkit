@@ -18,7 +18,7 @@ decks/<name>/
   theme.css                    the theme, copied from the library                                                      edit
   styles.css                   spacing and sizes                                                                       edit
   presentation.html            built from the map and slides/ by every build                                           send it; never edit
-  host-runtime.js, host-motion.js   copied from the library by every build                                             never edit
+  host-runtime.js, host-motion.js, host.css   the shared drawing code and styles; copied from the library once, when the deck is made   never edit
   <font>-OFL.txt               a theme font's licence (TH-04 to TH-07)                                                 send it with the deck
 ```
 
@@ -38,10 +38,14 @@ Which slides, in what order. Move, drop, retitle: edit it.
 - Move: move the line. Drop: delete the line (files stay; `list` and `build` name unlisted slide files). `add` writes the line.
 - `title`: bottom bar; 30 characters at most.
 - `theme`: this deck's own copy. Line 1 names the library theme. Only the `theme` command takes a library id; the map names the copied file.
+- `fonts` (optional): `"fonts": "fonts.css"`, the font set for the whole deck. `deck.js fonts <deck> <FS id>` copies it and writes the line. No line: the theme's fonts.
+- `card_frame` (optional): `"card_frame": "card-frame.css"`, the outside of every hero card. `deck.js card-frame <deck> <CF id>` copies it and writes the line. No line: the standard card. One slide's card in another frame: `"card_frames": { "hero-total": "card-frame-editorial.css" }` (`card-frame <deck> <CF id> --in hero-total`).
+- A hero card's script and css never set a font, a border, a fill or a text size: change the font set or the frame.
 - A listed name with no slide file: the build stops and names it.
 - An older deck keeps its file names (`02-paid-by-month`); their numbers mean nothing now.
+- A build reads nothing from the design library: every piece is this deck's own copy, the shared files included. `deck.js update-library <deck>` replaces the shared files with the library's and says what changed; only when asked, or when `add` says the deck's shared files are older than the library's and the new slide does not draw right.
 
-- Send `presentation.html`, `styles.css`, `theme.css` (and any licence file). It needs internet. One offline file: the `offline-html` skill.
+- Send `presentation.html`, `styles.css`, `theme.css`, `fonts.css` and each card-frame css the map lists (and any licence file). It needs internet. One offline file: the `offline-html` skill.
 - Sources are named from the project folder (two above `decks/<name>/`): `data/<table>.csv` or `.json`, `reports/<report>::<section>::<table>`, or `reports/<report>::<section>::metrics` (that section's metrics as one row).
 
 ## Notes
@@ -66,6 +70,13 @@ Which slides, in what order. Move, drop, retitle: edit it.
 - A visual reads a prepared table: one row per bar or point, summed, sorted and worked out in Python. The script draws only.
 - One purpose per slide. Sentence case; every headline, bullet, label and note starts with a capital; acronyms as the project writes them.
 - A slide with a visual says what it shows in its bullets or text spots.
+- Picking a visual to add:
+  - Named: use it.
+  - One or two, not named: builder picks from the type's index page. Reports the pick and the runner-up.
+  - Wrong pick: swap.
+  - Subject unclear: ask what it shows.
+  - Three or more, or a new deck: `design-advisor`.
+  - Own design: only when asked, or nothing fits.
 - A figure in the words, footnote included, is a placeholder (`{latest:$short}`, `{row[West]:,}`), never typed. `add`, `data` and `show <deck> <slide>` print them. A figure no data holds goes into a `data/` table first, written unrounded by the project's script.
 - Footnote: one line: what data, what period, what was left out. No log ids, script names or file paths on a slide.
 - Words that hold across versions come from `project-log.md`; a slide's words are written from its data: run the script that builds the slide's data file and write from what it prints. Rerun projects (`Rerun: yes`): copy the delivered deck to `versions/<period>/<name>-<period>.html`; never touch an earlier version.

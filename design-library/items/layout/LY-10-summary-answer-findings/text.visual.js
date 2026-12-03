@@ -24,6 +24,5 @@ export default (rows, h) => {
 <li><b>Use is steady.</b> Visits per thousand members moved ${n(figure_3, figure_3_format)}, inside the normal range.</li>
 <li><b>The gap to plan is narrowing.</b> It fell from ${n(figure_4, figure_4_format)} to ${n(figure_5, figure_5_format)} over the last three months.</li>
 </ol>
-<p class="lib-source" data-spot="footnote">Latest year against the year before · sample wording</p>
 </section>`;
 };

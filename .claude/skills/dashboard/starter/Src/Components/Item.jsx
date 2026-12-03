@@ -24,6 +24,7 @@ import { renderTemplate } from '../Lib/format.js';
 import { devKit } from '../Lib/devkit.js';
 import { currentTheme } from '../Lib/theme.js';
 import { SectionContext } from './SectionContext.js';
+import { cardFrames } from 'virtual:page-files';
 
 echarts.use([
   BarChart, BoxplotChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart, HeatmapChart, LineChart, LinesChart, MapChart,
@@ -67,6 +68,22 @@ function fillVisualNotes(root) {
     frag.append(v.slice(last));
     n.replaceWith(frag);
   }
+}
+
+/** The card frame chosen for a section (its own line in the page map's card_frames, else card_frame): its name goes on
+ *  every top-level .lib-card box (a hero card's, a table's) as data-card-frame, after each draw (the frame's css is scoped to
+ *  that attribute). A section holding a framed box gets data-framed, so its own panel border drops (styles.css) and the box
+ *  is not double-boxed. */
+function frameCards(root, id) {
+  const has = Object.prototype.hasOwnProperty.call(cardFrames.sections, id);
+  const name = has ? cardFrames.sections[id] : cardFrames.default;
+  let framed = false;
+  for (const c of root.querySelectorAll('.lib-card')) {
+    if (c.parentElement?.closest('.lib-card')) continue;
+    if (name) { c.setAttribute('data-card-frame', name); framed = true; } else c.removeAttribute('data-card-frame');
+  }
+  const sec = root.closest?.('section.section');
+  if (sec) { if (framed) sec.setAttribute('data-framed', ''); else sec.removeAttribute('data-framed'); }
 }
 
 /** A chart drawn outside a section (a masthead box that names a section): the page's ECharts and maps given to the host. */
@@ -325,6 +342,7 @@ export default function Item({ use, script, file: fileName, rows, css, js, keyHt
       state.current.waiting = false;
       H.drawVisual(el, script, files);
       if (kind === 'html') fillVisualNotes(el);
+      frameCards(el, section?.id);
       el.dataset.rows = String(rows.length);
       el.dataset.drawn = String(Number(el.dataset.drawn ?? 0) + 1);
       if (js && !state.current.ran) {

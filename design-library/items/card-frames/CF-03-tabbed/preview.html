@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- CF-03 tabbed: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CF-03 tabbed</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; align-items: flex-start; }
+.fit .lib-card { width: 320px; }
+</style>
+<style id="item-css">
+/* CF-03 tabbed, copied from the design library. Edit freely. */
+[data-card-frame="tabbed"] { --card-pad: 28px 20px 16px; --card-gap: 6px; --card-label-size: 11.5px; --card-figure-size: 44px; --card-delta-size: 14px; --card-note-size: 13px; position: relative; margin-top: 24px; background: var(--paper); border: 1px solid var(--chart-muted); border-radius: 0; }
+[data-card-frame="tabbed"]:hover { box-shadow: none; }
+[data-card-frame="tabbed"] .lib-card-label { position: absolute; left: -1px; top: -22px; height: 22px; box-sizing: border-box; max-width: calc(100% + 1px); padding: 0 22px 0 12px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; background: var(--navy); color: var(--paper); letter-spacing: .08em; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body data-own-frame>
+<div class="fit">
+<!-- ITEM:START -->
+<div class="lib-card" data-card-frame="tabbed">
+<div class="lib-card-label">Paid claims</div>
+<div class="lib-card-figure">1,284.6</div>
+<div class="lib-card-delta">+4.2% vs plan</div>
+<div class="lib-card-note">Note: what the figure is, against what.</div>
+</div>
+<!-- ITEM:END -->
+</div>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

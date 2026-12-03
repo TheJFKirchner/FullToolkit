@@ -18,7 +18,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { build } from 'vite';
 import { readJsonFile } from './py.mjs';
-import { refreshFromLibrary } from './library.mjs';
 import {
   ALL, PYTHON, ROOT, daysBetween, loadProject, printResults, python, readJson, reportPlan, reportSectionIds, sectionNote, todayIso,
   validateProject, validateReport,
@@ -75,7 +74,6 @@ if (specAt >= 0) argv.splice(specAt, 2);
 const arg = argv.join(',').replace(/,+/g, ',').replace(/\s/g, '').replace(/^,|,$/g, '');
 
 async function main() {
-  refreshFromLibrary('export');   // the library's current host-runtime.js and host.css (one copy rule)
   const p = await loadProject();
 
   if (!arg) {

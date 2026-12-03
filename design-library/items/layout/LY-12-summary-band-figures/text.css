@@ -1,10 +1,16 @@
 /* LY-12 summary-band-figures, copied from the design library. Edit freely. */
-.xc { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; background: var(--tint); border-left: 6px solid var(--blue); border-radius: var(--radius); padding: 18px 24px; }
-.xc .xc-say { flex: 1 1 360px; min-width: 0; }
-.xc .xc-head { margin: 4px 0 0; font: var(--heading-weight) 21px/1.35 var(--heading-font); color: var(--navy); }
-.xc .xc-head .fg { color: var(--blue); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.xc .xc-stats { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 12px 0; margin: 0; }
-.xc .xc-stat { padding: 0 22px; border-left: 1px solid var(--rule); min-width: 96px; }
-.xc .xc-stat:first-child { border-left: 0; padding-left: 0; }
-.xc .xc-stat dd { margin: 0; font: var(--heading-weight) 28px/1.1 var(--heading-font); color: var(--navy); font-variant-numeric: tabular-nums; }
-.xc .xc-stat dt { margin-top: 4px; font-size: 12px; line-height: 1.3; color: var(--muted); max-width: 12em; }
+.xc { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 40px; background: var(--tint); border-left: 6px solid var(--blue); border-radius: var(--radius); padding: 20px 28px 22px 24px; }
+.xc .xc-say { flex: 3 1 420px; min-width: 0; max-width: 36em; }
+.xc .lib-lab { margin: 0; font-size: 12px; line-height: 1.3; }
+/* the sentence in regular weight, its figures bold: weight carries the emphasis, the colour stays navy on the tint */
+.xc .xc-head { margin: 8px 0 0; font: 400 21px/1.4 var(--heading-font); color: var(--navy); }
+.xc .xc-head .fg { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.xc .xc-stats { container-type: inline-size; flex: 2 1 320px; min-width: 0; display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 0; }
+.xc .xc-stat { flex: 1 1 calc((330px - 100%) * 999); min-width: 0; padding: 10px 0 0; border-top: 2px solid var(--navy); }
+.xc .xc-stat dd { margin: 0; font: var(--heading-weight) 24px/1.15 var(--heading-font); color: var(--navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xc .xc-stat dt { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--muted); max-width: 16em; }
+@container (max-width: 330px) {
+  .xc .xc-stat { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); column-gap: 12px; align-items: baseline; }
+  .xc .xc-stat dd { font-size: 22px; }
+  .xc .xc-stat dt { margin-top: 0; }
+}

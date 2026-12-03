@@ -10,7 +10,7 @@ const path = require('path');
 
 module.exports = function (I) {
   const LIB = I.LIB;
-  const DIRS = { theme: 'themes', shell: 'shells', masthead: 'mastheads', control: 'controls', slide: 'slides', layout: 'layout' };
+  const DIRS = { theme: 'themes', shell: 'shells', masthead: 'mastheads', control: 'controls', slide: 'slides', layout: 'layout', 'font-set': 'font-sets', 'card-frame': 'card-frames' };
   const TYPES = Object.keys(DIRS);
   const FOLDER = /^([A-Z]{2}-\d{2,})-(.+)$/;
   const ECHARTS = 'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
@@ -109,6 +109,19 @@ module.exports = function (I) {
 .sw { display: inline-flex; align-items: center; gap: 6px; margin: 0 14px 6px 0; font-size: 13px; color: var(--muted); }
 .sw i { width: 22px; height: 22px; border: 1px solid var(--rule); display: inline-block; }`
   };
+  FRAME['font-set'] = `html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--body-font); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 36px; display: flex; flex-direction: column; gap: 12px; }
+.fit h2 { margin: 0; font: var(--heading-weight) 28px var(--heading-font); color: var(--navy); }
+.fit .big { font: var(--heading-weight) 56px/1 var(--heading-font); color: var(--navy); }
+.fit .lab { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.fit p { margin: 0; font-size: 16px; line-height: 1.45; }
+.fit table { border-collapse: collapse; font-family: var(--mono-font); font-size: 15px; width: 360px; }
+.fit th { font-family: var(--body-font); font-size: 12px; text-align: right; color: var(--muted); border-bottom: 1px solid var(--rule); padding: 4px 8px; }
+.fit th:first-child, .fit td:first-child { text-align: left; }
+.fit td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--rule); }`;
+  FRAME['card-frame'] = `html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; align-items: flex-start; }
+.fit .lib-card { width: 320px; }`;
   /* the size a picture is taken at: the frame's .fit */
   const sizeOf = kind => (kind === 'slide' || kind === 'shell' ? '1280,720' : kind === 'masthead' ? '1200,675' : '960,540');
 
@@ -153,15 +166,15 @@ module.exports = function (I) {
     p.places.filter(x => x.box).forEach(x => { const vis = v(x.name); if (vis) boxes[x.name] = boxHtml(p, vis, { tag: vis.own && p.kind === 'masthead' ? 'span' : 'div' }); });
     const file = { shell: 'frame.html', masthead: 'masthead.html', control: 'control.html', layout: 'layout.html' }[p.kind];
     const html = fillPlaces(noNote(p.read(file) || ''), p, boxes);
-    return p.kind === 'control' ? `<div class="lib-panel">\n${html}\n</div>` : html;
+    return p.kind === 'control' ? `<div class="lib-panel">\n${html}${(p.sample || {}).target_html ? `\n${p.sample.target_html}` : ''}\n</div>` : html;
   }
 
   function previewOf(p) {
     const up = '../../..', kind = p.kind, theme = kind === 'theme';
     const css = ({ shell: p.read('frame.css'), masthead: p.read('masthead.css'), control: p.read('control.css'), slide: p.read('slide.css'),
-      layout: p.read('layout.css'), text: p.read('text.css') })[kind] || '';
+      layout: p.read('layout.css'), text: p.read('text.css'), 'card-frame': p.read('frame.css') })[kind] || '';
     const js = ({ shell: p.read('frame.js'), control: p.read('control.js'), layout: p.read('layout.js') })[kind] || '';
-    const frame = theme ? FRAME.theme : kind === 'slide' ? FRAME.slide : kind === 'shell' ? FRAME.shell : kind === 'masthead' ? FRAME.masthead : FRAME.kit;
+    const frame = FRAME[kind] ? FRAME[kind] : theme ? FRAME.theme : kind === 'slide' ? FRAME.slide : kind === 'shell' ? FRAME.shell : kind === 'masthead' ? FRAME.masthead : FRAME.kit;
     let body, after = "";
     if (theme) {
       const t = parseThemeCss(p.read('theme.css')), sw = Object.keys(t.css).filter(k => !/font|weight|radius/.test(k))
@@ -170,6 +183,24 @@ module.exports = function (I) {
         series: t.series.map((s, i) => ({ type: 'bar', name: s, data: [3, 5, 4, 6, 5, 7].map(x => x + i) })) };
       body = `<h2>Theme ${p.h.name}: headings in the heading font</h2>\n<p>Body text in the body font. Swatches are the tokens; bars are the series order.</p>\n<div>${sw}</div>`;
       after = `\n<div class="chart" data-echart>\n<script type="application/json">\n${JSON.stringify(option)}\n</script>\n</div>`;   // outside the item's markers: the page's own bars, not the item
+    } else if (kind === 'font-set') {
+      body = `<h2>Heading font: ${esc(p.h.name)}</h2>
+<div class="lab">Label in the body font</div>
+<div class="big">1,284.6</div>
+<p>Body sentence in the body font: costs rose 4.2% against plan, driven by the third quarter.</p>
+<table>
+<tr><th>Group</th><th>Paid</th><th>Rate</th></tr>
+<tr><td>Group A</td><td>1,284.6</td><td>96.4%</td></tr>
+<tr><td>Group B</td><td>987.1</td><td>101.2%</td></tr>
+<tr><td>Group C</td><td>12.0</td><td>88.0%</td></tr>
+</table>`;
+    } else if (kind === 'card-frame') {
+      body = `<div class="lib-card" data-card-frame="${esc(p.h.name)}">
+<div class="lib-card-label">Paid claims</div>
+<div class="lib-card-figure">1,284.6</div>
+<div class="lib-card-delta">+4.2% vs plan</div>
+<div class="lib-card-note">Note: what the figure is, against what.</div>
+</div>`;
     } else body = markupOf(p);
     const inner = kind === 'slide' ? `<div class="slides">\n<!-- ITEM:START -->\n${body}\n<!-- ITEM:END -->\n</div>` : `<!-- ITEM:START -->\n${body}\n<!-- ITEM:END -->${after}`;
     return `<!doctype html>
@@ -180,7 +211,7 @@ module.exports = function (I) {
 <title>${p.h.id} ${p.h.name}</title>
 <link rel="stylesheet" href="${theme ? './theme.css' : `${up}/support/tokens.css`}">
 ${theme && p.has('theme-fonts.css') ? '<link rel="stylesheet" href="./theme-fonts.css">\n' : ''}<link rel="stylesheet" href="${up}/support/kit.css">
-${kind === 'slide' ? `<link rel="stylesheet" href="${up}/support/deck.css">\n` : ''}<style id="frame">
+${kind === 'font-set' ? '<link rel="stylesheet" href="./fonts.css">\n' : ''}${kind === 'slide' ? `<link rel="stylesheet" href="${up}/support/deck.css">\n` : ''}<style id="frame">
 ${frame}
 </style>
 <style id="item-css">
@@ -188,7 +219,7 @@ ${css.trim()}
 </style>
 <script src="${ECHARTS}"></script>
 </head>
-<body${theme ? ' data-own-theme' : ''}>
+<body${theme ? ' data-own-theme' : ''}${kind === 'card-frame' ? ' data-own-frame' : ''}${kind === 'font-set' ? ' data-own-fonts' : ''}>
 <div class="fit${kind === 'slide' ? ' reveal' : ''}">
 ${inner}
 </div>

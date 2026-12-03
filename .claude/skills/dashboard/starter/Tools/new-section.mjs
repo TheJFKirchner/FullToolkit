@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, pythonCommand, readJsonFile } from './py.mjs';
-import { findLibrary, itemJs, itemModule, themeTokens } from './library.mjs';
+import { findLibrary, notifyOlder, recordStandardCards, itemJs, itemModule, themeTokens } from './library.mjs';
 import { typeOf } from '../Src/Filters/kinds.js';
 import { readFilters, setConst } from './headers.mjs';
 import { MAP_FILE, mapText, readMap } from './pagemap.mjs';
@@ -95,6 +95,7 @@ let item;
 let own = false;
 let wrap = null;   // LY-15: the chart item goes inside it
 const lib = findLibrary(val('library'));
+notifyOlder(lib);
 const LIB = itemModule(lib);
 const visualItem = (id, what) => {
   const it = itemJs(lib, [id, '--json'])[0];
@@ -746,6 +747,7 @@ say(`  title: ${title} (Src/Sections/${id}.jsx, headline)`);
 for (const l of noteLines) say(`  note: - ${l}`);
 if (basis) say(`  basis: ${basis}`);
 if (isVisual) say(`  column words: the visual shows h.title(<column>) ("paid_amount" as "Paid amount"); write the reader's words in ${vrel} where they differ`);
+if (!filesOnly) for (const a of recordStandardCards(lib)) say(`  card frame: ${a}: that card stays in the standard card (recorded in page-map.json card_frames as "standard")`);
 for (const w of warnings) say(`  check: ${w}`);
 for (const c of checks) say(`check: ${id}.visual.js: ${c}`);
 for (const n of [...notes, ...(made2?.notes ?? [])]) say(`note: ${n}`);

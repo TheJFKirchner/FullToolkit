@@ -72,8 +72,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
   .sh-main > section + section { margin-top: 40px; }
 }
 @media print { .sh-aside { display: none; } .sh-body { display: block; } .sh { background: transparent; } }
-/* the controls band under the masthead: full width, content centred by the shell's own column, one rule below */
-.sh-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+/* the controls band under the masthead (plain; to colour it, a project sets --controls-bg and --controls-ink on .sh-controls in page/settings.css, and the controls follow): full width, content centred by the shell's own column, one rule below */
+.sh-controls { background: var(--controls-bg, transparent); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
 .sh-page > .sh-controls { max-width: 920px; }
 .sh-controls:empty { display: none; }
 </style>

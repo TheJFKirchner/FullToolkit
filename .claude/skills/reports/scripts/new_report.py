@@ -16,8 +16,8 @@ date are written to page-map.json, where they are edited and filled into the mas
 --shell: the page frame (default SH-01, one column; SH-02 a side menu; SH-03 tabs), built round the sections.
 The design library (for --theme and later add-section) is found: --library; the map's `Design library:`
 line; design-library beside .claude; Toolkit Update/design-library (a library folder holds support/item.js).
-page/ holds the theme (default TH-01), masthead and shell copied from the library, and settings.css; host-runtime.js
-is copied beside run.py.
+page/ holds the theme (default TH-01), masthead and shell copied from the library, and settings.css; host-runtime.js, host.css and
+host-motion.js are copied beside run.py (the report's own copies).
 """
 from __future__ import annotations
 
@@ -103,14 +103,15 @@ def page_tool(dest: Path):
 
 def write_page(dest: Path, lib, words: dict, theme: str, masthead: str, shell: str) -> str:
     """page-map.json with the masthead's words, then page/: settings.css, and the library's theme, masthead and shell copied in
-    by run.py's own commands (each writes its map line); host-runtime.js beside run.py."""
+    by run.py's own commands (each writes its map line); host-runtime.js, host.css and host-motion.js beside run.py."""
     tool = page_tool(dest)
     m = {k: words.get(k, "") for k in ("title", "description", "prepared_by", "date", "logo")}
     m.update({"controls": {}, "sections": [], "inside": {}})
     (dest / "page-map.json").write_text(tool.map_text(m), encoding="utf-8")
     (dest / "page").mkdir()
     (dest / "page" / "settings.css").write_text(tool.SETTINGS_CSS, encoding="utf-8")
-    shutil.copy2(lib / "support" / "host-runtime.js", dest / "host-runtime.js")
+    for n in ("host-runtime.js", "host.css", "host-motion.js"):   # the report's own copies; builds read only these
+        shutil.copy2(lib / "support" / n, dest / n)
     out = []
     for cmd, iid in (("theme", theme), ("masthead", masthead), ("shell", shell)):
         r = subprocess.run([sys.executable, str(dest / "run.py"), cmd, iid, "--library", str(lib)],

@@ -1,4 +1,21 @@
 /* LY-02 rail-menu, copied from the design library. Edit freely. */
-.shell { display: grid; grid-template-columns: 230px 1fr; flex: 1; min-height: 0; border: 1.5px solid var(--navy); border-radius: var(--radius); overflow: hidden; }
-.main { padding: 22px; display: flex; flex-direction: column; gap: 12px; background: var(--wash); }
-.lib-rail .sub { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; padding: 0 12px 14px; margin-top: -10px; }
+.shell { display: grid; grid-template-columns: minmax(184px, 232px) minmax(0, 1fr); flex: 1; min-height: 0; border: 1.5px solid var(--navy); border-radius: var(--radius); overflow: hidden; }
+.lib-rail { padding: 24px 12px; gap: 20px; }
+.rail-head { display: grid; gap: 4px; padding: 0 12px; }
+.lib-rail .brand { padding: 0; line-height: 1.25; }
+.lib-rail .sub { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; line-height: 1.3; color: color-mix(in srgb, var(--on-menu) 72%, var(--menu)); }
+.rail-links { display: flex; flex-direction: column; gap: 4px; }
+.lib-rail a { box-sizing: border-box; display: flex; align-items: center; min-height: 44px; padding-top: 0; padding-bottom: 0; line-height: 1.25; }
+.main { min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 16px; background: var(--wash); }
+.main .lib-panel { padding: 20px 24px; }
+.main .lib-panel h2 { line-height: 1.3; }
+.main .lib-panel .cap { margin: 4px 0 0; line-height: 1.5; max-width: 60ch; }
+@media (max-width: 640px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .lib-rail { border-right: 0; border-bottom: 1.5px solid var(--on-menu); padding: 16px; gap: 12px; }
+  .rail-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 0; }
+  .rail-links { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .lib-rail a, .lib-rail a:not([aria-current]):hover { padding-left: 14px; padding-right: 14px; }
+  .lib-rail a:not([aria-current]) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-menu) 35%, var(--menu)); }
+  .main { padding: 16px; }
+}

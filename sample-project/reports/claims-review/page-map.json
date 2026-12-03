@@ -5,6 +5,9 @@
   "date": "30 November 2026",
   "logo": "",
   "theme": "page/theme.css",
+  "text_kinds": {
+    "summary": "plain"
+  },
   "frame": "page/frame.html",
   "masthead": "page/masthead.html",
   "controls": {

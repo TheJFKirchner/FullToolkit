@@ -1,4 +1,4 @@
-# Piece folders: themes, shells, mastheads, controls, slides, layouts, text boxes
+# Piece folders: themes, font sets, card frames, shells, mastheads, controls, slides, layouts, text boxes
 
 - One folder per item: the files a project copies, nothing else.
 - Charts, tables, hero cards, animations: one file each, `item-shape.md`.
@@ -54,6 +54,26 @@ places: title; description (optional); prepared_by (optional); date (optional); 
 | slide | `slide.html`; `slide.css` only for styles the deck's own do not have; one `<spot>.visual.js` per chart or table spot | none | `slide.html` is the `<section>` as it lands in a deck: text in `data-spot` elements as sample wording; each visual spot `<div data-spot="chart" data-item="<CT id>" data-visual-file="chart.visual.js"></div>`. The spot's name is the script's file name |
 | layout (LY-02 to LY-05) | `layout.html`, `layout.css`; one `<spot>.visual.js` per box | `{{chart}}`, `{{chart-2}}`, `{{bullets}}` | Headings and captions in it are sample wording. `item.md` names the library visual each box holds: `boxes: chart=CT-44; chart-2=TB-16` |
 | text box (LY-10 to LY-15) | `text.visual.js`, `text.css`; LY-15 also `chart.visual.js` | none | The script reads one row of figures and returns the sentences |
+| font set (FS) | `fonts.css`; an embedded font: its licence `.txt` | none | One `:root` block: `--heading-font` (headings, big figures), `--body-font` (labels, text, charts), `--mono-font` (aligned figures). Open fonts embedded as `@font-face`; system fonts (Segoe UI, Calibri, Georgia) by name with fallbacks. No colours |
+| card frame (CF) | `frame.css` | none | The outside of a hero card and its sizes. Every rule starts `[data-card-frame="<name>"]`. See "Card frames and hero cards" |
+
+## Font sets, card frames, hero cards: three separate things
+
+- Font set: the letters, for the whole output. One per output; loaded after the theme, so it wins over a theme's own font.
+- Card frame: a card's outside. Border, rules, tab, fill, radius, padding, where the label sits, and the sizes below. Knows no data.
+- Hero card (HC): a card's inside. What it shows from its rows. One HTML file, as before.
+
+### Card frames and hero cards
+
+- A frame sets, on `[data-card-frame="<name>"]`: its box styles, and `--card-pad`, `--card-label-size`, `--card-figure-size`, `--card-delta-size`, `--card-note-size`, `--card-gap`; optional `--card-ink`, `--card-muted` (text colours a card's own pieces use as `var(--card-ink, var(--navy))`; a frame with a dark fill sets both).
+- A frame may also set `--card-cell-pad` (table cell padding; default `8px 12px`). A table item's box is `.lib-card.lib-card--table`, wears the frame as a hero card does, and its title is `.lib-card-label`; kit.css styles its table parts from the variables.
+- A hero card draws inside `.lib-card` with the shared parts in `support/kit.css`: `.lib-card-label`, `.lib-card-figure`, `.lib-card-delta`, `.lib-card-note`. Their sizes come from the frame's variables.
+- A hero card never sets: border, background, radius, shadow or padding of `.lib-card`; a font; a size for label, figure, delta or note. Its own css: only its own inside pieces (a bar, a ring, a strip).
+- A hero card of several cells (a strip, a lead with sub-items): the frame is on the outer box; cells are inside pieces.
+- A hero card's header: `frames: any`, or the frame names it fits (`frames: standard; hairline`). A frame not listed: the tools warn and show that card in the standard frame.
+- CF-01 `standard` is the default: the bordered card. An output with no frame chosen gets it.
+- The item's own page (gallery): a frame picker beside the theme picker; CF-01 on load.
+- No frame name, hero card id or font name inside any tool.
 
 ## Rules
 

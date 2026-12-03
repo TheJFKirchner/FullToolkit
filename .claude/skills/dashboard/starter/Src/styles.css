@@ -56,6 +56,8 @@ select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 }
 .section.half { grid-column: span 1; }
 .section.bare { background: none; border: 0; padding: 0; }   /* meta.frame 'bare': a text item that brings its own panel */
+.section[data-framed] { background: none; border: 0; padding: 0; }
+.section[data-framed] > :not([data-item]), .section[data-framed] > [data-item] > p.basis { padding-inline: 2px; }   /* the heading, note and basis line stay clear of the page edge */   /* its visual wears a card frame (a box of its own): no second box round it */
 @media (max-width: 800px) { .section.half { grid-column: span 2; } }
 
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }

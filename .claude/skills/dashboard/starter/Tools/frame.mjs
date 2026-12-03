@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from './py.mjs';
-import { findLibrary } from './library.mjs';
+import { findLibrary, notifyOlder } from './library.mjs';
 import { FRAME_FILE, MASTHEAD_FILE, beside, kindsImport, readHeader, setConst } from './headers.mjs';
 import { copyKeeping, pieceFiles, pieceInfo } from './pieces.mjs';
 import { setMapLine } from './pagemap.mjs';
@@ -120,6 +120,7 @@ async function main() {
   const what = argv[0];
   const lib = findLibrary(opt(argv, 'library'));
   const ids = argv.slice(1).filter((a, i, all) => /^[A-Za-z]{2}-\d\d$/.test(a) && !['--library', '--shell', '--masthead'].includes(all[i - 1])).map((a) => a.toUpperCase());
+  if (what === 'frame' || (ids.length && (what === 'masthead' || what === 'shell'))) notifyOlder(lib);
   if (what === 'frame') {
     const r = makeFrame(lib, (opt(argv, 'shell') ?? 'SH-03').toUpperCase(), (opt(argv, 'masthead') ?? 'MH-04').toUpperCase(), colArg(argv) ?? 'as_of_month');
     console.log(`frame: ${r.shell} ${r.kind} with ${r.masthead} (${r.done.join(', ') || 'unchanged'})`);
@@ -155,6 +156,7 @@ async function main() {
       console.log(`controls: ${bad.join(', ')} cannot be drawn by a dashboard (it draws ${CONTROLS.join(', ')}); nothing changed`);
       return 1;
     }
+    notifyOlder(lib);
     const done = [];
     for (const id of want) {
       const f = path.join(CONTROL_DIR, `${id}.jsx`);

@@ -1,8 +1,17 @@
 /* LY-11 summary-change-why-act, copied from the design library. Edit freely. */
-.xb .xb-head { margin: 4px 0 16px; font: var(--heading-weight) 24px/1.25 var(--heading-font); color: var(--navy); max-width: 48em; }
-.xb .xb-cols { display: flex; flex-wrap: wrap; gap: 4px 26px; }
-.xb .xb-col { flex-grow: 1; flex-basis: calc((560px - 100%) * 999); min-width: 0; padding: 12px 0 4px; border-top: 2px solid var(--navy); }
-.xb .xb-col .lib-lab { color: var(--blue); }
-.xb .xb-fig { margin: 8px 0 6px; font: var(--heading-weight) 34px/1.1 var(--heading-font); color: var(--navy); font-variant-numeric: tabular-nums; }
-.xb .xb-col p:last-child { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink); }
-.xb .lib-source { margin-top: 14px; }
+.xb { container-type: inline-size; padding: 24px 28px 16px; }
+.xb .lib-lab { font-size: 12px; }
+.xb .xb-head { margin: 8px 0 24px; font: var(--heading-weight) 24px/1.25 var(--heading-font); color: var(--navy); max-width: 30em; }
+.xb .xb-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 20px 32px; }
+.xb .xb-col { min-width: 0; padding: 14px 0 0; border-top: 2px solid var(--navy); }
+.xb .xb-col .lib-lab { margin: 0; color: var(--blue); }
+/* the figure opens its sentence, so it sits close to the words and well clear of the label */
+.xb .xb-fig { margin: 12px 0 4px; font: var(--heading-weight) 36px/1.1 var(--heading-font); color: var(--navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xb .xb-col p:last-child { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink); max-width: 36ch; }
+@container (max-width: 700px) {
+  .xb .xb-head { font-size: 22px; margin-bottom: 20px; }
+  .xb .xb-cols { grid-auto-flow: row; }
+  .xb .xb-col { display: grid; grid-template-columns: 7rem minmax(0, 1fr); column-gap: 16px; align-items: baseline; }
+  .xb .xb-col .lib-lab { grid-column: 1 / -1; }
+  .xb .xb-fig { margin: 8px 0 0; font-size: 28px; }
+}

@@ -10,8 +10,11 @@ Commands (in the report folder; theme, masthead and shell need Node.js)
 | Theme | `python run.py theme TH-02` (ids: the library's `support/index/themes.md`; a new report: `--theme TH-02`): copies the theme to `page/theme.css`. A theme with its own font copies the font's licence beside the report |
 | Masthead (page top) | `python run.py masthead MH-02` (`support/index/mastheads.md`): copies it to `page/masthead.html` and `.css`; the words stay, they are in the map |
 | A period from the data | `python run.py masthead MH-04 --file s1_paid_by_month::metrics --col value=last_month`: also writes `page/masthead.visual.js`, the `{{period}}` box |
+| Font set | `python run.py fonts FS-02`: whole page; `page/fonts.css` |
+| Card frame | `python run.py card-frame CF-02 [--in SECTION]`: outside of hero cards; `page/card-frame.css` |
 | Shell (frame) | `python run.py shell SH-03` (SH-01 one column, SH-02 side menu, SH-03 tabs; `support/index/shells.md`): copies it to `page/frame.html`, `.css` and `.js`; a side menu or tabs list "The answer", then each section by `LABEL`; tabs print and `shot` every section |
 | Spacing, widths | `page/settings.css`, the "Page settings" block: `--section-gap`, `--text-share`, `--visual-share`, `--page-width`, `--chart-height` |
+| A coloured controls band | `page/settings.css`: `.sh-controls { --controls-bg: var(--band); --controls-ink: var(--on-band); }` (both together; the controls follow) |
 | Where a visual sits | the section's `.py`: `LAYOUT = "side"` (text left), `"flip"` (visual left), `"above"`, `"below"` |
 | A library layout round it | `add-section NAME --layout LY-04 ...`: `LAYOUT = "LY-04"` and its markup in `sections/sN_<name>.frame.html`; a second box is `sN_<name>.visual-2.js` |
 | One chart taller | the section's `.py`: `HEIGHT = 420` |
@@ -41,7 +44,7 @@ Layouts
 - No `LAYOUT` line: side. A section with no bullets: its visual takes the full width. Side and flip stack on a narrow window.
 - With an LY layout, the section's `.frame.html` holds the layout's markup: the visual fills its `{{chart}}` place, `.visual-2.js` its `{{chart-2}}`; the bullets go under it. Edit the frame's words there; the layout's sample headings and captions left in it are a `check:` line.
 - Colours inside a visual come from the theme: `"var(--blue)"` in its script. Never a hex code.
-- The host styles and `host-runtime.js` come from the library at every build: never edit them.
+- `host-runtime.js`, `host.css`, `host-motion.js` are the report's own copies: never edit them. `python run.py update-library` refreshes them.
 
 If something is off
 - Not a theme id: the command stops; nothing changes.

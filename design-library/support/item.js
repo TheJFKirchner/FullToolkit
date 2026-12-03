@@ -35,11 +35,11 @@ const path = require('path');
 const CORE = require('./host-runtime.js');   // the runtime's core (no DOM): header, run, checks, lint, format
 
 /* ---------- the library on disk: <library>/items/<type folder>/<id>-<name>.html (charts, tables, hero cards, animations),
-   <library>/items/<type folder>/<id>-<name>/ (the other six type folders: themes, shells, mastheads, controls, slides, layout;
+   <library>/items/<type folder>/<id>-<name>/ (the other eight type folders: themes, font-sets, card-frames, shells, mastheads, controls, slides, layout;
    support/pieces.js). Only the four one-file types are read by items() and get(). ---------- */
 const LIB = path.resolve(__dirname, '..');   // support/ sits inside the library folder
-const TYPES = { slide: 'slides', chart: 'charts', table: 'tables', 'hero card': 'hero-cards', animation: 'animations', layout: 'layout', masthead: 'mastheads', shell: 'shells', control: 'controls', theme: 'themes' };
-const FOLDER_DIRS = ['slides', 'layout', 'mastheads', 'shells', 'controls', 'themes'];
+const TYPES = { slide: 'slides', chart: 'charts', table: 'tables', 'hero card': 'hero-cards', animation: 'animations', layout: 'layout', masthead: 'mastheads', shell: 'shells', control: 'controls', theme: 'themes', 'font-set': 'font-sets', 'card-frame': 'card-frames' };
+const FOLDER_DIRS = ['slides', 'layout', 'mastheads', 'shells', 'controls', 'themes', 'font-sets', 'card-frames'];
 const DEFAULT_THEME = 'TH-01';
 function readHeader(text) {
   const m = text.match(/<!-- ITEM\n([\s\S]*?)-->/);
@@ -793,7 +793,7 @@ function cli() {
     }
     if (args[0] === 'files') {   // what a tool copies from a folder item: its files less item.md, sample.json and preview.html
       const p = P.pieceOf(args[1]);
-      if (!p) stop(`${args[1] || 'files'}: no folder item with that id (files is for themes, shells, mastheads, controls, slides and layouts)`);
+      if (!p) stop(`${args[1] || 'files'}: no folder item with that id (files is for themes, font sets, card frames, shells, mastheads, controls, slides and layouts)`);
       const list = P.filesOf(p).map(f => `items/${p.typeDir}/${p.folder}/${f}`);
       return json ? say(list) : console.log(list.join('\n'));
     }

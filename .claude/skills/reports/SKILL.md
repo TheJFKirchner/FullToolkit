@@ -27,7 +27,7 @@ reports/claims-review/
   page/frame.html             the frame: `{{masthead}}`, `{{controls}}`, `{{sections}}`, `{{footer}}` (its own .css and .js beside it; the answer box opens the sections)   rarely
   page/masthead.html          the page top: `{{title}}`, `{{description}}`, `{{prepared_by}}`, `{{date}}`, `{{logo}}`, `{{period}}` (its own .css beside it)   rarely
   page/masthead.visual.js     the masthead's period box, when it reads the data (any other masthead box: page/masthead.<spot>.visual.js)   edit
-  host-runtime.js             draws the visuals; copied from the library at every build   never edit
+  host-runtime.js, host.css, host-motion.js   the shared drawing code and styles; copied from the library once, when the report is made   never edit
   run.py                      the tool                                          never edit
   claims-review.html          the report, rebuilt every time                    never edit
 ```
@@ -52,9 +52,13 @@ What is on the page, and where. Move, drop, retitle: edit it. Never a long file.
 - `sections`: page order, top to bottom. A section: its file id. `"text: <name>"`: a full-width text box there. A summary listed first: under the masthead, in the answer box's place.
 - Move: move the line. Drop: delete the line, and its name from any control's `shows` and any `inside` line (files stay; `python run.py list` names unlisted files). Add commands write the line.
 - `inside`: a text box within a section: text name, then section.
+- `text_kinds`: written by `add-text` (summary, beside, plain). Leave it.
 - `controls`: control name, then `"masthead"` or a section id.
 - `title`, `description`, `prepared_by`, `date`, `logo`: masthead words, filled every build. Empty: closes up. `title` is also the page's `<title>`.
 - `theme`, `frame`, `masthead`: this report's own copies, in `page/`. Line 1 names the library item. Only the `theme`, `shell` and `masthead` commands take a library id; the map names the copied file.
+- `fonts` (optional): `"fonts": "page/fonts.css"`, the font set for the whole page: headings and big figures, labels and text, aligned figures. `python run.py fonts <FS id>` copies it and writes the line. No line: the theme's fonts.
+- `card_frame` (optional): `"card_frame": "page/card-frame.css"`, the outside of every hero card. `python run.py card-frame <CF id>` copies it and writes the line. No line: the standard card. One card in another frame: `"card_frames": { "s2_total": "page/card-frame-editorial.css" }` (`card-frame <CF id> --in s2_total`).
+- A hero card's script and css never set a font, a border, a fill or a text size: change the font set or the frame.
 - A listed name with no file, or a `{{...}}` unfilled: the build stops and names it.
 
 ## How it works
@@ -66,6 +70,8 @@ What is on the page, and where. Move, drop, retitle: edit it. Never a long file.
 - The build fills the frame's `{{...}}` places from the map: masthead, controls, then each section and text in the map's order.
 - `python run.py report` puts each script and its rows into the page; the runtime draws them. No Node needed to build.
 - Data changes need no edits, only a rebuild.
+- A build reads nothing from the design library: every piece is this report's own copy, the shared files included. A library change never reaches a built report.
+- `python run.py update-library`: replaces the shared files with the library's and says what changed. Only when asked, or when an add command says the report's shared files are older than the library's and the new item does not draw right.
 
 ## Notes
 
@@ -93,6 +99,13 @@ What is on the page, and where. Move, drop, retitle: edit it. Never a long file.
 - Every figure comes from data. A basis line is one line: what data, what period, what was left out. No log ids, script names or file paths on a page.
 - A TITLE states the finding with a figure or a value from the data; a section with a visual has BULLETS or a note (a warning, not a stop).
 - One visual per section, one purpose.
+- Picking a visual to add:
+  - Named: use it.
+  - One or two, not named: builder picks from the type's index page. Reports the pick and the runner-up.
+  - Wrong pick: swap.
+  - Subject unclear: ask what it shows.
+  - Three or more, or a new report: `design-advisor`.
+  - Own design: only when asked, or nothing fits.
 - No column names, codes or company names where the reader sees them.
 - Never edit `run.py` or `host-runtime.js`.
 - Pictures: `python run.py shot` (temporary folder), once after all sections are in; twice at most. `check: page error`, `check: failed request` and the visuals' run checks are things to fix.

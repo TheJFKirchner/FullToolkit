@@ -21,6 +21,5 @@ export default (rows, h) => {
 <div class="xb-col"><p class="lib-lab" data-spot="kicker-3">Why</p><p class="xb-fig">${h.format(h.first(rows, figure_2), figure_2_format)}</p><p data-spot="text-2">comes from outpatient prices, mostly imaging and day surgery; use of care is flat.</p></div>
 <div class="xb-col"><p class="lib-lab" data-spot="kicker-4">What to look at next</p><p class="xb-fig">${h.format(h.first(rows, figure_3), figure_3_format)}</p><p data-spot="text-3">a year rides on the two imaging contracts due for renewal; their prices are the place to look first.</p></div>
 </div>
-<p class="lib-source" data-spot="footnote">Latest year against the year before · sample wording</p>
 </section>`;
 };

@@ -2,6 +2,7 @@
 // A section's note is its `export const note` (text above the chart, live numbers as {metric|format}).
 // Dev mode (Src/Dev/, address ending ?dev=1) is loaded only by npm run dev: `import.meta.env.DEV` is false in a build,
 // so the served and offline pages never contain it.
+import './host.css';   // first, so the page's theme, fonts and card frame (loaded next) out-rank the library's card styles at equal specificity
 import 'virtual:page-files';   // loads the theme the page map names (npm run theme -- <TH id>)
 import * as registry from './Sections/index.js';
 import { mount } from './App.jsx';

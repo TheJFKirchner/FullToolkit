@@ -50,7 +50,8 @@ Interview -> plan -> build -> done.
 | A figure from the data, or mechanical work with a known answer | `builder-haiku` |
 | A build that needs judgement across several steps | `builder-sonnet` |
 | "Save that" on a visual | `design-librarian` |
-| Visuals for an agreed storyline | `design-advisor` |
+| Visuals for a new output, or three or more adds | `design-advisor` |
+| One or two visuals added to an output | the builder picks; no advisor |
 
 - One question per reader or lookup; several go out in one message.
 - One builder per item of the brief. Items sharing no file run together.

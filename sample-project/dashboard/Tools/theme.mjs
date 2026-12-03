@@ -1,10 +1,9 @@
 // npm run theme -- TH-02 [--library <folder>]
 // Copies the library theme's folder files (theme.css; a theme with its own font also theme-fonts.css and the licence) to
-// the file the page map's "theme" line names (Src/theme.css), the one before kept as <file>.old.txt; edit freely afterwards. Also refreshes the page files from the library (host.css,
-// host-runtime.js), as npm run library -- refresh does. Without an id: lists the library's themes.
+// the file the page map's "theme" line names (Src/theme.css), the one before kept as <file>.old.txt; edit freely afterwards. Does not touch the page's shared files (npm run update-library does). Without an id: lists the library's themes.
 import fs from 'node:fs';
 import path from 'node:path';
-import { findLibrary, refreshHost, writeTheme } from './library.mjs';
+import { findLibrary, notifyOlder, writeTheme } from './library.mjs';
 
 const argv = process.argv.slice(2);
 const at = argv.indexOf('--library');
@@ -18,5 +17,4 @@ if (!id) {
 }
 const th = writeTheme(lib, id);
 console.log(`theme: ${th.id} ${th.name} (${th.done.join(', ') || 'unchanged'}). A running npm run dev picks it up at once.`);
-const fresh = refreshHost(lib);
-if (fresh.length) console.log(`  page files refreshed from the library: ${fresh.join(', ')}`);
+notifyOlder(lib);

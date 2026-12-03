@@ -10,9 +10,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { ROOT as root, pythonCommand, readJsonFile } from './py.mjs';
-import { refreshFromLibrary } from './library.mjs';
 
-refreshFromLibrary('dev');   // the library's current host-runtime.js and host.css (one copy rule)
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);

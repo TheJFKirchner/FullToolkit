@@ -1,0 +1,2 @@
+/* CF-01 standard, copied from the design library. Edit freely. */
+[data-card-frame="standard"] { --card-pad: 18px 22px 20px; --card-gap: 8px; --card-label-size: 12px; --card-figure-size: 44px; --card-delta-size: 14px; --card-note-size: 14px; }

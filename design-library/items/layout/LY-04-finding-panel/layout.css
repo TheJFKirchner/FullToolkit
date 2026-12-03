@@ -1,2 +1,10 @@
 /* LY-04 finding-panel, copied from the design library. Edit freely. */
-.lib-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; } .view { flex: 1; min-height: 0; display: flex; flex-direction: column; } [hidden] { display: none !important; }
+.lib-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 20px 24px; }
+.lib-panelhead { align-items: center; gap: 12px 24px; margin-bottom: 16px; }
+.lib-panelhead > div:first-child { flex: 1 1 16em; min-width: 0; }
+.lib-panel h2 { line-height: 1.3; }
+.lib-panel .cap { margin: 4px 0 0; line-height: 1.4; }
+.lib-btnrow { gap: 8px; }
+.lib-btnrow .lib-mini { min-height: 44px; padding: 8px 12px; border-color: transparent; background: transparent; }
+.lib-btnrow .lib-mini:hover { background: var(--tint); }
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; } .view .chart { min-height: 220px; } [hidden] { display: none !important; }

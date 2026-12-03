@@ -13,3 +13,4 @@ id | type | name | purpose | library
 - CL-07 | control | date-range | A from and to date pair with quick ranges counted back from the data's latest date, flagging a start after the end, on white or on the band, for choosing the period a page shows. | library: HTML/CSS
 - CL-08 | control | toggle | An on and off switch with its label and state written beside it, on white or on the band, for showing or hiding one thing on a page such as last year's line or estimates. | library: HTML/CSS
 - CL-09 | control | search-box | A search box with a magnifier and a clear button that sends what is typed after a short pause, with Esc to clear, on white or on the band, for narrowing a long list or table by name. | library: HTML/CSS
+- CL-10 | control | show-hide | Use for a button that hides or reveals a table or other information, reading Show or Hide before its label, on white or on the band. | library: HTML/CSS

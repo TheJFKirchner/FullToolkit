@@ -1,36 +1,38 @@
 /* TH-06 evernorth-light, copied from the design library. Edit freely. */
 :root {
-  --blue: #007F8C;
+  --blue: #00727E;
   --navy: #06363D;
   --green: #4D7F1D;
-  --teal: #00806F;
-  --orange: #FFB020;
+  --teal: #00A48F;
+  --orange: #CA8300;
   --ink: #06363D;
   --muted: #3F5A5E;
-  --rule: #D2E0E1;
-  --wash: #EEF6F6;
+  --rule: #C4D6D8;
+  --wash: #EBF4F4;
   --paper: #FFFFFF;
-  --chart-muted: #B5CFD1;
-  --chart-grid: #D9E6E7;
+  --chart-muted: #699DA2;
+  --chart-grid: #E0EAEB;
   --heading-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --body-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --heading-weight: 700;
-  --good: #00703C;
-  --bad: #A84D00;
-  --neutral: #8FA6A8;
-  --track: #DFEBEC;
+  --good: #005D32;
+  --bad: #8E4100;
+  --neutral: #597073;
+  --track: #D8E6E8;
   --tint: #E3F4F3;
-  --shadow: #B5CFD1;
-  --band: #007F8C;
+  --shadow: #92B9BB;
+  --band: #007582;
   --on-band: #FFFFFF;
   --menu: #FFFFFF;
   --on-menu: #06363D;
   --radius: 14px;
 
   /* the chart series, in order: each points at a colour above */
-  --series-1: var(--navy);
-  --series-2: var(--blue);
-  --series-3: var(--teal);
-  --series-4: var(--green);
+  --series-1: var(--blue);
+  --series-2: var(--orange);
+  --series-3: var(--navy);
+  --series-4: var(--teal);
   --series-5: var(--muted);
+  --series-6: var(--green);
 }

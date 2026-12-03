@@ -16,6 +16,5 @@ export default (rows, h) => {
 <h3 class="nc-head" data-spot="headline">The gap to plan opened in March</h3>
 <p class="nc-text" data-spot="text">Each month since March runs at least ${n(figure, format)} above the planned ${n(figure_2, figure_2_format)}.</p>
 <p class="nc-text" data-spot="text-2">June eased to ${n(figure_3, figure_3_format)}; one month is too few to call a turn.</p>
-<p class="lib-source" data-spot="footnote">Bars: trend by month · dashed line: plan · sample wording</p>
 </div>`;
 };

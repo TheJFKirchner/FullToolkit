@@ -1,0 +1,8 @@
+/* CF-08 data-sheet, copied from the design library. Edit freely. */
+[data-card-frame="data-sheet"] { --card-pad: 0 16px; --card-gap: 8px; --card-label-size: 11px; --card-figure-size: 36px; --card-delta-size: 13px; --card-note-size: 12px; --card-ink: var(--ink); --card-muted: var(--muted); display: flex; flex-direction: column; overflow: hidden; background: var(--paper); border: 1px solid var(--chart-muted); border-radius: 2px; }
+[data-card-frame="data-sheet"]:hover { box-shadow: none; }
+[data-card-frame="data-sheet"] > :last-child:not(.lib-card-note) { margin-bottom: 14px; }
+[data-card-frame="data-sheet"] .lib-card-label { margin: 0 -16px; padding: 9px 16px; line-height: 16px; letter-spacing: .1em; color: var(--ink); background: var(--tint); border-bottom: 1px solid var(--chart-muted); }
+[data-card-frame="data-sheet"] .lib-card-figure { margin: 16px 0 8px; font-family: var(--mono-font); letter-spacing: -.02em; color: var(--ink); }
+[data-card-frame="data-sheet"] .lib-card-delta { font-weight: 700; line-height: 18px; margin-bottom: 14px; }
+[data-card-frame="data-sheet"] .lib-card-note { margin: auto -16px 0; padding: 8px 16px; line-height: 16px; border-top: 1px solid var(--rule); background: color-mix(in srgb, var(--wash) 65%, var(--paper)); }

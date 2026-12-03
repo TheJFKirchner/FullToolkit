@@ -31,7 +31,7 @@
  * { escape: true } (Escape pressed inside it) closes the pop-up. Live cards and the pop-up load the item with
  * #grid, which leaves out the item's own Replay strip; the pop-up has its own Replay button.
  *
- * Links: gallery.html#open=CT-34, #theme=TH-02, #type=chart, #lib=ECharts, #sort=name, #q=bars, #mode=light
+ * Links: gallery.html#open=CT-34, #theme=TH-02, #frame=<card frame name> (hero cards, tables), #fontset=<font set name>, #type=chart, #lib=ECharts, #sort=name, #q=bars, #mode=light
  * (any combination joined with &) open the page in that state.
  */
 
@@ -66,6 +66,10 @@ module.exports = function buildGallery({ S, items, order, out }) {
     return { id: i.h.id, name: i.h.name, purpose: i.h.purpose, font: key,
       theme: i.theme || JSON.parse(i.text.match(/<script type="application\/json" id="theme">([\s\S]*?)<\/script>/)[1]) };
   });
+  /* Card frames and font sets: the items themselves, css sent to a live item as a theme's tokens are (frame.css, fonts.css) */
+  const cssOf = (t, file) => i => ({ id: i.h.id, name: i.h.name, purpose: i.h.purpose, css: ((i.piece && i.piece.read(file)) || '').replace(/^\/\*[^\n]*\*\/\r?\n/, '').trim() });
+  const frames = items.filter(i => i.h.type === 'card-frame').map(cssOf('card-frame', 'frame.css'));
+  const fontsets = items.filter(i => i.h.type === 'font-set').map(cssOf('font-set', 'fonts.css'));
   const moves = i => i.h.type === 'animation' || /\bdata-animate\b/.test(i.text.replace(/<script id="item-engine">[\s\S]*?<\/script>/, ''));
   const data = items.map(i => {
     const o = { id: i.h.id, name: i.h.name, type: i.h.type, from: i.h.from || '', purpose: i.h.purpose || '', rel: i.rel, folder: i.folderRel || '', library: I.libraryOf(i) };
@@ -76,11 +80,12 @@ module.exports = function buildGallery({ S, items, order, out }) {
     if (vs) { o.visual = 1; o.header = vs; }
     if (i.h.attaches) o.attaches = i.h.attaches;
     if (i.h.fits) o.fits = i.h.fits;
+    if ((i.h.type === 'hero card' || i.h.type === 'table') && i.h.frames) o.frames = i.h.frames;
     if (i.h.type === 'slide') o.spots = I.spotsOf(I.blockOf(i.text));
     return o;
   });
   const libs = [...new Set(data.map(d => d.library))].sort((a, b) => (a === I.PLAIN_LIBRARY) - (b === I.PLAIN_LIBRARY) || a.localeCompare(b));
-  const html = page({ themes, FONTS, data, order, libs, plain: I.PLAIN_LIBRARY });
+  const html = page({ themes, frames, fontsets, FONTS, data, order, libs, plain: I.PLAIN_LIBRARY });
   const file = out || path.join(S.LIB, 'gallery.html');
   fs.writeFileSync(file, html);
   return { file, bytes: Buffer.byteLength(html) };
@@ -100,7 +105,7 @@ const ICON = {
   empty: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 8.5l5 5M13.5 8.5l-5 5"/></svg>'
 };
 
-function page({ themes, FONTS, data, order, libs, plain }) {
+function page({ themes, frames, fontsets, FONTS, data, order, libs, plain }) {
   return `<!doctype html>
 <html lang="en" data-mode="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Design library</title>
@@ -380,6 +385,8 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
   <div class="search">${ICON.search}<input id="q" type="search" placeholder="Search id, name or purpose" aria-label="Search by id, name or purpose" autocomplete="off" spellcheck="false"><kbd>/</kbd></div>
   <div class="right">
     <button type="button" class="btn" id="theme-btn" popovertarget="themes" aria-haspopup="true" aria-expanded="false" aria-label="Item theme"><span class="tl">Theme</span><span class="swatch" id="theme-sw" aria-hidden="true"></span><span id="theme-name"></span>${ICON.chev}</button>
+    <button type="button" class="btn" id="frame-btn" popovertarget="frames" aria-haspopup="true" aria-expanded="false" hidden><span id="frame-name"></span>${ICON.chev}</button>
+    <button type="button" class="btn" id="fontset-btn" popovertarget="fontsets" aria-haspopup="true" aria-expanded="false" hidden><span id="fontset-name"></span>${ICON.chev}</button>
     <button type="button" class="btn icon" id="mode" aria-label="Switch the frame to light">${ICON.sun.replace('<svg', '<svg class="sun"')}${ICON.moon.replace('<svg', '<svg class="moon"')}</button>
   </div>
 </header>
@@ -396,6 +403,8 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
 <div class="empty glass" id="empty" hidden>${ICON.empty}<h2>Nothing matches</h2><p id="empty-why">No item fits this search and these filters.</p><button type="button" class="btn pri" id="reset">Clear search and filters</button></div>
 </main>
 <div class="menu glass blur" id="themes" popover role="dialog" aria-label="Item theme"><h3>Item theme</h3><div id="theme-list" role="radiogroup" aria-label="Item theme"></div></div>
+<div class="menu glass blur" id="frames" popover role="dialog" aria-label="Card frame"><h3>Card frame (hero cards, tables)</h3><div id="frame-list" role="radiogroup" aria-label="Card frame"></div></div>
+<div class="menu glass blur" id="fontsets" popover role="dialog" aria-label="Font set"><h3>Font set</h3><div id="fontset-list" role="radiogroup" aria-label="Font set"></div></div>
 <dialog class="pop" id="pop" aria-labelledby="p-name">
 <div class="panel">
   <div class="phead">
@@ -421,6 +430,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
 (function () {
   'use strict';
   var THEMES = ${js(themes)};
+  var FRAMES = ${js(frames)}, FONTSETS = ${js(fontsets)};
   /* embedded theme fonts, once each; their licence is named inside each (themes/*.txt) */
   var FONTS = ${js(FONTS)};
   var ITEMS = ${js(data)};
@@ -447,8 +457,12 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     type: fromHash('type') || get('type', 'all'),
     lib: fromHash('lib') || get('lib', 'all'),
     sort: fromHash('sort') || get('sort', 'type'),
-    q: fromHash('q') || ''
+    q: fromHash('q') || '',
+    frame: fromHash('frame') || get('frame', ''),
+    fontset: fromHash('fontset') || get('fontset', '')
   };
+  if (!FRAMES.some(function (f) { return f.name === state.frame; })) state.frame = FRAMES.length ? FRAMES[0].name : '';   /* the first frame on load */
+  if (!FONTSETS.some(function (f) { return f.name === state.fontset; })) state.fontset = '';   /* '' keeps the theme's own font */
   if (!THEMES.some(function (t) { return t.id === state.theme; })) state.theme = THEMES.length ? THEMES[0].id : '';
   if (state.mode !== 'light') state.mode = 'dark';
   if (state.type !== 'all' && !counts[state.type]) state.type = 'all';
@@ -459,7 +473,14 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
   function theme() { return THEMES.filter(function (t) { return t.id === state.theme; })[0] || THEMES[0]; }
   function full(t) { return t.font ? Object.assign({}, t.theme, { fonts: FONTS[t.font] }) : t.theme; }
   function send(f, msg) { try { if (f && f.contentWindow) f.contentWindow.postMessage(msg, '*'); } catch (e) { /* not loaded yet */ } }
-  function sendTheme(f) { var t = theme(); if (t) send(f, { theme: full(t) }); }
+  function frameOf(name) { return FRAMES.filter(function (f) { return f.name === name; })[0]; }
+  function setOf(name) { return FONTSETS.filter(function (f) { return f.name === name; })[0]; }
+  function sendTheme(f) {
+    var t = theme(), fr = frameOf(state.frame), fs = setOf(state.fontset);
+    if (t) send(f, { theme: full(t) });
+    if (fr && f.pin !== 'card-frame') send(f, { frame: { name: fr.name, css: fr.css } });   /* a hero card wears it; any other item ignores it; a card frame keeps its own */
+    if (f.pin !== 'font-set') send(f, { fontset: fs ? fs.css : '' });   /* a font set keeps its own fonts */
+  }
   /* once the page's thread is free again: an item runs on this page's own thread, so that is when it has finished
      drawing (in the theme just sent); a fade started earlier would stutter */
   function whenIdle(cb) { setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(cb, { timeout: 400 }); else setTimeout(cb, 80); }, 60); }
@@ -535,7 +556,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     var f = document.createElement('iframe'), done = false, timer;
     function finish() { if (done) return; done = true; clearTimeout(timer); loading--; schedule(); }
     loading++; it.wanted = false; it.finish = finish;
-    f.title = it.id + ' live'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
+    f.pin = it.type; f.title = it.id + ' live'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
     f.addEventListener('load', function () {
       if (it.frame !== f) return;
       sendTheme(f);
@@ -675,7 +696,67 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     ITEMS.forEach(function (it) { if (it.frame) sendTheme(it.frame); });   /* every live card */
     if (dlg.open) { if (frame) sendTheme(frame); $('#p-open').href = cur().rel + link(t); }
   }
-  function link(t) { return '#theme=' + encodeURIComponent(JSON.stringify(full(t))); }
+  function link(t) {
+    var fs = setOf(state.fontset), ty = cur() && cur().type;   /* a card frame or a font set is opened on its own frame or fonts */
+    if (ty === 'card-frame') return '#theme=' + encodeURIComponent(JSON.stringify(full(t))) + (fs ? '&fontset=' + encodeURIComponent(fs.css) : '');
+    if (ty === 'font-set') return '#theme=' + encodeURIComponent(JSON.stringify(full(t))) + (state.frame ? '&frame=' + encodeURIComponent(state.frame) : '');
+    return '#theme=' + encodeURIComponent(JSON.stringify(full(t))) + (state.frame ? '&frame=' + encodeURIComponent(state.frame) : '') + (fs ? '&fontset=' + encodeURIComponent(fs.css) : '');
+  }
+
+  /* ---------- frame and font set menus: the theme menu's way (a list, a choice sent to every live item) ---------- */
+  function pickMenu(id, btnId, listId, list, key, none) {
+    var m = $('#' + id), btn = $('#' + btnId), ul = $('#' + listId), opts = (none ? [{ id: '', name: none, purpose: 'Keep the theme\u2019s own font' }] : []).concat(list);
+    opts.forEach(function (o) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'opt'; b.setAttribute('role', 'radio'); b.setAttribute('data-v', o.id ? o.name : ''); b.title = o.purpose;
+      b.innerHTML = '<span class="t"><b>' + esc(nice(o.name)) + '</b><span>' + esc(o.id) + '</span></span>';
+      b.addEventListener('click', function () { if (b.disabled) return; state[key] = o.id ? o.name : ''; put(key, state[key]); applyPicks(); if (m.hidePopover) m.hidePopover(); btn.focus(); });
+      ul.appendChild(b);
+    });
+    ul.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      var bs = Array.prototype.slice.call(ul.children).filter(function (x) { return !x.disabled; }), k = bs.indexOf(document.activeElement);
+      e.preventDefault(); bs[(k + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus();
+    });
+    if (m.showPopover) m.addEventListener('toggle', function (e) {
+      var open = e.newState === 'open';
+      btn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        markFits();
+        var r = btn.getBoundingClientRect();
+        m.style.top = (r.bottom + 8) + 'px';
+        m.style.left = Math.max(8, Math.min(window.innerWidth - m.offsetWidth - 8, r.right - m.offsetWidth)) + 'px';
+        var on = ul.querySelector('[aria-checked="true"]'); if (on) on.focus();
+      }
+    });
+  }
+  /* a frame the open hero card does not list in its header (frames:) is greyed out for it; in the grid a card that does not list it keeps the first frame */
+  function fitsFrame(it, name) {
+    var f = it && it.frames; if (!f || f === 'any') return true;
+    return f.split(/[;,]/).map(function (x) { return x.trim(); }).indexOf(name) !== -1;
+  }
+  function markFits() {
+    var it = dlg.open && list.length ? cur() : null, hero = it && (it.type === 'hero card' || it.type === 'table');
+    Array.prototype.forEach.call($('#frame-list').children, function (b) {
+      var no = !!hero && !fitsFrame(it, b.getAttribute('data-v'));
+      b.disabled = no; b.setAttribute('aria-disabled', String(no));
+      b.style.opacity = no ? '.45' : ''; b.title = no ? 'Not listed in this card\u2019s frames: it keeps the first frame' : (frameOf(b.getAttribute('data-v')) || {}).purpose || '';
+    });
+  }
+  function applyPicks() {
+    var fr = frameOf(state.frame), fs = setOf(state.fontset);
+    $('#frame-name').textContent = 'Frame: ' + (fr ? nice(fr.name) : '');
+    $('#fontset-name').textContent = 'Font: ' + (fs ? nice(fs.name) : 'theme');
+    Array.prototype.forEach.call($('#frame-list').children, function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === state.frame)); });
+    Array.prototype.forEach.call($('#fontset-list').children, function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === state.fontset)); });
+    var heroes = state.type === 'all' || state.type === 'hero card' || state.type === 'table';
+    $('#frame-btn').hidden = !FRAMES.length || !heroes;
+    $('#fontset-btn').hidden = !FONTSETS.length;
+    ITEMS.forEach(function (it) { if (it.frame) sendTheme(it.frame); });
+    if (dlg.open) { if (frame) sendTheme(frame); $('#p-open').href = cur().rel + link(theme()); }
+  }
+  pickMenu('frames', 'frame-btn', 'frame-list', FRAMES, 'frame', '');
+  pickMenu('fontsets', 'fontset-btn', 'fontset-list', FONTSETS, 'fontset', 'Theme font');
 
   /* ---------- frame light / dark ---------- */
   var modeBtn = $('#mode');
@@ -735,7 +816,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
   function load() {
     var it = cur(), my = ++token;
     frame = document.createElement('iframe');
-    frame.title = it.id + ' ' + nice(it.name);
+    frame.pin = it.type; frame.title = it.id + ' ' + nice(it.name);
     frame.onload = function () {
       if (my !== token) return;
       sendTheme(frame);
@@ -822,7 +903,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
 
   /* ---------- start ---------- */
   $('#sub').textContent = ITEMS.length + ' items \\u00b7 ' + TYPES.length + ' types \\u00b7 ' + THEMES.length + ' themes';
-  applyMode(); applyTheme(); apply(false); capacity();
+  applyMode(); applyTheme(); apply(false); applyPicks(); capacity();
   /* lay the pop-up out and draw it once, unseen, when the page is idle: the first open then costs no more than the
      others (its first layout, text shaping and drawing otherwise land in the click and the animation) */
   function warm() {

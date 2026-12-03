@@ -3,24 +3,25 @@
   --blue: #0033FF;
   --navy: #0A1F5C;
   --green: #00843D;
-  --teal: #0081A6;
-  --orange: #FFB020;
+  --teal: #0099C5;
+  --orange: #CA8300;
   --ink: #0A1F5C;
   --muted: #3F4B6E;
-  --rule: #D5DBE8;
-  --wash: #EEF2FB;
+  --rule: #CCD3E3;
+  --wash: #EDF1FA;
   --paper: #FFFFFF;
-  --chart-muted: #B9C3DD;
-  --chart-grid: #DDE3EF;
+  --chart-muted: #8394C3;
+  --chart-grid: #E4E8F2;
   --heading-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --body-font: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --heading-weight: 700;
-  --good: #00703C;
-  --bad: #A84D00;
-  --neutral: #8D99B8;
-  --track: #E3E8F2;
+  --good: #005D32;
+  --bad: #8E4100;
+  --neutral: #5B6A92;
+  --track: #DEE3EF;
   --tint: #EAF0FF;
-  --shadow: #B9C3DD;
+  --shadow: #A3B0D3;
   --band: #0033FF;
   --on-band: #FFFFFF;
   --menu: #FFFFFF;
@@ -28,9 +29,10 @@
   --radius: 14px;
 
   /* the chart series, in order: each points at a colour above */
-  --series-1: var(--navy);
-  --series-2: var(--blue);
-  --series-3: var(--teal);
-  --series-4: var(--green);
+  --series-1: var(--blue);
+  --series-2: var(--teal);
+  --series-3: var(--navy);
+  --series-4: var(--orange);
   --series-5: var(--muted);
+  --series-6: var(--green);
 }

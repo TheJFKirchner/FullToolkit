@@ -22,6 +22,5 @@ export default (rows, h) => {
 <li><b>Large claims are not the cause.</b> Leaving out claims over ${n(figure_3, figure_3_format)} lowers the trend by only ${n(figure_4, figure_4_format)}.</li>
 <li><b>The newest months will move.</b> About ${n(figure_5, figure_5_format)} of their cost is still to be paid, so read them as a floor.</li>
 </ul>
-<p class="lib-source" data-spot="footnote">Paid claims by month of service · sample wording</p>
 </section>`;
 };

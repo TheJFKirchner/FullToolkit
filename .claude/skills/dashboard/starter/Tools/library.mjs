@@ -2,18 +2,18 @@
 // "library" in dashboard.config.json (relative to this dashboard); then, walking up from this dashboard, a project
 // CLAUDE.md line "Design library: <folder>", a design-library folder beside a .claude folder, or
 // Toolkit Update/design-library. A folder found any other way than the config is saved there for next time.
-//   npm run library -- refresh [--library <folder>]   copies the library's current page files into this dashboard:
-//   support/host.css -> Src/host.css, support/host-runtime.js -> Src/Lib/host-runtime.js, and every map it already
-//   draws (support/maps/<name>.js -> Src/Lib/maps/). dev, build, export, check and theme do the same.
+//   npm run update-library [-- --library <folder>]   replaces the dashboard's own shared files with the library's, one line
+//   per file (unchanged | updated): Src/host.css, Src/Lib/host-runtime.js, host-motion.js and every map it already draws
+//   (Src/Lib/maps/). Nothing else touches them after setup: dev, build, export, check and status never read the library.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, readJsonFile } from './py.mjs';
-import { THEME_FILE, readTheme } from './headers.mjs';
+import { THEME_FILE, libraryId, readTheme } from './headers.mjs';
 import { copyKeeping, pieceFiles, pieceInfo } from './pieces.mjs';
-import { setMapLine } from './pagemap.mjs';
+import { readMap, setCardFrameIn, setMapLine } from './pagemap.mjs';
 
 /** The library's support/item.js as a module (scriptOf, runOne, loadRows, get, CORE, sampleWords, sampleTexts ...). */
 export const itemModule = (lib) => createRequire(import.meta.url)(path.join(lib, 'support', 'item.js'));
@@ -22,7 +22,7 @@ export const itemModule = (lib) => createRequire(import.meta.url)(path.join(lib,
 export function runtimeCore(root = ROOT) {
   const m = { exports: {} };
   new Function('module', 'exports', fs.readFileSync(path.join(root, 'Src', 'Lib', 'host-runtime.js'), 'utf8'))(m, m.exports);   // eslint-disable-line no-new-func
-  if (typeof m.exports.run !== 'function') throw new Error('Src/Lib/host-runtime.js has no visual-script core: npm run library -- refresh');
+  if (typeof m.exports.run !== 'function') throw new Error('Src/Lib/host-runtime.js has no visual-script core: npm run update-library');
   return m.exports;
 }
 
@@ -125,57 +125,96 @@ export function writeTheme(lib, id, root = ROOT) {
   return { id: info.id, name: info.name, done };
 }
 
-/** The library's current page files, copied over this dashboard's (the page draws every visual with them; the copies
- *  are never edited by hand). host-motion.js only where the dashboard already has one (it draws no animation itself).
- *  Returns the files copied, as paths in the dashboard. */
+/** The dashboard's shared files and where the library keeps them. Copied from the library when the dashboard is made
+ *  (setup) and by npm run convert; after that only npm run update-library replaces them. Nothing else reads them from
+ *  the library: dev, build, export, check and status work with the library folder missing. host-motion.js and the maps
+ *  (Src/Lib/maps/<name>.js, from support/maps/) only where the dashboard already has them. */
 export const HOST_FILES = { 'host.css': 'Src/host.css', 'host-runtime.js': 'Src/Lib/host-runtime.js', 'host-motion.js': 'Src/Lib/host-motion.js' };
-export function refreshHost(lib, root = ROOT) {
-  const done = [];
+/** [{ from, to, dest }] for each shared file the dashboard has (host.css and host-runtime.js always) whose library copy exists. */
+function hostPairs(lib, root) {
+  const pairs = [];
   for (const [from, to] of Object.entries(HOST_FILES)) {
     const src = path.join(lib, 'support', from);
     if (!fs.existsSync(src)) continue;
     if (from === 'host-motion.js' && !fs.existsSync(path.join(root, to))) continue;
-    const dest = path.join(root, to);
-    const before = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null;
-    const now = fs.readFileSync(src, 'utf8');
-    if (before !== now) {
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, now);
-      done.push(to);
-    }
+    pairs.push({ src, to, dest: path.join(root, to) });
   }
   const maps = path.join(root, 'Src', 'Lib', 'maps');
   for (const f of fs.existsSync(maps) ? fs.readdirSync(maps).filter((x) => x.endsWith('.js')) : []) {
     const src = path.join(lib, 'support', 'maps', f);
-    if (fs.existsSync(src) && fs.readFileSync(src, 'utf8') !== fs.readFileSync(path.join(maps, f), 'utf8')) {
-      fs.copyFileSync(src, path.join(maps, f));
-      done.push(`Src/Lib/maps/${f}`);
-    }
+    if (fs.existsSync(src)) pairs.push({ src, to: `Src/Lib/maps/${f}`, dest: path.join(maps, f) });
   }
-  return done;
+  return pairs;
+}
+const same = (a, b) => fs.existsSync(b) && fs.readFileSync(a, 'utf8') === fs.readFileSync(b, 'utf8');
+/** Copies the library's shared files over the dashboard's. Returns [{ file, status: 'updated' | 'unchanged' }]. */
+export function updateHost(lib, root = ROOT) {
+  return hostPairs(lib, root).map(({ src, to, dest }) => {
+    if (same(src, dest)) return { file: to, status: 'unchanged' };
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(src, dest);
+    return { file: to, status: 'updated' };
+  });
+}
+/** Copy-once use (npm run convert): the files copied, as paths in the dashboard. */
+export const refreshHost = (lib, root = ROOT) => updateHost(lib, root).filter((r) => r.status === 'updated').map((r) => r.file);
+
+/** Sections (hero card, table ...) whose item does not suit the chosen card frame, recorded in the page map so the page needs no library: a section
+ *  whose library item (line 1 of Src/Sections/<id>.visual.js) has a "frames:" header line without the frame chosen for it
+ *  (its own line in card_frames, else card_frame) gets "<id>": "standard" under card_frames; it is drawn without the
+ *  frame. A "standard" line whose item now suits (or no longer has a frame to miss) is taken out. Run when a frame is chosen
+ *  (npm run card-frame) and a section is added (npm run new-section). Returns the lines now "standard" that were not before. */
+export function recordStandardCards(lib, root = ROOT) {
+  const map = readMap(root).map;
+  if (!map) return [];
+  const nameOf = (f) => { const file = path.join(root, String(f ?? '')); return f && f !== 'standard' && fs.existsSync(file) ? /\[data-card-frame="([^"]+)"\]/.exec(fs.readFileSync(file, 'utf8'))?.[1] ?? null : null; };
+  const itemsDir = path.join(lib, 'items');
+  const found = (item) => {   // the library item's file, in whichever items folder holds it (ids are unique)
+    for (const d of fs.existsSync(itemsDir) ? fs.readdirSync(itemsDir) : []) {
+      const dir = path.join(itemsDir, d);
+      if (!fs.statSync(dir).isDirectory()) continue;
+      const f = fs.readdirSync(dir).find((x) => x.startsWith(`${item}-`) && /\.html?$/.test(x));
+      if (f) return path.join(dir, f);
+    }
+    return null;
+  };
+  const secs = path.join(root, 'Src', 'Sections');
+  const added = [];
+  for (const vf of fs.existsSync(secs) ? fs.readdirSync(secs).filter((x) => /\.visual\.js$/.test(x)) : []) {
+    const id = vf.replace(/\.visual\.js$/, '');
+    const item = libraryId(fs.readFileSync(path.join(secs, vf), 'utf8'));
+    const file = item && found(item);
+    if (!file) continue;
+    const frames = /^frames:[ \t]*([^\r\n]+)/m.exec(fs.readFileSync(file, 'utf8'))?.[1]?.trim();
+    const own = map.card_frames?.[id];
+    // the frame the section would have: its own file's, else the default's
+    const asked = own && own !== 'standard' ? own : map.card_frame;
+    const chosen = nameOf(asked);
+    const suits = !chosen || !frames || /^any/i.test(frames) || frames.split(/[;,]/).map((x) => x.trim().toLowerCase()).includes(chosen.toLowerCase());
+    if (!suits && own !== 'standard') { setCardFrameIn(id, 'standard', root); added.push(`${id} (${item} suits ${frames}, not "${chosen}")`); }
+    else if (suits && own === 'standard' && nameOf(map.card_frame)) setCardFrameIn(id, null, root);
+  }
+  return added;
 }
 
-/** The one copy rule (dev, build, export, check): the library's current host files copied in when the library is found;
- *  else the dashboard's own copies are used, said in one line. Returns the library folder or null. */
-export function refreshFromLibrary(tool, root = ROOT) {
-  const lib = libraryOrNull(null);
-  if (!lib) {
-    console.log(`${tool}: no design library found, so the page files the dashboard has are used (Src/Lib/host-runtime.js, Src/host.css)`);
-    return null;
-  }
-  const done = refreshHost(lib, root);
-  if (done.length) console.log(`${tool}: refreshed ${done.join(', ')} from the design library`);
-  return lib;
+/** For the commands that add from the library: when the command ends well and a shared file differs from the library's,
+ *  one line says so. Nothing is copied. */
+export function notifyOlder(lib, root = ROOT) {
+  process.on('exit', (code) => {
+    if (code !== 0) return;
+    try {
+      if (hostPairs(lib, root).some(({ src, dest }) => !same(src, dest))) console.log("note: the dashboard's shared files (Src/host.css, Src/Lib/host-runtime.js) are older than the library's; if the new visual does not draw right, run npm run update-library");
+    } catch { /* nothing to say */ }
+  });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   const at = argv.indexOf('--library');
-  if (argv[0] !== 'refresh') {
-    console.log('npm run library -- refresh [--library <folder>]   copies the current host.css, host-runtime.js and maps from the library');
+  if (argv[0] !== 'update' && argv[0] !== 'refresh') {
+    console.log('npm run update-library [-- --library <folder>]   replaces the dashboard shared files (host.css, host-runtime.js, host-motion.js, maps) with the library ones');
     process.exit(1);
   }
   const lib = findLibrary(at >= 0 ? argv[at + 1] : null);
-  const done = refreshHost(lib);
-  console.log(done.length ? `library: refreshed ${done.join(', ')} from ${lib}` : `library: the page files already match ${lib}`);
+  for (const r of updateHost(lib)) console.log(`${r.file}: ${r.status}`);
 }

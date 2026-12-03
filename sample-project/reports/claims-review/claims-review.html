@@ -64,10 +64,17 @@ html.is-export .item-replay { display: none; } @media print { .item-replay { dis
 h1, h2, h3, h4, h5, h6, caption, figcaption, .lib-lab, [data-spot="headline"], [data-spot="title"] { text-wrap: balance; }
 p, li, dd, blockquote { text-wrap: pretty; }
 .lib-lab { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.lib-card { background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-top: 8px solid var(--blue); border-radius: var(--radius); padding: 18px 22px 20px; min-width: 0; transition: box-shadow .15s; }
+/* The shared card. Sizes come from variables a card frame sets; the values after the commas are the defaults. */
+.lib-card { background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-top: 8px solid var(--card-accent, var(--blue)); border-radius: var(--radius); padding: var(--card-pad, 18px 22px 20px); min-width: 0; transition: box-shadow .15s; }
 .lib-card:hover { box-shadow: 3px 3px 0 var(--shadow); }
-.lib-card.good { border-top-color: var(--good); } .lib-card.bad { border-top-color: var(--bad); } .lib-card.neutral { border-top-color: var(--neutral); }
+.lib-card.good { --card-accent: var(--good); } .lib-card.bad { --card-accent: var(--bad); } .lib-card.neutral { --card-accent: var(--neutral); }
 .lib-card.lead { background: var(--tint); border-color: var(--tint); }
+.lib-card-label { font-family: var(--body-font); font-size: var(--card-label-size, 12px); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.lib-card-figure { font: var(--heading-weight) var(--card-figure-size, 44px)/1 var(--heading-font); color: var(--navy); font-variant-numeric: tabular-nums; margin: var(--card-gap, 8px) 0; }
+.lib-card-figure.mono { font-family: var(--mono-font, ui-monospace, Consolas, monospace); }
+.lib-card-delta { font-family: var(--body-font); font-size: var(--card-delta-size, 14px); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lib-card-delta.good { color: var(--good); } .lib-card-delta.bad { color: var(--bad); } .lib-card-delta.neutral { color: var(--neutral); }
+.lib-card-note { font-family: var(--body-font); font-size: var(--card-note-size, 14px); color: var(--muted); font-variant-numeric: tabular-nums; }
 .lib-big { font: var(--heading-weight) 52px/1 var(--heading-font); color: var(--navy); font-variant-numeric: tabular-nums; margin: 8px 0; }
 .lib-sub { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lib-said { font-size: 15px; color: var(--muted); margin: 8px 0 14px; }
@@ -415,7 +422,7 @@ export default (rows, h) => h.html`Data through September 2026`;
 <li role="option" data-value="type" aria-selected="false">By claim type only</li>
 </ul>
 </div></div>
-<main class="sh-main sh-col" data-spot="sections"><section class="answer" data-label="The answer"><div class="label">The answer</div><p class="headline">Paid claims totalled $11M over 24 months, led by professional claims</p><p class="basis">Paid date, paid claims only, October 2024 to September 2026</p></section><section class="sec" id="s1_paid_by_month" data-label="Paid by month"><div class="sec-head"><span class="num">01</span><h2>Monthly paid peaked at $719K in May 2026</h2></div><div class="body lay-above"><div class="text"><ul class="bullets cols"><li><strong>Latest month.</strong> Sep 2026 paid $528K.</li><li><strong>Lowest month.</strong> Dec 2025 paid $320K.</li><li><span data-note="C1">The spread between the best and worst month is wide enough that a single month should not be read as a trend.</span></li></ul></div><div class="visual"><div data-item="CT-35">
+<main class="sh-main sh-col" data-spot="sections"><section class="answer" data-label="The answer"><div class="label">The answer</div><p class="headline">Paid claims totalled $11M over 24 months, led by professional claims</p><p class="basis">Paid date, paid claims only, October 2024 to September 2026</p></section><section class="sec" id="s1_paid_by_month" data-label="Paid by month"><div class="sec-head"><span class="num">01</span><h2>Monthly paid peaked at $719K in May 2026</h2></div><div class="sec-content" id="s1_paid_by_month_body"><div class="body lay-above"><div class="text"><ul class="bullets cols"><li><strong>Latest month.</strong> Sep 2026 paid $528K.</li><li><strong>Lowest month.</strong> Dec 2025 paid $320K.</li><li><span data-note="C1">The spread between the best and worst month is wide enough that a single month should not be read as a trend.</span></li></ul></div><div class="visual" id="s1_paid_by_month_visual"><div data-item="CT-35">
 <div class="chart" data-visual>
 <script type="text/x-visual">// CT-35 plain-line, copied from the design library. Edit freely.
 // data: label (text, one); value (number, one or more)
@@ -438,8 +445,8 @@ export default (rows, h) => ({
 <script type="application/json" data-rows>{"by_paid_date": [{"paid_date": "Oct 2024", "paid_amount": 403435.61}, {"paid_date": "Nov 2024", "paid_amount": 382317.28}, {"paid_date": "Dec 2024", "paid_amount": 358446.85}, {"paid_date": "Jan 2025", "paid_amount": 365715.7}, {"paid_date": "Feb 2025", "paid_amount": 409200.85}, {"paid_date": "Mar 2025", "paid_amount": 408278.86}, {"paid_date": "Apr 2025", "paid_amount": 406685.83}, {"paid_date": "May 2025", "paid_amount": 337369.68}, {"paid_date": "Jun 2025", "paid_amount": 361605.81}, {"paid_date": "Jul 2025", "paid_amount": 436998.35}, {"paid_date": "Aug 2025", "paid_amount": 426590.22}, {"paid_date": "Sep 2025", "paid_amount": 382484.33}, {"paid_date": "Oct 2025", "paid_amount": 377113.86}, {"paid_date": "Nov 2025", "paid_amount": 405328.2}, {"paid_date": "Dec 2025", "paid_amount": 320472.39}, {"paid_date": "Jan 2026", "paid_amount": 498947.94}, {"paid_date": "Feb 2026", "paid_amount": 468809.55}, {"paid_date": "Mar 2026", "paid_amount": 704721.99}, {"paid_date": "Apr 2026", "paid_amount": 650316.71}, {"paid_date": "May 2026", "paid_amount": 719392.8}, {"paid_date": "Jun 2026", "paid_amount": 593330.12}, {"paid_date": "Jul 2026", "paid_amount": 567252.74}, {"paid_date": "Aug 2026", "paid_amount": 483612.77999999997}, {"paid_date": "Sep 2026", "paid_amount": 527868.93}]}</script>
 </div>
 <p class="basis">Comes from sample claims data, October 2024 to September 2026; paid claims only</p>
-</div></div></div></section>
-<section class="sec" id="s2_paid_by_type" data-label="Paid by type"><div class="sec-head"><span class="num">02</span><h2>professional claims paid $8.2M, 75% of the total</h2></div><div class="body lay-side"><div class="text"><ul class="bullets"><li><strong>Leader.</strong> professional claims paid $8.2M of the $11M paid.</li><li><strong>Smaller type.</strong> facility claims paid $2.8M.</li><li>Professional claims make up about 80% of claim lines.</li></ul></div><div class="visual"><div data-item="CT-02">
+</div></div></div></div></section>
+<section class="sec" id="s2_paid_by_type" data-label="Paid by type"><div class="sec-head"><span class="num">02</span><h2>professional claims paid $8.2M, 75% of the total</h2></div><div class="sec-content" id="s2_paid_by_type_body"><div class="body lay-side"><div class="text"><ul class="bullets"><li><strong>Leader.</strong> professional claims paid $8.2M of the $11M paid.</li><li><strong>Smaller type.</strong> facility claims paid $2.8M.</li><li>Professional claims make up about 80% of claim lines.</li></ul></div><div class="visual" id="s2_paid_by_type_visual"><div data-item="CT-02">
 <div class="chart" data-visual>
 <script type="text/x-visual">// CT-02 bars-ranked, copied from the design library. Edit freely.
 // data: label (text, one); value (number, one); reference (figure, optional)
@@ -474,7 +481,7 @@ export default (rows, h) => {
 <script type="application/json" data-rows>{"by_claim_type": [{"claim_type": "professional", "paid_amount": 8228157.2}, {"claim_type": "facility", "paid_amount": 2768140.18}]}</script>
 </div>
 <p class="basis">Comes from sample claims data, October 2024 to September 2026; paid claims only</p>
-</div></div></div></section>
+</div></div></div></div></section>
 <div class="text-item after"><div data-item="LY-13" id="summary" class="text-box">
 <div data-visual>
 <script type="text/x-visual">// LY-13 note-findings-list, copied from the design library (converted from its old form). Edit freely.
@@ -506,7 +513,7 @@ export default (rows, h, files) => h.html`
 <script type="application/json" data-rows>{"s1_paid_by_month::metrics": [{"total": 10996297.379999999, "largest": 719392.8, "largest_label": "May 2026", "smallest": 320472.39, "smallest_label": "Dec 2025", "groups": 24, "latest": 527868.93, "latest_label": "Sep 2026"}], "s2_paid_by_type::metrics": [{"total": 10996297.38, "largest": 8228157.2, "largest_label": "professional", "smallest": 2768140.18, "smallest_label": "facility", "groups": 2, "share": 0.7482661586585793, "line_share": 0.8015257469802924}]}</script>
 </div>
 </div></div></main>
-<footer class="sh-foot sh-col" data-spot="footer"><div class="foot-body"><h3>How this was made</h3><div class="foot-grid"><div><h4>Data</h4><ul><li><b>Claims</b>: 8,731 rows</li></ul></div><div><h4>What each section answers</h4><ul><li><b>01</b> How does total paid amount vary by paid date? <i>Months come from paid date.</i></li><li><b>02</b> How does total paid amount vary by claim type?</li></ul></div></div><p class="foot-line">Every figure and chart is drawn from the data when the report is built (2026-12-02 07:52).</p></div></footer>
+<footer class="sh-foot sh-col" data-spot="footer"><div class="foot-body"><h3>How this was made</h3><div class="foot-grid"><div><h4>Data</h4><ul><li><b>Claims</b>: 8,731 rows</li></ul></div><div><h4>What each section answers</h4><ul><li><b>01</b> How does total paid amount vary by paid date? <i>Months come from paid date.</i></li><li><b>02</b> How does total paid amount vary by claim type?</li></ul></div></div><p class="foot-line">Every figure and chart is drawn from the data when the report is built (2026-12-02 19:38).</p></div></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>

@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, pythonCommand } from './py.mjs';
-import { findLibrary } from './library.mjs';
+import { findLibrary, notifyOlder } from './library.mjs';
 import { controlCopy } from './frame.mjs';
 import { FILTER_DIR, PLACES, readFilters, setConst } from './headers.mjs';
 import { mapText, readMap } from './pagemap.mjs';
@@ -70,6 +70,7 @@ const label = opts.label && opts.label !== 'true' ? String(opts.label) : column 
 const lib = findLibrary(opts.library && opts.library !== 'true' ? opts.library : null);
 let src;
 try { src = controlCopy(lib, control, { filter: true }); } catch (e) { stop(e.message); }
+notifyOlder(lib);
 src = setConst(src, 'column', column);
 src = setConst(src, 'label', label);
 src = setConst(src, 'type', type);

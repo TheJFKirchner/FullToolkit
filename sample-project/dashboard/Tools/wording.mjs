@@ -18,12 +18,9 @@ import path from 'node:path';
 import { createServer } from 'vite';
 import { ROOT, pythonCommand, readJsonFile } from './py.mjs';
 
-// ---- the wording list: the library's, else the built-in copy
+// ---- the wording list: the dashboard's own copy (Tools/wording.json); the library is not read
 function wordingList() {
-  const config = readJsonFile(path.join(ROOT, 'dashboard.config.json'));
-  const lib = config.library ? path.resolve(ROOT, config.library) : null;
-  const shared = lib ? path.join(lib, 'support', 'wording.json') : null;
-  const file = shared && fs.existsSync(shared) ? shared : path.join(ROOT, 'Tools', 'wording.json');
+  const file = path.join(ROOT, 'Tools', 'wording.json');
   // a "\b" written in JSON with one backslash arrives as a backspace character: read it as the word boundary meant
   const raw = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
   const fix = (s) => String(s).replace(/\u0008/g, '\\b');
@@ -35,7 +32,7 @@ function wordingList() {
     }
   };
   return {
-    from: file === shared ? 'the design library' : 'the built-in list (Tools/wording.json)',
+    from: "the dashboard's own list (Tools/wording.json)",
     dashes: (raw.long_dashes ?? []).map(String),
     phrases: (raw.phrases ?? []).map((p) => [p, rx(`\\b${p}\\b`)]).filter(([, r]) => r),
     patterns: (raw.patterns ?? []).map((p) => [p.name ?? p.pattern, rx(p.pattern)]).filter(([, r]) => r),

@@ -52,7 +52,7 @@
   .sh-foot { margin-left: 16px; margin-right: 16px; }
 }
 @media print { .sh-tabbar { display: none; } .sh-main > section[data-tab-hidden] { display: block; } .sh-main > section + section { margin-top: 40px; } .sh { background: transparent; } }
-/* the controls band under the masthead: full width, content centred by the shell's own column, one rule below */
-.sh-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; padding: 16px 32px; border-bottom: 1px solid var(--rule); }
+/* the controls band under the masthead (plain; to colour it, a project sets --controls-bg and --controls-ink on .sh-controls in page/settings.css, and the controls follow): full width, content centred by the shell's own column, one rule below */
+.sh-controls { background: var(--controls-bg, transparent); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; padding: 16px 32px; border-bottom: 1px solid var(--rule); }
 @media (max-width: 640px) { .sh-controls { padding: 14px 16px; } }
 .sh-controls:empty { display: none; }

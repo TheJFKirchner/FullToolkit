@@ -1,0 +1,23 @@
+/* MH-05 document-strip, copied from the design library. Edit freely. */
+/* no fill: the strip sits on the page's own background; its hairline runs edge to edge, its contents sit on the page's content column */
+.ds { --gut: max(40px, calc((100% - (var(--page-width, 1040px) - 80px)) / 2)); font-family: var(--body-font); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 48px; box-sizing: border-box; padding: 20px var(--gut) 16px; color: var(--ink); border-bottom: 1px solid var(--rule); }
+.ds-id { flex: 1 1 320px; display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.ds-logo { flex: none; margin-top: 1px; color: var(--navy); }
+.ds-logo > * { display: block; width: auto; height: 28px; max-width: 140px; }
+.ds-titles { min-width: 0; }
+.ds h1 { margin: 0; max-width: 30em; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 22px; line-height: 1.25; letter-spacing: -.005em; color: var(--navy); text-wrap: balance; overflow-wrap: break-word; }
+.ds-desc { margin: 2px 0 0; max-width: 70ch; font-size: 14px; line-height: 1.45; color: var(--muted); }
+/* meta: label over value, a hairline between neighbours; a wrapped line starts with no hairline, and the last value ends on the column's right edge */
+.ds-meta { flex: none; display: flex; flex-wrap: wrap; row-gap: 8px; max-width: 100%; margin: 0 -20px 2px 0; overflow: clip; }
+.ds-meta:not(:has(.ds-f)) { display: none; }
+.ds-f { display: flex; flex-direction: column; gap: 1px; margin: 0 0 0 -21px; padding: 0 41px 0 20px; border-left: 1px solid var(--rule); font-size: 14px; line-height: 1.4; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.ds-f::before { content: attr(data-label); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ds-logo:empty, .ds-desc:empty, .ds-f:empty { display: none; }
+@media (max-width: 720px) {
+  .ds { flex-direction: column; align-items: flex-start; gap: 12px; padding-top: 16px; padding-bottom: 14px; }
+  .ds-id { flex: none; max-width: 100%; }
+  .ds h1 { font-size: 20px; }
+  .ds-meta { margin-right: 0; }
+  .ds-f { margin-left: -13px; padding: 0 25px 0 12px; }
+}
+@media (max-width: 640px) { .ds { --gut: 16px; } }

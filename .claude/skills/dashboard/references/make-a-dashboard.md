@@ -1,7 +1,7 @@
 # Make a new dashboard
 
 1. Agree the plan (one message, one yes): who, questions, tabs, each section (claim, library item), filters. Told "just do it": list what you assumed.
-2. Folder: `dashboard` inside the project; the project map's `dashboard/` row wins. Never in OneDrive or another synced folder: use the workspace dashboards folder, `<dashboards folder>/<project>/` (ask if unknown).
+2. Folder: `dashboard` inside the project; the project map's `dashboard/` row wins.
 3. Make it (the folder must not exist):
 
 ```

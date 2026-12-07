@@ -2,6 +2,8 @@
 
 New project or rescope. Show the plan; on yes write `plan.md`, the map and the interview's `project-log.md` rows. A change to an existing plan: `plan-later.md`.
 
+A new project: on that yes, also write the session document's `## Project page` lines (`project-update.md`, "A new project"). The wiki page is made from them at the next filing; it is separate from this plan.
+
 ## plan.md
 
 ```markdown
@@ -53,24 +55,28 @@ Create only `inputs/`. Propose the fewest:
 
 ## Map
 
-The `## Map` section of the project's `CLAUDE.md` (create the file as `# <plan title>` then the map; a file holding only a `Project page:` line keeps that line).
+The `## Map` section of the project's `CLAUDE.md` (create the file as `# <plan title>` then the map; a file holding only an `Updates and documentation:` line keeps that line).
 
 ```markdown
 ## Map
 - Project plan: [plan.md](plan.md)
 - Project log: [project-log.md](project-log.md)
-- Refresh order: `python pipeline/build.py`, then `python analytics/monthly.py`
+- Every file: [index.md](index.md)
+- Workflow: [workflow.md](workflow.md)
 
-| Folder or file | Holds |
+| Folder or key file | Holds |
 | --- | --- |
 | `inputs/` | `sales.csv` from finance, 2026-11-18: sales 2025-01 to 2026-10 |
-| `analytics/monthly.py` | Script: monthly analytics. Goal 1. Refresh: `python analytics/monthly.py` |
-| `exports/monthly.xlsx` | Export: sales, one row per month. Goal 1. Refresh: written by `analytics/monthly.py` |
+| `analytics/` | Scripts: the monthly analytics. Goal 1 |
+| `exports/` | Excel hand-outs: sales, one row per month. Goal 1 |
 ```
 
 - Lines above the table: each only once its file exists. A rerun project adds `- Latest version: <period>`.
-- A row is added when a file is made, from the builder's `built:` line, without judgement.
-- One row per thing run or handed out; a folder row for the rest. A row: what it is, a table's grain (not columns), its goal, then `Refresh: <one command or step>` when it is run again.
+- The order things are run in is not on the map: it is the Steps of `workflow.md` (the `workflow` skill), once the project has one.
+- One row per folder: what it holds, in a line, and its goal. Each report, deck and dashboard folder gets its own, ending `Refresh: <one command or step>`.
+- No row per script, table or export. `index.md` lists every file with what it is and, for a script, how to run it.
+- A key file gets its own row: the project cannot be understood without it (the three scripts of a data flow, a model's training script). One row each, five in all at most; a sixth replaces one or stays in the index.
+- A new folder gets its row when its first file is made.
 - `inputs/` row: each file's source, date it came, the window it covers.
 - Relative paths only.
 - An output filled from a script: `Refresh: the <skill> skill, <page>.md`.

@@ -9,7 +9,7 @@ A web page of tabs, sections and filters on tables of data. Python works out eve
 
 ## Two forms
 
-- **Plain** (every new dashboard): no npm, Python only. Has `app.js` and `sections/<id>/` folders. Read `references/plain-dashboard.md` first. Of this page: "The page map" (its keys), "Notes" and "Rules" apply, except where that page says otherwise; every `npm run ...` here is `python run.py ...` there.
+- **Plain** (every new dashboard): no npm, Python only. Has `app.js` and `sections/<id>/` folders. Read `references/plain-dashboard.md` first. Of this page: "The page map" (its keys), "Commentary" and "Rules" apply, except where that page says otherwise; every `npm run ...` here is `python run.py ...` there.
 - **npm** (has `Src/` and `package.json`): the rest of this page and its other reference pages.
 - An npm-form dashboard into the plain form: `python run.py convert`, in `references/plain-dashboard.md`.
 
@@ -79,22 +79,13 @@ What is on the dashboard, and where. Move, drop, retitle: edit it. Never a secti
 - Width: in a row, `:N`; outside one, the section's `meta` (`size: 'half'`).
 - Parallel workers: `new-section ... --files-only` (map untouched); whoever assigned the sections lists them in the map, then `check`.
 
-## Notes
+## Commentary
 
-`commentary.json`, at the dashboard root: human-written notes that may need changing. Made when the first is needed.
-
-```json
-[ { "id": "C1", "commentary": "Professional claims drove most of the rise.", "source": "Trend review with finance, November 2026" } ]
-```
-
-- Show one: `[[C1]]` as a line of a section's `note` (in its `.jsx`), or among a text section's sentences.
-- Words only. A figure goes in a `{metric|format}` sentence beside it, never in a note. A sentence with both: split it, the figure sentence in the section, the judgement as a note.
-- `source`: who said it and when, or the script that showed it. One line. Not shown to the reader.
-- Shown under every filter. Words that must change with a filter: generated commentary (`dashboard-commentary` skill).
-- One file with generated commentary: a generated item carries `filters` and `generated`; a note carries neither. Ids never repeat between the two.
-- Never type a note's words into a `.jsx` or a `.visual.js`.
-- Not a note: a label, an axis name, a definition, a basis line, a sentence built from figures.
-- `npm run check`: an id with no note (error); a note nothing shows, a `{...}` in a note (warnings).
+- Written words that are not filled from the data: the `commentary` skill. Files `commentary-shell.json` and `commentary.json`, at the dashboard root.
+- Show a piece: `[[C1]]` as a line of a section's `note`, or among a text section's sentences. Shown under every filter.
+- Words that must change with a filter: `commentary: 'C1'` on the section (the `commentary` skill's `references/dashboards.md`).
+- A sentence with a figure and a judgement: split it. The figure sentence is a `{metric|format}` sentence in the section; the judgement is commentary.
+- `npm run check`: an id with no item (error); an item nothing shows, a `{...}` in one (warnings).
 - Dev mode: marked as written; hover shows `C1: <source>`; a click edits `commentary.json`.
 
 ## How it works
@@ -108,6 +99,13 @@ What is on the dashboard, and where. Move, drop, retitle: edit it. Never a secti
 - `npm run update-library`: replaces them with the library's and says what changed. Only when asked, or when `new-section` says the dashboard's shared files are older than the library's and the new visual does not draw right.
 - ECharts 6.1.0 (pinned in package.json).
 
+## Before a new dashboard or a change
+
+- What is asked: the `work` skill's `references/interviews/deliverable.md`. A new dashboard also gets its plan (`PLAN.md`; work's `outputs/dashboard-plan.md`). No question list here: this page says what can be chosen.
+- Each tab answers one question. Each table has a source and a grain (one row is what).
+- How often the data is reloaded is the user's choice; it goes in `PLAN.md`.
+- Shared three ways: run on this machine, hosted, or an offline report file.
+
 ## Rules
 
 - Agree who it is for, the questions and the sections (one message, one yes) before building.
@@ -117,7 +115,7 @@ What is on the dashboard, and where. Move, drop, retitle: edit it. Never a secti
   - One or two, not named: builder picks from the type's index page. Reports the pick and the runner-up.
   - Wrong pick: swap.
   - Subject unclear: ask what it shows.
-  - Three or more, or a new dashboard: `design-advisor`.
+  - Three or more, a large change, or a new dashboard with many visuals: offer `design-advisor`. Optional; the user decides.
   - Own design: only when asked, or nothing fits.
 - A section's title is its finding, a live sentence (`headline`), true under every filter. Switching words: `Src/Lib/words.js`.
 - A chart has a bullet adding what the title does not; each tab opens with a summary (text section).
@@ -128,7 +126,6 @@ What is on the dashboard, and where. Move, drop, retitle: edit it. Never a secti
 - Never change the user's own files.
 - Fix every `MANUAL:` line before showing the user.
 - Pictures: `npm run shot -- <tab>`, once per tab changed, after all sections are in; twice at most; never filter states.
-- Never build inside OneDrive or another synced folder.
 
 ## Read this
 

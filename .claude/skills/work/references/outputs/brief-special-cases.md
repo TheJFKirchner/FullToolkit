@@ -41,28 +41,10 @@ Any mix of these; ask which when the request does not say.
   - No map, `index.md`, logs or `braincite.md`. Columns come from the user's words or one data lookup, given the file's folder.
   - It grows into ongoing work (a second output, a rerun, a script): offer a project plan then.
 
-### Steps, in this order
+### Before the brief
 
-A report, dashboard or deck gets its own brief, or rows in its script's brief when the script rebuilds it.
-
-1. Load its skill.
-2. **Storyline.** Show the user, then wait for their yes:
-   - Who it is for, the one message, and the sections.
-   - Each section: its purpose, how many slides or visuals.
-   - Each slide or visual: its purpose and what it draws on (the table above).
-   - Each slide or visual: what it is expected to state, a sentence with its figure left open ("the Southeast trends above national, by how much").
-   - A report or dashboard: the summary each page or tab opens with.
-   - A piece planned without findings is built without them. No chart types yet.
-3. **Advisor.** Send `design-advisor` the agreed storyline and the data fields on hand, table by table; for each field that could become a filter, roughly how many values it holds (from `index.md`, the plan or one data lookup).
-4. **Visuals.** Show the user, in this order, and wait for their answer:
-   - One line per slide or visual with the recommended library item.
-   - Each "You could also" option, as a choice to take or leave. Never build one unasked, and never drop one because the recommendation looks good enough.
-   - The "Words" lines: the summary and note items that would suit, for the user to pick.
-   - The "Linking" lines: each control with the field it would use and the visuals it would change, and for a report or dashboard the mastheads and nav (tabs or rail) that would suit, and any motion. The user picks which controls, which masthead and nav, and which visuals go on which page or tab; the advisor does not decide that.
-   - Each "We do not have" line for a slide or section in the agreed storyline, with its starting point. Always show those. One for a visual nobody asked for: leave it out. The user picks per line: the starting point as it is, or a new visual built from it.
-5. A dashboard: its plan (`dashboard-plan.md`), shown with the brief.
-6. The brief (`build.md`, "The brief"), on their yes.
-
+- A report, dashboard or deck gets its own brief, or rows in its script's brief when the script rebuilds it.
+- A new one, or a new addition to one: its purpose is agreed first (`interviews/deliverable.md`, "Purpose"). Its brief is written on that yes.
 - **A new visual** the user picked: its row says "new visual" and names the skill's make-your-own page (`make-your-own-slide.md`, `make-your-own-section.md`) beside the usual pages (`build.md` asks about saving it).
 
 ## Decks: many slides
@@ -87,9 +69,10 @@ A report, dashboard or deck gets its own brief, or rows in its script's brief wh
 
 Also new inputs, or one changed Choice (`SKILL.md`). The period or change is stated above the table. "The run's row": the row that runs the project's script for the period. Rows, in order:
 
-- A changed Choice: the row that changes the script, or the output the Choice touches, at its place in the Refresh order.
+- A changed Choice: the row that changes the script, or the output the Choice touches, at its place in the run order.
 - Corrected inputs for a rerun project: the run's row also runs each delivered period, the latest last, and reports whether its headline figure moved.
 - An `in place` project: the run's row notes the old table's totals before rebuilding and gives them beside the new.
-- One row per step of the map's Refresh order.
+- The project has a `workflow.md` and nothing but the period or inputs changed: no brief; the `workflow` skill, "Run one".
+- Else one row per step, in the run order: `workflow.md`'s Steps; none: from the plan and each script's `run:` in `index.md`.
 - A rerun project: the copy row, last.
 - The run's row also reports on each project log row with a Checked date: `checked: P2 holds`, or what it found.

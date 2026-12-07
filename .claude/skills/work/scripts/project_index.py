@@ -91,6 +91,52 @@ def first_comment(text, ext):
     return ""
 
 
+RUN_EXTS = [".py", ".sql", ".js", ".mjs", ".sh", ".cmd"]
+MARKER = re.compile(r"(?i)^(?:#+|//+|--+|/\*+|\*+|rem\s|::)\s*")
+
+
+def run_command(text, ext):
+    """The command on a `Run:` line in the header comment (before any code), else ''."""
+    block = False                      # inside a docstring or /* */ comment
+    for raw in text.splitlines():
+        line = raw.strip()
+        if block:
+            closed = '"""' in line or "'''" in line or "*/" in line
+            body = line.replace('"""', "").replace("'''", "").replace("*/", "").strip()
+            found = re.match(r"(?i)^\*?\s*run:\s*(.*)$", body)
+            if found:
+                return found.group(1).replace("`", "").strip()
+            if closed:
+                block = False
+            continue
+        if not line or line.startswith("#!") or (ext == ".cmd" and line.lower().startswith("@echo")):
+            continue
+        if ext == ".py" and line[:3] in ('"""', "'''"):
+            rest = line[3:]
+            closed = '"""' in rest or "'''" in rest
+            body = rest.replace('"""', "").replace("'''", "").strip()
+            found = re.match(r"(?i)^run:\s*(.*)$", body)
+            if found:
+                return found.group(1).replace("`", "").strip()
+            block = not closed
+            continue
+        if ext in (".js", ".mjs") and line.startswith("/*"):
+            rest = line[2:]
+            closed = "*/" in rest
+            found = re.match(r"(?i)^\*?\s*run:\s*(.*)$", rest.replace("*/", "").strip())
+            if found:
+                return found.group(1).replace("`", "").strip()
+            block = not closed
+            continue
+        if MARKER.match(line):
+            found = re.match(r"(?i)^run:\s*(.*)$", MARKER.sub("", line, count=1))
+            if found:
+                return found.group(1).replace("`", "").strip()
+            continue
+        return ""                      # code: the header is over
+    return ""
+
+
 def describe(path, ext):
     try:
         if ext in HASH + SLASH + DASH + BATCH:
@@ -225,7 +271,9 @@ def main():
             if not what and ext in SCRIPTS and name not in TOOL_FILES:
                 what = "(no opening comment)"
                 unnamed.append(rel)
-            out.append("- `%s` | %s%s" % (rel, size_of(path), " | " + what if what else ""))
+            run = run_command(head(path), ext) if ext in RUN_EXTS else ""
+            out.append("- `%s` | %s%s%s" % (rel, size_of(path), " | " + what if what else "",
+                                            " | run: " + run if run else ""))
             count += 1
         if len(files) > PER_FOLDER:
             out.append("- and %d more files" % (len(files) - PER_FOLDER))

@@ -32,10 +32,10 @@ Run inline, save nothing.
 
 Every script has the same five parts, in this order:
 
-1. A short comment. Line 1: what the script is for, 15 words at most (the project index shows this line). Under it: what it reads, what it writes, how to run it.
+1. A short comment. Line 1: what the script is for, 15 words at most (the project index shows this line). Under it: what it reads, what it writes, then `# Run: <command>` (the index shows that line).
 2. The choices, each one named value (a period, a threshold, a filter). A rerun project's script (your instructions say so) takes the period as an argument from its first build: `python analytics/monthly.py --period 2026-09`.
 3. The calculation.
-4. The outputs. Each table handed out is a table in the script first; an Excel file is put together from those tables.
+4. The outputs. Each table handed out is a table in the script first; an Excel file is put together from those tables, by the `excel-work` skill's `make-a-workbook.md`.
 5. The results block: the last thing the script prints, and only printed, never saved.
 
 Everything that reads, writes or prints runs under `if __name__ == "__main__":`, so the script's functions can be imported without rewriting its outputs.

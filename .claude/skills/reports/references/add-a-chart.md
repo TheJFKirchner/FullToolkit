@@ -8,7 +8,7 @@ What it writes
 
 Step 1: pick an item
 - The library is read only now, to copy from: `--library <folder>`; else `design-library` beside `.claude`, found upward from the report folder; else the map's `Design library:` line. Nothing is saved in the report.
-- Lists: `support/index/charts.md`, `tables.md`, `hero-cards.md`. Pick by the point the section proves. One or two adds: pick from the list; three or more, or a new report: `design-advisor`.
+- Lists: `support/index/charts.md`, `tables.md`, `hero-cards.md`. Pick by the point the section proves. One or two adds: pick from the list; three or more, or a new report with many visuals: `design-advisor`, when the brief says it was used.
 - Only items with a visual script can be added (`node support/item.js <id>` prints a `script:` line).
 
 Step 2: see its parts (in the report folder)

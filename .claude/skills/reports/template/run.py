@@ -3329,7 +3329,7 @@ def text_box_html(t: dict, runner, warns: list, said: list, dev=None) -> str:
     if "WORD:" in body:
         checks.append("still sample wording: write each sentence that starts WORD: and delete WORD:")
         warns.append(f"{t['file']}: {checks[-1]}")
-    drawn = {**v, "text": dev.text_script(t)} if dev else v   # dev mode: its pieces of words editable by clicking
+    drawn = {**v, "text": dev.text_script(t, runner)} if dev else v   # dev mode: its pieces of words editable by clicking
     box = (f'<div data-item="{html.escape(t["id"] or "own-text")}" id="{html.escape(t["name"], quote=True)}" class="text-box">\n'
            f'{visual_box(drawn, files)}\n</div>')
     return dev.text_box(t, box) if dev else box
@@ -6013,6 +6013,7 @@ DEV_SENT_RE = re.compile(FIG_O + r"(.*?)" + FIG_S + r"(.*?)" + FIG_C + "|" + TYP
 DEV_UNIT_SPOT = re.compile(r"(headline|text|figure)(-\d+)?")
 DEV_TOKEN_T, DEV_TOKEN_F = ("", ""), ("", "")
 DEV_MAX_BULLETS = 3
+DEV_NOTE_PIECE = "notes"   # the piece a note's check is kept under (commentary.json), wherever the note is shown
 DEV_KEPT = "Your typed words are still in the box: copy them before you reload."
 
 
@@ -6037,17 +6038,23 @@ def dev_nodes(s: str) -> list:
     return out
 
 
+DEV_NOTE_ENC = re.compile(NOTE_O + r"C[a-j]+" + NOTE_C)   # a note's place in a marked text (py_unit): no part of a sentence
+
+
 def _dev_events(children, ev: list):
     for c in children:
         if isinstance(c, str):
-            pos = 0
-            for m in DEV_SENT_RE.finditer(c):
-                if m.start() > pos:
-                    ev.append(("txt", c[pos:m.start()]))
-                ev.append(("fig", m.group(1), m.group(2)) if m.group(1) is not None else ("typ", m.group(3)))
-                pos = m.end()
-            if pos < len(c):
-                ev.append(("txt", c[pos:]))
+            for q, part in enumerate(DEV_NOTE_ENC.split(c) if NOTE_O in c else [c]):
+                if q:   # a note between two parts: drawn by note_span with its own tick
+                    ev.append(("raw", DEV_NOTE_ENC.findall(c)[q - 1]))
+                pos = 0
+                for m in DEV_SENT_RE.finditer(part):
+                    if m.start() > pos:
+                        ev.append(("txt", part[pos:m.start()]))
+                    ev.append(("fig", m.group(1), m.group(2)) if m.group(1) is not None else ("typ", m.group(3)))
+                    pos = m.end()
+                if pos < len(part):
+                    ev.append(("txt", part[pos:]))
         elif is_el(c):
             if "raw" in c or c["tag"] in ("script", "style"):
                 ev.append(("raw", h_serialize(c)))
@@ -6072,35 +6079,9 @@ def dev_render(children, prefix: str, sink=None) -> str:
     mark, a sentence with no calculated figure a written mark and one with a calculated figure a formula mark (decided per
     sentence). Each sentence that can be checked (written, or holding a typed figure) carries data-dv-s and data-dv-fp, the
     fingerprint of its words (a calculated figure as its placeholder); sink(list) gets those fingerprints."""
-    import bisect
-    import hashlib
     ev: list = []
     _dev_events(children, ev)
-    vis = "".join(e[1] if e[0] == "txt" else "•" for e in ev if e[0] in ("txt", "fig", "typ"))
-    bold_ends, p0 = set(), 0   # a bold lead-in is part of the sentence after it: no cut where a bold run ends
-    for e in ev:
-        if e[0] == "txt":
-            p0 += len(e[1])
-        elif e[0] in ("fig", "typ"):
-            p0 += 1
-        elif e[0] == "close" and e[1]["tag"] in ("strong", "b"):
-            bold_ends.add(p0)
-    cuts = sorted({m.end() for m in DEV_SENTENCE_END.finditer(vis) if m.end() < len(vis) and dev_ends(vis, m)} - bold_ends)
-    sid = lambda p: bisect.bisect_right(cuts, p)  # noqa: E731
-    with_fig, with_typ, words, pos = set(), set(), {}, 0
-    for e in ev:
-        if e[0] == "txt":
-            for a, b in zip([0] + [c - pos for c in cuts if pos < c < pos + len(e[1])], [c - pos for c in cuts if pos < c < pos + len(e[1])] + [len(e[1])]):
-                words.setdefault(sid(pos + a), []).append(e[1][a:b])
-            pos += len(e[1])
-        elif e[0] in ("fig", "typ"):
-            if e[0] == "fig":
-                with_fig.add(sid(pos))
-            else:
-                with_typ.add(sid(pos))
-            words.setdefault(sid(pos), []).append(e[1] if e[0] == "fig" else e[1])
-            pos += 1
-    fps = {i: hashlib.sha1(re.sub(r"\s+", " ", "".join(w)).strip().encode("utf-8")).hexdigest()[:12] for i, w in words.items()}
+    vis, cuts, sid, with_fig, with_typ, fps = dev_plan(ev)
     if sink is not None:
         sink([fps[i] for i in sorted(fps) if i not in with_fig or i in with_typ])
     cutset, started = set(cuts), set()
@@ -6149,6 +6130,40 @@ def dev_render(children, prefix: str, sink=None) -> str:
     return "".join(out)
 
 
+def dev_plan(ev: list) -> tuple:
+    """Where a unit's sentences start and end, decided from its events (txt, fig, typ, open, close): -> (vis, cuts, sid,
+    with_fig, with_typ, fps). vis is the words with each figure as one character; sid(position) is the sentence number;
+    fps the fingerprint of each sentence's words (a calculated figure as its placeholder, e[1] of its event)."""
+    import bisect
+    import hashlib
+    vis = "".join(e[1] if e[0] == "txt" else "•" for e in ev if e[0] in ("txt", "fig", "typ"))
+    bold_ends, p0 = set(), 0   # a bold lead-in is part of the sentence after it: no cut where a bold run ends
+    for e in ev:
+        if e[0] == "txt":
+            p0 += len(e[1])
+        elif e[0] in ("fig", "typ"):
+            p0 += 1
+        elif e[0] == "close" and e[1]["tag"] in ("strong", "b"):
+            bold_ends.add(p0)
+    cuts = sorted({m.end() for m in DEV_SENTENCE_END.finditer(vis) if m.end() < len(vis) and dev_ends(vis, m)} - bold_ends)
+    sid = lambda p: bisect.bisect_right(cuts, p)  # noqa: E731
+    with_fig, with_typ, words, pos = set(), set(), {}, 0
+    for e in ev:
+        if e[0] == "txt":
+            for a, b in zip([0] + [c - pos for c in cuts if pos < c < pos + len(e[1])], [c - pos for c in cuts if pos < c < pos + len(e[1])] + [len(e[1])]):
+                words.setdefault(sid(pos + a), []).append(e[1][a:b])
+            pos += len(e[1])
+        elif e[0] in ("fig", "typ"):
+            if e[0] == "fig":
+                with_fig.add(sid(pos))
+            else:
+                with_typ.add(sid(pos))
+            words.setdefault(sid(pos), []).append(e[1] if e[0] == "fig" else e[1])
+            pos += 1
+    fps = {i: hashlib.sha1(re.sub(r"\s+", " ", "".join(w)).strip().encode("utf-8")).hexdigest()[:12] for i, w in words.items()}
+    return vis, cuts, sid, with_fig, with_typ, fps
+
+
 def dev_unit_attrs(uid, part, mode, ok, text_hint=""):
     if ok:
         return f' data-dv-id="{uid}" data-dv-part="{part}" data-dv-mode="{mode}" data-dv-tip="{part} · click to edit"'
@@ -6174,6 +6189,7 @@ class Dev:
         self.sent_set: dict = {}                     # piece file -> fingerprints of its sentences that can be checked
         self.piece_file: dict = {}                   # piece label -> its file (dev-checked.json is kept per file)
         self.part_files: dict = {}                   # a part with a file of its own (S5.chart: its .visual.js)
+        self.note_fps: set = set()                   # the notes shown, by fingerprint of id and words (note_span)
         self.built = now()
         self.page = ""
         self.tt = ""
@@ -6299,13 +6315,102 @@ class Dev:
         self.pieces.append(("A · answer", "report.py"))
         return self.pill("A · answer", card)
 
-    def text_script(self, t) -> str:
+    def text_marks(self, joined, fmap, figs, u, allowed, label) -> list:
+        """The marks of one piece of a text box (editable or not: marks never make it editable), as (file offset, text to insert) in page order: each sentence
+        marked as in dev_render (light green when it holds a ${...} figure, red when written, a typed number stronger
+        red), each ${...} a locked chip; sentences that can be checked carry data-dv-s and data-dv-fp, and their
+        fingerprints (a ${...} counting as its code) go to the piece's label for dev-checked.json."""
+        i0, i1 = u["inner_start"], u["inner_end"]
+        at_fig = {v[0]: k for k, v in figs.items() if i0 <= v[0] < i1}
+        ev, j = [], i0
+        while j < i1:
+            if j in at_fig:
+                k = at_fig[j]
+                ev.append(("fig", self.vis_figs[k], k, figs[k][1], figs[k][2]))
+                j += len(FIG_O + str(k) + FIG_S)   # the chip's token in joined (as text_script writes it)
+                continue
+            m = TAG_RE.match(joined, j)
+            if m:
+                tag = (m.group(2) or "").lower()
+                if m.group(0).startswith("<!--") or not tag:
+                    ev.append(("raw", m.group(0)))
+                elif m.group(1):
+                    ev.append(("close", {"tag": tag}))
+                else:
+                    ev.append(("open", {"tag": tag}))
+                j = m.end()
+                continue
+            nxt = [p for p in at_fig if p > j] + [i1]
+            t2 = joined.find("<", j + 1, i1)
+            end = min(nxt + ([t2] if t2 != -1 else []))
+            run = joined[j:end]
+            ents = [(e.start(), e.end()) for e in re.finditer(r"&#?\w+;", run)]
+            notes = [(e.start(), e.end()) for e in NOTE_TOKEN.finditer(run)]   # drawn by note_span, with its own tick
+            stops = sorted([(a, b, "note") for a, b in notes] + [(n.start(), n.end(), n.group(0)) for n in NUM_RE.finditer(run)
+                           if not allowed(n.group(0)) and not any(a < n.end() and n.start() < b for a, b in ents + notes)])
+            p0 = 0
+            for s0, s1, what in stops:   # a note's place, or a typed number (not a year or a PARAMS value, not in an entity)
+                if what == "note":
+                    if s0 > p0:
+                        ev.append(("txt", run[p0:s0], fmap[j + p0]))
+                    ev.append(("raw", run[s0:s1]))
+                    p0 = s1
+                    continue
+                n_start, n_text = s0, what
+                if n_start > p0:
+                    ev.append(("txt", run[p0:n_start], fmap[j + p0]))
+                ev.append(("typ", n_text, fmap[j + n_start]))
+                p0 = s1
+            if p0 < len(run):
+                ev.append(("txt", run[p0:], fmap[j + p0]))
+            j = end
+        vis, cuts, sid, with_fig, with_typ, fps = dev_plan(ev)
+        self.sents.extend((label, fps[i]) for i in sorted(fps) if i not in with_fig or i in with_typ)
+        self.n += 1
+        prefix = f"u{self.n}"
+        ck = lambda i: f' data-dv-s="{prefix}-{i}" data-dv-fp="{fps[i]}"' if i in fps and (i not in with_fig or i in with_typ) else ""  # noqa: E731
+        cutset, started, out, pos = set(cuts), set(), [], 0
+        for e in ev:
+            if e[0] == "fig":
+                i = sid(pos)
+                started.add(i)
+                out.append((e[3], f'<span class="dv-fig" contenteditable="false"{ck(i)} data-ph="{FIG_O}{e[2]}{FIG_S}" '
+                                  f'data-dv-tip="a figure from the header: locked">'))
+                out.append((e[4], "</span>"))
+                pos += 1
+            elif e[0] == "typ":
+                i = sid(pos)
+                started.add(i)
+                out.append((e[2], f'<span class="dv-typed"{ck(i)} data-dv-tip="typed figure: not filled from data">'))
+                out.append((e[2] + len(e[1]), "</span>"))
+                pos += 1
+            elif e[0] == "txt":
+                s, f0 = e[1], e[2]
+                bounds = [0] + [c - pos for c in cuts if pos < c < pos + len(s)] + [len(s)]
+                for a, b in zip(bounds, bounds[1:]):
+                    seg, i = s[a:b], sid(pos + a)
+                    if not seg.strip():
+                        continue
+                    last = pos + b in cutset or pos + b == len(vis)
+                    lead = len(re.match(r"\s*", seg).group(0)) if i not in started else 0
+                    trail = len(re.search(r"\s*$", seg).group(0)) if last else 0
+                    started.add(i)
+                    kind = "dv-w" if i not in with_fig else "dv-f"
+                    out.append((f0 + a + lead, f'<span class="dv-s {kind}"{ck(i)}>'))
+                    out.append((f0 + b - trail, "</span>"))
+                pos += len(s)
+        return out
+
+    def text_script(self, t, runner=None) -> str:
         """A text box's script as dev mode draws it (the file is not changed): each piece of its words (a list item, a
-        headline or text spot) carries data-dv-id and is edited by clicking; each ${...} in it is a locked figure chip. A save
-        writes the piece's words back into the script's template, its ${...} parts as they were (dev_apply, kind "vis")."""
+        headline or text spot) carries data-dv-id and is edited by clicking; each ${...} in it is a locked figure chip, and its
+        sentences are marked and can be checked (text_marks). A save writes the piece's words back into the script's
+        template, its ${...} parts as they were (dev_apply, kind "vis")."""
         text, file = t["text"], t["file"]
         self.read(file)
         tt = f"{DEV_TOKEN_T[0]}{t['name']}{DEV_TOKEN_T[1]}"
+        piece = f"{tt} · {t['name'].replace('_', '-')}"   # its label, as text_box names it
+        allowed = Filler(runner)._allowed if runner is not None else (lambda s: bool(re.fullmatch(r"(19|20)\d\d", s)))
         pieces = [p for p in strings_of(text, empty=True) if "tpl" in p]
         tpls: dict = {}
         for p in pieces:
@@ -6345,10 +6450,8 @@ class Dev:
                 if ok:
                     self.units[uid] = {"kind": "vis", "file": file, "start": a, "end": b, "orig": text[a:b],
                                        "figs": {k: self.vis_figs[k] for k in mine}}
-                    for k, (_, e0, e1) in mine.items():
-                        edits.append((e0, f'<span class="dv-fig" contenteditable="false" data-ph="{k}" '
-                                          f'data-dv-tip="a figure from the header: locked">'))
-                        edits.append((e1, "</span>"))
+                if not re.search(r"<(script|style)\b", inner, re.I):   # written words get a tick even where not editable
+                    edits += self.text_marks(joined, fmap, figs, u, allowed, piece)
                 at = fmap[u["inner_start"] - 1]   # the > of its open tag
                 edits.append((at, js_template(dev_unit_attrs(uid, part, "vis", ok))))
         for at, _, s in sorted(((at, i, s) for i, (at, s) in enumerate(edits)), reverse=True):   # same place: later first
@@ -6356,12 +6459,17 @@ class Dev:
         return NOTE_TOKEN.sub(lambda m: js_template(self.note_span(m.group(1), f"{tt}.note")), text)
 
     def note_span(self, cid: str, part: str) -> str:
-        """A note as dev mode shows it: marked as written text, hover `C1: <source>`, a click edits commentary.json."""
+        """A note as dev mode shows it: marked as written text with its own tick, hover `C1: <source>`, a click edits
+        commentary.json. Its check is kept in dev-checked.json under commentary.json, by a fingerprint of its id and exact
+        words (reworded: unchecked again); a note shown in two places is one check."""
         n = NOTES[cid]
         self.n += 1
         uid = f"u{self.n}"
         self.units[uid] = {"kind": "note", "file": NOTES_NAME, "id": cid, "orig": n["commentary"]}
-        return (f'<span class="dv-s dv-w" data-note="{cid}" data-dv-id="{uid}" data-dv-part="{part}-{cid}" data-dv-mode="py" '
+        fp = self._hashlib.sha1(f"{cid}\n{n['commentary']}".encode("utf-8")).hexdigest()[:12]
+        self.note_fps.add(fp)
+        return (f'<span class="dv-s dv-w" data-note="{cid}" data-dv-s="{uid}-n" data-dv-fp="{fp}" data-dv-piece="{DEV_NOTE_PIECE}" '
+                f'data-dv-id="{uid}" data-dv-part="{part}-{cid}" data-dv-mode="py" '
                 f'data-dv-tip="{html.escape(cid + ": " + n["source"])}">{html.escape(n["commentary"], quote=False)}</span>')
 
     def text_box(self, t, inner: str) -> str:
@@ -6462,6 +6570,9 @@ class Dev:
             file = self.piece_file.get(self._untok(l, toks))
             if file:
                 self.sent_set.setdefault(file, set()).add(f)
+        if self.note_fps:   # notes: one check per note wherever it is shown, kept under commentary.json
+            self.piece_file[DEV_NOTE_PIECE] = NOTES_NAME
+            self.sent_set.setdefault(NOTES_NAME, set()).update(self.note_fps)
         return page
 
     @staticmethod
@@ -7093,9 +7204,8 @@ def dev_serve(port: int = 0) -> int:
 DEV_CSS = r"""
 [data-dv-host] { position: relative; }
 .dv-pill { position: absolute; top: 2px; right: 2px; z-index: 60; font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  background: #1f2937; color: #e5e7eb; padding: 2px 6px; border-radius: 3px; opacity: 0; cursor: pointer; white-space: nowrap;
+  background: #1f2937; color: #e5e7eb; padding: 2px 6px; border-radius: 3px; cursor: pointer; white-space: nowrap;
   user-select: none; letter-spacing: 0; text-transform: none; font-weight: 400; }
-[data-dv-host]:hover > .dv-pill, [data-dv-host]:focus-within > .dv-pill, .dv-pill:hover, .dv-pill.dv-on { opacity: 1; }
 .dv-pill.dv-copied { background: #166534; }
 .dv-pill.dv-nocopy, #dv-card .dv-part.dv-nocopy { background: #991b1b; }
 .dv-fig { background: rgba(22, 163, 74, 0.30); }
@@ -7178,6 +7288,7 @@ DEV_JS = r"""
   // checked sentences: {piece label: [fingerprints]}, kept in dev-checked.json by the dev server
   var CHK = DV.checked || {};
   function pieceOf(e) {
+    if (e.hasAttribute('data-dv-piece')) return e.getAttribute('data-dv-piece');   // a note: kept under commentary.json
     var h = e.closest('[data-dv-host]'), p = h && h.querySelector('.dv-pill');
     return p ? p.getAttribute('data-dv-label') : '';
   }
@@ -7188,7 +7299,7 @@ DEV_JS = r"""
   function writtenFirsts(all) {
     var seen = {}, out = [];
     qa('.dv-s.dv-w').forEach(function (e) {
-      var k = e.getAttribute('data-dv-s');
+      var k = e.hasAttribute('data-note') ? 'note:' + e.getAttribute('data-note') : e.getAttribute('data-dv-s');   // a note shown twice counts once
       if (!seen[k]) { seen[k] = 1; if (all || !e.classList.contains('dv-c')) out.push(e); }
     });
     return out;
@@ -7214,6 +7325,13 @@ DEV_JS = r"""
   nw.onclick = function (ev) { ev.preventDefault(); jump('w'); };
   nt.onclick = function (ev) { ev.preventDefault(); jump('t'); };
   paintCounts();
+  // a text box is drawn by the page's runtime, maybe after this script ran (and again when a control redraws it): its checks
+  // and the counts are painted when its marks appear
+  var repaint = null, MARKS = '[data-dv-fp], .dv-s, .dv-typed';
+  new MutationObserver(function (recs) {
+    var hit = recs.some(function (r) { return Array.prototype.some.call(r.addedNodes, function (n) { return n.nodeType === 1 && (n.matches(MARKS) || !!n.querySelector(MARKS)); }); });
+    if (hit && !cur) { clearTimeout(repaint); repaint = setTimeout(function () { paintChecked(); paintCounts(); }, 50); }
+  }).observe(document.body, { childList: true, subtree: true });
 
   // part names and figure notes on hover
   var tip = mk('div'); tip.id = 'dv-tip'; document.body.appendChild(tip);
@@ -7265,7 +7383,7 @@ DEV_JS = r"""
   function hideCard(force) {
     if (pinned && !force) return;
     pinned = null; card.classList.remove('dv-pinned'); card.style.display = 'none';
-    qa('.dv-pill.dv-on').forEach(function (p) { p.classList.remove('dv-on'); });   // a label stays shown only while its card is pinned
+    qa('.dv-pill.dv-on').forEach(function (p) { p.classList.remove('dv-on'); });   // the label of the pinned card loses its mark
   }
   function copyText(t, pill) {
     function done(copied) {

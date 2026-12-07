@@ -30,6 +30,12 @@ The wiki search's reply:
 - The wiki is silent, contradicts the user, or cannot be followed with this data: ask, stating the wiki's position.
 - What the user says is true. Never look it up to test it. A lookup made for another reason contradicts it: say so.
 
+## Skills
+
+- The request or an answer names a report, deck, dashboard or Excel hand-out: read `interviews/deliverable.md` and that skill's `SKILL.md` then. The template says what is asked; the skill's page says what can be chosen. Its skill holds no question list.
+- Work that will be run again ("every month", "each time the file comes", "a process") names a workflow: load `workflow` then, and ask its "Interview" questions in the next round.
+- Read none of a skill's reference pages. Those go to builders.
+
 ## Cover
 
 - What is made, what for, for whom, how we know it worked.
@@ -58,5 +64,5 @@ The wiki search's reply:
 
 ## End
 
-1. Show the plan or brief (the output template; a brief: `build.md`, "The brief"). A report, deck or dashboard: storyline, then visuals, first (`outputs/brief-special-cases.md`).
+1. Show the plan or brief (the output template; a brief: `build.md`, "The brief"). A new report, deck or dashboard, or a new addition to one: its purpose first (`interviews/deliverable.md`).
 2. On yes: `build.md`.

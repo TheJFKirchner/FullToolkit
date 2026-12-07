@@ -16,7 +16,7 @@ The author's view of the page: every section, filter and commentary unit labelle
 | `F1 · region` | a filter | `Src/Filters/region.filter.jsx` |
 | `C1` | a commentary unit | `commentary.json` |
 
-- Shown on hover, top-right of the piece. Parts: `S5.title`, `.note`, `.chart` / `.table` / `.tiles` (the visual), `.text`, `.basis`.
+- Always shown in dev mode, top-right of the piece; hover adds the source card. Parts: `S5.title`, `.note`, `.chart` / `.table` / `.tiles` (the visual), `.text`, `.basis`.
 - Click: copies `S5 · paid-by-lob, dashboard <name>, file <path>` (path as the project sees it) and pins the card.
 - Pinned card: part buttons copy the same line for a part; `chart`, `table` and `tiles` name the section's `.visual.js`.
 - `npm run status` prints each label beside its file. "Change the S5 chart": edit `s5_<name>.visual.js` (`change-a-section.md`).

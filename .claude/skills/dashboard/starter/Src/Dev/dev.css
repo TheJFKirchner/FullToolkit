@@ -4,13 +4,12 @@ html:not(.dv-off) .section, html:not(.dv-off) .dv-host, html:not(.dv-off) .dv-un
 .dv-pill {
   position: absolute; top: 3px; right: 4px;   /* just inside its piece's top-right corner */ z-index: 30; margin: 0; padding: 1px 7px; border: 0; border-radius: 9px;
   background: #0f172a; color: #e5e7eb; font: 500 10px/16px ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0;
-  opacity: 0; cursor: pointer; white-space: nowrap; min-height: 0; text-transform: none;
+  cursor: pointer; white-space: nowrap; min-height: 0; text-transform: none;
 }
 .section:not(.bare) > .dv-pill { top: 7px; right: 8px; }   /* inside the card, clear of its top bar */
 .section.bare > .dv-pill { top: 12px; right: 12px; }   /* inside the item's own panel */
 .dv-host > .dv-pill { top: 0; right: 0; }
-/* hidden until the mouse is over the piece or the label, and while its card is pinned; opacity only, so nothing shifts */
-.section:hover > .dv-pill, .dv-host:hover > .dv-pill, .dv-unit:hover > .dv-pill, .dv-pill:hover, .dv-pill.on, .dv-pill:focus-visible { opacity: 1; }
+/* always shown while dev mode is on (absolute, so nothing shifts); hover adds the part names and the source card */
 html.dv-off .dv-pill, html.dv-off .dv-card { display: none; }
 .dv-unit { padding: 8px 10px; margin-top: 8px; }   /* the unit's bullets carry the red (or the orange once checked) */
 html.dv-off .dv-unit { padding: 0; }

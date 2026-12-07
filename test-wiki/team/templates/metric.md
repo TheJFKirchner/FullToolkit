@@ -1,6 +1,7 @@
 ---
 description: One-line summary of the metric.
 template: metric
+tags: []
 ---
 
 # metric-name
@@ -9,26 +10,24 @@ template: metric
 
 What the metric measures and who uses it.
 
-## Decisions
-
-Agreed team decisions about the metric, with dates.
-
 ## Definition
 
 The exact agreed definition.
 
 ## Calculation
 
-The formula and the tables it comes from.
+The formula, step by step, and the tables it comes from.
 
-## Traps
+## Pitfalls
 
-Mistakes people make computing or reading it.
+What goes wrong computing or reading it.
 
-## Reference
+## Decisions
 
-Benchmarks, thresholds and related exact terms.
+Agreed decisions about the metric, with dates.
 
-## Notes
+## How it fits
 
-Anything else worth knowing.
+The hub and tables it draws on, and related metrics.
+
+## Conflicts

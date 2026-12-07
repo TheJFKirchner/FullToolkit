@@ -5,8 +5,7 @@
   if (EXPORT) document.body.classList.add('dev-export');   // a contact sheet has no mouse: its labels stay shown
   var INK = '#0b1f3a', LIGHT = '#e6edf5', MONO = 'Consolas, Menlo, "DejaVu Sans Mono", monospace';
   var css = [
-    '.dev-pill{position:absolute;top:6px;right:6px;z-index:60;transform-origin:100% 0;transform:scale(var(--dev-inv,1));background:' + INK + ';color:' + LIGHT + ';font:13px ' + MONO + ';padding:2px 7px;border-radius:3px;cursor:pointer;opacity:0;white-space:nowrap;line-height:1.3}',
-    '.reveal .slides section:hover > .dev-pill,.reveal .slides section.dev-hot > .dev-pill,.dev-pill.dev-pin,body.dev-export .dev-pill{opacity:.75}',
+    '.dev-pill{position:absolute;top:6px;right:6px;z-index:60;transform-origin:100% 0;transform:scale(var(--dev-inv,1));background:' + INK + ';color:' + LIGHT + ';font:13px ' + MONO + ';padding:2px 7px;border-radius:3px;cursor:pointer;opacity:.75;white-space:nowrap;line-height:1.3}',   // always shown in dev mode; it sits over the corner, nothing moves
     '.reveal .slides section > .dev-pill:hover,.dev-pill.dev-pin{opacity:1}',
     'body.dev-off .dev-pill,body.dev-off #dev-tip{display:none!important}',
     '.dev-s{-webkit-box-decoration-break:clone;box-decoration-break:clone}',
@@ -172,9 +171,12 @@
       });
     });
   }
-  /* a note a visual's text box shows: marked as written text (its hover names it; reword it in commentary.json) */
-  function visualNotes() { Array.prototype.forEach.call(document.querySelectorAll('[data-visual] [data-note]'), function (n) { n.classList.add('dev-w'); }); }
-  window.addEventListener('item:draw', function () { Object.keys(sections).forEach(function (f) { heroes(sections[f]); }); visualNotes(); });
+  /* a note a visual's text box shows: marked as written text with a tick, like any written sentence (its hover names it; reword it in commentary.json) */
+  function visualNotes() { Array.prototype.forEach.call(document.querySelectorAll('[data-visual] [data-note]'), function (n) { if (!n.classList.contains('dev-c')) n.classList.add('dev-w'); n.dataset.devU = 'w'; }); }
+  window.addEventListener('item:draw', function () {
+    Object.keys(sections).forEach(function (f) { heroes(sections[f]); }); visualNotes();
+    if (!editing) { Object.keys(sections).forEach(function (f) { stamp(sections[f], f); }); updateCounts(); }   // a redrawn note gets its fingerprint and check again
+  });
 
   /* ---- scale: labels keep their size on screen whatever reveal.js scales the slide to ---- */
   function scale() { document.documentElement.style.setProperty('--dev-inv', String(1 / (Reveal.getScale() || 1))); }

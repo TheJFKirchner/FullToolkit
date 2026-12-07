@@ -1,6 +1,6 @@
 # Writes the paid-by-month table the deck's month slide is filled from.
 # Reads inputs/claims.csv; writes data/paid_by_month.csv (one row per month, sorted by date).
-# Run from the project folder: python analytics/paid_claims.py
+# Run: python analytics/paid_claims.py
 
 import pandas as pd
 

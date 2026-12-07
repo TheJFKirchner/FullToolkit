@@ -13,13 +13,13 @@ You are given an ask (what the user is working on, or one topic), the workspace 
 
 Few tool calls: every step below is ONE message.
 
-1. Read `<workspace root>/CLAUDE.md` for the `Team wiki:` and `Personal wiki:` lines under `## Wikis` (a relative path is from the workspace root).
+1. Read `<workspace root>/CLAUDE.local.md` for the `Team wiki:` and `Personal wiki:` lines under `## Wikis` (a relative path is from the workspace root). No such file, or no lines in it: `<workspace root>/CLAUDE.md`. No `Team wiki:` line: work from the personal wiki alone; `## Team` shows `None.`
 2. One command builds both indexes: `python "<workspace root>/brain/scripts/wiki_index.py" "<team wiki>" && python "<workspace root>/brain/scripts/wiki_index.py" "<personal wiki>"`.
 3. One message: read both `brain-work/index.md` files and `<project folder>/braincite.md` if it exists.
 4. Pick at most 8 pages from names, descriptions and headings. Skip every page already in `braincite.md`; never open or list one under `## Dropped`, or a data dictionary (`*-dictionary.md`).
    - First, the page for each name on the ask's `Metrics:` line. None in either wiki: `no page | <name>`.
    - Then only pages someone doing the ask would be worse off without.
-5. One message: read every picked page, whole.
+5. One message: read every picked page, whole, at the path its index gives (a page may sit in any folder).
 6. One Write: `<project folder>/braincite.md`, in exactly this layout (team pages under `## Team`, personal pages under `## Personal`; a side with none shows `None.`; no other headings or comments):
 
    ```markdown

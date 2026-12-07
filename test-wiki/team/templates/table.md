@@ -1,17 +1,14 @@
 ---
-description: One-line summary of what the table holds.
+description: One-line summary of the table.
 template: table
+tags: []
 ---
 
 # table-name
 
 ## Overview
 
-What the table holds, which system feeds it and how often it loads.
-
-## How it fits
-
-Which tables it joins to and which reports use it.
+What the table holds and what it is used for.
 
 ## Grain and keys
 
@@ -23,9 +20,10 @@ Mistakes people make querying it.
 
 ## Reference
 
-Load schedule, retention and other exact details. Column definitions live in the separate
-data dictionary file, never on this page.
+Load schedule, history kept and other exact details. Column definitions live in the table's data dictionary file, never on this page.
 
-## Notes
+## How it fits
 
-Anything else worth knowing.
+Its database, its hub, the tables it joins to and the reports that use it.
+
+## Conflicts

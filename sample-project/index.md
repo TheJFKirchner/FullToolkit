@@ -9,7 +9,7 @@ Not listed: `node_modules/`, `__pycache__/`, `shots/`, `archive/`, `runs/`, `dis
 - `plan.md` | 574 B | Plan: Claims sample project
 
 ## analytics/
-- `analytics/paid_claims.py` | 1 KB | Writes the paid-by-month table the deck's month slide is filled from.
+- `analytics/paid_claims.py` | 1 KB | Writes the paid-by-month table the deck's month slide is filled from. | run: python analytics/paid_claims.py
 
 ## dashboard/
 - `dashboard/.gitignore` | 69 B
@@ -159,7 +159,7 @@ Not listed: `node_modules/`, `__pycache__/`, `shots/`, `archive/`, `runs/`, `dis
 - `dashboard/Tools/headers.mjs` | 8 KB | The dashboard's own pasted copies, read the way the page and the analysis server read ...
 - `dashboard/Tools/library.mjs` | 13 KB | The design library, for npm run new-section -- --use and npm run theme. Found, in ...
 - `dashboard/Tools/motion.mjs` | 2 KB | Copies a library motion (MO-nn) into the dashboard as Src/Motion/<name>.js, once per motion.
-- `dashboard/Tools/nav.mjs` | 2 KB | Copies a nav piece (tabs across the top, or a rail down the side) into ...
+- `dashboard/Tools/nav.mjs` | 2 KB | Copies a nav piece (tabs across the top, or a rail down the side) into ... | run: npm run nav -- NV-01 [--library <folder>]   (no id: lists the library's navs). nav.js is not copied: the page draws the links itself.
 - `dashboard/Tools/new-filter.mjs` | 6 KB | npm run new-filter -- <name> --column <col> [--use CL-06] [--type multi] [--place dashboard|tab:<id>|section:<id>]
 - `dashboard/Tools/new-section.mjs` | 51 KB | npm run new-section: writes one section from a design library item: Src/Sections/sN_<name>.jsx (its meta, words
 - `dashboard/Tools/pagefiles.mjs` | 6 KB | Vite plugin: the page's own files, found through page-map.json. `import ... from 'virtual:page-files'` gives
@@ -193,15 +193,15 @@ Not listed: `node_modules/`, `__pycache__/`, `shots/`, `archive/`, `runs/`, `dis
 
 ## dashboard-plain/
 - `dashboard-plain/.gitignore` | 19 B
-- `dashboard-plain/app.js` | 57 KB | The dashboard frame: masthead, tabs, rows and section boxes, drawn from the page map.
+- `dashboard-plain/app.js` | 57 KB | The dashboard frame: masthead, tabs, rows and section boxes, drawn from the page map. | run: open the address the local server prints (it serves this folder). Plain JavaScript, no build:
 - `dashboard-plain/commentary.json` | 1 KB
 - `dashboard-plain/dashboard.config.json` | 148 B
 - `dashboard-plain/data.export.js` | 3 KB | Data source for a report file made by tools/export.py: answers from the results embedded in ...
 - `dashboard-plain/data.hosted.js` | 985 B | Data source: a hosted data platform. NOT BUILT YET; needs access to that platform.
 - `dashboard-plain/data.local.js` | 3 KB | Data source: the local server (server.py) that serves this folder.
 - `dashboard-plain/index.html` | 1 KB | Dashboard
-- `dashboard-plain/load.py` | 6 KB | Loads the dashboard's input files, then its prepared tables, into data/app.duckdb.
-- `dashboard-plain/masthead.py` | 366 B | Masthead figure: the last paid date in the data, shown as "Data through ...".
+- `dashboard-plain/load.py` | 6 KB | Loads the dashboard's input files, then its prepared tables, into data/app.duckdb. | run: python load.py [--set name=value ...] [--out <file>]. Stop python server.py first: Windows will not replace a file in use.
+- `dashboard-plain/masthead.py` | 366 B | Masthead figure: the last paid date in the data, shown as "Data through ...". | run: called by server.py for GET /api/meta; run(db) -> {"data_through": a date}.
 - `dashboard-plain/page-map.json` | 585 B
 - `dashboard-plain/run.py` | 172 KB | Commands that add to, change, check and picture this dashboard: sections, filters, theme, frames.
 - `dashboard-plain/server.py` | 35 KB | Local dashboard server: serves this folder's files, runs each section's data.py, reloads the data on ...
@@ -265,7 +265,7 @@ Not listed: `node_modules/`, `__pycache__/`, `shots/`, `archive/`, `runs/`, `dis
 
 ## dashboard-plain/tools/
 - `dashboard-plain/tools/_common.py` | 30 KB | Shared code for tools/probe.py, wording.py and tables.py: the page map, sections, words, server and hidden ...
-- `dashboard-plain/tools/convert.py` | 28 KB | Converts an npm-form dashboard into a new plain dashboard folder; the old folder is only ...
+- `dashboard-plain/tools/convert.py` | 28 KB | Converts an npm-form dashboard into a new plain dashboard folder; the old folder is only ... | run: python tools/convert.py <npm dashboard folder> <new folder> [--library <design-library folder>]
 - `dashboard-plain/tools/export.py` | 26 KB | Offline report file: one self-contained HTML of chosen tabs, every kept filter choice precomputed.
 - `dashboard-plain/tools/probe.py` | 23 KB | Drives the dashboard in hidden Chrome or Edge as a reader would, to test hover ...
 - `dashboard-plain/tools/tables.py` | 7 KB | Scenario tables for the dashboard-commentary skill: each section's rows and figures per filter scenario.

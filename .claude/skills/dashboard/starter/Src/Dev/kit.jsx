@@ -192,7 +192,7 @@ function WrittenNote({ note }) {
     );
   }
   return (
-    <span className="dv-w dv-bullet dv-note" data-dv-note={note.id} title={`${note.id}: ${note.source ?? ''}`} onClick={() => { if (sw.on) { setMsg(''); setDraft(note.commentary); } }}>
+    <span className="dv-w dv-bullet dv-note" data-dv-w="" data-dv-note={note.id} data-dv-key={`commentary.json#${note.id}`} data-dv-s={noteFp(note.commentary)} title={`${note.id}: ${note.source ?? ''}`} onClick={() => { if (sw.on) { setMsg(''); setDraft(note.commentary); } }}>
       {note.commentary}{msg && <span className="dv-edit-msg"> {msg}</span>}
     </span>
   );
@@ -254,6 +254,7 @@ function markNotes(root) {
       if (m.index > last) frag.append(v.slice(last, m.index));
       const s = document.createElement('span');
       s.className = 'dv-w dv-bullet dv-note'; s.setAttribute('data-dv-w', ''); s.setAttribute('data-dv-note', m[1]);
+      s.setAttribute('data-dv-key', `commentary.json#${m[1]}`); s.setAttribute('data-dv-s', noteFp(NOTES[m[1]]?.commentary ?? m[2]));   // a tick, kept by the note's id and words
       s.title = `${m[1]}: ${NOTES[m[1]]?.source ?? ''}`; s.textContent = m[2];
       frag.append(s);
       last = m.index + m[0].length;
@@ -410,8 +411,11 @@ const bulletFp = (item, line) => fingerprint(`${canon(item.filters)}\n${typeof i
 const liveBullets = () => {
   const out = {};
   for (const it of ITEMS) for (const l of it.commentary) if (typeof l === 'string' && l.trim()) (out[it.id] ??= []).push(bulletFp(it, l));
+  for (const [id, n] of Object.entries(NOTES)) if (typeof n?.commentary === 'string') (out[id] ??= []).push(noteFp(n.commentary));   // a note: kept while its words stay
   return out;
 };
+/** A hand-written note's fingerprint: its words (its id is in the key, commentary.json#C1), so rewording it unchecks it; shown twice, one check */
+function noteFp(words) { return fingerprint(String(words ?? '').replace(/\s+/g, ' ').trim()); }
 let saving = Promise.resolve();
 /** one check or uncheck, applied by the server to the file as it is now; the reply is the whole file.
  *  present: the piece's fingerprints on the page now (a section's others are dropped). */

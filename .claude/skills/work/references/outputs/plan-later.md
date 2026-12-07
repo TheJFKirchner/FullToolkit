@@ -24,3 +24,4 @@ Read when a plan is rescoped, a project's Rerun changes, or the project is `Reru
 - A `Rerun: no` project rebuilt on new (not corrected) data: ask first whether it is now `in place` or `yes`. An `in place` one that starts handing something out each rebuild: whether it is now `yes`.
   - `in place`: set the Rerun line.
   - `yes`: copy the one-off's hand-outs into the first version folder, named by its last period, as `<name>-<period>.<ext>`; the working copies stay where they are. Set the Rerun line and the map's lines (Latest version, `versions/` row, `= latest version` on rows rebuilt each period).
+  - `yes`, and a script holds its period as a fixed value: one brief row gives that script the period as an argument (`build.md`, "The brief"). Done when: run for the last period, its results block reads the same as before.

@@ -131,7 +131,6 @@ def main() -> int:
     ap.add_argument("--prepared-by", default=None, help="who made it, shown in the masthead")
     ap.add_argument("--library", default=None, help="the design library folder, when it is not found by itself")
     ap.add_argument("--keep-examples", action="store_true", help="keep the example sections, sample data and report")
-    ap.add_argument("--allow-synced", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--no-install", action="store_true", help="skip npm install and the check")
     a = ap.parse_args()
 
@@ -155,12 +154,6 @@ def main() -> int:
             return 1
     if dest == SKILL or SKILL in dest.parents:
         say("setup: the dashboard can't go inside the skill folder. Pick another place.")
-        return 1
-    synced = next((w for w in ("onedrive", "dropbox", "google drive", "icloud", "box sync") if w in str(dest).lower()), None)
-    if synced and not a.allow_synced:
-        say(f"setup: {dest} is inside a synced folder ({synced}). Dashboards are never built there (thousands of")
-        say("  package files sync badly). Put it in the workspace's dashboards folder, under the project's name,")
-        say("  and read the input files by their full path. Nothing was changed.")
         return 1
 
     # ---- copy

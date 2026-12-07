@@ -31,6 +31,10 @@ Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.co
 | stronger green | calculated figure |
 | green corner count | every one of that kind checked |
 
+- Labels: always shown on every piece in dev mode; hover adds the part names and the source card
+- Marks apply to every text, a report's text boxes included
+- One rule for ticks: anything a person wrote gets one, wherever it sits (section, text box, title, note). Only a sentence whose figures all come from the data has none
+- A note's tick: kept against its id and exact words (reworded: unchecked again); a note used in two places is ticked once for both; counted as written, not as commentary
 - Generated commentary goes back to red each time it is regenerated
 - A note (`[[C1]]`, from the output's `commentary.json`): marked as written; hover shows `C1: <source>`; a click edits the note in `commentary.json`
 - Source card on hover: Data; the rest under Details on the pinned card (click the label)

@@ -1,6 +1,6 @@
 ---
 name: reports
-description: Build, change or rerun a report - a one-file HTML readout whose sections each hold a calculation, a chart, table or hero card copied from the design library as one visual file, and words whose figures come from the data. Use for "write it up", "make a report on ...", a change to a report, a rerun on new data, or a report table out to Excel. Not for answering a question of the data without a report, and not for standing weekly or monthly views; that is a dashboard.
+description: Build, change or rerun a report - a one-file HTML readout whose sections each hold a calculation, a chart, table or hero card copied from the design library as one visual file, and words whose figures come from the data. Use for "write it up", "make a report on ...", a change to a report, or a rerun on new data. Not for an Excel hand-out (that is excel-work), not for answering a question of the data without a report, and not for standing weekly or monthly views; that is a dashboard.
 ---
 
 # Reports
@@ -93,25 +93,24 @@ What is on the page, and where. Move, drop, retitle: edit it. Never a long file.
 - A build reads nothing from the design library: every piece is this report's own copy, the shared files included. A library change never reaches a built report.
 - `python run.py update-library`: replaces the shared files with the library's and says what changed. Only when asked, or when an add command says the report's shared files are older than the library's and the new item does not draw right.
 
-## Notes
+## Commentary
 
-`commentary.json`, in the report folder: human-written notes that may need changing. Made when the first is needed.
-
-```json
-[ { "id": "C1", "commentary": "Professional claims drove most of the rise.", "source": "Trend review with finance, November 2026" } ]
-```
-
-- Show one: `[[C1]]` where a bullet or sentence goes (a section's `BULLETS`, a text box's sentences).
-- Words only. A figure goes in a `{metric}` sentence beside it, never in a note. A sentence with both: split it, the figure sentence in the section, the judgement as a note.
-- `source`: who said it and when, or the script that showed it. One line. Not shown to the reader.
-- Never type a note's words into a `.py` or a `.visual.js`.
-- Not a note: a label, an axis name, a definition, a basis line, a sentence built from figures.
-- `check:` an id with no note; a note nothing shows; a `{...}` in a note.
+- Written words that are not filled from the data: the `commentary` skill. Files `commentary-shell.json` and `commentary.json`, in the report folder.
+- Show a piece: `[[C1]]` where a bullet or sentence goes (a section's `BULLETS`, a text box's sentences).
+- A sentence with a figure and a judgement: split it. The figure sentence is a `{metric}` sentence in the section; the judgement is commentary.
+- The build stops on an id with no item. It warns on an item nothing shows, and on a `{...}` in one.
 - Dev mode: marked as written; hover shows `C1: <source>`; a click edits `commentary.json`.
 
 ## Where reports go
 
 - `reports/<name>/` under the folder the work starts from, unless the project's map (`## Map` in its `CLAUDE.md`) names another folder.
+
+- Handed out: opened here, or as one file that opens with no internet. A table wanted in Excel: the `excel-work` skill.
+- A final report can carry a production guide.
+
+## Before a new report or a change
+
+- What is asked: the `work` skill's `references/interviews/deliverable.md`. No question list here: this page says what can be chosen.
 
 ## Rules
 
@@ -124,7 +123,7 @@ What is on the page, and where. Move, drop, retitle: edit it. Never a long file.
   - One or two, not named: builder picks from the type's index page. Reports the pick and the runner-up.
   - Wrong pick: swap.
   - Subject unclear: ask what it shows.
-  - Three or more, or a new report: `design-advisor`.
+  - Three or more, a large change, or a new report with many visuals: offer `design-advisor`. Optional; the user decides.
   - Own design: only when asked, or nothing fits.
 - No column names, codes or company names where the reader sees them.
 - Never edit `run.py` or `host-runtime.js`.
@@ -148,6 +147,6 @@ What is on the page, and where. Move, drop, retitle: edit it. Never a long file.
 | Open a report in dev mode: labels, marked text, reword by clicking | `references/dev-mode.md` |
 | Rebuild with new data | `references/rerun-with-new-data.md` |
 | Finalize a report: its production guide | `references/finalize-a-report.md` |
-| Get a section's numbers out (CSV, Excel) | `references/get-numbers-out.md` |
+| Get a section's numbers out (CSV; Excel is the `excel-work` skill) | `references/get-numbers-out.md` |
 | Save a visual to the design library | `references/save-a-visual-to-the-library.md` |
 | Send it as one file that opens with no internet | The `offline-html` skill: `pack` on the report's `.html` |

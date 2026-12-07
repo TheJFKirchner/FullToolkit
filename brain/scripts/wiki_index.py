@@ -1,10 +1,13 @@
 """List every page of one wiki with its description and section headings.
 
 Usage:  python wiki_index.py "<wiki folder>"
-Writes: <wiki folder>/brain-work/index.md  (and prints how many pages it listed)
+Reads:  every page under the wiki folder, subfolders included
+Writes: <wiki folder>/brain-work/index.md: warnings (if any), a Folders list, then one block per page.
+        Prints the warnings and how many pages it listed.
 
 One wiki per run: the team wiki or the personal wiki. A skill that needs both
 runs it twice. Page paths in the index are relative to the wiki folder.
+Warnings: two pages sharing a file name, a folder holding over MAX_PAGES_PER_FOLDER pages.
 It only lists what is there. It makes no decisions and changes no page.
 Standard library only.
 """
@@ -13,7 +16,8 @@ import os
 import re
 import sys
 
-SKIP_FILES = ["rules.md", "tags.md"]              # not pages
+SKIP_FILES = ["rules.md", "tags.md", "folders.md"]   # not pages
+MAX_PAGES_PER_FOLDER = 40
 SKIP_FOLDERS = ["templates", "raw", "sources", "brain-work"]
 DICTIONARY_PATTERNS = ["*-dictionary.md", "*.dictionary.md"]   # never listed
 TEAM_PAGE_LINE = re.compile(r"^Team page:\s*\[\[([^\]|]+)")     # twin page's top line
@@ -51,7 +55,10 @@ def main():
     out = ["# Wiki index: %s" % os.path.basename(root), "",
            "One block per page: path | lines | description. Under it, each section heading and its line number.",
            "Paths are relative to this wiki folder.",
-           "Data dictionaries, rules, tags, templates and raw documents are not pages and are not listed.", ""]
+           "Data dictionaries, rules, tags, folders, templates and raw documents are not pages and are not listed.", ""]
+    blocks = []
+    folder_counts = {}
+    names = {}
     count = 0
     for folder, subfolders, files in os.walk(root):
         subfolders[:] = sorted(d for d in subfolders if d not in SKIP_FOLDERS and not d.startswith("."))
@@ -65,15 +72,35 @@ def main():
                 lines = f.read().splitlines()
             desc, twin = describe(lines)
             rel = os.path.relpath(path, root).replace("\\", "/")
+            parent = rel.rpartition("/")[0] or "(top level)"
+            folder_counts[parent] = folder_counts.get(parent, 0) + 1
+            names.setdefault(name, []).append(rel)
             head = "%s | %d lines | %s" % (rel, len(lines), desc or "(no description)")
             if twin:
                 head += " | personal additions to team page '%s'" % twin
-            out.append(head)
+            blocks.append(head)
             for number, line in enumerate(lines, 1):
                 if line.startswith("## "):
-                    out.append("  %s (line %d)" % (line[3:].strip(), number))
-            out.append("")
+                    blocks.append("  %s (line %d)" % (line[3:].strip(), number))
+            blocks.append("")
             count += 1
+    warnings = []
+    for name in sorted(names):
+        if len(names[name]) > 1:
+            warnings.append("WARNING: name clash: %s in %s" % (name, ", ".join(sorted(names[name]))))
+    for folder in sorted(folder_counts, key=lambda f: (f != "(top level)", f)):
+        if folder_counts[folder] > MAX_PAGES_PER_FOLDER:
+            warnings.append("WARNING: folder %s holds %d pages (over %d)"
+                            % (folder, folder_counts[folder], MAX_PAGES_PER_FOLDER))
+    if warnings:
+        out += ["## Warnings", ""] + warnings + [""]
+        for w in warnings:
+            print(w)
+    out += ["## Folders", ""]
+    for folder in sorted(folder_counts, key=lambda f: (f != "(top level)", f)):
+        out.append("- %s | %d pages" % (folder, folder_counts[folder]))
+    out.append("")
+    out += blocks
     target = os.path.join(root, "brain-work", "index.md")
     os.makedirs(os.path.dirname(target), exist_ok=True)
     with open(target, "w", encoding="utf-8", newline="\n") as f:

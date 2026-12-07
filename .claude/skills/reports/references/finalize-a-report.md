@@ -9,9 +9,10 @@ The file is for whoever reruns the report, so file names, commands and paths bel
 
 Step 1: read what the rerun rests on
   In this order, and nothing else:
-  - the project's `CLAUDE.md` map: the `Refresh order` line, this report's row, the `inputs/` row
+  - the project's `CLAUDE.md` map: this report's row, the `inputs/` row
+  - `workflow.md`, if the project has one: its Steps (the run order)
   - `plan.md`: the Rerun line, the Scope line, and each Choice that is a setting (a period, a threshold, a filter)
-  - the top of each script in the Refresh order: its opening comment and its named values, down to the first function
+  - the top of each script in the run order: its opening comment and its named values, down to the first function
   - in the report folder: `report.py` (SOURCES, PARAMS, KEEP, ANSWER) and `sections/_shared.py` (DEFAULTS)
   No project (a report made from a file handed over): the report folder alone.
 
@@ -66,7 +67,7 @@ Step 4: check it
   - Run nothing that rewrites an output. Reading and listing only.
 
 If a part is missing
-  - No `Refresh order` on the map: take the order from this report's row and its sources; say so under `concern:`.
+  - No `workflow.md`: take the order from this report's row, its sources and each script's `run:` in `index.md`; say so under `concern:`.
   - A step you cannot find a command for: write the step with `MANUAL: <what to find out>`, and report it under `missing:`.
 
 Reply with `built: reports/<name>/production-guide.md: production guide for <report title>` so the map row's Refresh can name it.

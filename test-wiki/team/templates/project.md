@@ -1,29 +1,34 @@
 ---
 description: One-line summary of the project.
 template: project
+tags: []
 ---
 
 # project-name
 
-## About
+## Goals
 
-What the project is and what it is for, in two or three lines.
+What the project is for and what it must answer, in a few lines.
 
-## Work folder
+## Who
 
-The path of the project's work folder.
+Who is doing the work, and who asked for it.
 
-## Status
+## Audience
 
-One line on where the project stands now. Replaced each time, never added to.
+Who reads what it produces, and what they decide from it.
 
-## Recent sessions
+## Deadlines
 
-One line per session, newest first: the date in plain text and what the session produced. About ten at most. Results stay in the project's findings, not here.
+The dates that matter, YYYY-MM-DD, each with what is due.
 
-## Earlier sessions
+## Outputs and deliverables
 
-A short summary of the sessions rolled out of the recent list.
+The key things the project produces: each one named, with what it is for. Added to by updates.
+
+## Updates
+
+Newest first: the date, then what changed in method or content, and why. Never which files changed or what was built that day.
 
 ## How it fits
 

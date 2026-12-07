@@ -79,7 +79,7 @@ Every message you send re-reads the whole conversation, so a build is three mess
    - Write the session document
    - Agent: every builder that waits on nothing
 2. **When the builders have reported: ONE message, all of these together.**
-   - Edit the map rows
+   - Edit the map, only for a new folder or a key file
    - Edit the session document
    - Edit `plan.md`, only if a Choice changed or a Notes line is due
 3. **Reply to the user.**
@@ -119,13 +119,13 @@ Paths, not contents. Never paste a skill's text or a file. Exceptions: what the 
 
 ## Recording
 
-Learned about the data: project log. Decided: a Choice. Made: a map row. Takeaways and figures: told to the user, recorded nowhere.
+Learned about the data: project log. Decided: a Choice. Made: nothing, `index.md` has it; a new folder or a key file: a map row. Takeaways and figures: told to the user; the ones that answer the ask are session Findings lines; nowhere in the project.
 
 - Proportion check first: a simple ask leaves a handful of rows.
 - A small change (a reworded bullet, a label, a column, a layout) records nothing. One that makes a map row wrong: correct that row.
-- The `results:` block: give the user the takeaways in your reply. They live in what was built; write none down. "Note that", or nothing was built that shows the answer: one line in the plan's `## Notes` (`recording.md`).
+- The `results:` block: give the user the takeaways in your reply. They live in what was built; the ones that answer the ask go in the session document's Findings, nowhere in the project. "Note that", or nothing was built that shows the answer: one line in the plan's `## Notes` (`recording.md`).
 - `decision:`: a Choice only when it changes what an output means or would apply again. Changes what the user signed off: ask first.
-- `built:`: its map row, as given.
+- `built:`: no map row. A new folder or a key file: its row (`outputs/project-plan.md`, "Map").
 - `fact:`: the session document.
 - A rerun, corrected data or a changed setting: tell the user which headline figures moved, old to new; record nothing. An overturned rule: `recording.md` first.
 
@@ -133,5 +133,6 @@ Learned about the data: project log. Decided: a Choice. Made: a map row. Takeawa
 
 - Every row's "done when" met.
 - Tell the user what was made and where, with the figures asked for and where each comes from.
+- A project that will be run again and has no `workflow.md`: offer one (the `workflow` skill).
 - End of session: the session document's Summary.
 - A report the user calls final: `builder-sonnet` with the reports skill's `finalize-a-report.md`.

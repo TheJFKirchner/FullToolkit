@@ -19,7 +19,7 @@ node <skill>/scripts/screenshot.js <deck> --dev     the contact sheet of the dev
 
 | On the page | Means |
 | --- | --- |
-| `S3 · paid-by-month`, top right (on hover) | the slide's place in the map's `slides` list, then its id. Hover: the source card. Click: copies `S3 · paid-by-month, deck <name>, file <path>` and pins the card |
+| `S3 · paid-by-month`, top right (always shown) | the slide's place in the map's `slides` list, then its id. Hover: the source card. Click: copies `S3 · paid-by-month, deck <name>, file <path>` and pins the card |
 | `Parts:` buttons (pinned card) | one per spot; click copies `S3.chart · paid-by-month, deck <name>, file <path>` |
 | `S3.headline`, `S3.chart`, `S3.text-2` ... | the spots, named on hover |
 | light red sentence | written by hand, no placeholder |

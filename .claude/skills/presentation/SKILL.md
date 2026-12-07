@@ -52,21 +52,20 @@ Which slides, in what order. Move, drop, retitle: edit it.
 - Send `presentation.html`, `styles.css`, `theme.css`, `motion/`, `fonts.css`, each card-frame css the map lists, the host files (and any licence file). It needs internet. One offline file: the `offline-html` skill.
 - Sources are named from the project folder (two above `decks/<name>/`): `data/<table>.csv` or `.json`, `reports/<report>::<section>::<table>`, or `reports/<report>::<section>::metrics` (that section's metrics as one row).
 
-## Notes
+## Commentary
 
-`commentary.json`, in the deck folder: human-written notes that may need changing. Made when the first is needed.
-
-```json
-[ { "id": "C1", "commentary": "Professional claims drove most of the rise.", "source": "Trend review with finance, November 2026" } ]
-```
-
-- Show one: `[[C1]]` in a slide's bullet or text spot (`<li>[[C1]]</li>`), or among a text box's sentences.
-- Words only. A figure goes in a placeholder sentence beside it, never in a note. A sentence with both: split it, the figure sentence on the slide, the judgement as a note.
-- `source`: who said it and when, or the script that showed it. One line. Not shown on the slide.
-- Never type a note's words into a slide file or a `.visual.js`.
-- Not a note: a label, an axis name, a definition, a footnote, a sentence built from figures.
-- Build problems: an id with no note; a `{...}` in a note. Warning: a note no slide shows.
+- Written words that are not filled from the data: the `commentary` skill. Files `commentary-shell.json` and `commentary.json`, in the deck folder.
+- Show a piece: `[[C1]]` in a slide's bullet or text spot (`<li>[[C1]]</li>`), or among a text box's sentences.
+- A sentence with a figure and a judgement: split it. The figure sentence is a placeholder sentence on the slide; the judgement is commentary.
+- Build problems: an id with no item; a `{...}` in one. Warning: an item no slide shows.
 - Dev mode: marked as written; hover shows `C1: <source>`; a click edits `commentary.json`.
+
+## Before a new deck or a change
+
+- What is asked: the `work` skill's `references/interviews/deliverable.md`. No question list here: this page says what can be chosen.
+- A deck is written for one use: presented live, or sent to be read.
+- A deck of more than 10 slides is built in parts.
+- It draws on a report, a dashboard, the project's script or the plan.
 
 ## Rules
 
@@ -79,7 +78,7 @@ Which slides, in what order. Move, drop, retitle: edit it.
   - One or two, not named: builder picks from the type's index page. Reports the pick and the runner-up.
   - Wrong pick: swap.
   - Subject unclear: ask what it shows.
-  - Three or more, or a new deck: `design-advisor`.
+  - Three or more, a large change, or a new deck with many visuals: offer `design-advisor`. Optional; the user decides.
   - Own design: only when asked, or nothing fits.
 - A figure in the words, footnote included, is a placeholder (`{latest:$short}`, `{row[West]:,}`), never typed. `add`, `data` and `show <deck> <slide>` print them. A figure no data holds goes into a `data/` table first, written unrounded by the project's script.
 - Footnote: one line: what data, what period, what was left out. No log ids, script names or file paths on a slide.

@@ -3,8 +3,10 @@
 Read by every session and subagent in this repo. How the main conversation behaves (recording facts and decisions, `braincite.md`, planning work and assigning it to sub-agents) is not here: it is the output style `.claude/output-styles/main-agent-instructions.md`, loaded at session start.
 
 ## Wikis
+- Your own wikis: `CLAUDE.local.md`, made by `cosmo-setup`, never shared. The lines below are the sample wiki, used only when that file has none.
 - Team wiki: `test-wiki/team`
 - Personal wiki: `test-wiki/personal`
+- Wiki templates: `test-wiki/team/templates`
 
 ## Sample project
 - `sample-project/`: a made-up claims project with one report, one deck and one dashboard. New toolkit features are tried here first.
@@ -13,7 +15,7 @@ Read by every session and subagent in this repo. How the main conversation behav
 
 ## Terms
 - Fact: durable knowledge, true beyond this project.
-- Takeaway: what a figure means for the project. It lives in the report, deck, dashboard or export that shows it and is recorded nowhere else. "Note that" puts one line in the plan's Notes.
+- Takeaway: what a figure means for the project. It lives in the report, deck, dashboard or export that shows it and is recorded nowhere else in the project. The session document's Findings keep the ones that answer the ask. "Note that" puts one line in the plan's Notes.
 - Built: a durable thing created or changed, and what it is for.
 - Decision: a choice made, and why.
 - An item can be more than one; routine activity and small changes are none of them.
@@ -38,9 +40,6 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Screenshots: Chrome or Edge (hidden Edge writes no picture on some machines; Chrome then). Opening a report, deck or library item: internet (charts load from a CDN).
 - Agents: a sign-in that allows the `sonnet` and `haiku` models.
 - No environment variables anywhere; settings live in each output's own files.
-
-### Synced folders
-- Workspace dashboards folder, outside OneDrive and every synced folder: `<path>`. `dashboard` puts dashboards for projects in a synced folder there.
 
 ### Project layout
 Folders appear only when they hold a file. Other names only if the user asks.

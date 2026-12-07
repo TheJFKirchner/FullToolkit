@@ -1,10 +1,12 @@
 # Plan: Claims sample project
+- Updates and documentation: [[sample-project]] (personal wiki page)
 
 This is the toolkit's sample project, on made-up claims data: one report, one deck and one dashboard, to try the toolkit's features by hand (dev mode first). Plan: [plan.md](plan.md)
 
 ## Map
 - Project plan: [plan.md](plan.md)
-- Refresh order: `python analytics/paid_claims.py`, then the report, then the deck `decks/claims-readout/` (it reads both)
+- Every file: [index.md](index.md)
+- Workflow: [workflow.md](workflow.md)
 
 | Folder or file | Holds |
 | --- | --- |
@@ -13,8 +15,8 @@ This is the toolkit's sample project, on made-up claims data: one report, one de
 | `decks/claims-readout/` | Deck: five slides on paid claims by month and claim type; each visual is a `slides/NN-<name>.visual.js` (the month chart reads `data/paid_by_month.csv`, the claim type chart and tiles read the report's `paid_by_type` table). Goal 1. Refresh: the presentation skill, refresh-the-data.md |
 | `dashboard/` | Dashboard: two tabs, each chart a `Src/Sections/sN_<name>.visual.js`, a claim type filter, one sample commentary unit (C1 on s2_paid_by_month, per claim_type, all and facility; hand-written sample). Goal 1. Refresh: `npm run pipeline`, then `npm run check` |
 | `dashboard-plain/` | Dashboard, plain form (no npm): the same two tabs, sections and claim type filter as `dashboard/`; each section a folder `sections/<id>/` (`visual.js`, `settings.json`, `data.py`). Goal 1. Refresh: `python load.py`, then `python run.py check` |
-| `analytics/paid_claims.py` | Script: paid amount by month, one row per month. Goal 1. Refresh: `python analytics/paid_claims.py` |
-| `data/paid_by_month.csv` | Data table the deck's month chart reads: paid amount, one row per month. Goal 1. Refresh: written by `analytics/paid_claims.py` |
+| `analytics/` | Scripts: paid amount by month. Goal 1 |
+| `data/` | Tables the deck is filled from, written by the scripts in `analytics/`. Goal 1 |
 
 ## Try it
 Needs internet (charts load from a CDN), Node.js, and Python 3.10 or newer. Once per machine: `pip install pandas pyarrow fastapi uvicorn duckdb`. Run the commands from the repo root after `git clone` and checking out the branch. Open each printed address in a browser; Ctrl+C stops a server.

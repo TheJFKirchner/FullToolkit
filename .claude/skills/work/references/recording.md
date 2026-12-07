@@ -2,7 +2,7 @@
 
 The main instructions hold the everyday rules. Read this for: an overturned rule, a threshold tried along the way, "note that", a volume warning.
 
-Takeaways and figures are not recorded. They live in what was built (the report, deck, dashboard or export) and in the script's results block. Tell the user; write nothing.
+Takeaways and figures are not recorded in the project. They live in what was built (the report, deck, dashboard or export) and in the script's results block. Tell the user; the ones that answer the ask also go in the session document's Findings.
 
 ## Choices
 
@@ -52,7 +52,7 @@ No approval asked. **Volume is the sign of failure**: write only what a newcomer
 
 - **Small changes record nothing**: a reworded bullet, a label, an added column, a layout change, a later script tweak. Write only when a change alters what an output means (a Choice, such as a threshold behind a new column).
 - A change that makes a map row wrong (a total row added, a new grain): correct only that row, and any Choice whose wording names the old grain. No History line.
-- A table or script the user had replaced: it is removed and its map row dropped. Say so.
+- A table or script the user had replaced: it is removed, and its map row dropped if it had one. Say so.
 - **History:** the plan's `## History` gets one line of a few words per change to goals or deliverables. Never a paragraph; nothing else.
 - **Source note on a page** (report, deck, dashboard, summary): one line: what data, what period, what was left out. "Comes from claims data, January to December 2026; denied claims left out." One per table or set of figures, never one per cell or figure.
 - No P ids, script names or file paths on any page.

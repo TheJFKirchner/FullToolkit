@@ -85,7 +85,7 @@ Which slides, in what order. Move, drop, retitle: edit it.
 - Words that hold across versions come from `project-log.md`; a slide's words are written from its data: run the script that builds the slide's data file and write from what it prints. Rerun projects (`Rerun: yes`): copy the delivered deck to `versions/<period>/<name>-<period>.html`; never touch an earlier version.
 - A missing part never blocks: the slide goes in with a `MANUAL:` line.
 - Edit slide files and visual scripts only; never `presentation.html`, the host copies or the scripts.
-- Pictures: the contact sheet only (`sheet.png`, temporary folder), once all slides are in; twice at most.
+- Pictures: the contact sheet pages only (`sheet-1.png`, `sheet-2.png`, six slides each, temporary folder), once all slides are in; twice at most. Only when the builder's "Pictures" rule allows one.
 - No real company names or logos in the deck's own words.
 
 ## To do this | Read this

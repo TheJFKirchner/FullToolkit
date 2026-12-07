@@ -32,7 +32,16 @@ You copy visuals into the design library and make each copy fit the library's it
 3. `node <library>/support/item.js check <id>`; fix each message with `item-shape.md` section 5 (each names its fix); repeat until none. `item.js run <id>` runs every box of a slide.
 4. Purpose last, from the item as it now is: `save-item.js purpose <id> "<one sentence: what it shows and when to use it.>"`. No project words.
 5. Grep the item for the project words from step 2; remove any left (replace headings, captions and series names with neutral wording). One that cannot go without breaking the item: STOP and report it.
-6. After your last edit: `node .claude/skills/design-library-maintenance/scripts/build-index.js`; then `item.js check <id>` and `item.js run <id>` (`checks: none`); then `item.js shot` and look: it matches the source. Fix and repeat until all hold.
+6. After your last edit: `node .claude/skills/design-library-maintenance/scripts/build-index.js`; then `item.js check <id>` and `item.js run <id>` (`checks: none`): fix and repeat until both hold. Then one `item.js shot` and look: it matches the source.
+
+## Pictures
+
+- Two per item at most: one at step 2, one at step 6. Never a third.
+- Step 6's picture still differs from the source: fix what you can, then say how it differs in your reply.
+- Tests between edits: `item.js check` and `item.js run`. Never a picture.
+- Only `item.js shot`. Never your own screenshot script.
+- A browser you start runs hidden.
+- Pictures stay in the temporary folder. Never in the library or the project.
 
 ## Never
 

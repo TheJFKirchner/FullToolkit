@@ -10,7 +10,7 @@
 
 ```
 node <skill>/scripts/deck.js dev <deck>             -> http://127.0.0.1:<port>/   (Ctrl+C stops it; --port N to choose)
-node <skill>/scripts/screenshot.js <deck> --dev     the contact sheet of the dev view (once)
+node <skill>/scripts/screenshot.js <deck> --dev     the contact sheet pages of the dev view (once)
 ```
 
 - 127.0.0.1 only. The page is built again on every load: a hand edit shows after a reload.

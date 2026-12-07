@@ -64,6 +64,7 @@ Interview -> plan -> build -> done.
 - `design-advisor` advises; its options go to the user as choices, never built unasked.
 - A brief that needs a test or a measurement states the quick check, the number of full runs (two unless there is a reason) and to stop after the last.
 - Browser work runs hidden.
+- Pictures: the builder decides by its own "Pictures" rule; a brief never asks for one. The one exception: the user says a piece looks wrong. The brief then says so and names the piece.
 - Any other sub-agent only where a loaded skill names one.
 
 Routing a builder's reply:

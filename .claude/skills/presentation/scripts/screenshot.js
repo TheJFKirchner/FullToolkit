@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 
 /**
- * Screenshots every slide of a presentation with a headless Chrome or Edge already on the machine (Chrome first; the
- * next browser when one writes no picture), then joins them into one contact sheet, sheet.png: read that one image,
- * not each slide. Prints the deck's console errors, failed requests and each visual script's checks as check: lines ("page
- * errors: none" when clean).
+ * Pictures a presentation's slides as contact sheet pages, sheet-1.png, sheet-2.png, ...: six slides a page (3 across,
+ * 2 down), each laid out at its real 1280x720 and shown at 640x360, labelled with its number and id. One hidden Chrome
+ * or Edge start per page (Chrome first; the next browser when one writes no picture), plus one that prints the deck's
+ * console errors, failed requests and each visual script's checks as check: lines ("page errors: none" when clean).
+ * No per-slide pictures unless --full asks for one. Old pictures in the output folder are removed first.
  * No dependencies. Images are for checking the deck, not for sending it.
  *
- * Usage: node screenshot.js <deck folder or presentation.html> [<output-dir> or -] [slide-id ...] [--browser <path>] [--dev]
- * --dev: the same sheet of the deck's dev view (labels and marks), built in memory and kept in the temporary folder.
+ * Usage: node screenshot.js <deck folder or presentation.html> [<output-dir> or -] [slide-id ...] [--full <slide-id>] [--dev] [--browser <path>]
+ * slide-id ...: sheet pages of only those slides.
+ * --full <slide-id>: also one full-size 1280x720 picture of that slide, NN-id.png.
+ * --dev: the same sheets of the deck's dev view (labels and marks), built in memory and kept in the temporary folder.
  * Default output: the temporary folder, deck-shots/<deck folder name>/. Never the deck folder.
  */
 
@@ -75,17 +78,33 @@ function pageErrors(browser, htmlPath, html, profile, baseDir) {
     .concat(failed.map(f => `check: failed request: ${f}${/^https?:/.test(f) ? ' (no internet? reveal.js and the charts load from it)' : ''}`), visual);
 }
 
+/* One contact sheet page: up to six slides, 3 across and 2 down. Each slide is an iframe laid out at its real 1280x720
+   and scaled to 640x360, so the thumbnail is the real slide, smaller. */
+const PER_PAGE = 6, COLS = 3, CAPTION = 24, GAP = 10;
+function sheetHtml(tiles) {
+  const figs = tiles.map(t => `<figure><div class="f"><iframe scrolling="no" src="${t.src}"></iframe></div><figcaption>${t.label}</figcaption></figure>`).join('');
+  return '<!doctype html><html><head><meta charset="utf-8"><style>' +
+    `html,body{margin:0;overflow:hidden}body{padding:${GAP}px;background:#5B6770;font:600 13px Segoe UI,sans-serif}` +
+    `.g{display:grid;grid-template-columns:repeat(${COLS},640px);gap:${GAP}px}figure{margin:0;background:#fff}` +
+    '.f{position:relative;width:640px;height:360px;overflow:hidden}' +
+    'iframe{position:absolute;left:0;top:0;border:0;width:1280px;height:720px;transform:scale(.5);transform-origin:0 0}' +
+    `figcaption{height:${CAPTION}px;line-height:${CAPTION}px;padding:0 8px;color:#002D72}` +
+    `</style></head><body><div class="g">${figs}</div></body></html>`;
+}
+
 function main() {
   const args = process.argv.slice(2);
   const b = args.indexOf('--browser');
   const given = b !== -1 ? args.splice(b, 2)[1] : null;
+  const fi = args.indexOf('--full');
+  const full = fi !== -1 ? args.splice(fi, 2)[1] : null;
   // Git Bash paths (/c/Users/...) as Windows paths
   const fix = p => (process.platform === 'win32' && typeof p === 'string' ? p.replace(/^\/([a-zA-Z])(?=\/|$)/, (m, d) => `${d.toUpperCase()}:`) : p);
   const di = args.indexOf('--dev'), dev = di !== -1;
   if (dev) args.splice(di, 1);
   let [htmlPath, outDir, ...only] = args.map(fix);
-  if (!htmlPath) {
-    console.error('Usage: node screenshot.js <deck folder or presentation.html> [<output-dir> or -] [slide-id ...] [--browser <path>]');
+  if (!htmlPath || (fi !== -1 && !full)) {
+    console.error('Usage: node screenshot.js <deck folder or presentation.html> [<output-dir> or -] [slide-id ...] [--full <slide-id>] [--dev] [--browser <path>]');
     process.exit(1);
   }
   if (!fs.existsSync(htmlPath)) { const d = require('./deck.js').resolveDeck(htmlPath); if (d) htmlPath = d; }   // a deck's name: decks/<name>
@@ -122,61 +141,68 @@ function main() {
     process.exit(1);
   }
 
-  fs.mkdirSync(outDir, { recursive: true });
-  if (!only.length) fs.readdirSync(outDir).filter(f => /^\d\d+-.*\.png$/.test(f)).forEach(f => fs.rmSync(path.join(outDir, f)));   // pictures of slides since removed
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-shot-'));
-  const base = pathToFileURL(path.resolve(htmlPath)).href;
-  let failed = 0;
-
-  wanted.forEach((id, k) => {
-    const n = String(ids.indexOf(id) + 1).padStart(2, '0');
-    const file = path.resolve(outDir, `${n}-${id}.png`);
-    if (fs.existsSync(file)) fs.rmSync(file);
-    const shoot = b => spawnSync(b, [
-      ...SANDBOX, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
-      `--user-data-dir=${profile}`,
-      '--window-size=1280,720', '--virtual-time-budget=6000',
-      `--screenshot=${file}`,
-      empty ? `${base}?export` : `${base}?export#/${id}`,
-    ], { stdio: 'ignore', timeout: 60000 });
-    let result = shoot(browser);
-    // the first slide decides the browser: one that writes no picture gives way to the next
-    while (k === 0 && !fs.existsSync(file) && browsers.indexOf(browser) < browsers.length - 1) {
-      tried.push(`${path.basename(browser)} wrote no picture`);
-      browser = browsers[browsers.indexOf(browser) + 1];
-      result = shoot(browser);
-    }
-    if (fs.existsSync(file)) {
-      console.log(`${n}-${id}.png`);
-    } else {
-      failed++;
-      console.log(`FAILED ${id}${result.error ? ': ' + result.error.message : ''}`);
-    }
-  });
-
-  // Contact sheet: two slides a row at half size, each captioned with its number and id
-  const shots = wanted.map(id => `${String(ids.indexOf(id) + 1).padStart(2, '0')}-${id}.png`).filter(f => fs.existsSync(path.resolve(outDir, f)));
-  const sheet = path.resolve(outDir, 'sheet.png');
-  if (fs.existsSync(sheet)) fs.rmSync(sheet);
-  if (shots.length) {
-    const page = path.resolve(outDir, 'sheet.html');
-    const tiles = shots.map(f => `<figure><img src="${f}"><figcaption>${f.slice(0, -4)}</figcaption></figure>`).join('');
-    fs.writeFileSync(page, '<!doctype html><html><body style="margin:0;padding:10px;background:#5B6770;font:600 13px Segoe UI,sans-serif;">' +
-      '<style>div{display:grid;grid-template-columns:640px 640px;gap:10px}figure{margin:0;background:#fff}img{display:block;width:640px;height:360px}' +
-      `figcaption{padding:3px 8px;color:#002D72}</style><div>${tiles}</div></body></html>`);
-    spawnSync(browser, [...SANDBOX, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${profile}`,
-      `--window-size=1310,${20 + Math.ceil(shots.length / 2) * 394}`, '--virtual-time-budget=2000', `--screenshot=${sheet}`,
-      pathToFileURL(page).href], { stdio: 'ignore', timeout: 60000 });
-    try { fs.rmSync(page); } catch (e) { /* ignore */ }
+  if (full && !ids.includes(full)) {
+    console.error(`STOP: no slide with the id ${full} for --full.`);
+    process.exit(1);
   }
 
-  const checks = empty ? [] : pageErrors(browser, htmlPath, html, profile, deckDir);
+  fs.mkdirSync(outDir, { recursive: true });
+  // old pictures of any run (per-slide files, sheet pages) go first, so none can be mistaken for new ones
+  fs.readdirSync(outDir).filter(f => /^\d\d+-.*\.png$/.test(f) || /^sheet.*\.(png|html)$/.test(f)).forEach(f => fs.rmSync(path.join(outDir, f), { force: true }));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-shot-'));
+  const base = pathToFileURL(path.resolve(htmlPath)).href;
+  const label = id => `${String(ids.indexOf(id) + 1).padStart(2, '0')}-${id}`;
+  const src = id => (empty ? `${base}?export` : `${base}?export#/${id}`);
+  let failed = 0, starts = 0;
+  const run = (b, size, budget, file, url) => { starts++; return spawnSync(b, [
+    ...SANDBOX, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${profile}`,
+    `--window-size=${size}`, `--virtual-time-budget=${budget}`, `--screenshot=${file}`, url,
+  ], { stdio: 'ignore', timeout: 120000 }); };
+  // the first picture decides the browser: one that writes no picture gives way to the next
+  let decided = false;
+  const shoot = (size, budget, file, url) => {
+    let result = run(browser, size, budget, file, url);
+    while (!decided && !fs.existsSync(file) && browsers.indexOf(browser) < browsers.length - 1) {
+      tried.push(`${path.basename(browser)} wrote no picture`);
+      browser = browsers[browsers.indexOf(browser) + 1];
+      result = run(browser, size, budget, file, url);
+    }
+    decided = true;
+    return result;
+  };
+
+  // Contact sheet pages: six slides each, one browser start per page
+  const pages = [];
+  for (let i = 0; i < wanted.length; i += PER_PAGE) pages.push(wanted.slice(i, i + PER_PAGE));
+  const sheets = [];
+  pages.forEach((group, p) => {
+    const page = path.resolve(outDir, `sheet-${p + 1}.html`), file = path.resolve(outDir, `sheet-${p + 1}.png`);
+    fs.writeFileSync(page, sheetHtml(group.map(id => ({ src: src(id), label: label(id) }))));
+    const rows = Math.ceil(group.length / COLS);
+    const result = shoot(`${GAP * 2 + COLS * 640 + (COLS - 1) * GAP},${GAP * 2 + rows * (360 + CAPTION) + (rows - 1) * GAP}`,
+      8000 + group.length * 1000, file, pathToFileURL(page).href);
+    try { fs.rmSync(page); } catch (e) { /* ignore */ }
+    if (fs.existsSync(file)) sheets.push([p + 1, file]);
+    else group.forEach(id => { failed++; console.log(`FAILED ${id}${result.error ? ': ' + result.error.message : ''}`); });
+  });
+
+  // --full: one slide at its real size
+  let fullFile = null;
+  if (full) {
+    const file = path.resolve(outDir, `${label(full)}.png`);
+    shoot('1280,720', 6000, file, src(full));
+    if (fs.existsSync(file)) fullFile = file;
+    else console.log(`FAILED ${full} (full-size picture)`);
+  }
+
+  const checks = empty ? [] : (starts++, pageErrors(browser, htmlPath, html, profile, deckDir));
   try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* profile may still be locked */ }
   if (dev) try { fs.rmSync(path.dirname(htmlPath), { recursive: true, force: true }); } catch (e) { /* ignore */ }   // the dev page's temporary copy
-  if (fs.existsSync(sheet)) console.log(`Contact sheet (read this one image): ${sheet}`);
-  console.log(`\n${wanted.length - failed} of ${wanted.length} slides saved to ${path.resolve(outDir)} (${path.basename(browser)}${tried.length ? '; ' + tried.join('; ') : ''})`);
+  sheets.forEach(([n, s]) => console.log(`Contact sheet ${n} of ${pages.length} (read this image): ${s}`));
+  if (fullFile) console.log(`Full slide (read this image): ${fullFile}`);
+  console.log(`\n${wanted.length - failed} of ${wanted.length} slides on ${sheets.length} sheet page${sheets.length === 1 ? '' : 's'} in ${path.resolve(outDir)} (${path.basename(browser)}; ${starts} browser start${starts === 1 ? '' : 's'}${tried.length ? '; ' + tried.join('; ') : ''})`);
   checks.forEach(c => console.log(`  ${c}`));
-  if (failed) process.exit(1);
+  if (failed || (full && !fullFile)) process.exit(1);
 }
 
 main();

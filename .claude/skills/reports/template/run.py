@@ -53,6 +53,8 @@ traceback (not a STOP: line) whose last lines are in this file.
   python run.py update-library   replace host-runtime.js, host.css and host-motion.js with the library's; one line per file
   python run.py shot [OUT.png]   screenshot the built report with Chrome (Edge if Chrome writes none); prints
                                  the page's script errors and failed requests; --dev: the dev page instead
+                                 also prints layout faults: a table or tiles wider than their column, chart text cut off
+                                 or overlapping; --no-picture: the same lines, no picture written
   python run.py dev              dev mode: serves the report on 127.0.0.1 with a label on every piece, marked words and
                                  click-to-edit text (a save writes only that text into its file); writes nothing here
   python run.py data NAME [TABLE] [--json] [--out FILE]
@@ -2868,6 +2870,127 @@ HEIGHT_JS = """/* the page's height, for `python run.py shot` */
   window.addEventListener('load', mark);
   window.addEventListener('item:draw', function () { setTimeout(mark, 0); });
 })();"""
+# Layout faults, for `python run.py shot`: written on each visual box as data-faults (one line each) after it draws. The same
+# measures as the plain dashboard's fit.js, carried here so the report needs nothing outside itself. A box not on screen (a
+# hidden tab, a section a control hid) measures zero wide and is not measured.
+LAYOUT_JS = r"""/* layout faults, for `python run.py shot`: a table or tiles wider than their column, chart text cut off at its box's edge,
+   chart texts overlapping; on each visual box as data-faults */
+(function () {
+  function squash(t) { return String(t).replace(/\s+/g, ''); }
+  function list(v) { return [].concat(v == null ? [] : v).filter(function (a) { return a && typeof a === 'object'; }); }
+  function short(t) { return t.length > 40 ? t.slice(0, 40) + '...' : t; }
+  function up4(n) { return Math.ceil(n / 4) * 4; }
+  function catText(a, d, i) {
+    var v = d && typeof d === 'object' ? d.value : d, f = a.axisLabel && a.axisLabel.formatter;
+    try { if (typeof f === 'function') return String(f(v, i)); if (typeof f === 'string') return f.replace(/\{value\}/g, v); } catch (e) { /* the raw value */ }
+    return String(v);
+  }
+  /* the chart's own texts, to name what is cut off or overlapping: axis names, category labels, legend entries */
+  function parts(o) {
+    var names = [], cats = [], legend = {};
+    ['xAxis', 'yAxis'].forEach(function (key) {
+      list(o[key]).forEach(function (a) {
+        var axis = key === 'xAxis' ? 'x' : 'y';
+        if (a.show === false) return;
+        if (typeof a.name === 'string' && a.name.trim()) names.push({ text: squash(a.name), axis: axis });
+        if (a.type === 'category' && !(a.axisLabel && a.axisLabel.show === false) && Array.isArray(a.data))
+          a.data.forEach(function (d, j) { cats.push({ text: squash(catText(a, d, j)), axis: axis }); });
+      });
+    });
+    if (list(o.legend).some(function (l) { return l.show !== false; }))
+      list(o.series).forEach(function (s) { legend[squash(s.name == null ? '' : s.name)] = 1; });
+    return { names: names, cats: cats, legend: legend };
+  }
+  function whatIs(t, p) {
+    var x = squash(t), i;
+    for (i = 0; i < p.cats.length; i++) if (p.cats[i].text === x) return { kind: 'category', axis: p.cats[i].axis };
+    for (i = 0; i < p.names.length; i++) if (p.names[i].text === x || (x.length >= 5 && p.names[i].text.indexOf(x) >= 0)) return { kind: 'name', axis: p.names[i].axis };
+    if (p.legend[x]) return { kind: 'legend' };
+    if (x.length >= 4) for (i = 0; i < p.cats.length; i++) if (p.cats[i].text.indexOf(x) >= 0) return { kind: 'category', axis: p.cats[i].axis };
+    return { kind: 'label' };
+  }
+  function named(x) {
+    var w = { name: 'the ' + x.is.axis + '-axis name', category: 'the ' + x.is.axis + '-axis label', legend: 'the legend entry', label: 'the label' }[x.is.kind];
+    return w + ' "' + short(x.t) + '"';
+  }
+  /* the margin a grid side has now, in px, when the chart has one grid */
+  function gridSide(o, side, r) {
+    var g = list(o.grid), size = side === 'left' || side === 'right' ? r.width : r.height, v = g.length === 1 ? g[0][side] : null;
+    if (typeof v === 'number') return v;
+    if (typeof v === 'string' && /%$/.test(v)) return parseFloat(v) / 100 * size;
+    return null;
+  }
+  function room(o, side, by, r) {
+    if (list(o.grid).length !== 1) {
+      var round = list(o.series).some(function (s) { return ['pie', 'gauge', 'radar', 'sunburst'].indexOf(s.type) >= 0; });
+      return round ? "make the series' radius smaller" : 'give the series more room on its ' + side;
+    }
+    var now = gridSide(o, side, r);
+    return 'give the chart more room on its ' + side + ' (grid.' + side + (now == null ? '' : ' to ' + up4(now + by + 8)) + ')';
+  }
+  /* texts in a drawn chart that leave its box or overlap each other */
+  function chartFaults(box, chart) {
+    var edge = box.getBoundingClientRect(), o = chart.getOption() || {}, p = parts(o), out = [];
+    var texts = Array.prototype.map.call(box.querySelectorAll('svg text'), function (el) {
+      return { t: (el.textContent || '').trim(), r: el.getBoundingClientRect(),
+               turned: /matrix\((?!1[ ,]+0[ ,]+0[ ,]+1[ ,])/.test(el.getAttribute('transform') || '') };
+    }).filter(function (x) { return x.t && x.r.width > 0; });
+    texts.forEach(function (x) { x.is = whatIs(x.t, p); });
+    texts.forEach(function (x) {
+      var over = { left: edge.left - x.r.left, right: x.r.right - edge.right, top: edge.top - x.r.top, bottom: x.r.bottom - edge.bottom };
+      var side = Object.keys(over).sort(function (a, b) { return over[b] - over[a]; })[0];
+      if (over[side] <= 2) return;
+      var said = named(x) + " is cut off at the chart's " + side + ' edge by ' + Math.ceil(over[side]) + 'px. Fix: ';
+      out.push(said + (x.is.kind === 'legend' ? "set legend.type to 'scroll'" : room(o, side, over[side], edge)));
+    });
+    for (var i = 0; i < texts.length; i++) {
+      for (var j = i + 1; j < texts.length; j++) {
+        if (texts[i].turned || texts[j].turned) continue;
+        var a = texts[i].r, b = texts[j].r;
+        var w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (!(w > 3 && h > 0.5 * Math.min(a.height, b.height))) continue;
+        var first = texts[i].is.kind === 'name' || (texts[i].is.kind === 'legend' && texts[j].is.kind !== 'name');
+        var x = first ? texts[i] : texts[j], y = first ? texts[j] : texts[i], fix;
+        if (x.is.kind === 'name') fix = x.is.axis === 'x' ? 'move the axis name (nameGap) or ' + room(o, 'right', w, edge) : 'move the axis name (nameGap) or ' + room(o, 'top', h, edge);
+        else if (x.is.kind === 'legend') fix = room(o, list(o.legend).some(function (l) { return l.bottom !== undefined && l.bottom !== 'auto'; }) ? 'bottom' : 'top', h, edge);
+        else if (x.is.kind === 'category' && y.is.kind === 'category')
+          fix = x.is.axis === 'x' ? 'show fewer labels or turn them (xAxis.axisLabel: { interval, rotate: 35 })' : 'give the section a taller chart';
+        else fix = 'on that series set labelLayout to { hideOverlap: true }';
+        out.push(named(x) + ' overlaps ' + named(y) + '. Fix: ' + fix);
+      }
+    }
+    return out;
+  }
+  /* a table or tiles wider than their column (a wide table scrolls sideways in .lib-scroll: still a fault) */
+  function htmlFaults(box) {
+    var els = [box].concat(Array.prototype.slice.call(box.querySelectorAll('.lib-scroll, .visual-out > *, .item-html > *')));
+    var tight = els.filter(function (el) { return !el.closest('.item-sr') && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2; })[0];
+    if (!tight) return [];
+    var t = !!box.querySelector('table');
+    return [(t ? 'the table is' : 'the tiles are') + ' wider than ' + (t ? 'its' : 'their') + ' column: ' + (t ? 'it needs ' : 'they need ') +
+            tight.scrollWidth + 'px and ' + (t ? 'has ' : 'have ') + tight.clientWidth + 'px. Fix: give ' + (t ? 'its columns' : 'the tiles') + ' shorter words'];
+  }
+  function measure() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-visual]'), function (box) {
+      var f = [];
+      if (box.clientWidth > 0) {   /* zero wide: not on screen (a hidden tab, a hidden section), so not measured */
+        try {
+          if (box._chart && !box._chart.isDisposed()) f = chartFaults(box, box._chart);
+          else if (box._holderKind === 'html') {
+            f = htmlFaults(box);
+            (box._subs || []).forEach(function (s) { if (s._chart && !s._chart.isDisposed() && s.clientWidth > 0) f = f.concat(chartFaults(s, s._chart)); });
+          }
+        } catch (e) { f = []; }
+      }
+      var seen = {};
+      f = f.filter(function (l) { var k = l.split('Fix: ')[1] || l; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 8);
+      if (f.length) box.setAttribute('data-faults', f.join('\n')); else box.removeAttribute('data-faults');
+    });
+  }
+  var t1, t2;
+  function soon() { clearTimeout(t1); clearTimeout(t2); t1 = setTimeout(measure, 300); t2 = setTimeout(measure, 2000); }
+  ['load', 'item:draw', 'item:layout', 'item:tab', 'resize'].forEach(function (k) { window.addEventListener(k, soon); });
+})();"""
 
 
 def page_html(rep, parts: dict, body: str, title: str, css: dict, scripts: dict) -> str:
@@ -2884,7 +3007,7 @@ def page_html(rep, parts: dict, body: str, title: str, css: dict, scripts: dict)
             + block("style", "page-settings", css["settings"]) + block("style", "item-css", css["items"])
             + "</head>\n<body>\n")
     tail = (scripts["libs"] + "\n" + block("script", "host-motion", scripts["motion"]) + block("script", "frame-js", scripts["frame"])
-            + scripts["items"] + f"<script>\n{HEIGHT_JS}\n</script>\n" + scripts["runtime"] + "\n</body></html>\n")
+            + scripts["items"] + f"<script>\n{HEIGHT_JS}\n</script>\n<script>\n{LAYOUT_JS}\n</script>\n" + scripts["runtime"] + "\n</body></html>\n")
     return head + body + "\n" + tail
 
 
@@ -7672,10 +7795,12 @@ PAGE_RECORDER = """<script>(function () {
 })();</script>"""
 
 
-def screenshot(rep, args: list, dev: bool = False, tab: str = "") -> int:
+def screenshot(rep, args: list, dev: bool = False, tab: str = "", picture: bool = True) -> int:
     """shot [OUT.png]: the built report as a PNG, via headless Chrome (then Edge, when a browser writes no picture);
     the page's console errors and failed requests are printed as check: lines. dev: the dev page (labels and marks), built in
-    memory, instead of the report file. With `tabs` in the map: one picture per tab, the tab's name in the file name."""
+    memory, instead of the report file. With `tabs` in the map: one picture per tab, the tab's name in the file name.
+    Layout faults the page measured (data-faults) are check: lines too. picture=False (--no-picture): the same lines, no
+    picture; each tab is still read on its own, so a tab hidden when the page opens is measured shown."""
     labels = [str(x.get("label")) for x in rep.MAP.get("tabs") or [] if isinstance(x, dict) and x.get("label")]
     if labels and not tab:
         import tempfile
@@ -7683,7 +7808,7 @@ def screenshot(rep, args: list, dev: bool = False, tab: str = "") -> int:
         base = args[0] if args else str(Path(tempfile.gettempdir()) / "report-shots" / f"{ROOT.name}{'_dev' if dev else ''}_shot.png")
         bp = Path(base)
         for lab in labels:
-            code = screenshot(rep, [str(bp.with_name(f"{bp.stem}_{slug(lab)}{bp.suffix or '.png'}"))], dev, slug(lab))
+            code = screenshot(rep, [str(bp.with_name(f"{bp.stem}_{slug(lab)}{bp.suffix or '.png'}"))], dev, slug(lab), picture)
             if code:
                 return code
         return 0
@@ -7710,7 +7835,8 @@ def screenshot(rep, args: list, dev: bool = False, tab: str = "") -> int:
     if sys.platform == "win32":
         given = re.sub(r"^/([a-zA-Z])/", r"\1:/", given)          # /c/... from Git Bash
     out = Path(given) if given else Path(tempfile.gettempdir()) / "report-shots" / f"{ROOT.name}{'_dev' if dev else ''}_shot.png"   # never kept with the report
-    out.parent.mkdir(parents=True, exist_ok=True)
+    if picture:
+        out.parent.mkdir(parents=True, exist_ok=True)
     out = out.resolve()
     work = Path(tempfile.mkdtemp(prefix="report-shot-"))
     # the copy that is read for height and errors: the report's own folder as its base, the recorder first in <head>
@@ -7726,7 +7852,8 @@ def screenshot(rep, args: list, dev: bool = False, tab: str = "") -> int:
     frag = f"?shot#tab={tab}" if tab else "#shot"
     try:
         for b in found:
-            out.unlink(missing_ok=True)
+            if picture:
+                out.unlink(missing_ok=True)
             base = [str(b), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
                     f"--user-data-dir={work / ('profile-' + str(len(tried)))}", "--virtual-time-budget=8000"]
             if hasattr(os, "geteuid") and os.geteuid() == 0:   # Chromium refuses to start as root on Linux without this
@@ -7734,6 +7861,12 @@ def screenshot(rep, args: list, dev: bool = False, tab: str = "") -> int:
             try:   # first the page's own height (the page writes it on <html>), then the picture at that height
                 dom = subprocess.run(base + ["--window-size=1280,900", "--dump-dom", probe.as_uri() + frag],
                                      capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120).stdout or ""
+                if not picture:   # --no-picture: the read page is all that is wanted
+                    if dom.strip():
+                        used = b
+                        break
+                    tried.append(f"{b.name}: gave back no page")
+                    continue
                 m = re.search(r'data-height="(\d+)"', dom)
                 height = int(m.group(1)) + 4 if m else 750 + 600 * len(rep.SECTIONS)
                 subprocess.run(base + [f"--window-size=1280,{min(height, 16000)}", f"--screenshot={out}",
@@ -7747,9 +7880,15 @@ def screenshot(rep, args: list, dev: bool = False, tab: str = "") -> int:
             tried.append(f"{b.name}: ran but wrote no picture")
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    if not used and not picture:
+        raise Stop(f"no browser gave back the page ({'; '.join(tried)}). Open {page.name} by hand")
     if not used:
         raise Stop(f"no browser wrote a screenshot to {out} ({'; '.join(tried)}). Open {page.name} by hand")
-    print(f"Screenshot: {out}" + (f"  ({used.name}; {'; '.join(tried)})" if tried else ""))
+    if picture:
+        print(f"Screenshot: {out}" + (f"  ({used.name}; {'; '.join(tried)})" if tried else ""))
+    else:
+        print(f"Page read, no picture: {page.name}" + (f" (tab {tab})" if tab else "")
+              + (f"  ({used.name}; {'; '.join(tried)})" if tried else ""))
     attr = lambda k: [x.strip() for x in html.unescape((re.search(rf'{k}="([^"]*)"', dom) or [None, ""])[1]).split(" | ") if x.strip()]  # noqa: E731
     errors = list(dict.fromkeys(attr("data-errors") + attr("data-shot-console")))
     failed = attr("data-shot-failed")
@@ -7761,22 +7900,28 @@ def screenshot(rep, args: list, dev: bool = False, tab: str = "") -> int:
         print(f"  check: page error: {e}")
     for f in failed:
         print(f"  check: failed request: {f}" + (" (no internet? the chart library loads from it)" if f.startswith("http") else ""))
-    # the run checks the page's runtime wrote on each visual box (data-checks), named by the section's visual file
+    # the run checks the page's runtime wrote on each visual box (data-checks), named by the section's visual file; then
+    # the layout faults the page measured on it (data-faults, LAYOUT_JS), counted the same way
     secs = [(m.start(), m.group(1)) for m in re.finditer(r'<section class="sec" id="([^"]+)"', dom)]
     shown_checks = 0
     for m in re.finditer(r'<(?:div|span)\b[^>]*\bdata-visual\b[^>]*>', dom):
         c = re.search(r'\sdata-checks="([^"]*)"', m.group(0))
-        if not c:
+        lay = re.search(r'\sdata-faults="([^"]*)"', m.group(0))
+        if not c and not lay:
             continue
         own = re.search(r'\sdata-visual-file="([^"]+)"', m.group(0))
         text = re.search(r'<div data-item="[^"]*" id="([^"]+)" class="text-box">\s*$', dom[max(0, m.start() - 300):m.start()])
         sid = next((k for at, k in reversed(secs) if at < m.start()), "")
         who = (own.group(1) if own else f"texts/{text.group(1)}.visual.js" if text
                else f"sections/{sid}.visual.js" if sid in rep.SECTION_IDS else "a visual")
-        for line in html.unescape(c.group(1)).split("\n"):
+        for line in html.unescape(c.group(1)).split("\n") if c else []:
             if line.strip().startswith("warning: "):   # information: shown, never counted
                 print(f"  warning: {who}: {line.strip()[9:]}")
             elif line.strip():
+                shown_checks += 1
+                print(f"  check: {who}: {line.strip()}")
+        for line in html.unescape(lay.group(1)).split("\n") if lay else []:
+            if line.strip():
                 shown_checks += 1
                 print(f"  check: {who}: {line.strip()}")
     if dom and not shown_checks:
@@ -7862,6 +8007,7 @@ def main(argv=None) -> int:
     ap.add_argument("--after", help="with add-section: put it after that section (file id, name or number; 0: first; "
                                     "default last); with add-text: the section it closes")
     ap.add_argument("--dev", action="store_true", help="with shot: picture the dev page (labels and marks)")
+    ap.add_argument("--no-picture", action="store_true", help="with shot: print the same lines, write no picture")
     ap.add_argument("--port", type=int, default=0, help="with dev: the port to serve on (default: a free one)")
     ap.add_argument("--in", dest="in_section", help="with add-text: the section it goes in (file id, name or number)")
     ap.add_argument("--under-masthead", action="store_true", help="with add-text: under the masthead (the default)")
@@ -7919,7 +8065,7 @@ def main(argv=None) -> int:
         if what[:1] == ["show"]:
             return show_item(rep, runner, what[1:], args)
         if what[:1] == ["shot"]:
-            return screenshot(rep, what[1:], args.dev)
+            return screenshot(rep, what[1:], args.dev, picture=not args.no_picture)
         if what[:1] == ["data"]:
             return export_data(runner, what[1:], args.json, args.out)
         if what == ["report"]:

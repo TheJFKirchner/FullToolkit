@@ -550,7 +550,7 @@ export default (rows, h, files) => h.html`
 <script type="application/json" data-rows>{"s1_paid_by_month::metrics": [{"total": 10996297.379999999, "largest": 719392.8, "largest_label": "May 2026", "smallest": 320472.39, "smallest_label": "Dec 2025", "groups": 24, "latest": 527868.93, "latest_label": "Sep 2026"}], "s2_paid_by_type::metrics": [{"total": 10996297.38, "largest": 8228157.2, "largest_label": "professional", "smallest": 2768140.18, "smallest_label": "facility", "groups": 2, "share": 0.7482661586585793, "line_share": 0.8015257469802924}]}</script>
 </div>
 </div></div></main>
-<footer class="sh-foot sh-col" data-spot="footer"><div class="foot-body"><h3>How this was made</h3><div class="foot-grid"><div><h4>Data</h4><ul><li><b>Claims</b>: 8,731 rows</li></ul></div><div><h4>What each section answers</h4><ul><li><b>01</b> How does total paid amount vary by paid date? <i>Months come from paid date.</i></li><li><b>02</b> How does total paid amount vary by claim type?</li></ul></div></div><p class="foot-line">Every figure and chart is drawn from the data when the report is built (2026-12-03 14:15).</p></div></footer>
+<footer class="sh-foot sh-col" data-spot="footer"><div class="foot-body"><h3>How this was made</h3><div class="foot-grid"><div><h4>Data</h4><ul><li><b>Claims</b>: 8,731 rows</li></ul></div><div><h4>What each section answers</h4><ul><li><b>01</b> How does total paid amount vary by paid date? <i>Months come from paid date.</i></li><li><b>02</b> How does total paid amount vary by claim type?</li></ul></div></div><p class="foot-line">Every figure and chart is drawn from the data when the report is built (2026-12-07 12:13).</p></div></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
@@ -776,6 +776,126 @@ export default (rows, h, files) => h.html`
   function mark() { document.documentElement.setAttribute('data-height', Math.ceil(document.body.getBoundingClientRect().height)); }
   window.addEventListener('load', mark);
   window.addEventListener('item:draw', function () { setTimeout(mark, 0); });
+})();
+</script>
+<script>
+/* layout faults, for `python run.py shot`: a table or tiles wider than their column, chart text cut off at its box's edge,
+   chart texts overlapping; on each visual box as data-faults */
+(function () {
+  function squash(t) { return String(t).replace(/\s+/g, ''); }
+  function list(v) { return [].concat(v == null ? [] : v).filter(function (a) { return a && typeof a === 'object'; }); }
+  function short(t) { return t.length > 40 ? t.slice(0, 40) + '...' : t; }
+  function up4(n) { return Math.ceil(n / 4) * 4; }
+  function catText(a, d, i) {
+    var v = d && typeof d === 'object' ? d.value : d, f = a.axisLabel && a.axisLabel.formatter;
+    try { if (typeof f === 'function') return String(f(v, i)); if (typeof f === 'string') return f.replace(/\{value\}/g, v); } catch (e) { /* the raw value */ }
+    return String(v);
+  }
+  /* the chart's own texts, to name what is cut off or overlapping: axis names, category labels, legend entries */
+  function parts(o) {
+    var names = [], cats = [], legend = {};
+    ['xAxis', 'yAxis'].forEach(function (key) {
+      list(o[key]).forEach(function (a) {
+        var axis = key === 'xAxis' ? 'x' : 'y';
+        if (a.show === false) return;
+        if (typeof a.name === 'string' && a.name.trim()) names.push({ text: squash(a.name), axis: axis });
+        if (a.type === 'category' && !(a.axisLabel && a.axisLabel.show === false) && Array.isArray(a.data))
+          a.data.forEach(function (d, j) { cats.push({ text: squash(catText(a, d, j)), axis: axis }); });
+      });
+    });
+    if (list(o.legend).some(function (l) { return l.show !== false; }))
+      list(o.series).forEach(function (s) { legend[squash(s.name == null ? '' : s.name)] = 1; });
+    return { names: names, cats: cats, legend: legend };
+  }
+  function whatIs(t, p) {
+    var x = squash(t), i;
+    for (i = 0; i < p.cats.length; i++) if (p.cats[i].text === x) return { kind: 'category', axis: p.cats[i].axis };
+    for (i = 0; i < p.names.length; i++) if (p.names[i].text === x || (x.length >= 5 && p.names[i].text.indexOf(x) >= 0)) return { kind: 'name', axis: p.names[i].axis };
+    if (p.legend[x]) return { kind: 'legend' };
+    if (x.length >= 4) for (i = 0; i < p.cats.length; i++) if (p.cats[i].text.indexOf(x) >= 0) return { kind: 'category', axis: p.cats[i].axis };
+    return { kind: 'label' };
+  }
+  function named(x) {
+    var w = { name: 'the ' + x.is.axis + '-axis name', category: 'the ' + x.is.axis + '-axis label', legend: 'the legend entry', label: 'the label' }[x.is.kind];
+    return w + ' "' + short(x.t) + '"';
+  }
+  /* the margin a grid side has now, in px, when the chart has one grid */
+  function gridSide(o, side, r) {
+    var g = list(o.grid), size = side === 'left' || side === 'right' ? r.width : r.height, v = g.length === 1 ? g[0][side] : null;
+    if (typeof v === 'number') return v;
+    if (typeof v === 'string' && /%$/.test(v)) return parseFloat(v) / 100 * size;
+    return null;
+  }
+  function room(o, side, by, r) {
+    if (list(o.grid).length !== 1) {
+      var round = list(o.series).some(function (s) { return ['pie', 'gauge', 'radar', 'sunburst'].indexOf(s.type) >= 0; });
+      return round ? "make the series' radius smaller" : 'give the series more room on its ' + side;
+    }
+    var now = gridSide(o, side, r);
+    return 'give the chart more room on its ' + side + ' (grid.' + side + (now == null ? '' : ' to ' + up4(now + by + 8)) + ')';
+  }
+  /* texts in a drawn chart that leave its box or overlap each other */
+  function chartFaults(box, chart) {
+    var edge = box.getBoundingClientRect(), o = chart.getOption() || {}, p = parts(o), out = [];
+    var texts = Array.prototype.map.call(box.querySelectorAll('svg text'), function (el) {
+      return { t: (el.textContent || '').trim(), r: el.getBoundingClientRect(),
+               turned: /matrix\((?!1[ ,]+0[ ,]+0[ ,]+1[ ,])/.test(el.getAttribute('transform') || '') };
+    }).filter(function (x) { return x.t && x.r.width > 0; });
+    texts.forEach(function (x) { x.is = whatIs(x.t, p); });
+    texts.forEach(function (x) {
+      var over = { left: edge.left - x.r.left, right: x.r.right - edge.right, top: edge.top - x.r.top, bottom: x.r.bottom - edge.bottom };
+      var side = Object.keys(over).sort(function (a, b) { return over[b] - over[a]; })[0];
+      if (over[side] <= 2) return;
+      var said = named(x) + " is cut off at the chart's " + side + ' edge by ' + Math.ceil(over[side]) + 'px. Fix: ';
+      out.push(said + (x.is.kind === 'legend' ? "set legend.type to 'scroll'" : room(o, side, over[side], edge)));
+    });
+    for (var i = 0; i < texts.length; i++) {
+      for (var j = i + 1; j < texts.length; j++) {
+        if (texts[i].turned || texts[j].turned) continue;
+        var a = texts[i].r, b = texts[j].r;
+        var w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (!(w > 3 && h > 0.5 * Math.min(a.height, b.height))) continue;
+        var first = texts[i].is.kind === 'name' || (texts[i].is.kind === 'legend' && texts[j].is.kind !== 'name');
+        var x = first ? texts[i] : texts[j], y = first ? texts[j] : texts[i], fix;
+        if (x.is.kind === 'name') fix = x.is.axis === 'x' ? 'move the axis name (nameGap) or ' + room(o, 'right', w, edge) : 'move the axis name (nameGap) or ' + room(o, 'top', h, edge);
+        else if (x.is.kind === 'legend') fix = room(o, list(o.legend).some(function (l) { return l.bottom !== undefined && l.bottom !== 'auto'; }) ? 'bottom' : 'top', h, edge);
+        else if (x.is.kind === 'category' && y.is.kind === 'category')
+          fix = x.is.axis === 'x' ? 'show fewer labels or turn them (xAxis.axisLabel: { interval, rotate: 35 })' : 'give the section a taller chart';
+        else fix = 'on that series set labelLayout to { hideOverlap: true }';
+        out.push(named(x) + ' overlaps ' + named(y) + '. Fix: ' + fix);
+      }
+    }
+    return out;
+  }
+  /* a table or tiles wider than their column (a wide table scrolls sideways in .lib-scroll: still a fault) */
+  function htmlFaults(box) {
+    var els = [box].concat(Array.prototype.slice.call(box.querySelectorAll('.lib-scroll, .visual-out > *, .item-html > *')));
+    var tight = els.filter(function (el) { return !el.closest('.item-sr') && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2; })[0];
+    if (!tight) return [];
+    var t = !!box.querySelector('table');
+    return [(t ? 'the table is' : 'the tiles are') + ' wider than ' + (t ? 'its' : 'their') + ' column: ' + (t ? 'it needs ' : 'they need ') +
+            tight.scrollWidth + 'px and ' + (t ? 'has ' : 'have ') + tight.clientWidth + 'px. Fix: give ' + (t ? 'its columns' : 'the tiles') + ' shorter words'];
+  }
+  function measure() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-visual]'), function (box) {
+      var f = [];
+      if (box.clientWidth > 0) {   /* zero wide: not on screen (a hidden tab, a hidden section), so not measured */
+        try {
+          if (box._chart && !box._chart.isDisposed()) f = chartFaults(box, box._chart);
+          else if (box._holderKind === 'html') {
+            f = htmlFaults(box);
+            (box._subs || []).forEach(function (s) { if (s._chart && !s._chart.isDisposed() && s.clientWidth > 0) f = f.concat(chartFaults(s, s._chart)); });
+          }
+        } catch (e) { f = []; }
+      }
+      var seen = {};
+      f = f.filter(function (l) { var k = l.split('Fix: ')[1] || l; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 8);
+      if (f.length) box.setAttribute('data-faults', f.join('\n')); else box.removeAttribute('data-faults');
+    });
+  }
+  var t1, t2;
+  function soon() { clearTimeout(t1); clearTimeout(t2); t1 = setTimeout(measure, 300); t2 = setTimeout(measure, 2000); }
+  ['load', 'item:draw', 'item:layout', 'item:tab', 'resize'].forEach(function (k) { window.addEventListener(k, soon); });
 })();
 </script>
 <script id="host-runtime">

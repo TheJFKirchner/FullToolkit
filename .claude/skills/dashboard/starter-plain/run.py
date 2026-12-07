@@ -59,11 +59,12 @@ USAGE = """python run.py <command> ... (from the dashboard folder)
   check              no server needed: the page map, every section (its data.py run with no filter, with each
                      dropdown's first value and each period grain), the masthead and its boxes, prepare/*.py,
                      reports/*.json, the notes, saved paths. ERROR lines fail it (exit 1); warning lines do not
-  shot [tab id] [--width 1280] [--set name=value ...] [--dev]
+  shot [tab id] [--width 1280] [--set name=value ...] [--dev] [--no-picture]
                      a full-height picture of the tab (no tab: one per tab) in hidden Chrome or Edge, in a temporary
                      folder; then its page errors (console errors, failed requests, sections showing an error)
                      --dev: the dev view (?dev=1: labels shown, marks, editing on); prints dev: with the corner's counts.
                      It pictures a server already running with --dev on the config port, else starts its own with --dev
+                     --no-picture: the same run and the same lines, but no picture file is written (and no path printed)
   shot [tab id] --file exports/<name>.html     a picture of an offline report file (no server)
   export | probe | tables | wording | convert [args]
                      runs tools/<name>.py from this folder with the same arguments ("not built" when it is not there)
@@ -2929,7 +2930,7 @@ SHOT_FINDINGS = """(() => {
 })()"""
 
 
-def shoot_tab(b: Browser, url: str, width: int, out: Path) -> dict:
+def shoot_tab(b: Browser, url: str, width: int, out: Path, picture: bool = True) -> dict:
     """One tab's picture: navigate, wait until each section has drawn or shows an error, full height, save."""
     b.errors.clear()
     b.size(width, 1800)
@@ -2955,11 +2956,12 @@ def shoot_tab(b: Browser, url: str, width: int, out: Path) -> dict:
     b.size(width, min(12000, max(400, h)))
     time.sleep(0.5)
     done = settle() and done
-    data = b.send("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True}).get("data")
-    if not data:
-        raise OSError("the browser gave back no picture")
-    import base64
-    out.write_bytes(base64.b64decode(data))
+    if picture:
+        data = b.send("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True}).get("data")
+        if not data:
+            raise OSError("the browser gave back no picture")
+        import base64
+        out.write_bytes(base64.b64decode(data))
     found = b.evaluate(SHOT_FINDINGS) or {}
     if "dev=1" in url:   # the dev corner's counts ("green": every one checked)
         found["dev"] = b.evaluate("[...(document.querySelector('[data-dv-corner]')?.children ?? [])].map((e) => e.textContent"
@@ -2977,7 +2979,7 @@ def shot_cmd(a) -> int:
     if width < 320 or width > 4000:
         raise Stop("--width: between 320 and 4000 (e.g. 600 for a narrow window)")
     if len(a.rest) > 1:
-        raise Stop("use: python run.py shot [tab id] [--width 1280] [--set name=value ...] [--dev]")
+        raise Stop("use: python run.py shot [tab id] [--width 1280] [--set name=value ...] [--dev] [--no-picture]")
     if a.rest and a.rest[0] not in tab_ids:
         raise Stop(f'no tab "{a.rest[0]}" (tabs: {", ".join(tab_ids) or "none"})')
     specs = {f.get("name"): f for f in (m.get("filters") or []) if isinstance(f, dict)} if isinstance(m.get("filters"), list) else {}
@@ -3048,7 +3050,7 @@ def shot_cmd(a) -> int:
                                     + ([f"w{width}"] if width != 1280 else []) + (["dev"] if a.dev else []))
                     out = folder / f"{re.sub(r'[^A-Za-z0-9_-]+', '-', name)}-{stamp}.png"
                     out.unlink(missing_ok=True)
-                    results.append((out, url, shoot_tab(b, url, width, out)))
+                    results.append((out, url, shoot_tab(b, url, width, out, not a.no_picture)))
                 wrote = exe
             except (OSError, ValueError) as e:
                 tried.append(f"{exe.name}: {e}")
@@ -3062,7 +3064,7 @@ def shot_cmd(a) -> int:
         if tried:
             print(f"shot: {'; '.join(tried)}; {wrote.name} wrote the pictures")
         for out, url, found in results:
-            print(f"shot: {out} ({url.split('?', 1)[0]}{'?dev=1' if a.dev else ''}{('#' + url.split('#', 1)[1]) if '#' in url else ''})")
+            print(f"shot: {'' if a.no_picture else str(out) + ' '}({url.split('?', 1)[0]}{'?dev=1' if a.dev else ''}{('#' + url.split('#', 1)[1]) if '#' in url else ''})")
             if a.dev:
                 print(f"dev: {found.get('dev') or 'the dev layer did not load'}")
             for sid, faults in found.get("faults") or []:
@@ -3126,7 +3128,7 @@ def main(argv=None) -> int:
     for o in ("--options", "--choices", "--default", "--step", "--file", "--box"):
         ap.add_argument(o)
     ap.add_argument("--col", action="append")
-    for o in ("--files-only", "--no-fonts", "--again", "--dev", "--reloads", "--none"):
+    for o in ("--files-only", "--no-fonts", "--again", "--dev", "--reloads", "--none", "--no-picture"):
         ap.add_argument(o, action="store_true")
     ap.add_argument("-h", "--help", action="store_true")
     try:

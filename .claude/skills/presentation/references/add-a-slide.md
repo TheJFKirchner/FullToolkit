@@ -92,7 +92,8 @@
 ```
 node <skill>/scripts/deck.js build <deck>        problems to fix, then warnings
 node <skill>/scripts/deck.js check <deck>        draws every slide; exits 1 until clean
-node <skill>/scripts/screenshot.js <deck>        once all slides are in: read the sheet.png it prints
+node <skill>/scripts/screenshot.js <deck>        once all slides are in: read the sheet pages it prints (six slides each)
+node <skill>/scripts/screenshot.js <deck> - <slide> <slide>     only those slides; --full <slide> adds that one at full size
 ```
 
 - When done, add the deck's row to the project map: `| decks/may-claims/ | Slide deck: May claims readout |`.

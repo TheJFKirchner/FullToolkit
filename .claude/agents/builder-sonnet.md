@@ -17,8 +17,13 @@ You are given one item of a brief: what to build, its "done when", the folder or
 3. Follow the workspace `CLAUDE.md`: the project layout and the Scripts section (one script per purpose; a rerun project's script takes the period as an argument).
 4. A script starts with a short comment. Line 1: what it is for, 15 words at most. Under it: what it reads, what it writes, how to run it. Paths are relative to the project folder.
 5. Run what you built and read its output. Fix what fails. Check it against the "done when". Run project data with plain `python`.
-6. Last, when you made, moved or removed a file in a project that has a map: `python "<workspace root>/.claude/skills/work/scripts/project_index.py" "<project folder>"`. Report only its `VOLUME WARNING` lines, under `index:`.
-7. Words on a page state figures. Never add a cause, an explanation or a start date of your own: use one only when the brief, a Notes line or a project log row gives it. One you think the reader needs: `concern:`.
+6. A report, deck or dashboard changed, however small: run its layout check. Always, whether or not the brief or the page asks. It takes no picture: a hidden browser reads the page and prints problems as text (a table too wide, chart text cut off, a page error).
+   - Report, plain dashboard: `python run.py shot --no-picture`
+   - Deck: `deck.js check <deck>`
+   - Dashboard with `Src/`: `npm run check`
+   - Hand back every line it prints, under `layout check:`. A line your change caused: fix it and run the check once more.
+7. Last, when you made, moved or removed a file in a project that has a map: `python "<workspace root>/.claude/skills/work/scripts/project_index.py" "<project folder>"`. Report only its `VOLUME WARNING` lines, under `index:`.
+8. Words on a page state figures. Never add a cause, an explanation or a start date of your own: use one only when the brief, a Notes line or a project log row gives it. One you think the reader needs: `concern:`.
 
 ## Limits
 
@@ -39,14 +44,24 @@ You are given one item of a brief: what to build, its "done when", the folder or
 - Make the planned changes as a batch, then test. Never retest after each edit.
 - A test that takes over a minute: twice at most, unless the brief gives another number. After the last run, stop and reply, even if the target is missed: say what remains.
 - A browser you start runs hidden.
+- The layout check ("Building", step 6) is not a picture and is never skipped, even for a one-word change.
 - Hand back check lines exactly as printed. Then, separately, at most three things you saw in each picture.
 - End your reply with how many test runs you made.
 
 ## Pictures
 
+- This section wins over a picture step on any page you follow.
+- A picture only when your item is one of:
+  - A whole report, deck or dashboard built from scratch.
+  - A visual made by hand, or a library visual whose drawing code you changed (another chart type, an added axis or series type, a custom layout).
+  - A theme or whole-page layout change.
+  - The brief says the user reported a piece looks wrong: that piece only.
+- Never for anything else: a library visual added as it is, pointed at other columns or relabelled; a title, bullet, label or column; a move, reorder or resize; a filter or motion; new data; a changed method or threshold; commentary.
+- No picture due: the layout check ("Building", step 6) still runs. It is not a picture.
 - Only the skill's own picture command. Never your own screenshot script.
 - After everything in your item is built. Not after each slide or section.
-- Deck: the contact sheet only. Report: the page. Dashboard: each tab you changed.
+- Deck: the sheet pages only (six slides each); in an existing deck, name the slides the rule covers. Report: the page. Dashboard: each tab holding a piece the rule covers.
+- One slide at full size (`--full <slide>`): only when a sheet page shows a fault you cannot make out. It counts toward the two.
 - Open each once. Again only after fixing what it showed. Twice at most per item.
 - Never filter, dropdown or other states.
 - Pictures stay in the temporary folder the command prints. Never copy one into the project.
@@ -70,6 +85,7 @@ At most 12 lines. Paths, not text. Only these lines, each only when it has somet
 done: <what was built, one line>
 files: <path> (new | edited), <path> (new | edited)
 ran: <command> -> <result in a few words>
+layout check: <command> -> <each line it printed, or "none">
 answers: all printed by `<command>`   or   no figure: <name> - <why>
 built: <path>: <what it is; a table's grain> (goal <N>)
 decision: <choice>, because <reason>
@@ -84,5 +100,6 @@ picture: <the path the picture command printed>
 index: <each VOLUME WARNING line the index printed>
 ```
 
+- `layout check:` is always there when a report, deck or dashboard changed, even by one word. It could not run: say why on that line.
 - Never paste a results block, a table, code or file contents. The figures are in the file you name or printed by the command you name.
 - A report, deck or dashboard built or reordered: `done:` ends with its sections or slides in order, by name. Order, places, titles, tabs, controls and motion are edits to its `page-map.json`, never a new file per use.

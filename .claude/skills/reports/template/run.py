@@ -441,6 +441,42 @@ def map_add_section(m: dict, sid: str, after: str | None):
         ent.insert(text_run_end(ent, top_index(ent, after)), sid)
 
 
+def placed_line(ent: list, sid: str) -> str:
+    """add-section's placed: line, in plain words: what the new section's line in `sections` now follows."""
+    k = next((i for i, e in enumerate(ent) if e == sid), None)
+    if k is None:
+        return ""
+    j, texts = k - 1, []
+    while j >= 0 and isinstance(ent[j], str) and entry_text(ent[j]) is not None:
+        texts.insert(0, entry_text(ent[j]))
+        j -= 1
+    tw = (f"the text {texts[0]}" if len(texts) == 1 else f"the texts {', '.join(texts)}") if texts else ""
+    if j < 0:
+        where = f"{tw} at the top of the page" if texts else "first on the page"
+    else:
+        names = [n for n in flatten_sections([ent[j]]) if entry_text(n) is None]
+        what = f"the row {', '.join(names)}" if isinstance(ent[j], list) else names[0] if names else str(ent[j])
+        below = (f"the text below it ({texts[0]})" if len(texts) == 1 else f"the texts below it ({', '.join(texts)})") if texts else ""
+        where = what + (f" and {below}" if texts else "")
+    last = ", last on the page" if k == len(ent) - 1 and k > 0 else ""
+    return f"placed: {sid} goes after {where}{last}. Move its line in {MAP_NAME} to change that."
+
+
+def unlisted_by_controls(rep, sids: list) -> list:
+    """(label, sections no option lists) for each map control whose options list sections (a section, or its _body /
+    _visual); a control whose options list only texts, or no options, is left out. Texts are never named."""
+    out = []
+    for ln in getattr(rep, "CONTROL_LINES", None) or []:
+        opts = (ln.get("settings") or {}).get("options")
+        if not isinstance(opts, dict):
+            continue
+        targets = {t for ts in opts.values() for t in (ts if isinstance(ts, list) else [ts])}
+        listed = {s for s in sids if {s, f"{s}_body", f"{s}_visual"} & targets}
+        if listed:
+            out.append((ln["label"], [s for s in sids if s not in listed]))
+    return out
+
+
 def map_add_text(m: dict, name: str, where: str, kind_of: str = ""):
     """The text's line: first in `sections` (under the masthead); after a section's texts; or in `inside`."""
     kind, _, sid = where.partition(" ")
@@ -2021,8 +2057,9 @@ def build(rep, runner: Runner, dev=None):
         method.append(m + "</li>")
         qsrc = (SECTIONS_DIR / sec["file"]).read_text(encoding="utf-8") if (SECTIONS_DIR / sec["file"]).is_file() else ""
         if "# reword: the question this section answers" in qsrc:
-            warns.append(f"{where}: its question is still the generated one: write what this section answers "
-                         "(the \"question\" line of its calculation)")
+            warns.append(f"{where}: its question is still the generated one: write what this section answers on the "
+                         "\"question\" line of its calculation, then delete the `# reword:` comment beside it (this check "
+                         "looks for that comment)")
         if res["question"] in seen_q:
             warns.append(f"{where}: same question as {seen_q[res['question']]}: write each section's own")
         seen_q.setdefault(res["question"], where)
@@ -2061,6 +2098,9 @@ def build(rep, runner: Runner, dev=None):
            if len(contents) >= 3 and "data-nav" not in frame and not rep.MAP.get("tabs") else "")   # a side menu or tabs list them already
     mast, mast_css = masthead_fill(rep, runner, warns, said, dev)
     warns += control_checks(controls, rep, texts)
+    warns += [f'{MAP_NAME} controls, the "{label}" control: warning: {s} is in none of its options, so it shows under every '
+              f"option. Add it under `controls` in {MAP_NAME} to the options it belongs with"
+              for label, left in unlisted_by_controls(rep, list(rep.SECTION_IDS)) for s in left]
     warns += [f"{NOTES_NAME} {c}: no piece shows this note: put [[{c}]] in a bullet or a text box, or delete it"
               for c in NOTES if c not in NOTES_USED]
     warns += wording_check(rep, said)
@@ -4018,6 +4058,10 @@ def add_section(rep, runner, rest, a) -> int:
         print(chk.stdout + chk.stderr[-2000:])
         raise Stop("the new section did not build (above), so nothing was changed")
     print(f"Added sections/{sid}.py and sections/{sid}.visual.js, {head}, as section {[e for e in flatten_sections(new_map['sections']) if entry_text(e) is None].index(sid) + 1} of {len(rep.SECTIONS) + 1}.")
+    print(placed_line(new_map["sections"], sid))
+    for label, _ in unlisted_by_controls(rep, list(rep.SECTION_IDS)):   # the map's controls before this section was added
+        print(f'controls: the "{label}" control: {sid} is in none of its options, so it will show under every option. '
+              f"Add it under `controls` in {MAP_NAME} to the options it belongs with.")
     rep.MAP, rep.SECTION_IDS = new_map, list(rep.SECTION_IDS) + [sid]
     record_card_fits(rep)
     hd = vis_header(vis)

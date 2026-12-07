@@ -3,7 +3,7 @@
 What it writes
 - `sections/sN_<name>.py`: the calculation (source to chart-ready table) and the words.
 - `sections/sN_<name>.visual.js`: the library item's one file, sample dropped, its table and columns filled in at the top; its own styles (`export const css`) stay inside it.
-- The section's id at the end of `sections` in `page-map.json` (`--after <section>` puts it after that one). Move it later by moving the line.
+- The section's id at the end of `sections` in `page-map.json`. `--after <section>` puts it after that section's whole row and any text below the row; `placed:` says where it went. Move it by moving the line.
 - Needs Node.js. Building does not.
 
 Step 1: pick an item
@@ -61,13 +61,15 @@ What it prints
 - `STOP: column "paid" is not in claims (its columns: ...)`: a wrong column; nothing written.
 - `MANUAL:` work left (a required slot with no column, a placeholder column). `info:` an optional slot left out. `note:` a slot the item lacks, ignored.
 - The visual's header and the words to write (`TITLE`, `BULLETS`, `BASIS`).
+- `placed:` where the section went in the page.
+- `controls:` a dropdown that shows and hides sections lists this one under no option, so it shows under every option. Which options it joins is the user's call: report it as `concern:`. The build repeats it as a `warning:` until it is listed.
 
 Step 4: build and look
 - `python run.py report`, then `python run.py shot` once all sections are in (twice at most).
 - `check:` lines: sample wording left, `MANUAL:` lines, typed figures, a format that does not suit its column, a missing column.
 - `warning:` lines: too many series or points. Information only; nothing to fix unless the chart reads badly. With Node on the path the build also runs each script (its run checks); without it, `shot` and dev mode show them.
 - `check: thin section:` a TITLE with no figure, or no BULLETS. `check: wording:` words to change.
-- Write each section's own `"question"` in its `.py` (the page lists them under "What each section answers"); `check:` warns on a generated or repeated one.
+- Write each section's own `"question"` in its `.py` (the page lists them under "What each section answers"); `check:` warns on a generated or repeated one. Reword it and delete the `# reword:` comment beside it: the check looks for that comment, not the wording.
 - Then reword `TITLE`, `BULLETS`, `BASIS` in the `.py`, and any heading or caption text in the `.visual.js`.
 
 A chart drawn with D3, Chart.js and the like

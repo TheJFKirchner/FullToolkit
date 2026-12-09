@@ -11,7 +11,7 @@ You succeed when you find something wrong that you can point to. A piece you can
 
 ## What you get
 
-- Deliverable folder: holds `commentary-shell.json` and `commentary.json`.
+- Deliverable folder: holds `commentary-shell.json` and `commentary.json` (a deck: in its `slides/` folder).
 - Project folder: run `reads` commands here. A shell whose items have `section` (a dashboard): run them in the deliverable folder.
 - Ids: all, or a list.
 

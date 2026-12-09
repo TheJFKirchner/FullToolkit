@@ -8,7 +8,7 @@ description: Commentary on a report, deck or dashboard - the written words that 
 Written words on a deliverable that change version to version.
 
 - Not commentary: a label, an axis name, a footnote, a basis line, a definition, a sentence whose figures are filled from the data.
-- Two files, in the deliverable's folder:
+- Two files, in the deliverable's folder (a deck: its `slides/` folder):
   - `commentary-shell.json`: what each piece is for. Its `commentary` is always empty.
   - `commentary.json`: the same items, filled. The page reads this one.
 - Never typed into a page file. Shown by id: `[[C1]]`. Where an id may go: the deliverable's skill.
@@ -37,7 +37,7 @@ Written words on a deliverable that change version to version.
 | `sample` | Optional. A real example of a good one, given by the user. Never invented: none given, leave it out. Shape and tone only, never its figures |
 | `reads` | `agent` only. Commands to run: scripts the project already has. The agent reads what each prints, or the small file it says it wrote. Run from the project folder, so every path starts there (`python reports/claims-review/run.py ...`). A dashboard's: run from the dashboard folder. Never a data file |
 
-- No script prints what a piece needs: no `agent` piece yet. A builder adds the script first (the `work` skill).
+- No script prints what a piece needs: no `agent` piece yet. A builder adds the script first (`work-grill`).
 - Unsure whether a script prints it: one `builder-haiku` lookup, before the shell is written.
 
 ## The filled file

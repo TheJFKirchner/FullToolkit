@@ -1,7 +1,8 @@
-// CT-48 dots-fit-lines (chart), from: design-library
+// CT-48 dots-fit-lines, copied from the design library. Edit freely.
 // Use for showing actual points against a long and a short fitted line over the same periods; draws grey dots, the long fit dashed grey and the short fit in blue, each fit named at its end.
 // data: label (text, one); actual (number, one); fit (number, one or more)
 // recipe: fit: one column per fit, longest first, empty where a fit does not apply; the shortest fit last
+// from: design-library
 const file   = "sample";
 const label  = "group";
 const actual = "actual";

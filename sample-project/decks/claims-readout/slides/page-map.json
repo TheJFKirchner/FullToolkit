@@ -1,0 +1,21 @@
+{
+  "title": "Claims readout",
+  "theme": "support/theme.css",
+  "slides": [
+    "01-title",
+    "02-paid-by-month",
+    "03-paid-by-type",
+    "04-hero-total",
+    "05-next-steps"
+  ],
+  "transition": "fade",
+  "transitions": {
+    "05-next-steps": "rise"
+  },
+  "builds": {
+    "02-paid-by-month": [
+      "chart",
+      "bullets"
+    ]
+  }
+}

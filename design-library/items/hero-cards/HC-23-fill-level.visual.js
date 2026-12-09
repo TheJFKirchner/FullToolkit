@@ -1,8 +1,9 @@
-// HC-23 fill-level (hero card), from: design-library
+// HC-23 fill-level, copied from the design library. Edit freely.
 // Use for a card where a share of a whole is the point: the card fills from the bottom to the figure's share, with a dashed line at the target.
 // data: label (text, one); value (number, one); share (number, one); target (number, optional); note (text, optional); status (text, optional); unit (text, optional)
 // recipe: share and target as fractions of the whole (0 to 1) the card height stands for; value is the figure shown
 // frames: any
+// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

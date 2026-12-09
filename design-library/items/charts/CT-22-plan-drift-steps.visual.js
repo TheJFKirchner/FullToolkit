@@ -1,7 +1,8 @@
-// CT-22 plan-drift-steps (chart), from: james-themes
+// CT-22 plan-drift-steps, copied from the design library. Edit freely.
 // Use for showing when a gap to budget started to open and how large it has grown; draws bars for each period's amount over or under budget, shaded by direction, with the running total as a dark step line, dashed where it includes an estimate, and its year-to-date figure and percent of budget labelled at the end.
 // data: period (text, one); variance (number, one); running (number, one); estimate (number, optional); share (figure, optional)
 // recipe: One row per period (months), amounts in $K; variance: each period against budget; running: its cumulative sum, empty for the estimated period; estimate: empty except the last complete period and the estimated one; share: the year to date over the year-to-date budget, a fraction (0.031)
+// from: james-themes
 const file         = "sample";
 const period       = "period";
 const variance     = "variance";

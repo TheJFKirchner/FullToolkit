@@ -1,7 +1,8 @@
-// CT-02 bars-ranked (chart), from: presentation
+// CT-02 bars-ranked, copied from the design library. Edit freely.
 // Use for ranking items on one measure when the labels are long, or showing which item drives a result, such as PMPM trend by service category; draws horizontal bars sorted largest first, the leader in blue, values at the bar ends and the overall figure as a reference line.
 // data: label (text, one); value (number, one); reference (figure, optional)
 // recipe: Sort rows largest first; reference: the overall figure the bars are read against
+// from: presentation
 const file        = "sample";
 const label       = "group";
 const value       = "measure_a";
@@ -36,6 +37,7 @@ export default (rows, h) => {
     series: [{
       type: "bar", name: h.title(value), barWidth: "56%",
       label: { show: true, position: "right", fontSize: 15, formatter: h.fmt(format) },
+      labelLayout: { hideOverlap: true },   // many rows: a label with no room is left out, never drawn over its neighbour
       data: rows.map((r, i) => ({ value: r[value], itemStyle: { color: i === 0 ? "var(--blue)" : "var(--chart-muted)" } })),   // the leader (first row) in blue
       markLine: ref == null ? undefined : {
         silent: true, symbol: "none", lineStyle: { color: "var(--navy)", type: "dashed", width: 1.5 },

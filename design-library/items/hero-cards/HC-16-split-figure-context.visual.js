@@ -1,7 +1,8 @@
-// HC-16 split-figure-context (hero card), from: design-library
+// HC-16 split-figure-context, copied from the design library. Edit freely.
 // Use for a headline figure that needs its comparisons beside it: a centred figure panel on the left, three labelled comparisons on the right.
 // data: label (text, one); value (number, one); unit (text, one); ctx1_label (text, one); ctx1 (number, one); ctx2_label (text, one); ctx2 (number, one); ctx3_label (text, one); ctx3 (number, one); ctx3_change (text, optional); status (text, optional)
 // frames: any
+// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

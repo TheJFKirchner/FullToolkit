@@ -40,7 +40,7 @@ Ask these after the first scan, not before: the scan answers most of them, and t
 
 ## A made workbook
 
-What is asked before one is made or changed: the `work` skill's `references/interviews/deliverable.md`. No question list here; these are what can be chosen.
+What is asked before one is made or changed: `work-grill`'s `references/interviews/deliverable.md`. No question list here; these are what can be chosen.
 
 - It is read, or filled in (Input tabs).
 - Made once, or again each period. Again: it is built by a script.

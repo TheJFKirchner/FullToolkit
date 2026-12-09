@@ -1,7 +1,8 @@
-// CT-12 year-overlay-lines (chart), from: design-library
+// CT-12 year-overlay-lines, copied from the design library. Edit freely.
 // Use for reading seasonality and the year-over-year gap at once, such as PMPM by incurred month for three years; draws one line per year across the calendar months, the current year in blue with its incomplete months dashed and the earlier years in greys.
 // data: period (text, one); prior (number, one or more); current (number, one); estimate (number, optional)
 // recipe: period: the periods of the year along the axis (calendar months, Jan to Dec), one row each; prior: one column per earlier year, most recent first; current: empty after the last reported period; estimate: empty except the last reported period and the completed periods after it
+// from: design-library
 const file     = "sample";
 const period   = "period";
 const prior    = ["2025", "2024"];   // earlier years, most recent first

@@ -1,7 +1,8 @@
-// CT-19 mix-shift-columns (chart), from: james-themes
+// CT-19 mix-shift-columns, copied from the design library. Edit freely.
 // Use for showing how the make-up of spend changes over time, or that a result changed because the mix changed (two columns for two points), such as service category mix of PMPM; draws 100% stacked columns across several years, the shifting segment at the base in blue, the rest grey, shares inside, names at the right and the total level under each year.
 // data: period (text, one); part (number, one or more); shift (figure, optional)
 // recipe: part: one column per segment, each a share of the period's total (a fraction) so a column sums to 1; the segment that moves first; shift: that segment's change in share from the first period to the last, in points (9)
+// from: james-themes
 const file         = "sample";
 const period       = "period";
 const part         = ["pharmacy", "inpatient", "outpatient", "professional", "other"];   // the segment that moves first

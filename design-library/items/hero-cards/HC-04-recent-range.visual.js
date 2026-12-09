@@ -1,8 +1,9 @@
-// HC-04 recent-range (hero card), from: james-themes
+// HC-04 recent-range, copied from the design library. Edit freely.
 // Use for a figure placed within its own recent range, as a marker on a track with the range shaded; best used for utilisation per 1,000 or any rate where the question is whether this period is unusual for it.
 // data: label (text, one); value (text, one); change (text, one); compare (text, optional); status (text, one); said (text, optional); range-left (number, one); range-width (number, one); now (number, one); scale-low (text, one); scale-high (text, one); range-key (text, optional); now-key (text, optional); basis (text, optional)
 // recipe: One card per measure; range-left, range-width: the recent range as % of the scale; now: the current value's position on it; status: good or bad
 // frames: any
+// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

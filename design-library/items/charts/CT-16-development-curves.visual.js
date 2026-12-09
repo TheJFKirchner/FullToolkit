@@ -1,7 +1,8 @@
-// CT-16 development-curves (chart), from: design-library
+// CT-16 development-curves, copied from the design library. Edit freely.
 // Use for showing how fast claims complete and whether recent months are paying slower or faster than a complete month; draws one cumulative curve per incurral month against months of run-out, a complete month as the grey reference, recent months stopping where their data ends and the latest projected to ultimate as a dashed line.
 // data: age (text, one); reference (number, one); projected (number, optional); recent (number, any); latest (number, one)
 // recipe: One column per incurral month, cumulative % paid by months since incurral, empty after its data ends; reference: a complete older month; projected: the latest month carried to 100%
+// from: design-library
 const file      = "sample";
 const age       = "age";
 const reference = "Sep 25";                        // a complete older month

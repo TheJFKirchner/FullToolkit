@@ -41,4 +41,4 @@ Dashboard, plain form (dev mode; no Node.js needed):
 - Mac or Linux: `cd sample-project/dashboard-plain && python3 load.py && python3 server.py --dev`
 - Open the printed address with `?dev=1` on the end.
 
-What dev mode shows is in each tool's dev mode page; the way in is the dev-mode skill.
+What dev mode shows: the dev-mode skill.

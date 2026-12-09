@@ -11,10 +11,11 @@ This page is the shape of a visual item (chart, table, hero card, animated chart
 ## 1. A chart, table, hero card or animated chart (a visual item)
 
 ```js
-// CT-XX plain-bars (chart), from: analysis
+// CT-XX plain-bars, copied from the design library. Edit freely.
 // Use for compare one or more measures across groups: vertical bars with value labels and a legend.
 // data: label (text, one); value (number, one or more)
 // recipe: target: the overall figure the bars are read against
+// from: analysis
 const file   = "sample";
 const label  = "group";
 const value  = ["measure_a"];
@@ -29,12 +30,12 @@ export default (rows, h) => ({ ...an ECharts option... });
 ```
 
 - The script returns an ECharts option (chart), a draw function `(el) => {...}` (freeform chart) or `` h.html`...` `` (table, hero card, animated chart). Table, hero card, animated chart: the heading and caption are in the script.
-- Top comments: line 1 `// <id> <name> (<type>), from: <from>`; `// Use for <the rest of the sentence>` (one sentence, "Use for" said once); `// data:`; `// recipe:` only when needed; `// frames:` (hero card).
+- Top comments: line 1 `// <id> <name>, copied from the design library. Edit freely.` (the same line a project copy keeps; the type is the item's folder); `// Use for <the rest of the sentence>` (one sentence, "Use for" said once); `// data:`; `// recipe:` only when needed; `// frames:` (hero card); `// loads:` or `// maps:` when it draws with an outside library or a map; `// from:` last.
 - Named exports, all optional but `sample`: `css` (its own inside styles, tokens only; the host scopes every rule to this visual's box; `.fit > [data-visual]` means the box, any other `.fit`, `html`, `body` or `:root` rule is dropped), `sample` (rows; two tables: an object of arrays), and the library-only extras `keyHtml`, `basisLine`, `notesText`, `motionJs`, `wrapHtml` (`piece-folders.md`, "A visual: one file").
 - Exactly one `export default`; no `import`.
 - Never change: `id`, `type`, `from` (`presentation`, `analysis`, `dashboard`, `design-library`).
-- Change: `purpose` (`save-item.js purpose <id> "<sentence>."`), `recipe` (`save-item.js recipe <id> "<line>"`), `data`, the consts, the script, the rows.
-- Rename with `save-item.js rename <id> <new-name>`, never by hand.
+- Change: the purpose (its `// Use for` line), the recipe (its `// recipe:` line), `data`, the consts, the script, the rows.
+- Rename: the file and its line 1, together. The build names a mismatch.
 
 ## 2. The script's header
 
@@ -44,8 +45,7 @@ export default (rows, h) => ({ ...an ECharts option... });
 - `format` (the `value` slot) and `<slot>_format`: a number format (`","`, `"$short"`, `".1%"`, `"month"`, `"text"`, `"{v} days"`).
 - No other const. JSON on one line, double quotes.
 - Sample columns are named for their role (`group`, `measure_a`), never a field (`region`, `month`).
-- A project copy starts `// <id> <name>, copied from the design library. Edit freely.`; `item.js script` writes it.
-- A freeform chart that needs D3 and the like: nothing to write; the library is detected and its pinned urls load in the head (`LIBRARIES` in `design-library/support/item.js`).
+- A freeform chart that needs D3 and the like: its `// loads:` line holds the library's pinned urls (`LIBRARIES` in `design-library/support/item.js`). The build fails a line that does not match what the item draws with.
 
 ## 3. The data note
 
@@ -67,25 +67,24 @@ export default (rows, h) => ({ ...an ECharts option... });
 
 ## 4. Saving a visual from a project
 
-`save-item.js report-section | chart --deck | dashboard-section` copies the project's `.visual.js`:
+By hand; the steps are in the `design-librarian` agent's definition. The saved item is the project's `.visual.js` with:
 
-- header: `file = "sample"`, columns renamed to roles (`group`, `measure_a`), the `// data:` line (else guessed) as the data note;
-- rows: 5 made-up round rows, no dates; a second source gets the same rows;
-- body: unchanged, its quoted column names renamed;
-- then `item.js check` and `run` on the new item.
+- header: line 1 with its new id and name, `file = "sample"`, columns renamed to roles (`group`, `measure_a`), the `// data:` line as the data note;
+- rows: 4 to 6 made-up round rows, no dates; a second source gets rows of its own;
+- body: unchanged, its quoted column names renamed.
 
-Fix after it:
+Then:
 
-1. Words in the script that the library never uses are listed in a WARNING and recorded in `support/denylist.json`. Rewrite them as neutral wording (headings, captions, series names, comments).
+1. Project words left in the script fail the build (`support/project-words.txt`). Rewrite them as neutral wording (headings, captions, series names, comments). A project word the check missed: add it to that list.
 2. Colours as `"var(--blue)"` strings or `h.theme`; no hex, no `rgb()`, no colour names, no font family.
 3. A value a reader reads is a column, never a literal in the script.
 4. Basis line: what is measured and how, generically, ending `Sample values.`
 5. Under 6 KB printed (12 KB for a draw function).
 6. `purpose` last, from the item as it now is.
 
-A slide (`save-item.js slide`): its sentences become placeholders; each chart or table box becomes the library box of the item it names (that item's script and sample rows, never the project's rows). A box naming no library visual stops it: save that visual first (`chart --deck`). A static chart stops it: convert the deck first.
+A slide: its sentences become sample wording; each chart or table box becomes the library box of the item it names (that item's script and sample rows, never the project's rows). A box naming no library visual: save that visual first. A static chart: convert the deck first.
 
-Not saved: an animated chart (`new animation`, then copy the script in). The save writes a `.visual.js` and nothing else.
+Limits the build holds every item to: its type's size, 6 sample rows for a saved item, no value that looks like real data, no data file, no shared drawing code.
 
 ## 5. When the check fails
 
@@ -122,7 +121,11 @@ Not saved: an animated chart (`new animation`, then copy the script in). The sav
 | `transition: all in "..."` | Name the properties |
 | `bouncy easing ...` | cubic-bezier values within 0 to 1; `ease-out` |
 | `... lacks the text-wrapping lines` | Rebuild without `--skip` |
-| `no purpose sentence` | `save-item.js purpose <id> "Use for ...."` |
+| `no purpose` | Add line 2, `// Use for ....` (a folder: `purpose: Use for ...` in `item.md`) |
+| `id ... is used twice` / `is retired` | Give the item you saved last the next free id the message names, in its line 1 and its file name |
+| `the file is named ... but its line 1 says ...` | Make the two agree |
+| `it is N KB; a <type> is at most M KB` / `N sample rows` / `sample values look like real data` | Cut it down; never the project's data |
+| `holds "...": words a project uses` | Rewrite in neutral words (`support/project-words.txt`) |
 | `<id> is gone: add it to retired-ids.txt or restore it` | Retire it (`support/retired-ids.txt`) or put the item back |
 | `... names <id>, which is retired` / `not in the library` | Point it at the item that replaced it; `item.js users <id>` lists who refers to an id |
 | `a recipe without a data note` | Add the note, or delete the recipe |
@@ -163,7 +166,6 @@ Checks printed after `on its sample:` (also `item.js run`, and `check:` lines in
 1. `node design-library/support/item.js check <id>`: no problems.
 2. `node design-library/support/item.js run <id>`: `checks: none`.
 3. `node design-library/support/item.js shot <id> --out <scratch folder>/<id>.png`, then Read the picture: it shows what the source showed, on sample values.
-4. A fill test on a made-up CSV in a scratch folder: `node design-library/support/item.js script <id> --file data/x.csv --data <csv> --col label=g --col value=v` prints the script with no `STOP:`.
 
 ## 7. Other types
 

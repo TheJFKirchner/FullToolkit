@@ -25,7 +25,7 @@
  *   node support/item.js theme <TH id> [--json] [--fonts]
  *                                              the theme's tokens as a :root block (--fonts adds its embedded font)
  *
- * Folder items (themes, shells, mastheads, controls, slides, layouts, text boxes) are read by pieces.js: `files`, `check`, `run`, `shot` and `theme` answer
+ * Folder items (themes, shells, mastheads, controls, navs, motions, slide effects, slides, layouts, text boxes) are read by pieces.js: `files`, `check`, `run`, `shot` and `theme` answer
  * for them; every other command here (--json, script, swap) is for the one-file items, and for a folder item says so and names `files <id>`.
  * Also a module: require('<library>/support/item.js') gives pieces, pieceOf, previewOf, filesOf, runPiece, visualItems and get, items, themeOf, copyOf, scriptOf, runOne, loadRows, swap, parseNote, scopeCss, parse, serialize.
  * A visual drawing with another library (D3 ...): --json gives scripts (the pinned library files a page loads once, from LIBRARIES below).
@@ -39,8 +39,9 @@ const CORE = require('./host-runtime.js');   // the runtime's core (no DOM): hea
    <library>/items/<type folder>/<id>-<name>/ (the other nine type folders: themes, font-sets, card-frames, shells, mastheads, controls, nav, slides, layout;
    support/pieces.js). Only the four one-file types are read by items() and get(). ---------- */
 const LIB = path.resolve(__dirname, '..');   // support/ sits inside the library folder
-const TYPES = { slide: 'slides', chart: 'charts', table: 'tables', 'hero card': 'hero-cards', animation: 'animations', motion: 'motion', layout: 'layout', masthead: 'mastheads', shell: 'shells', control: 'controls', nav: 'nav', theme: 'themes', 'font-set': 'font-sets', 'card-frame': 'card-frames' };
-const FOLDER_DIRS = ['slides', 'layout', 'mastheads', 'shells', 'controls', 'nav', 'motion', 'themes', 'font-sets', 'card-frames'];
+const TYPES = { slide: 'slides', chart: 'charts', table: 'tables', 'hero card': 'hero-cards', animation: 'animations', motion: 'motion', effect: 'effects', layout: 'layout', masthead: 'mastheads', shell: 'shells', control: 'controls', nav: 'nav', theme: 'themes', 'font-set': 'font-sets', 'card-frame': 'card-frames' };
+const TYPE_OF_DIR = Object.fromEntries(Object.entries(TYPES).map(([t, d]) => [d, t]));
+const FOLDER_DIRS = ['slides', 'layout', 'mastheads', 'shells', 'controls', 'nav', 'motion', 'effects', 'themes', 'font-sets', 'card-frames'];
 const DEFAULT_THEME = 'TH-01';
 function readHeader(text) {
   const m = text.match(/<!-- ITEM\n([\s\S]*?)-->/);
@@ -50,12 +51,15 @@ function readHeader(text) {
   return h;
 }
 /* ---------- a visual file: items/<type folder>/<id>-<name>.visual.js (piece-folders.md, "A visual: one file") ----------
-   Top comments (id, name, type, from; Use for; data, recipe, frames, fits), the consts, then named exports
-   (css, sample, and the extras: keyHtml, basisLine, notesText, motionJs, wrapHtml) and the default export. The tools read it as the old one-file
+   Top comments: line 1 as a project copy reads it ("// <id> <name>, copied from the design library. Edit freely."), so a plain file
+   copy is recognised by every tool; Use for; data, recipe, loads, maps (the pinned library files and maps it needs), frames, fits;
+   from: (the skill it came from). The type is its type folder. Then the consts, the named exports (css, sample, and the extras:
+   keyHtml, basisLine, notesText, motionJs, wrapHtml) and the default export. The tools read it as the old one-file
    page: virtualText() builds that page's text (no engine, tokens or kit), so every check and print works on it. */
 const BASIS = 'What is measured, the period and the basis. Sample values.';
 const CHART_TITLE = 'Heading: what is measured, the period';
-const HEAD_KEYS = ['data', 'recipe', 'frames', 'fits'];
+const HEAD_KEYS = ['data', 'recipe', 'frames', 'fits', 'from'];
+const LINE_ONE = /^([A-Z]{2}-\d{2,}) (\S+), copied from the design library\. Edit freely\.$/;
 function splitVisual(text) {
   const lines = text.split('\r\n').join('\n').split('\n'), head = [], body = [], names = [];
   let i = 0;
@@ -70,11 +74,13 @@ function splitVisual(text) {
   }
   return { head, script: body.join('\n').replace(/^\s*\n/, '').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '') + '\n', names };
 }
-function visualHeader(head) {
+/* type: what the type folder holds (a visual's line 1 names only its id and name) */
+function visualHeader(head, type) {
   const h = {};
   head.forEach((l, i) => {
     const t = l.replace(/^\/\/\s?/, '').trim(); let m;
-    if (i === 0 && (m = /^([A-Z]{2}-\d{2,}) (\S+) \(([^)]+)\), from: (.*)$/.exec(t))) { h.id = m[1]; h.name = m[2]; h.type = m[3]; h.from = m[4].trim(); }
+    if (i === 0 && (m = LINE_ONE.exec(t))) { h.id = m[1]; h.name = m[2]; if (type) h.type = type; }
+    else if (i === 0 && (m = /^([A-Z]{2}-\d{2,}) (\S+) \(([^)]+)\), from: (.*)$/.exec(t))) { h.id = m[1]; h.name = m[2]; h.type = m[3]; h.from = m[4].trim(); }   // the form before line 1 matched a copy's
     else if ((m = /^((?:Use for|WRITE)\b.*)$/.exec(t))) h.purpose = m[1].trim();   // line 2: `// Use for <the rest of the sentence>`
     else if ((m = /^(\w+):\s*(.*)$/.exec(t)) && HEAD_KEYS.includes(m[1])) h[m[1]] = m[2].trim();
   });
@@ -115,10 +121,11 @@ function items() {
       const file = path.join(d, f);
       const text = fs.readFileSync(file, 'utf8').split('\r\n').join('\n');   // a git checkout may give CRLF
       if (!f.endsWith('.visual.js')) return out.push({ file, rel: `${base}/${f}`, text, h: readHeader(text) || {} });
-      const sp = splitVisual(text), h = visualHeader(sp.head);
+      const sp = splitVisual(text), h = visualHeader(sp.head, TYPE_OF_DIR[dir]), top = CORE.header(sp.head.join('\n') + '\nconst file = null;');
       let ex = {}, bad = '';
       try { ex = visualExports(text, sp.names); } catch (e) { bad = e.message; }
-      out.push({ file, rel: `${base}/${f}`, src: text, ex, bad, script: sp.script, h, text: virtualText(h, visualPage(h, sp.script, ex), h.type === 'animation') });
+      // loads, maps: what its own // loads: and // maps: lines say (build-index.js checks them against what it draws)
+      out.push({ file, rel: `${base}/${f}`, src: text, ex, bad, script: sp.script, h, loads: top.loads, maps: top.maps, text: virtualText(h, visualPage(h, sp.script, ex), h.type === 'animation') });
     });
   });
   return out;

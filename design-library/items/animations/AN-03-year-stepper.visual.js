@@ -1,9 +1,10 @@
-// AN-03 year-stepper (animation), from: design-library
+// AN-03 year-stepper, copied from the design library. Edit freely.
 // Use for an animated chart, placed whole (a motion moves a chart the project already has): one line against the one before it, stepping through the series once on load or by their buttons (such as monthly PMPM for each year against the year before), so the line moves while its seasonal shape stays visible.
 // data: period (text, one); series (number, one or more)
 // recipe: period: the points along each line (calendar months for seasonality), one row each; series: one column per line to step through, oldest first (such as one per year), its title labels the buttons and the line; the first is only the baseline for the second
 // attaches: chart
 // fits: deck, report
+// from: design-library
 const file   = "sample";
 const period = "period";
 const series = ["2021", "2022", "2023", "2024"];   // one column per year, oldest first: named by its column

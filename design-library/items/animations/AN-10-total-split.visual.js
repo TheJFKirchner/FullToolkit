@@ -1,9 +1,10 @@
-// AN-10 total-split (animation), from: james-themes
+// AN-10 total-split, copied from the design library. Edit freely.
 // Use for an animated chart, placed whole (a motion moves a chart the project already has): a PMPM trend that counts up as one bar and then splits into unit cost, utilisation and mix, each part sized by its share and named underneath, so the reader sees the total first and then what it is made of.
 // data: label (figure, optional); value (figure, one); compare (figure, optional); change (figure, optional); status (figure, optional); part (text, one); share (number, one); points (text, one); note (text, optional); footnote (figure, optional)
 // recipe: value: the total as a number (0.07 shows +7.0%), counted up on load; compare and change: the words as shown; status: good, bad or neutral; one row per part (up to three take the three colours); share: the part's size in any unit, the bar is cut in proportion; points: the part as shown (+3.5 pts)
 // attaches: figure, blocks
 // fits: deck, report
+// from: james-themes
 const file    = "sample";
 const label   = "heading";
 const value   = "total";

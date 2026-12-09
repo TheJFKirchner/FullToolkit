@@ -245,8 +245,8 @@ Only the header differs between the three outputs:
 
 | Output | `file` | Written by |
 | --- | --- | --- |
-| Report | `"by_claim_type"` (the section's calculation returns it; `"data/paid_by_type.csv"` works too) | `python run.py add-section paid_by_type --use CT-34 --source claims --slot label=claim_type --slot value=paid_amount` |
-| Deck | `"data/paid_by_type.csv"` | `node <skill>/scripts/deck.js add claims-readout CH-01 CT-34 --data data/paid_by_type.csv --slot label=claim_type --slot value=paid_amount` |
+| Report | `"by_claim_type"` (the section's calculation returns it; `"data/paid_by_type.csv"` works too) | By hand: copy the item's file to `sections/sN_<name>.visual.js` and set its top lines (the reports skill's `references/add-a-section.md`) |
+| Deck | `"data/paid_by_type.csv"` | By hand: copy the item's file into `slides/` and set its top lines (the presentation skill's `references/add-a-slide.md`) |
 | Dashboard | `"s4_paid_by_type"` | `npm run new-section -- paid_by_type --use CT-34 --page detail --tables claims_paid --slot label=claim_type --slot value=paid_amount` |
 
 **Report.** `sections/s2_paid_by_type.py` keeps the calculation (returning `by_claim_type`), the words, `LAYOUT`,
@@ -338,8 +338,8 @@ export default (rows, h) => h.html`
 - A hero card of single figures (HC-02) reads a one-row table: `const r = rows[0];`. Bar positions on a scale are
   worked out in the script (they only place a mark); the gap, the status and the verdict are columns.
 - The box is `<div data-visual>` with no `chart` class (no fixed height).
-- An item's own script (TB-09's CSV button, TB-02's pickers) stays its `js`, run after the box is drawn and again
-  after every redraw (`item:draw`). In practice the js binds once and again on `item:draw` (TB-09: a `bind()` that
+- A CSV button needs no script: the shared runtime handles every `button[data-csv]`. An item's own script (TB-02's pickers) stays its `js`, run after the box is drawn and again
+  after every redraw (`item:draw`). In practice the js binds once and again on `item:draw` (a `bind()` that
   skips buttons already bound, called at once and from `window.addEventListener('item:draw', bind)`), because the
   box's HTML exists only once the runtime has drawn it.
 - In the library a table's or hero card's basis line is styled by the item's own frame block
@@ -354,12 +354,13 @@ export default (rows, h) => h.html`
 
 ## 6. Library items
 
-One `.visual.js` per item: `items/<type folder>/<id>-<name>.visual.js` (shape: `.claude/skills/design-library-maintenance/references/item-shape.md`). Top comments hold `id`, `name`, `type`, `from`, `Use for`, `data`, `recipe`; then the consts, `export const css`, `export const sample`, `export default`.
+One `.visual.js` per item: `items/<type folder>/<id>-<name>.visual.js` (shape: `.claude/skills/design-library-maintenance/references/item-shape.md`). Line 1 holds `id` and `name`, in the form a project copy keeps; the type is the item's folder. The other top comments: `Use for`, `data`, `recipe`, `loads`, `maps`, `from`. Then the consts, `export const css`, `export const sample`, `export default`.
 
 ```js
-// CT-XX plain-bars (chart), from: analysis
+// CT-XX plain-bars, copied from the design library. Edit freely.
 // Use for ...
 // data: label (text, one); value (number, one or more)
+// from: analysis
 const file   = "sample";
 ...
 export const sample = [ {"group": "Group A", "measure_a": 60}, {"group": "Group B", "measure_a": 45} ];
@@ -380,8 +381,8 @@ export default (rows, h) => ({ ... });
   dataLine, recipe, css, js, script, key, basis, scripts, maps }`. `script` is the file's script with lines 1
   and 2 (provenance, data note) and any `// recipe:`, `// loads:`, `// maps:` lines added; its `css` kept; never `sample` or the library-only extras.
   `key` is `keyHtml`, `basis` the `basisLine`. No `html` for a visual item.
-- Freeform items: the same box; the script returns a draw function. The library it uses is detected from the
-  script as today (LIBRARIES) and written as `// loads:` on copy.
+- Freeform items: the same box; the script returns a draw function. The library it uses is named on a
+  `// loads:` line in the item's own file (a map: `// maps:`); the library build fails an item whose line does not match what it draws.
 - An animated chart (AN) is a chart: one `.visual.js` returning an option; its extra `motionJs` reads values from the
   drawn chart (`ItemEngine.chart(el).getOption()`) or the box's rows. Motion that is not a chart's own is a motion item
   (`motion.js`, `window.__motions["<name>"]`), played by the runtime on a box with `data-motion`.
@@ -460,7 +461,7 @@ never edited by hand.
 | Output | Copy | Into the page |
 | --- | --- | --- |
 | Report | `reports/<r>/host-runtime.js` (no longer inside `page.html`) | Inlined by `run.py report` |
-| Deck | `decks/<d>/host-runtime.js` (as today) | As today |
+| Deck | `decks/<d>/support/engine/host-runtime.js` | As today |
 | Dashboard | `Src/Lib/host-runtime.js` (as today) | Imported by `App.jsx` (as today) |
 
 ## 8. How rows reach the script
@@ -497,7 +498,7 @@ box's `data-checks` attribute and the console, prefixed `check:`; `run.py shot`,
 | Too many bars, too many lines, an empty series (report, deck `checkChart`) | Run: `checks()` on the returned option. Too many is a **warning** (information for a project, never a reason to fail or to drop a series), each starting `warning: `: more than 4 shown series in one panel (a grid; counted per panel; unless all stacked), a series of more than 12 points (24 when its category axis is periods, 5 for a pie); scatter, heatmap, boxplot, map, custom and other spreads exempt; library items (`file` is `"sample"`) exempt. `item.js run` counts warnings apart from checks. Problems: a series with no data (not an invisible helper); no series; no rows |
 | Missing column | Static, at add and at every build: every column const against the columns of `file`'s rows (or, when not there, any other source the header names): `check: s2_paid_by_type.visual.js: column "paid" is not in by_claim_type (its columns: ...)` |
 | The script fails | Run: its message, file and line where the engine gives one |
-| Hover readouts (sweep-add) | As today, page level; `h.fmt` functions format the readout |
+| Hover readouts | As today, page level; `h.fmt` functions format the readout |
 | Accessibility table | As today for an option; a freeform visual: the header's column consts over `rows`; HTML visuals: none (they are HTML) |
 
 **build-index checks on a visual item** (replacing `chartBlockProblems`, `slotProblems`, `drawBlockProblems`,
@@ -527,8 +528,8 @@ box's `data-checks` attribute and the console, prefixed `check:`; `run.py shot`,
 
 | Tool | Command | Copies and fills | Prints |
 | --- | --- | --- | --- |
-| Report | `python run.py add-section <name> --use <id> --source <src> --slot ...` (needs Node, as today) | Writes the calculation into `sN_<name>.py` as today, then `sN_<name>.visual.js` from `item.js script` with `file` set to the calculation's table | The visual's path, its header, the words to write, every `MANUAL:` / `info:` / `note:` line |
-| Deck | `node deck.js add <deck> [<slide>] <id> --data <file> \| --from <report>::<section>::<table> --slot ...` | The slide file with an empty spot carrying `data-visual-file`, and `NN-<name>.visual.js` | The same |
+| Report | By hand: a file copy and its top lines; the calculation is written by hand (the reports skill's `references/add-a-section.md`) | `sN_<name>.py` and `sN_<name>.visual.js`, `file` set to the calculation's table | The build and check name each missed step |
+| Deck | By hand: a file copy and its top lines (the presentation skill's `references/add-a-slide.md`) | The slide file with an empty spot carrying `data-visual-file`, and `NN-<name>.visual.js` | The same |
 | Dashboard | `npm run new-section -- <name> --use <id> --page <tab> --tables ... --slot ...` | `meta` as today (the Python instructions), and `sN_<name>.visual.js` with `file` set to the section id; the columns checked against the section's rows | The same |
 
 The deck's `--by`, `data-shape` and worked-out slots go: a deck reads a chart-ready file. A missing column is
@@ -554,12 +555,12 @@ reported by `item.js script` (section 6) in every tool, with the source's column
 | Report export to Excel (`run.py data`, `EXPORT`) | The calculation's tables | Unchanged |
 | Offline packing (offline-html skill) | The ECharts CDN url, freeform library urls | The new ECharts url (section 12); visual scripts and rows are already inline |
 | Gallery, thumbnails | The item drawn live | Unchanged; items draw through the runtime |
-| save-item.js (librarian) | A filled option or HTML, reversed into slots | The project's `.visual.js`: header set to `file = "sample"` and role-named columns, made-up sample rows written (real labels and values never kept), data note written from the header, then `item.js check` and `run` |
+| Saving to the library (the librarian, by hand) | A filled option or HTML, reversed into slots | The project's `.visual.js`: header set to `file = "sample"` and role-named columns, made-up sample rows written (real labels and values never kept), data note written from the header, then `item.js check` and `run` |
 
 ## 12. ECharts version
 
 One version everywhere: ECharts **6.1.0**. `https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js` in every
-library item's head and save-item.js `ECHARTS`, the reports build (`run.py` `ECHARTS_CDN`) and decks (`deck.js`);
+library item's head, the reports build (`run.py` `ECHARTS_CDN`) and decks (`deck.js`);
 `"echarts": "6.1.0"` (exact, no caret) in the dashboard starter. A report folder's own `echarts.min.js` (offline)
 must be that version. The library's pictures under 6.1.0 match those under 5.5.1.
 
@@ -623,7 +624,7 @@ items/<type folder>/<id>-<name>/
 - Line 1 of every file: `<id> <name>, copied from the design library. Edit freely.` as a comment.
 - Type files: theme `theme.css` (one `:root` block, the series as `--series-1: var(--navy)` ..., colours kept once; a font adds
   `theme-fonts.css` and its licence `.txt`); shell `frame.html .css`; nav `nav.js` (html, css and script in one file); masthead `masthead.html .css`, `period.visual.js`;
-  control `control.js` (html, css and script in one file); motion `motion.js`; slide `slide.html`; text box `text.visual.js`, `text.css`.
+  control `control.js` (html, css and script in one file); motion `motion.js`; slide `slide.html`; text box `text.visual.js` (its styles inside, `export const css`).
 - `item.md` lines a tool reads for a difference between items: `boxes: chart=CT-44; chart-2=TB-09` (the library visual each
   box holds), `sits: top` (a summary or a nav's place), `once: true` (a control that works once per page).
 - `item.js files <id>` lists what a tool copies (all files less `item.md`, `sample.json`, `preview.html`).
@@ -652,18 +653,18 @@ export default (rows, h) => h.html`
 
 | Output | File and place | Where its rows come from |
 | --- | --- | --- |
-| Library | The folder: `text.visual.js` (the script is the whole text box, its container too), `text.css`, one-row sample in `sample.json` (role-named columns) | Sample |
+| Library | The folder: `text.visual.js` (the script is the whole text box, its container too, its styles inside as `export const css`), one-row sample in `sample.json` (role-named columns) | Sample |
 | Report | `texts/<name>.visual.js`; `report.py` `TEXTS` keeps its place; `texts/<name>.html` goes | `<section>::metrics`, `<section>::<table>` or a `data/` path; one `*_file` per extra section |
 | Deck | `NN-<name>.visual.js` in a slide spot: `<div data-item="LY-14" data-visual-file=".." data-spot="text">` | A `data/` file a Python script writes (one row of figures), or `reports/<r>::<section>::metrics` |
 | Dashboard | A section like any other: `sN_<name>.jsx` + `.visual.js`, `file = "sN_<name>"` | The section's analytic returns one row: `{"data": {"rows": [{"largest_share": .., ...}]}}`, at the current filters |
 
 LY-15 holds two boxes: the chart (`chart.visual.js`, any visual) and the note (`text.visual.js`). In a report the note is
-`add-text --in <section>`. In a deck the two are `.visual.js` and `.visual-2.js`. In a dashboard they are
+a text box `inside` that section. In a deck the two are `.visual.js` and `.visual-2.js`. In a dashboard they are
 `sN.visual.js` and `sN.visual-2.js`, and the note's figures are columns of the section's rows (the same on every row).
 
-- **Add.** `run.py add-text <name> --use LY-14 [--in|--after <s>] [--file <src>] --slot figure=<col>`. The default
-  file is `<s>::metrics` when placed in or after a section. `deck.js add <deck> [<slide id>] LY-14 --data <file>
-  --slot ...` goes into the slide's first `text`/`bullets` spot (or `--spot`), or onto a plain slide of its own.
+- **Add.** In a report it is copied in by hand to `texts/<name>.visual.js` (the reports skill's `references/add-a-section.md`). Its usual
+  file is `<s>::metrics`, the section it sits in or after. In a deck it is copied in by hand,
+  into a slide's `text` spot or onto a plain text slide of its own (the presentation skill's `references/add-a-slide.md`).
   `npm run new-section -- <name> --use LY-14 --page <tab> --slot ...` writes a stub analytic that returns one row.
 - **Convert.** Each `{section.metric:fmt}` becomes a `figure_n` const with the right `file`/`*_file`. The written
   sentences go to `.visual.old.txt`, with a MANUAL line to rewrite them in the script.
@@ -684,7 +685,7 @@ first.
 
 | Output | Form |
 | --- | --- |
-| Deck | `deck.js add <deck> CH-06 --data <file> \| --data chart-2=<file> --slot [<spot>.]<slot>=<col>` writes the slide and one `.visual.js` per box (`chart`: `.visual.js`, `chart-2`: `.visual-2.js`). A box given no data: `file = null` with a MANUAL line |
+| Deck | By hand: the slide's folder copied in, one `.visual.js` per box (`chart`: `.visual.js`, `chart-2`: `.visual-2.js`); the presentation skill's `references/add-a-slide.md` |
 
 **Swap**: one command per tool. Each replaces the visual in a section, slide spot or text box with another library
 visual item, through `item.js script <new> --from <old>`. It keeps `file` and every `*_file`, and carries each slot
@@ -694,8 +695,8 @@ line, and it prints them. Its `carried` info line lists only what the new header
 
 | Tool | Command |
 | --- | --- |
-| Report | `python run.py swap <section id \| text name> <id> [--spot chart-2] [--slot ...]` |
-| Deck | `node deck.js swap <deck> <NN> [<spot>] <id> [--slot ...]` |
+| Report | By hand: the new item's file copied over the section's (the reports skill's `references/change-a-section.md`) |
+| Deck | By hand: the new item's file copied over the spot's file (the presentation skill's `references/change-a-slide.md`) |
 | Dashboard | `npm run swap -- <section id> <id> [--spot chart-2] [--slot ...]` |
 
 **Convert.** A copy whose spot holds a static chart or typed table gets the library item's current box, with
@@ -729,7 +730,7 @@ export default (rows, h) => h.html`Data through ${h.format(h.first(rows, value),
 A logo is an `<img src="<file beside the page>">` or an `<svg>` typed in the logo spot. The report build inlines a
 local `img src`.
 
-- **Add.** `run.py masthead MH-02 [--file <src> --col value=<col>]` and `npm run masthead -- MH-02 [--col
+- **Add.** By hand in a report and a plain dashboard (each skill's `references/change-the-look.md`); in an npm-form dashboard `npm run masthead -- MH-02 [--col
   value=as_of]` swap the band, keeping the typed text of every spot the two bands share. With no source, the period
   box becomes its sample words as plain text.
 - **Convert.** Writes the old settings' values into the spots and deletes the settings. A placeholder in

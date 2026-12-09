@@ -1,7 +1,8 @@
-// CT-31 tornado-fan (chart), from: design-library
+// CT-31 tornado-fan, copied from the design library. Edit freely.
 // Use for showing how uncertain a projection is and which assumptions move it most, such as projected PMPM for next year; draws a sensitivity tornado of each assumption's effect on the central estimate beside a fan of the projection with 50% and 90% ranges around the dashed central line.
 // data: assumption (text, one); low (number, one); high (number, one); period (text, one); fan-base (number, one); fan-outer (number, one); fan-inner (number, one); actual (number, one); projected (number, one)
 // recipe: Two tables side by side: assumption, low, high (the change when one assumption moves, widest first); period (one row per period, actual then projected) and the fan, a stack from fan-base (the 90% low): fan-outer is 90% low to 50% low (drawn below and above the inner band), fan-inner the 50% band; all fan columns empty before the projection starts
+// from: design-library
 const file       = "sample";
 const assumption = "assumption";
 const low        = "low";

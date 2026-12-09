@@ -1,8 +1,9 @@
-// HC-02 spotlight-tick (hero card), from: james-themes
+// HC-02 spotlight-tick, copied from the design library. Edit freely.
 // Use for the page's one lead measure against its target: a large figure with its gap, a sentence saying why, a bar to the target tick and the basis; best used for the headline figure of a report or dashboard, such as loss ratio against target.
 // data: label (figure, one); value (figure, one); gap (figure, one); status (figure, one); said (figure, optional); actual-bar (figure, one); target-bar (figure, one); last-bar (figure, optional); scale-low (figure, one); scale-high (figure, one); verdict (figure, optional); ticks (figure, optional); basis (figure, optional)
 // recipe: One row, the lead measure: actual-bar, target-bar, last-bar as % of the scale from scale-low to scale-high; status: good or bad against target; gap and verdict in words
 // frames: any
+// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

@@ -1,7 +1,8 @@
-// CT-18 cost-use-bubbles (chart), from: design-library
+// CT-18 cost-use-bubbles, copied from the design library. Edit freely.
 // Use for seeing which categories drive one group's trend, such as service categories within one product, through price, through use, or both; draws bubbles placed by change in utilisation and change in unit cost, sized by PMPM with the PMPM printed on each label, quadrant labels and a diagonal at the pricing trend, the categories past it in blue.
 // data: x (number, one); y (number, one); size (number, one); name (text, one); trend (figure, optional)
 // recipe: x: change in use (utilisation), y: change in unit cost, both as fractions; size: the amount the bubble area shows (printed on its label); trend: the pricing trend as a fraction (0.06): the diagonal where x + y equals it, the points past it in blue
+// from: design-library
 const file        = "sample";
 const x           = "measure_x";
 const y           = "measure_y";

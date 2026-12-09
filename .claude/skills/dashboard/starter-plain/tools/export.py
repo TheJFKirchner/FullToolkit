@@ -288,7 +288,7 @@ def main():
     box_sections = []
     for rel in mast_files:
         m = re.search(r"""^\s*const\s+file\s*=\s*["']([^"']+)["']""", read_text(rel), re.M) if rel.endswith(".visual.js") and (HERE / rel).is_file() else None
-        if m and m.group(1) != "meta" and m.group(1) not in sections:
+        if m and m.group(1) != "meta" and m.group(1) not in sections and not rel.endswith("masthead.visual.js"):   # the period box: the meta
             if not (HERE / "sections" / m.group(1) / "data.py").is_file():
                 fail(f"{rel} reads section {m.group(1)}, which has no sections/{m.group(1)}/data.py")
             box_sections.append(m.group(1))
@@ -367,6 +367,9 @@ def main():
     for sid in sections:
         add(f"sections/{sid}/settings.json")
         add(f"sections/{sid}/visual.js", optional=True)
+        for line in re.findall(r"^//\s*maps:\s*(.+)$", files.get(f"sections/{sid}/visual.js", ""), re.M):   # a map it draws
+            for mp in line.split():
+                add(f"lib/maps/{mp}.js")
     for kind in sorted({f.get("kind", "dropdown") for f in out_map["filters"]}):
         add(f"controls/{kind}.js", module=True)
     if pmap.get("nav"):

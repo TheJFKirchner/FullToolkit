@@ -1,7 +1,8 @@
-// CT-30 rolling-12-panels (chart), from: design-library
+// CT-30 rolling-12-panels, copied from the design library. Edit freely.
 // Use for showing the run rate of a cost and its trend without the noise of single months, such as rolling 12-month PMPM and rolling 12-month trend; draws two stacked panels on one month axis, the level above and the trend percent below against the pricing trend, the months not yet complete shaded and dashed.
 // data: period (text, one); level (number, one); level-estimate (number, optional); trend (number, one); trend-estimate (number, optional); reference (figure, optional)
 // recipe: period: one row per month; level: the 12 months ending each period; trend: its change on the 12 months a year earlier, in %; each -estimate column is empty except the last complete point and the points that include completed months
+// from: design-library
 const file           = "sample";
 const period         = "period";
 const level          = "level";

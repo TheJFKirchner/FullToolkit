@@ -1,6 +1,7 @@
-// CT-37 plain-scatter (chart), from: design-library
+// CT-37 plain-scatter, copied from the design library. Edit freely.
 // Use for showing how two measures move together across items: plain dots on two value axes, each dot named.
 // data: x (number, one); y (number, one); name (text, one)
+// from: design-library
 const file     = "sample";
 const x        = "measure_x";
 const y        = "measure_y";

@@ -1,7 +1,8 @@
-// CT-32 util-per-1000-panels (chart), from: design-library
+// CT-32 util-per-1000-panels, copied from the design library. Edit freely.
 // Use for comparing utilisation per 1,000 members by service category against last year and a benchmark, each in its own unit; draws one small panel per category with last year and this year to date as bars, the benchmark as a line, and the change on each in the panel title, categories more than 5% over benchmark in blue.
 // data: period (text, one); value-1 (number, one); benchmark-1 (figure, optional); value-2 (number, optional); benchmark-2 (figure, optional); value-3 (number, optional); benchmark-3 (figure, optional); value-4 (number, optional); benchmark-4 (figure, optional); panel-change (number, optional); panel-gap (number, optional)
 // recipe: One panel per measure (1 to 4), each on its own scale, named by its column: value is the rate per 1,000 for each period; panel_file: a second small table, one row a panel in panel order, with the latest period's change on the first (panel-change, 0.03) and on the benchmark (panel-gap, 0.07)
+// from: design-library
 const file          = "sample";
 const panel_file    = "panels";             // one row a panel, in panel order: its changes for the title; null: no change line
 const period        = "period";

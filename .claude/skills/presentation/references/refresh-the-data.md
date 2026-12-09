@@ -17,7 +17,7 @@ Nothing in a slide holds data: each build reads every visual's and every words' 
 
 ## Other data
 
-- Another file or column: change `const file` or the column const in the slide's `.visual.js`; data for the words: its `data-file` and `data-columns`, or run `data` again.
+- Another file or column: change `const file` or the column const in the slide's `.visual.js`; data for the words: its `data-file`.
 - A new column must be in the table: add it in the Python script that writes it, rerun, build.
 - A column the new data lacks: build lists it with the data's columns.
 - A new group (a new region) is a new row: it shows on the next build.

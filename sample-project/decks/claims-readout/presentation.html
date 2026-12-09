@@ -7,8 +7,33 @@
   <title>Claims readout</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="support/styles.css">
+  <link rel="stylesheet" href="support/theme.css">
+  <style id="slide-effects">
+/* FX-01 rise, copied from the design library. Edit freely. */
+/* Between slides: the slide comes up from a little below as it fades in, and sinks back the same way when you go back.
+   Used by "transition": "rise" (every slide) or "transitions": { "<slide>": "rise" } in slides/page-map.json;
+   the deck writes data-transition="rise" on each such slide.
+   Reduced motion, print and export: the slide as it ends, still (html.forced: the library's Replay, which plays anyway). */
+.reveal .slides > section[data-transition="rise"] { transition-duration: .6s; }
+.reveal .slides > section[data-transition="rise"].future { transform: translate(0, 90px); }
+.reveal .slides > section[data-transition="rise"].past { transform: none; }
+@media (prefers-reduced-motion: reduce), print {
+  html:not(.forced) .reveal .slides > section[data-transition="rise"] { transition: none; transform: none; }
+}
+html.is-export .reveal .slides > section[data-transition="rise"] { transition: none; transform: none; }
+/* FX-02 fade-in, copied from the design library. Edit freely. */
+/* A build: each part listed under "builds" in slides/page-map.json starts hidden and fades in on its click; going back fades it out again.
+   The deck marks each such part class="fragment custom" data-build="fade-in".
+   Reduced motion, print and export: every part shown, still (html.forced: the library's Replay, which plays anyway). */
+.reveal .slides section [data-build="fade-in"].fragment { opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s linear .45s; }
+.reveal .slides section [data-build="fade-in"].fragment.visible { opacity: 1; visibility: inherit; transition: opacity .45s ease, visibility 0s; }
+@media (prefers-reduced-motion: reduce), print {
+  html:not(.forced) .reveal .slides section [data-build="fade-in"].fragment { opacity: 1; visibility: inherit; transition: none; }
+}
+html.is-export .reveal .slides section [data-build="fade-in"].fragment { opacity: 1; visibility: inherit; transition: none; }
+@media print { .reveal .slides section .fragment { opacity: 1 !important; visibility: inherit !important; transform: none !important; } }
+  </style>
   <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -28,7 +53,7 @@
         <h2 data-spot="headline">Paid claims peaked at $719K in May 2026</h2>
         <div class="content">
           <div style="flex: 1; display: grid; grid-template-columns: 2fr 1fr; gap: var(--split-gap); min-height: 0; min-width: 0;">
-            <div data-item="CT-35" data-visual-file="02-paid-by-month.visual.js" data-spot="chart">
+            <div class="fragment custom" data-item="CT-35" data-visual-file="02-paid-by-month.visual.js" data-spot="chart" data-build="fade-in" data-fragment-index="0">
 <div class="chart" data-visual data-visual-file="02-paid-by-month.visual.js">
 <script type="text/x-visual">
 // CT-35 plain-line, copied from the design library. Edit freely.
@@ -54,7 +79,7 @@ export default (rows, h) => ({
 </div>
             <div class="commentary">
               <h3 data-spot="text">How paid claims moved</h3>
-              <ul data-spot="bullets">
+              <ul class="fragment custom" data-spot="bullets" data-build="fade-in" data-fragment-index="1">
                 <li>The latest month, Sep 2026, paid $528K.</li>
                 <li>The lowest month was Dec 2025, at $320K.</li>
                 <li><span data-note="C1">The recent run of months looks steadier than the year before.</span></li>
@@ -168,7 +193,7 @@ export default (rows, h) => h.html`
 </section>
 
 <!-- slides/05-next-steps.html -->
-<section id="next-steps" data-from="FR-05">
+<section id="next-steps" data-from="FR-05" data-transition="rise">
         <div class="content middle">
           <blockquote>
             <span data-spot="headline">Look next at what sits behind the highest and lowest months</span>
@@ -185,8 +210,14 @@ export default (rows, h) => h.html`
     (function () {
       if (location.search.indexOf('export') !== -1) document.documentElement.classList.add('is-export');
       var isExport = document.documentElement.classList.contains('is-export');
+      /* The map's effects: a slide's own (data-transition) is dropped in export; builds (class fragment) show every part in export and reduced motion */
+      var still = isExport || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      if (isExport) Array.prototype.forEach.call(document.querySelectorAll('.reveal .slides section[data-transition]'), function (s) { s.removeAttribute('data-transition'); });
+      /* A chart motion inside a build's part waits for the part: the runtime arms a box only once it carries data-motion again (wake) */
+      if (!still) Array.prototype.forEach.call(document.querySelectorAll('.reveal .fragment[data-motion], .reveal .fragment [data-motion]'), function (b) { b.setAttribute('data-motion-wait', b.getAttribute('data-motion')); b.removeAttribute('data-motion'); });
+      function wake(box) { box.setAttribute('data-motion', box.getAttribute('data-motion-wait')); box.removeAttribute('data-motion-wait'); window.dispatchEvent(new CustomEvent('item:draw')); }
       Reveal.initialize({ width: 1280, height: 720, margin: 0, controls: false, progress: false, slideNumber: false, hash: true,
-        transition: isExport ? 'none' : 'slide', backgroundTransition: 'fade', center: false });
+        transition: isExport ? 'none' : 'fade', fragments: !still, backgroundTransition: 'fade', center: false });
       /* Bottom section bar, built from data-section on the slides. A slide with no data-section continues the
          previous one; data-section="" ends the sections. */
       var bar = document.querySelector('.section-bar'), slides = [], sections = [], count;
@@ -236,8 +267,10 @@ export default (rows, h) => h.html`
          runtime's own play counts, box._motionBusy is set once it ran). Reduced motion and export: the runtime keeps the visual as drawn. */
       function playLibMotions(slide) {
         if (!slide || !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('is-export')) return;
+        Array.prototype.forEach.call(slide.querySelectorAll('[data-motion-wait]'), function (box) { if (!box.closest('.fragment:not(.visible)')) wake(box); });
         Array.prototype.forEach.call(slide.querySelectorAll('[data-motion]'), function (box) {
           var go = function () { var b = box.querySelector('.item-replay'); if (b) b.click(); };
+          if (box.closest('.fragment:not(.visible)')) return;   /* a build's part not shown yet: it plays when it appears (fragmentshown) */
           if (box._deckShown) { go(); return; }
           box._deckShown = true;
           setTimeout(function () { if (box._motionBusy === undefined && Reveal.getCurrentSlide() === slide) go(); }, 900);
@@ -250,6 +283,18 @@ export default (rows, h) => h.html`
       }
       Reveal.on('slidechanged', function (e) { updateBar(); playMotion(e.currentSlide); fitVisuals(e.currentSlide); playLibMotions(e.currentSlide); });
       Reveal.on('resize', placeBar);
+      /* a build's part appears: a motion inside it plays now (the runtime's first play once woken, the Replay button after) */
+      Reveal.on('fragmentshown', function (e) {
+        if (still) return;
+        (e.fragments || [e.fragment]).forEach(function (f) {
+          var boxes = Array.prototype.slice.call(f.querySelectorAll('[data-motion], [data-motion-wait]'));
+          if (f.matches('[data-motion], [data-motion-wait]')) boxes.unshift(f);
+          boxes.forEach(function (box) {
+            var first = box.hasAttribute('data-motion-wait'); box._deckShown = true;
+            if (first) wake(box); else { var b = box.querySelector('.item-replay'); if (b) b.click(); }
+          });
+        });
+      });
     })();
   </script>
   <script id="host-runtime">

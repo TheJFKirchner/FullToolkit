@@ -1,7 +1,8 @@
-// CT-10 heatmap-grid (chart), from: presentation
+// CT-10 heatmap-grid, copied from the design library. Edit freely.
 // Use for showing a pattern across two dimensions or pointing at one part of a grid of figures, such as the latest diagonal of a claims development triangle; draws a small grid of figures on light grey cells, the cells that matter in blue with paper-coloured text.
 // data: column (text, one); row (text, one); value (number, one); flag (number, one)
 // recipe: One row per cell; flag 1 marks the cells that stand out (one diagonal, row or cell), 0 the rest
+// from: presentation
 const file   = "sample";
 const column = "group_a";
 const row    = "group_b";

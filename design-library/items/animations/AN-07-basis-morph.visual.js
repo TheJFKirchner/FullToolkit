@@ -1,9 +1,10 @@
-// AN-07 basis-morph (animation), from: james-themes
+// AN-07 basis-morph, copied from the design library. Edit freely.
 // Use for an animated chart, placed whole (a motion moves a chart the project already has): monthly claims by incurred month that start as paid to date, where recent months look low, then the IBNR estimate rises on top of each month to the completed view, so the reader sees the dip is unpaid claims, not lower cost.
 // data: period (text, one); paid (number, one); ibnr (number, one); completed (number, one)
 // recipe: One row per period (months); ibnr: the estimate not yet paid for each period (0 for complete periods); completed: paid plus ibnr, the label on each bar; the chart shows paid, then paid plus ibnr
 // attaches: chart
 // fits: deck, report
+// from: james-themes
 const file      = "sample";
 const period    = "period";
 const paid      = "paid";

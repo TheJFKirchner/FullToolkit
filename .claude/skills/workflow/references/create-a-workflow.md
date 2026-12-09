@@ -10,7 +10,7 @@ For the main conversation. You write `workflow.md`; a builder only proves it run
    - Write `workflow.md` in the project folder.
    - Edit the map: add `- Workflow: [workflow.md](workflow.md)` above the table.
    - One `builder-haiku`: run it once as `SKILL.md`, "Run one", for the period the project was last built on.
-5. A step fails in that run: correct `workflow.md` and say what changed. A script that is wrong: `work`.
+5. A step fails in that run: correct `workflow.md` and say what changed. A script that is wrong: `work-build`.
 
 ## Rules
 

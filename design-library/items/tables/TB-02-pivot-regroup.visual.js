@@ -1,8 +1,9 @@
-// TB-02 pivot-regroup (table), from: james-themes
+// TB-02 pivot-regroup, copied from the design library. Edit freely.
 // Use for a pivot the reader regroups in place: pick what goes down the rows, across the columns and which measure fills the cells (paid, member months or PMPM, which is recomputed from the sums, never added), with row and column totals and a CSV of the current view.
 // data: dim-1 (text, one); dim-2 (text, one); dim-3 (text, one); paid (number, one); member-months (number, one)
 // recipe: One row per combination of the three dimensions; PMPM is recomputed from paid and member months, never added
 // frames: any
+// from: james-themes
 const file          = "sample";
 const dim_1         = "segment";
 const dim_2         = "zone";

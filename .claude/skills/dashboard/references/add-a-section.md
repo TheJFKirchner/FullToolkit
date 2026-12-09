@@ -1,75 +1,111 @@
-# Add a chart, table or hero card
+# Add a section
 
-Run in the dashboard folder.
+Goes with `dashboard-basics.md`.
 
-## 1. Pick the item
+## A new dashboard
 
-- Library: `design-library` beside a `.claude` folder above the dashboard, else `--library <folder>` on the command. Nothing is saved in the dashboard; it keeps its own copies.
-- Index: `support/index/charts.md`, `tables.md`, `hero-cards.md`. Pick by the claim the section makes.
-- `npm run show -- <id>`: the column consts its visual names and the table columns that fit each.
-- Only items with a visual script can be added; another stops with a message.
+1. Copy the folder `<skill>/starter-plain/` to the project's dashboard folder.
+2. `page-map.json`: the title, the tabs, the filters, and the `purpose` lines from your brief, word for word.
+3. The data: `dashboard-basics.md`, "The data". Then `python run.py status` lists the tables and their columns.
 
-## 2. Add it
+## Design the section
 
-```
-npm run new-section -- paid_by_type --use CT-34 --page overview --tables claims --slot label=claim_type --slot value=paid_amount
-```
+Start from the section's purpose line. Its job decides its form.
 
-| Part | Is |
+| The section's job | Form |
 | --- | --- |
-| `paid_by_type` | a short name; files become `sN_paid_by_type.jsx` and `.visual.js` |
-| `--use` | the item id |
-| `--page` | a tab id in `page-map.json` (`npm run status`); a new id needs `--new-tab "Trend"` (its label): the tab is added last in the map |
-| `--tables` | a table (`npm run status`) |
-| `--slot <slot>=<column>[,<column>]` | a table column per slot; `rows` counts rows |
+| Open a tab | A summary band: three or four figures in one row (figure tiles, HC-15), with `"kind": "hero"` |
+| One number matters | A hero card |
+| A trend over time | A line by month; the headline says the turn |
+| A ranking or a split | Bars, largest first |
+| One group against the rest | Bars, one kept in colour |
+| The rows behind a figure | A table |
+| A caveat on the data | A callout text box |
 
-Shaping options: `--agg mean|count`, `--by <col>` (one series per value), `--month` / `--period quarter|year`, `--top N`, `--share`, `--compare col=A,B`, `--size half`, `--title`, `--note "a | b"`.
+- Each tab opens with a summary, then goes from the widest view to the detail.
+- A headline that holds under every filter. A section that cannot: it ignores that filter.
+- Figures and small charts side by side in a row; one wide chart alone.
+- Vary the form down a tab. Never the same form three sections running.
+- No movement unless the brief asks for it.
+- Never: a chart with more than 20 bars or 8 lines, a decorative line or bar, a figure with no label.
 
-Writes:
-- `sN_<name>.jsx`: `meta` (tables, x, y, agg ...: Python's instructions), `headline`, `note`, `basis`, and `<Item use=... script={visual} rows={data.rows} ... />`.
-- `sN_<name>.visual.js`: the item's file (sample dropped, its css inside); header `file` = the section id, each slot const = the column of the section's rows.
-- The section's id at the end of that tab's `sections` in `page-map.json` (`--top`: first). Move it later by moving the line.
+## Pick
 
-Prints: the visual's header, the words to write (title, note, basis, column words), then every `check:`, `note:`, `info:` and `MANUAL:` line.
+- Named in the brief: use it.
+- Not named: pick from the library's lists, `<lib>/support/index/` (`charts.md`, `tables.md`, `hero-cards.md`, `layout.md`). Report the pick and the runner-up.
+- Nothing fits, or the brief asks for the dashboard's own: "Your own visual", below.
 
-## Stops and MANUAL lines
+## A library chart, table or hero card
 
-- A column not in the table: `STOP: column "paid" is not in claims (its columns: ...)`. Nothing written.
-- A required slot with no column (or one of the wrong kind): its const is `null` with `// MANUAL:` on its line. Fix: add the column to `meta` (x or y), set the const to the rows' column.
-- An optional slot not given: `null`, an `info:` line.
-- A slot the item lacks: ignored, a `note:` line.
-- A `figure` slot takes a column (its first value), never a typed number.
+1. Make the folder `sections/<id>/`.
+2. Copy the piece, `<lib>/items/<type>/<id>-<name>.visual.js`, there as `visual.js`, and fill it in (`dashboard-basics.md`, "A section: three files").
+3. Write `data.py`: the rows the visual's header names, and the figures the words use. Examples below.
+4. Write `settings.json`: headline, note, basis.
+5. Add `"<id>"` to its tab's `sections` in the map, in its place.
+6. `python run.py check`, then `status`: its totals agree with the table's.
 
-## Numbers by hand
+- A chart that loads an outside library (its `// loads:` line): it needs internet. A map chart: also copy `<lib>/support/maps/<map>.js` and its licence to `lib/maps/`.
 
-No `--slot`: a stub function in `Analysis/<tab>.py`, tied by the section id:
+## A text box (LY-10 to LY-14)
+
+1. Copy `<lib>/items/layout/<id>-<name>/text.visual.js` to `sections/<id>/visual.js`.
+2. `data.py` returns one row of figures. Set the `figure`, `figure_2` consts to its columns.
+3. Rewrite its sentences in the script. Figures stay `h.format(h.first(rows, figure), format)`.
+4. `settings.json`, the map line, check.
+
+## Your own visual
+
+- `sections/<id>/visual.js`, line 1 `// own`, then `// note:` lines.
+- It needs a `const file = "rows";` line, one const per column the body reads, `const format`, and one `export default (rows, h) => ...`.
+- The body returns one of: an ECharts option (echarts.apache.org/en/option.html); a draw function `(el) => { ... }` with a `// loads: <url>` line for its library; HTML from `` h.html`...` `` with the kit classes (`lib-panel`, `lib-cards`, `lib-card`, `lib-lab`, `lib-big`, `lib-table`).
+- Helpers: `h.fmt(format)`, `h.format(v, spec)`, `h.title(column)`, `h.first(rows, column)`, `h.unique(rows, column)`, `h.theme`. More only when these are not enough: `<lib>/support/chart-scripts.md`.
+- A reference line, an average, a share: a column `data.py` returns. The visual never works it out.
+- No tooltip (the runtime adds it). No figure typed in the script's text.
+
+## data.py, three shapes
+
+A sum by one column, largest first, following every filter:
 
 ```python
-@section("s2_key_figures", tables=["claims"])
-def key_figures(t):
-    c = t.claims                       # filtered
-    rows = [{"label": "Paid", "value": float(c["paid_amount"].sum())}]
-    return {"data": {"rows": rows}, "metrics": {"paid": rows[0]["value"]}}
+# Paid amount by claim type, paid claim lines only.
+# note: Sums paid_amount per claim type from the claims table. Follows every filter.
+from pylib.dash import extremes, sum_by
+
+def run(db, filters):
+    rows = sum_by(db, "claims", by="claim_type", value="paid_amount", filters=filters, only={"status": "paid"})
+    return {"rows": rows, "figures": extremes(rows, "claim_type", "paid_amount")}
 ```
 
-- Row keys are the columns the visual's header names.
-- Numbers stay numbers; a share is a ratio (0.066). Every figure a reader reads is a column (a total, a share, a running total).
-- `python Analysis/check.py --show <id>`: its rows and metrics.
+A sum by month:
 
-## Freeform visuals
+```python
+# Paid amount by paid month, paid claim lines only.
+# note: Sums paid_amount per paid month from the claims table. Follows every filter.
+from pylib.dash import extremes, sum_by
 
-D3, Chart.js and the like: the script returns `(el) => { ... }` and lists its library under `// loads:`; the page loads it once (needs internet).
+def run(db, filters):
+    rows = sum_by(db, "claims", by="paid_date", value="paid_amount", month=True, filters=filters, only={"status": "paid"})
+    top = extremes(rows, "paid_date", "paid_amount")
+    last = rows[-1] if rows else {}
+    return {"rows": rows, "figures": {**top, "latest": last.get("paid_amount"), "latest_label": last.get("paid_date")}}
+```
 
-## Check and look
+Headline for it: `"Paid peaked at {largest|compact} in {largest_label|month}"`.
 
-- `npm run check`: no ERROR. It runs every visual in Node on the rows at All: a missing column or a failing script is an error; sample wording, typed figures, MANUAL lines and formats are warnings; `warning: ... too many series or points` is information.
-- When every section is in: `npm run shot -- <tab>`; fix each `check` line it prints.
-- Then write the title as a finding and a bullet that adds to it (`change-a-section.md`).
+One row of figures, for a summary band or a hero card:
 
-## Add a motion to a section
+```python
+# Summary: paid total, paid lines and paid per line.
+# note: One row from the claims table, paid lines only. Follows every filter.
+from pylib.dash import columns, one, where
 
-- A motion is added to a chart, table or hero card the dashboard already has; it brings no chart.
-- `npm run motion -- <MO id>` copies it to `Src/Motion/<name>.js`, once. Then one line in `page-map.json`: `"motion": { "s4_by_region": "grow" }`, or `{ "kind": "focus", "on": "West" }` for one with settings.
-- MO-01 draw-in (lines draw), MO-02 grow (bars rise), MO-03 count-up (big figures), MO-04 focus (one item stays in colour; `on`).
-- Plays once as the section first comes into view; a filter change does not replay it. Replay button; print, export and reduced motion show the end state.
-- Needs the current `Src/Lib/host-runtime.js`: `npm run update-library`. `npm run check` flags a motion with no file or no section.
+def run(db, filters):
+    w, params = where(filters, columns(db, "claims"), only={"status": "paid"})
+    f = one(db, "SELECT coalesce(sum(paid_amount), 0) AS paid_total, count(*) AS paid_lines, "
+                f"coalesce(avg(paid_amount), 0) AS paid_per_line FROM claims {w}", params)
+    return {"rows": [f], "figures": f}
+```
+
+Headline for it: `"Paid claims totalled {paid_total|compact} over {paid_lines|int} claim lines"`.
+
+- Any other calculation: plain Python or SQL on `db`, in the same shape.

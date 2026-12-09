@@ -1,7 +1,8 @@
-// CT-11 range-bar (chart), from: presentation
+// CT-11 range-bar, copied from the design library. Edit freely.
 // Use for showing where a selected figure sits within a reasonable range and how wide the uncertainty is, such as the IBNR reserve against its low-to-high range; draws one grey bar from low to high on a value axis, the central estimate as a dashed line and the selected estimate as a solid blue line.
 // data: label (text, one); low (number, one); range (number, one); central (figure, optional); selected (figure, optional); over (figure, optional)
 // recipe: range: high minus low; over: selected over central minus 1, a fraction (0.024)
+// from: presentation
 const file        = "sample";
 const label       = "group";
 const low         = "low";

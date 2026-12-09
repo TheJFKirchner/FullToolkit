@@ -1,0 +1,74 @@
+# Output: project plan
+
+A new project. Show the plan; on yes write `plan.md`, the map and the interview's `project-log.md` rows.
+
+## plan.md
+
+```markdown
+# Plan: <project>
+- For: <audience>. Success: <how we know it worked>
+- Making: <deliverables>
+- Scope: <what the project covers; what is out>
+- Rerun: <no | in place, <window> | yes, <how often>, <window>. Versions: <naming>>
+## Goals
+1. <question or goal>
+## Choices
+- <choice>, because <reason>
+- Open: <question>
+```
+
+- Rerun:
+  - `no`: built once.
+  - `in place`: rebuilt when inputs arrive, nothing handed out per period. No `versions/`.
+  - `yes`: each period's hand-outs kept in `versions/`. Period, window and naming come from the project.
+- Scope: what defines the project (population, line of business, client, what is out). Also a rule on what may not be shown that changes no figure, with who and when. Never also a Choice.
+- No P ids in the plan except inside Choices.
+- `## Notes`: last, only once it has a line.
+
+## Choices
+
+- A Choice: a pick between real alternatives that changes a figure someone reads or what an output means. Not what For, Making, Scope, Rerun or Goals already say.
+- Form: `- <choice>, because <reason>`.
+- No reason given: `- <rule> (<who>, <date>)`. Never invent one.
+- The standard method: ONE line naming its wiki pages.
+  - `- the standard paid cost per member method (wiki: pmpm, member-months, trend-analysis, high-cost-claimants)`
+  - Never one line per rule the pages hold ("enrolled on the 15th", "threshold 100,000").
+  - Its own line only where the project departs from the pages, or picks between options they leave open.
+- Rests on a project log row: cite it, `(P1)`.
+- Who set it: `(<name>, <date>)`. The user, no name: `(the requester, <date>)`. Relayed, no name: ask once, else `(who: not given)`.
+- Unconfirmed: ends `(assumed)`.
+- A threshold or filter: only when it ends up in a kept table's column or a hand-out's figure. One line, rewritten in place.
+- A quick-check number: only inside the reason it explains, `(quick check, <month year>)`.
+- What an output leads with: `- lead with the like-for-like figure`.
+- Not Choices: the request restated, how files are organised, a layout or order, a default nobody would do differently, scope.
+
+## Folders
+
+- Create only `inputs/`.
+- Propose the fewest the deliverables need (workspace `CLAUDE.md`, "Project layout").
+
+## Map
+
+The `## Map` section of the project's `CLAUDE.md`. Create the file as `# <plan title>`, then the map. A file holding only an `Updates and documentation:` line keeps that line.
+
+```markdown
+## Map
+- Project plan: [plan.md](plan.md)
+- Project log: [project-log.md](project-log.md)
+- Every file: [index.md](index.md)
+- Workflow: [workflow.md](workflow.md)
+
+| Folder or key file | Holds |
+| --- | --- |
+| `inputs/` | `sales.csv` from finance, 2026-11-18: sales 2025-01 to 2026-10 |
+| `analytics/` | Scripts: the monthly analytics. Goal 1 |
+| `exports/` | Excel hand-outs: sales, one row per month. Goal 1 |
+```
+
+- Lines above the table: each only once its file exists. A rerun project adds `- Latest version: <period>`.
+- The run order is not on the map: it is `workflow.md`'s Steps.
+- A folder's row: what it holds, in a line, and its goal.
+- Each report, deck and dashboard folder: its own row, ending `Refresh: <one command or step>`. Filled from a script: `Refresh: the <skill> skill, <page>.md`.
+- A new folder gets its row when its first file is made.
+- `inputs/` row: each file's source, the date it came, the window it covers.
+- Relative paths only.

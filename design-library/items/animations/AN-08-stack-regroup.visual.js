@@ -1,9 +1,10 @@
-// AN-08 stack-regroup (animation), from: design-library
+// AN-08 stack-regroup, copied from the design library. Edit freely.
 // Use for an animated chart, placed whole (a motion moves a chart the project already has): a stacked column chart whose blocks slide from columns by one grouping into columns by another, each block keeping its colour and label, so the reader follows the same pieces into the new grouping.
 // data: title (figure, optional); caption (figure, optional); group (text, one); second-group (text, one); value (number, one); label (text, one); group-total (number, one); second-group-total (number, one)
 // recipe: group-total, second-group-total: its column's total under each grouping
 // attaches: blocks
 // fits: deck, report
+// from: design-library
 const file = "sample";
 const title = "title";
 const caption = "caption";

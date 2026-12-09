@@ -1,5 +1,5 @@
 // NV-02 rail, copied from the design library. Edit freely.
-/* Rail: the page hands over its tabs as data: window.__tabs = [ { "label": "Paid", "sections": ["s1", "s3"] }, ... ] (set before this script runs).
+/* Rail: the page hands over its tabs as data: window.__tabs = [ { "label": "Overview", "sections": ["s1", "s3"] }, ... ] (set before this script runs).
    One link per entry; choosing one shows that entry's sections and hides the sections of the others (the data-tab-hidden attribute, by id; a section
    in no entry is never touched). The current one is marked (aria-current="page"); arrow keys, Home and End move between them; the choice is kept in the
    address as #tab=<label slug>. After a switch it fires item:tab ({ id, label }) and item:layout from the nav's root and calls ItemHost.resize(); before

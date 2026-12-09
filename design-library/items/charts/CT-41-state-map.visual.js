@@ -1,7 +1,9 @@
-// CT-41 state-map (chart), from: design-library
+// CT-41 state-map, copied from the design library. Edit freely.
 // Use for showing a value on the real map of the US states, such as PMPM trend by state, when geography and neighbours matter: states shaded in four steps with a legend, small eastern states and DC in a callout column, hover giving name, value and region, optional region and state highlights.
 // data: name (text, one); value (number, one); label (text, optional); group (text, optional); small (number, optional); breaks (figure, optional); chosen-name (figure, optional); chosen-group (figure, optional)
 // recipe: name: a state code (NY) or full name; label: the value as shown (+5.5%), else the value is printed; group: the region (hover, chosen-group); small: 1 under the volume floor (outlined, unshaded); breaks: three cuts between the shades, such as 3 6 9
+// maps: us-states
+// from: design-library
 const file         = "sample";
 const name         = "area";
 const value        = "measure";

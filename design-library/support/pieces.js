@@ -1,8 +1,9 @@
 /**
- * Folder items: themes, shells, mastheads, controls, slides, layouts and text boxes (one folder per item). Part of support/item.js,
+ * Folder items: themes, shells, mastheads, controls, navs, motions, slide effects, slides, layouts and text boxes (one folder per item). Part of support/item.js,
  * which loads it and re-exports what it returns: pieces, pieceOf, readPiece, previewOf, filesOf, runPiece, parseThemeCss, pieceTheme, sizeOf.
  * A folder items/<type folder>/<id>-<name>/ holds item.md, the piece's .html .css .js (a control or nav: one control.js or nav.js
- * holding all three, split by splitOneFile), one <spot>.visual.js per box and sample.json
+ * holding all three, split by splitOneFile), one <spot>.visual.js per box and sample.json (a text box: text.visual.js alone, its
+ * styles inside it as export const css)
  * (shape: .claude/skills/design-library-maintenance/references/piece-folders.md). The checks are in that skill's build-index.js (pieceProblems).
  * preview.html in each folder is written by the build from these files; it loads the shared engine, tokens and kit styles from support/.
  */
@@ -11,7 +12,7 @@ const path = require('path');
 
 module.exports = function (I) {
   const LIB = I.LIB;
-  const DIRS = { theme: 'themes', shell: 'shells', masthead: 'mastheads', control: 'controls', nav: 'nav', motion: 'motion', slide: 'slides', layout: 'layout', 'font-set': 'font-sets', 'card-frame': 'card-frames' };
+  const DIRS = { theme: 'themes', shell: 'shells', masthead: 'mastheads', control: 'controls', nav: 'nav', motion: 'motion', effect: 'effects', slide: 'slides', layout: 'layout', 'font-set': 'font-sets', 'card-frame': 'card-frames' };
   const TYPES = Object.keys(DIRS);
   const FOLDER = /^([A-Z]{2}-\d{2,})-(.+)$/;
   const ECHARTS = 'https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js';
@@ -148,6 +149,41 @@ module.exports = function (I) {
   FRAME['card-frame'] = `html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
 .fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; align-items: flex-start; }
 .fit .lib-card { width: 320px; }`;
+  /* a slide effect (acts: slide, between slides; acts: part, a build) plays on a small stage that stands in for the deck engine:
+     sections that are past, present or future, parts that become visible, the engine's base fade between slides */
+  FRAME.effect = `html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); color: var(--ink); font-family: var(--body-font); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; }
+.fx-stage { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); }
+.fx-stage .slides { position: absolute; inset: 0; }
+.fx-stage .slides > section { position: absolute; inset: 0; box-sizing: border-box; padding: 36px 44px; display: flex; flex-direction: column; gap: 18px;
+  transition: transform .8s cubic-bezier(.26,.86,.44,.985), opacity .8s cubic-bezier(.26,.86,.44,.985), visibility .8s cubic-bezier(.26,.86,.44,.985); }
+.fx-stage .slides > section.past, .fx-stage .slides > section.future { opacity: 0; visibility: hidden; }
+.fx-stage .slides > section.present { opacity: 1; visibility: visible; }
+.fx-stage.fx-still .slides > section, .fx-stage.fx-still .fragment { transition: none !important; }
+.fx-stage h2 { margin: 0; font: var(--heading-weight) 28px var(--heading-font); color: var(--navy); }
+.fx-stage p { margin: 0; font-size: 16px; line-height: 1.45; color: var(--muted); }
+.fx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; flex: 1; min-height: 0; }
+.fx-part { border-radius: var(--radius); background: var(--wash); border: 1px solid var(--rule); display: flex; align-items: flex-end; padding: 16px; font-size: 15px; color: var(--muted); }`;
+  /* the stage's own player: Replay (and load, when motion may run) shows the effect again; otherwise the end state */
+  const EFFECT_JS = `(function () {
+  var stage = document.querySelector('.fx-stage'); if (!stage) return;
+  var timers = [];
+  function still(fn) { stage.classList.add('fx-still'); fn(); void stage.offsetWidth; stage.classList.remove('fx-still'); }
+  function play(run) {
+    timers.forEach(clearTimeout); timers = [];
+    var s = stage.querySelectorAll('.slides > section'), parts = stage.querySelectorAll('.fragment');
+    if (stage.getAttribute('data-acts') === 'slide') {
+      if (!run) { still(function () { s[0].className = 'past'; s[1].className = 'present'; }); return; }
+      still(function () { s[0].className = 'present'; s[1].className = 'future'; });
+      timers.push(setTimeout(function () { s[0].className = 'past'; s[1].className = 'present'; }, 500));
+      return;
+    }
+    if (!run) { still(function () { Array.prototype.forEach.call(parts, function (p) { p.classList.add('visible'); }); }); return; }
+    still(function () { Array.prototype.forEach.call(parts, function (p) { p.classList.remove('visible'); }); });
+    Array.prototype.forEach.call(parts, function (p, i) { timers.push(setTimeout(function () { p.classList.add('visible'); }, 600 + i * 900)); });
+  }
+  window.addEventListener('item:replay', function () { play(!window.ItemEngine || window.ItemEngine.motion()); });
+})();`;
   /* the size a picture is taken at: the frame's .fit */
   const sizeOf = kind => (kind === 'slide' || kind === 'shell' ? '1280,720' : kind === 'masthead' ? '1200,675' : '960,540');
 
@@ -202,6 +238,11 @@ ${grab(/<script type="application\/json" data-rows>[\s\S]*?<\/script>/)}
 </div>
 </div>`;
     }
+    if (p.kind === 'effect') {   // a slide effect on the stage: two slides (acts: slide), or one slide whose two parts build (acts: part)
+      const name = esc(p.h.name);
+      if (/^slide\b/.test(p.h.acts || '')) return `<div class="reveal fx-stage" data-acts="slide" data-animate>\n<div class="slides">\n<section class="past">\n<h2>The slide before</h2>\n<p>Press Replay: the next slide arrives with this effect.</p>\n</section>\n<section class="present" data-transition="${name}">\n<h2>The next slide arrives</h2>\n<div class="fx-row"><div class="fx-part">Chart</div><div class="fx-part">Bullets</div></div>\n</section>\n</div>\n</div>`;
+      return `<div class="reveal fx-stage" data-acts="part" data-animate>\n<div class="slides">\n<section class="present">\n<h2>Parts appear one click at a time</h2>\n<div class="fx-row">\n<div class="fx-part fragment custom" data-build="${name}" data-fragment-index="0">First part</div>\n<div class="fx-part fragment custom" data-build="${name}" data-fragment-index="1">Second part</div>\n</div>\n</section>\n</div>\n</div>`;
+    }
     if (p.kind === 'nav') {   // the nav, and its sample sections beside or under it; the sample tabs reach it as window.__tabs, as a page's do
       const s = p.sample || {};
       return `<script>window.__tabs = ${JSON.stringify(s.tabs || [])};</script>\n<div class="pv-nav"${p.h.sits === 'side' ? ' data-nav-sits="side"' : ''}>\n${p.part('html') || ''}<main class="pv-sections">\n${s.sections || ''}\n</main>\n</div>`;
@@ -227,8 +268,8 @@ ${grab(/<script type="application\/json" data-rows>[\s\S]*?<\/script>/)}
   function previewOf(p) {
     const up = '../../..', kind = p.kind, theme = kind === 'theme';
     const css = ({ shell: p.read('frame.css'), masthead: p.read('masthead.css'), control: p.part('css'), nav: p.part('css'), slide: p.read('slide.css'),
-      layout: p.read('layout.css'), text: p.read('text.css'), 'card-frame': p.read('frame.css') })[kind] || '';
-    const js = ({ shell: p.read('frame.js'), control: p.part('js'), nav: p.part('js'), motion: p.read('motion.js'), layout: p.read('layout.js') })[kind] || '';
+      layout: p.read('layout.css'), text: I.CORE.cssOf(p.read('text.visual.js')), 'card-frame': p.read('frame.css'), effect: p.read('effect.css') })[kind] || '';
+    const js = ({ shell: p.read('frame.js'), control: p.part('js'), nav: p.part('js'), motion: p.read('motion.js'), layout: p.read('layout.js'), effect: EFFECT_JS })[kind] || '';
     const frame = FRAME[kind] ? FRAME[kind] : theme ? FRAME.theme : kind === 'slide' ? FRAME.slide : kind === 'shell' ? FRAME.shell : kind === 'masthead' ? FRAME.masthead : FRAME.kit;
     let body, after = "";
     if (theme) {
@@ -272,8 +313,8 @@ ${frame}
 <style id="item-css">
 ${css.trim()}
 </style>
-<script src="${ECHARTS}"></script>
-</head>
+${kind === 'effect' ? '' : `<script src="${ECHARTS}"></script>
+`}</head>
 <body${theme ? ' data-own-theme' : ''}${kind === 'card-frame' ? ' data-own-frame' : ''}${kind === 'font-set' ? ' data-own-fonts' : ''}>
 <div class="fit${kind === 'slide' ? ' reveal' : ''}">
 ${inner}

@@ -1,7 +1,8 @@
-// CT-24 pareto-bars (chart), from: james-themes
+// CT-24 pareto-bars, copied from the design library. Edit freely.
 // Use for showing that a few drivers explain most of a total, such as large-claimant spend by condition; draws ranked bars with the leading few in blue, the claimant count under each name, and a running-share line on a second axis with an 80% reference.
 // data: label (text, one); value (number, one); share (number, one); cut (figure, optional)
 // recipe: Sort largest first with any All other last; value: in $M (3.4); share: the running total as a share of the grand total (0.3); cut: the share line to read against (0.8)
+// from: james-themes
 const file   = "sample";
 const label  = "group";
 const value  = "measure_a";

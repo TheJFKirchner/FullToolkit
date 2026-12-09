@@ -1,6 +1,7 @@
-// CT-14 bars-rate-dual-axis (chart), from: design-library
+// CT-14 bars-rate-dual-axis, copied from the design library. Edit freely.
 // Use for showing two measures of different units for the same groups, such as PMPM and trend by product against the pricing trend; draws two side-by-side panels on one shared group axis, each with its own titled value axis, and puts every group past the reference in blue in both panels.
 // data: label (text, one); level (number, one); change (number, one); reference (figure, optional)
+// from: design-library
 const file          = "sample";
 const label         = "group";
 const level         = "level";

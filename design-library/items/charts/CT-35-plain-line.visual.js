@@ -1,6 +1,7 @@
-// CT-35 plain-line (chart), from: design-library
+// CT-35 plain-line, copied from the design library. Edit freely.
 // Use for one or more measures over time: plain lines, each named at its end, no highlight.
 // data: label (text, one); value (number, one or more)
+// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = ["measure_a", "measure_b"];

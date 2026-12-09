@@ -1,7 +1,9 @@
-// CT-38 dot-swarm (chart), from: design-library
+// CT-38 dot-swarm, copied from the design library. Edit freely.
 // Use for showing how single values spread within and across a few groups (cost per member by unit, scores by team): every value is a dot in its group's lane, with each lane's median marked and an optional reference line.
 // data: label (text, one); value (number, one); group (text, optional); median (number, optional); target (figure, optional)
 // recipe: median: each group's median value, written on every row of the group
+// loads: https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js
+// from: design-library
 const file   = "sample";
 const label  = "item";
 const value  = "value";

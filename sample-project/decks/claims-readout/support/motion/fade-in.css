@@ -1,0 +1,10 @@
+/* FX-02 fade-in, copied from the design library. Edit freely. */
+/* A build: each part listed under "builds" in slides/page-map.json starts hidden and fades in on its click; going back fades it out again.
+   The deck marks each such part class="fragment custom" data-build="fade-in".
+   Reduced motion, print and export: every part shown, still (html.forced: the library's Replay, which plays anyway). */
+.reveal .slides section [data-build="fade-in"].fragment { opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s linear .45s; }
+.reveal .slides section [data-build="fade-in"].fragment.visible { opacity: 1; visibility: inherit; transition: opacity .45s ease, visibility 0s; }
+@media (prefers-reduced-motion: reduce), print {
+  html:not(.forced) .reveal .slides section [data-build="fade-in"].fragment { opacity: 1; visibility: inherit; transition: none; }
+}
+html.is-export .reveal .slides section [data-build="fade-in"].fragment { opacity: 1; visibility: inherit; transition: none; }

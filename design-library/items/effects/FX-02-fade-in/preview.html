@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- FX-02 fade-in: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FX-02 fade-in</title>
+<link rel="stylesheet" href="../../../support/tokens.css">
+<link rel="stylesheet" href="../../../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); color: var(--ink); font-family: var(--body-font); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; }
+.fx-stage { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); }
+.fx-stage .slides { position: absolute; inset: 0; }
+.fx-stage .slides > section { position: absolute; inset: 0; box-sizing: border-box; padding: 36px 44px; display: flex; flex-direction: column; gap: 18px;
+  transition: transform .8s cubic-bezier(.26,.86,.44,.985), opacity .8s cubic-bezier(.26,.86,.44,.985), visibility .8s cubic-bezier(.26,.86,.44,.985); }
+.fx-stage .slides > section.past, .fx-stage .slides > section.future { opacity: 0; visibility: hidden; }
+.fx-stage .slides > section.present { opacity: 1; visibility: visible; }
+.fx-stage.fx-still .slides > section, .fx-stage.fx-still .fragment { transition: none !important; }
+.fx-stage h2 { margin: 0; font: var(--heading-weight) 28px var(--heading-font); color: var(--navy); }
+.fx-stage p { margin: 0; font-size: 16px; line-height: 1.45; color: var(--muted); }
+.fx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; flex: 1; min-height: 0; }
+.fx-part { border-radius: var(--radius); background: var(--wash); border: 1px solid var(--rule); display: flex; align-items: flex-end; padding: 16px; font-size: 15px; color: var(--muted); }
+</style>
+<style id="item-css">
+/* FX-02 fade-in, copied from the design library. Edit freely. */
+/* A build: each part listed under "builds" in slides/page-map.json starts hidden and fades in on its click; going back fades it out again.
+   The deck marks each such part class="fragment custom" data-build="fade-in".
+   Reduced motion, print and export: every part shown, still (html.forced: the library's Replay, which plays anyway). */
+.reveal .slides section [data-build="fade-in"].fragment { opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s linear .45s; }
+.reveal .slides section [data-build="fade-in"].fragment.visible { opacity: 1; visibility: inherit; transition: opacity .45s ease, visibility 0s; }
+@media (prefers-reduced-motion: reduce), print {
+  html:not(.forced) .reveal .slides section [data-build="fade-in"].fragment { opacity: 1; visibility: inherit; transition: none; }
+}
+html.is-export .reveal .slides section [data-build="fade-in"].fragment { opacity: 1; visibility: inherit; transition: none; }
+</style>
+</head>
+<body>
+<div class="fit">
+<!-- ITEM:START -->
+<div class="reveal fx-stage" data-acts="part" data-animate>
+<div class="slides">
+<section class="present">
+<h2>Parts appear one click at a time</h2>
+<div class="fx-row">
+<div class="fx-part fragment custom" data-build="fade-in" data-fragment-index="0">First part</div>
+<div class="fx-part fragment custom" data-build="fade-in" data-fragment-index="1">Second part</div>
+</div>
+</section>
+</div>
+</div>
+<!-- ITEM:END -->
+</div>
+<script id="item-js">
+(function () {
+  var stage = document.querySelector('.fx-stage'); if (!stage) return;
+  var timers = [];
+  function still(fn) { stage.classList.add('fx-still'); fn(); void stage.offsetWidth; stage.classList.remove('fx-still'); }
+  function play(run) {
+    timers.forEach(clearTimeout); timers = [];
+    var s = stage.querySelectorAll('.slides > section'), parts = stage.querySelectorAll('.fragment');
+    if (stage.getAttribute('data-acts') === 'slide') {
+      if (!run) { still(function () { s[0].className = 'past'; s[1].className = 'present'; }); return; }
+      still(function () { s[0].className = 'present'; s[1].className = 'future'; });
+      timers.push(setTimeout(function () { s[0].className = 'past'; s[1].className = 'present'; }, 500));
+      return;
+    }
+    if (!run) { still(function () { Array.prototype.forEach.call(parts, function (p) { p.classList.add('visible'); }); }); return; }
+    still(function () { Array.prototype.forEach.call(parts, function (p) { p.classList.remove('visible'); }); });
+    Array.prototype.forEach.call(parts, function (p, i) { timers.push(setTimeout(function () { p.classList.add('visible'); }, 600 + i * 900)); });
+  }
+  window.addEventListener('item:replay', function () { play(!window.ItemEngine || window.ItemEngine.motion()); });
+})();
+</script>
+<script src="../../../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

@@ -4,6 +4,7 @@
 # Use: from pylib.dash import where, sum_by, count_by, one, extremes, grain
 # plain_error(e, file): a data.py failure in plain words (server.py and run.py check use it).
 # reaches(place, section, tab): does a filter at this page-map place reach the section (server, run.py, tools use it).
+# TRACE: run.py status and check set it to a list while a data.py runs; columns() and where() add what it read to it.
 import json
 import re
 import traceback
@@ -12,10 +13,17 @@ from pathlib import Path
 NUMBER_TYPE = re.compile(r"^(TINYINT|SMALLINT|INTEGER|INT|BIGINT|HUGEINT|UTINYINT|USMALLINT|UINTEGER|UBIGINT|UHUGEINT|"
                          r"FLOAT|REAL|DOUBLE|DECIMAL|NUMERIC)", re.I)
 TYPE_WORD = {"VARCHAR": "text", "DATE": "date", "TIMESTAMP": "date", "BOOLEAN": "true/false", "TIME": "time"}
+TRACE = None   # None, or a list: ("table", name) for each table read, ("where", (its columns), {only}) for each where()
+
+
+def _note(*what):
+    if TRACE is not None:
+        TRACE.append(what)
 
 
 def columns(db, table):
     """The column names of a table in data/app.duckdb (an unknown table raises)."""
+    _note("table", table)
     found = [r[0] for r in db.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_name = ? ORDER BY ordinal_position",
         [table]).fetchall()]
@@ -26,6 +34,7 @@ def columns(db, table):
 
 def column_types(db, table):
     """{column: DuckDB type} of a table in data/app.duckdb."""
+    _note("table", table)
     return dict(db.execute("SELECT column_name, data_type FROM information_schema.columns WHERE table_name = ? "
                            "ORDER BY ordinal_position", [table]).fetchall())
 
@@ -75,6 +84,7 @@ def where(filters, table_columns, only=None):
     between them (both included; either may be null). A period filter (a grain) and a line with "reloads" (a slow
     filter: load.py used it) narrow nothing here.
     only: fixed conditions the section always applies, e.g. {"status": "paid"}. Values are never pasted into SQL."""
+    _note("where", tuple(table_columns or ()), dict(only or {}))
     parts, params = [], []
     specs = _page_filters()
     for name, value in (filters or {}).items():

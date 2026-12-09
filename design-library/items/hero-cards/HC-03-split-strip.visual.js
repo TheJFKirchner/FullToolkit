@@ -1,8 +1,9 @@
-// HC-03 split-strip (hero card), from: james-themes
+// HC-03 split-strip, copied from the design library. Edit freely.
 // Use for a figure with the parts that make it up, as one share strip and a key of values and shares; best used when a total such as PMPM or member months needs its split by service category or product beside it.
 // data: label (text, one); value (text, one); change (text, one); status (text, one); compare (text, optional); basis (text, optional); part (text, one); part-value (text, one); part-share (number, one)
 // recipe: One card per measure, its first row carrying the card's columns; part, part-value, part-share: one row per part of the strip and its key (share as a fraction)
 // frames: any
+// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

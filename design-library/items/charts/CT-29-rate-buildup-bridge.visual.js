@@ -1,7 +1,8 @@
-// CT-29 rate-buildup-bridge (chart), from: design-library
+// CT-29 rate-buildup-bridge, copied from the design library. Edit freely.
 // Use for walking a renewal from experience to the required premium and setting it against the current premium and the proposed rate action; draws a PMPM bridge through trend, plan changes, the credibility blend with manual, administration and margin, with the current and proposed premiums as reference lines.
 // data: step (text, one); base (number, one); total (number, one); rise (number, optional); fall (number, optional); key (number, optional); current (figure, optional); required (figure, optional); proposed (figure, optional); proposed-change (figure, optional); required-change (figure, optional); axis-start (figure, optional)
 // recipe: As a waterfall, one row per bar; total: the figures that start from the floor (experience, projected claims), empty on steps; each step's size in rise or fall (always positive), key the closing required premium (blue); base: 0 on totals and key, the running total before a rise, after a fall; proposed-change and required-change: each premium over the current one minus 1 (0.055); axis-start: where the value axis starts, else worked out
+// from: design-library
 const file            = "sample";
 const step            = "step";
 const base            = "base";              // the invisible lift under each bar

@@ -1,92 +1,42 @@
 # Change a section
 
-Run in the dashboard folder. `npm run status` lists each section's id, label (S5), file and metrics.
+Goes with `dashboard-basics.md`.
 
-## The two files
+## Find it
 
-`Src/Sections/s1_paid_by_lob.jsx`: the numbers and the words.
+- `python run.py status`: every tab, section, filter and table. A section's files are in `sections/<id>/`.
+- A dev label (`S5`, `S5.chart`, `F1`): match on the section's or filter's name when the number differs.
+- Open only that section's folder.
 
-```jsx
-import Item from '../Components/Item.jsx';
-import visual from './s1_paid_by_lob.visual.js?raw';
-export const meta = { id: 's1_paid_by_lob', title: 'Paid by line of business', use: 'CT-34', size: 'half',
-  tables: ['claims'], x: 'line_of_business', y: ['paid_amount'], agg: 'sum', ignore: ['lob'] };
-export const headline = '{largest_label|name} is paid most, {largest|compact}';
-export const note = `- {smallest_label|name} is paid least, {smallest|compact}.`;
-export const basis = 'Comes from claims data, January to June 2026; paid claims only';
-export default function Section({ data, metrics }) {
-  return <Item use="CT-34" script={visual} rows={data.rows} basis={basis} metrics={metrics} />;
-}
-```
+## Edits
 
-- `meta`: table, group column (`x`), number columns (`y`), `agg`; also `keys` (more group columns), `figures` (columns a figure slot reads: added up over the filtered table and put on every row), `by`, `top`, `period`, `shape`, `ignore` (filters it does not follow).
-- `<Item>` props: `script`, `rows`, `basis`, `metrics`, `css`, `js` (the item's own), `keyHtml`, `height={300}`.
+- Reword: `settings.json` (`headline`, `note`, `basis`). Figures stay `{name|format}`.
+- Another figure in the words: return it in `data.py`'s `figures`.
+- Another column, series or grouping: `data.py` first, then the visual's column consts.
+- Number format on the chart: the visual's `const format`.
+- Highlight, axis name, colours: the visual's body. A highlight that depends on the data is a column `data.py` returns.
+- A text box's sentences: in its `visual.js`.
+- After any change to `data.py`: `status`, and its totals still agree with the table's.
 
-`Src/Sections/s1_paid_by_lob.visual.js`: the visual, edited freely.
+## Another library piece in its place
 
-```js
-// CT-34 plain-bars, copied from the design library. Edit freely.
-// data: label (text, one); value (number, one or more)
-const file   = "s1_paid_by_lob";
-const label  = "line_of_business";
-const value  = ["paid_amount"];
-const format = "$short";
+1. Copy the new piece, `<lib>/items/<type>/<id>-<name>.visual.js`, over `sections/<id>/visual.js`, and fill it in (`dashboard-basics.md`, "A section: three files").
+2. `data.py` and `settings.json` stay. A column the new piece needs: add it in `data.py`.
+3. Check.
 
-export default (rows, h) => ({ ... });
-```
+## Tabs, rows, order
 
-- Header consts: `file` (always the section id), one per slot (a column, a list, or `null`), `format` / `<slot>_format` (one spec, or `{"column": "spec"}`).
-- The function gets the rows already filtered; it adds, sorts and aggregates nothing.
+- All in the map (`dashboard-basics.md`, "The map"): move a section's name within a tab or to another; put names in a nested list for a row.
+- Remove a section: delete its name from the map, then its folder.
 
-## Common edits
+## A filter
 
-| Change | Where |
-| --- | --- |
-| Title, note, basis | `.jsx` (`headline`, `note`, `basis`), or `npm run reword -- <id> --title ... --note "a \| b" --basis ...` |
-| Column words (legend, headings, tile labels) | the script: replace `h.title(c)` with your words |
-| Number format | the script's `format` const (below) |
-| Another series | add the column to `meta.y` and to the slot's list in the header |
-| One series per category | `by: '<col>'` in `meta`; the header lists the columns the rows get |
-| Axis names, ranges, colours | the option in the script; colours only `"var(--blue)"` and the other tokens |
-| A reference line, a total, a share | a column from Python (`meta` or `Analysis/<tab>.py`), read in the script; never worked out there |
-| Height | `height={300}` on `<Item>`; all charts: `--chart-height` in `Src/custom.css` |
-| Width | `size: 'half'` in `meta` |
-| Its tab, or its place on the tab | its line in `page-map.json`, never here |
+- Add, move or change one: its line in the map's `filters` (`dashboard-basics.md`, "Filters").
+- A section must ignore it: `"ignores": ["<name>"]` in that section's `settings.json`.
+- Then `status` (which sections it changes), `check`, and `wording` (the headlines under each value).
 
-## Formats (`format` consts)
+## New data
 
-| Spec | 8228157.12 / 0.0523 shows |
-| --- | --- |
-| `","` | 8,228,157.12 |
-| `"$,"` | $8,228,157 |
-| `"$cents"` | $8,228,157.12 |
-| `"short"` / `"$short"` | 8.2M / $8.2M |
-| `".0%"` `".1%"` `".2%"` | a ratio as percent: 5% / 5.2% / 5.23% |
-| `"+"` before any | always a sign |
-| `"month"` | 2026-06 as Jun 26 (axes; in words use `{x\|month}`, Jun 2026) |
-| `"text"` | as is |
-| `"{v} days"` | a pattern |
-
-In a script: `h.fmt(spec)` for any ECharts formatter, `h.format(value, spec)` for text.
-
-## Formats in words (`{metric|format}` in headline, note, basis)
-
-`pct:1` (ratio to %), `change` (up 5.2%), `pts`, `compact` ($1.2M), `money`, `money:2`, `short`, `int`, `name`, `month` (Jun 2026). `pct` takes a ratio, never a number already times 100.
-
-## Swap the visual for another item
-
-```
-npm run swap -- s4_paid_by_type CT-35 [--spot chart-2] [--slot plan=plan_amount]
-```
-
-- Writes the new item's script (`item.js script <new> --from <old>`): `file` and every slot both items share (with its format) carried over.
-- Asks only for the new item's other slots: `--slot`, else a MANUAL line on the const; prints them.
-- `meta.use`, the `<Item use>` and the item's own CSS, script and key follow.
-- The old script: `sN_<name>.visual.old.txt` (check names it until deleted). Redo hand edits, then delete it.
-- `--spot chart-2` (or `note`): the section's second box, `.visual-2.js`.
-
-## Check and look
-
-- `npm run check`: no ERROR; read each `check: <file>.visual.js:` warning.
-- When done: `npm run shot -- <tab>`; fix each `check` line printed (it names the visual file and the setting).
-- Screen readers: the runtime describes each chart from its title and basis line, with a hidden table of its values.
+- A replaced input file: `python load.py`, then `check` and `wording`.
+- A new table or column: `dashboard-basics.md`, "The data".
+- Read the headlines and notes again: new data may need a new sentence.

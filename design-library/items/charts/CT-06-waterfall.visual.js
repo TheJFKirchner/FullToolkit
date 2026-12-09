@@ -1,7 +1,8 @@
-// CT-06 waterfall (chart), from: presentation
+// CT-06 waterfall, copied from the design library. Edit freely.
 // Use for bridging from a starting figure to an ending figure by cause, or showing which driver accounts for most of a change, such as prior to current PMPM by trend component; draws a vertical bridge with the totals dark grey, the step that matters in blue and the other steps light grey.
 // data: step (text, one); base (number, one); total (number, one); rise (number, optional); fall (number, optional); key (number, optional); axis-start (figure, optional)
 // recipe: One row per bar; total: the opening and closing figures, empty on steps; each step's size goes in rise or fall (always positive; the label adds + or −), or in key for the one step to stand out (a rise); base: 0 on totals, the running total before a rise, after a fall; axis-start: where the value axis starts (a round figure below the lowest step), else worked out
+// from: presentation
 const file       = "sample";
 const step       = "step";
 const base       = "base";         // the invisible lift under each bar

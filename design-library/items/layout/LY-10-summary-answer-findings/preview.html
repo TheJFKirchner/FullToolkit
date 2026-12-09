@@ -16,7 +16,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 .pv-beside > .chart { flex: 2 1 380px; min-width: 0; min-height: 260px; }
 </style>
 <style id="item-css">
-/* LY-10 summary-answer-findings, copied from the design library. Edit freely. */
 .xa { display: flex; flex-direction: column; padding: 24px 28px 16px; }
 .xa > .lib-lab { font-size: 12px; }
 .xa .xa-head { margin: 8px 0 0; font: var(--heading-weight) 28px/1.2 var(--heading-font); color: var(--navy); max-width: 26em; }
@@ -62,6 +61,18 @@ export default (rows, h) => {
 </ol>
 </section>`;
 };
+
+export const css = `
+.xa { display: flex; flex-direction: column; padding: 24px 28px 16px; }
+.xa > .lib-lab { font-size: 12px; }
+.xa .xa-head { margin: 8px 0 0; font: var(--heading-weight) 28px/1.2 var(--heading-font); color: var(--navy); max-width: 26em; }
+.xa .xa-lede { margin: 12px 0 0; font-size: 16px; line-height: 1.55; color: var(--ink); max-width: 68ch; }
+.xa .xa-list { list-style: none; counter-reset: xa; margin: 24px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 16px 32px; }
+.xa .xa-list li { flex-grow: 1; flex-basis: calc((640px - 100%) * 999); min-width: 0; counter-increment: xa; position: relative; padding: 16px 0 0 40px; border-top: 2px solid var(--navy); font-size: 15px; line-height: 1.55; color: var(--ink); }
+.xa .xa-list li::before { content: counter(xa); position: absolute; left: 0; top: 14px; width: 26px; height: 26px; border-radius: 50%; background: var(--tint); color: var(--navy); font: 700 13px/26px var(--heading-font); font-variant-numeric: tabular-nums; text-align: center; }
+.xa .xa-list b { display: block; margin-bottom: 4px; line-height: 1.4; color: var(--navy); }
+.xa .fg { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }
+`;
 </script>
 <script type="application/json" data-rows>{"sample":[{"figure":0.068,"figure_2":4.1,"figure_3":0.006,"figure_4":3.9,"figure_5":2.7}]}</script>
 </div>

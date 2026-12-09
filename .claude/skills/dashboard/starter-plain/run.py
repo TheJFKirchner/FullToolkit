@@ -1,13 +1,14 @@
-# Commands that add to, change, check and picture this dashboard: sections, filters, theme, frames.
-# Reads: page-map.json, sections/, commentary.json, data/app.duckdb (columns and rows, once python load.py has run); the
-#   design library, only in the commands that copy from it (--library <folder>, else design-library beside a .claude folder).
-# Writes: sections/<id>/ (visual.js, settings.json, data.py), page-map.json, theme.css, fonts.css, card-frame*.css, nav.js,
-#   controls/<kind>.js, motion/<name>.js, masthead.html, masthead.css, masthead.visual.js and masthead.<spot>.visual.js
-#   (masthead; masthead.py too when there is none), lib/host-runtime.js and lib/host.css (update-library). Nothing records the library.
-#   swap keeps the old visual as sections/<id>/visual.old.txt; reword writes settings.json. show and check write nothing;
-#   export, probe, tables, wording and convert run tools/<name>.py. shot writes pictures to <temporary folder>/dashboard-shots/<folder name>/ and starts server.py
-#   for the picture when none serves this folder (stopping only the one it started).
-# Run from this folder: python run.py help (lists the commands), e.g. python run.py new-section by_status --use CT-34 --tab main
+# Commands that check, list and picture this dashboard; everything in it is put there by hand.
+# Reads: page-map.json, sections/, commentary.json, load.py (its TABLES, never run), masthead.py, data/app.duckdb (columns and
+#   rows, once python load.py has run); check: the design library's sample words when it is found (--library <folder>, else
+#   design-library beside a .claude folder above). Nothing records the library.
+# Writes: status and check write nothing; shot writes pictures to <temporary folder>/dashboard-shots/<folder name>/ and
+#   starts server.py for the picture when none serves this folder (stopping only the one it started); export, probe,
+#   tables, wording and convert run tools/<name>.py.
+# Built by hand: copy library files in with an ordinary file copy and edit them (the dashboard skill's references/); check
+#   names every step a hand can miss, status lists what each section is, why it is there, the filters that change it and
+#   its totals against its table. A command that used to copy or fill a piece stops with the page that has its steps.
+# Run from this folder: python run.py help (lists the commands), e.g. python run.py check, python run.py status
 import argparse
 import json
 import os
@@ -27,38 +28,18 @@ ID_RE = re.compile(r"[A-Z]{2}-\d{2,}")
 
 USAGE = """python run.py <command> ... (from the dashboard folder)
 
-  new-section <name> --use <library id> --tab <tab id> [--table T --slot SLOT=COLUMN ...] [--files-only]
-  new-section <name> --own chart|html --tab <tab id> [--table T --slot ...]     a blank visual (from CT-34 or TB-09)
-      Makes sections/sN_<name>/ (visual.js, settings.json, data.py) and lists it last on that tab in page-map.json.
-      --slot fills a slot of the item's `data:` line with a column of T. value=<number column> sums it;
-      value=rows counts rows; a text or date column given as value is counted (count_by), not summed.
-      one total (a hero card, a text box's figure): give only --slot value=<column> (no label).
-      --only COLUMN=VALUE (repeatable): data.py keeps only those rows (only={...}), e.g. --only status=paid.
-      It prints a MANUAL line for each spot still holding the library's sample words; check warns until they are gone.
-  show <library id>  the item's slots, the loaded columns that fit each, and a new-section command to copy
-  swap <section> --use <library id> [--slot SLOT=COLUMN ...]
-                     another library visual in the section: a slot of the same name carries over (with its format), a
-                     required slot takes an old one of the same kind, else a MANUAL line. The old file is kept as
-                     visual.old.txt (check names it until deleted); data.py and the words in settings.json stay
-  reword <section> [--headline "..."] [--note "first line | second"] [--basis "..."]
-                     sets the words in settings.json; every {name|format} checked against data.py first, else nothing changes
-  new-filter <name> --column C --kind dropdown|multi-select|date-range|search|toggle|range [--label "..."]
-             [--place dashboard|tab:<id>|section:<id>] [--step N (range)]
-  new-filter <name> --kind period [--options month,quarter,year] [--default quarter]   the time grain; no --column
-  new-filter <name> --reloads --choices a,b,c [--default a] [--kind dropdown]           a slow filter: a change reruns
-             load.py --set <name>=<value>; no --column
-  masthead <MH id> [--col value=data_through] [--box <spot> --file <section id> --col SLOT=COLUMN ...]     masthead --none
-                     copies the library masthead (masthead.html, .css; masthead.visual.js, the period box, reads GET
-                     /api/meta; masthead.<spot>.visual.js for each other box, pointed at a section with --file) and
-                     writes the map's masthead line. --none takes the line out (the files stay)
-  theme <TH id> [--no-fonts]     fonts <FS id>     card-frame <CF id> [--in <section>]
-  nav <NV id>     motion <MO id> [--on <section>] [--set key=value]     control <CL id> [--again]
-  update-library     replaces lib/host-runtime.js and lib/host.css (and lib/host-motion.js if there) with the library's
-  status             tabs and their sections, section folders on no tab, filters and their places, the masthead,
-                     prepare scripts, offline reports
-  check              no server needed: the page map, every section (its data.py run with no filter, with each
+  status             tabs and their sections, section folders on no tab; per section: its library id and kind, its
+                     purpose (page-map.json "purpose"), the filters that change it, and with no filter set its row count and
+                     each number column's total beside the same total taken straight from its table; filters, the masthead,
+                     prepare scripts, offline reports, tables and columns
+  check [--library <folder>]
+                     no server needed: the page map, every section (its data.py run with no filter, with each
                      dropdown's first value and each period grain), the masthead and its boxes, prepare/*.py,
-                     reports/*.json, the notes, saved paths. ERROR lines fail it (exit 1); warning lines do not
+                     reports/*.json, the notes, saved paths. ERROR lines fail it (exit 1); warning lines do not.
+                     Each step a hand can miss is named: a file not copied or not named in page-map.json, a library-only
+                     block left in a copied visual, a const naming a column data.py does not return, a filter that
+                     reaches a section but cannot narrow it, a section with no purpose or no note. --library: where the
+                     library's sample words are read from when it is not beside a .claude folder above
   shot [tab id] [--width 1280] [--set name=value ...] [--dev] [--no-picture]
                      a full-height picture of the tab (no tab: one per tab) in hidden Chrome or Edge, in a temporary
                      folder; then its page errors (console errors, failed requests, sections showing an error)
@@ -69,8 +50,8 @@ USAGE = """python run.py <command> ... (from the dashboard folder)
   export | probe | tables | wording | convert [args]
                      runs tools/<name>.py from this folder with the same arguments ("not built" when it is not there)
 
-Every command that copies from the design library takes --library <folder>; without it the library is looked for as
-design-library beside a .claude folder, walking up from this folder. Nothing records where it was found."""
+Sections, filters, the theme and the page top are put in by hand: the dashboard skill's references/add-a-section.md,
+change-a-section.md and change-the-look.md."""
 
 
 class Stop(Exception):
@@ -81,7 +62,7 @@ def rel(p: Path) -> str:
     return p.relative_to(ROOT).as_posix()
 
 
-# ------------------------------------------------------------------ the design library (looked up at command time only)
+# ------------------------------------------------------------------ the design library (check reads its sample words, if found)
 
 def find_library(given):
     """--library, else design-library beside a .claude folder walking up from this dashboard; else a stop."""
@@ -100,65 +81,12 @@ def find_library(given):
     raise Stop(f"No design library found{at}. Pass its folder: --library <folder>.")
 
 
-def item_meta(folder: Path) -> dict:
-    """item.md's `key: value` lines."""
-    out = {}
-    f = folder / "item.md"
-    for ln in (f.read_text(encoding="utf-8").splitlines() if f.is_file() else []):
-        m = re.match(r"^(\w+):\s*(.*)$", ln)
-        if m:
-            out[m.group(1)] = m.group(2).strip()
-    return out
-
-
-def need_id(iid, use: str) -> str:
-    iid = (iid or "").upper()
-    if not ID_RE.fullmatch(iid):
-        raise Stop(f"use: python run.py {use}")
-    return iid
-
-
-def piece(lib: Path, iid: str, kind: str):
-    """(folder, item.md) of a folder item of that type, else a stop."""
-    hits = [p for p in sorted((lib / "items").glob(f"*/{iid}-*")) if p.is_dir()]
-    if not hits:
-        raise Stop(f"{iid}: no folder item with that id in the design library (its support/index/ lists the ids)")
-    meta = item_meta(hits[0])
-    if meta.get("type") != kind:
-        raise Stop(f"{iid} is a {meta.get('type')}, not a {kind}")
-    return hits[0], meta
-
-
-PIECE_SKIP = ("item.md", "sample.json", "preview.html")
-
-
-def piece_files(folder: Path) -> dict:
-    """The files a tool copies: every file of the folder but item.md, sample.json and preview.html."""
-    return {p.name: p for p in sorted(folder.iterdir()) if p.is_file() and p.name not in PIECE_SKIP}
-
-
-def copy_keeping(dest: Path, text: str) -> str:
-    """A copied file written; one already there with other text is kept as <file>.old.txt. -> written | same | replaced."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    before = dest.read_text(encoding="utf-8").replace("\r\n", "\n") if dest.is_file() else None
-    text = text.replace("\r\n", "\n")
-    if before == text:
-        return "same"
-    if before is not None:
-        dest.with_name(dest.name + ".old.txt").write_text(before, encoding="utf-8")
-    dest.write_text(text, encoding="utf-8")
-    return "written" if before is None else "replaced"
-
-
 # ------------------------------------------------------------------ page-map.json
-
-MAP_ORDER = ("title", "description", "prepared_by", "date", "logo", "theme", "fonts", "fonts_from", "card_frame", "card_frames",
-             "masthead", "nav", "nav_sits", "motion", "no_title", "filters", "controls", "tabs")
-
 
 def read_map() -> dict:
     if not MAP_FILE.is_file():
-        raise Stop("no page-map.json here: run this from a dashboard folder (python <skill>/starter-plain/new_dashboard.py makes one)")
+        raise Stop("no page-map.json here: run this from a dashboard folder (a new dashboard is a copy of the dashboard skill's "
+                   "starter-plain folder: references/add-a-section.md)")
     try:
         m = json.loads(MAP_FILE.read_text(encoding="utf-8"))
     except ValueError as e:
@@ -184,55 +112,12 @@ def flatten(entries) -> list:
     return out
 
 
-def map_text(m: dict) -> str:
-    """The map as the file holds it: one line per key, per filter and per section, so moving a line moves a piece."""
-    dump = lambda v: json.dumps(v, ensure_ascii=False)  # noqa: E731
-    keys = [k for k in MAP_ORDER if k in m] + [k for k in m if k not in MAP_ORDER]
-    out = []
-    for k in keys:
-        v = m[k]
-        if k == "tabs" and isinstance(v, list) and v:
-            tabs = []
-            for t in v:
-                head = ", ".join(f"{dump(a)}: {dump(b)}" for a, b in t.items() if a != "sections")
-                secs = t.get("sections") or []
-                body = ("[\n" + ",\n".join(f"      {dump(x)}" for x in secs) + "\n    ]") if secs else "[]"
-                tabs.append(f'    {{{head}, "sections": {body}}}')
-            body = "[\n" + ",\n".join(tabs) + "\n  ]"
-        elif isinstance(v, dict) and v:
-            body = "{\n" + ",\n".join(f"    {dump(a)}: {dump(b)}" for a, b in v.items()) + "\n  }"
-        elif isinstance(v, list) and v:
-            body = "[\n" + ",\n".join(f"    {dump(x)}" for x in v) + "\n  ]"
-        else:
-            body = dump(v)
-        out.append(f"  {dump(k)}: {body}")
-    return "{\n" + ",\n".join(out) + "\n}\n"
-
-
-def write_map(m: dict):
-    MAP_FILE.write_text(map_text(m), encoding="utf-8")
-
-
-def set_map_line(key: str, value):
-    m = read_map()
-    if value is None:
-        m.pop(key, None)
-    else:
-        m[key] = value
-    write_map(m)
+SECTION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")   # a folder in sections/ the page can ask for (server.py takes the same)
 
 
 def section_folders() -> list:
-    return sorted(p.name for p in SECTIONS.iterdir() if p.is_dir() and re.match(r"^s\d+_", p.name)) if SECTIONS.is_dir() else []
-
-
-def section_of(given: str) -> str:
-    """A section folder by its id, its name without sN_, or its number."""
-    ids = section_folders()
-    hit = [i for i in ids if given in (i, i.split("_", 1)[1], i.split("_", 1)[0]) or i.split("_", 1)[0] == f"s{given}"]
-    if not hit:
-        raise Stop(f"{given}: no such section. Sections: {', '.join(ids) or 'none yet'} (an id, a name or a number)")
-    return hit[0]
+    """Every folder in sections/ named as an id: s3_paid_by_type, or any name a hand gave."""
+    return sorted(p.name for p in SECTIONS.iterdir() if p.is_dir() and SECTION_ID.fullmatch(p.name)) if SECTIONS.is_dir() else []
 
 
 # ------------------------------------------------------------------ the data: tables and columns in data/app.duckdb
@@ -240,12 +125,32 @@ def section_of(given: str) -> str:
 def open_db():
     """A read-only connection to data/app.duckdb, or (None, why)."""
     if not DB.is_file():
+        if not load_tables() and not [p for p in (ROOT / "prepare").glob("*.py") if not p.name.startswith("_")]:
+            return None, ("no data/app.duckdb yet, and load.py lists no input file: in load.py, add one line per file to TABLES, "
+                          '"<table>": "<path to the file>" (its example line is commented out), then run python load.py')
         return None, "no data/app.duckdb yet (python load.py)"
     try:
         import duckdb
         return duckdb.connect(str(DB), read_only=True), ""
     except Exception as e:   # noqa: BLE001 - duckdb missing, or the file held by another writer
         return None, f"data/app.duckdb could not be opened ({str(e).splitlines()[0]})"
+
+
+def load_tables() -> dict:
+    """load.py's TABLES as written (read, never run): {table: path}; {} when it lists none or cannot be read."""
+    import ast
+    try:
+        tree = ast.parse((ROOT / "load.py").read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError):
+        return {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "TABLES" for t in node.targets):
+            try:
+                v = ast.literal_eval(node.value)
+            except ValueError:
+                return {"?": "?"}   # not plain values: taken as listing files
+            return v if isinstance(v, dict) else {}
+    return {}
 
 
 def table_columns(db, table) -> dict:
@@ -258,11 +163,10 @@ def table_names(db) -> list:
     return [r[0] for r in db.execute("SELECT table_name FROM information_schema.tables ORDER BY 1").fetchall()]
 
 
-# ------------------------------------------------------------------ a library visual, copied into a section
+# ------------------------------------------------------------------ a visual's header: its slots (its // data: line) and const lines
 
 SLOT_RE = re.compile(r"^([a-z][a-z0-9_-]*) \((text|number|figure), (one|one or more|optional|any|figure)\)$")
 CONST_LINE = re.compile(r'^(\s*const\s+([A-Za-z_$][\w$]*)\s*=\s*)("(?:[^"\\]|\\.)*"|\[[^\]]*\]|\{[^}]*\}|-?\d[\d.eE+-]*|null)(\s*;?)(\s*//.*)?$')
-KEEP_EXPORTS = ("css",)   # the item's own styles stay; its sample, notes, basis and key lines are the library's, not the dashboard's
 LIBRARIES = [(re.compile(r"\bd3\.(select|selectAll|create|scale\w*|axis\w*|line|area|arc|pie|stack|geo\w*|force\w*)\b"),
               ["https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"]),
              (re.compile(r"\bPlotly\.(newPlot|react|plot)\b"), ["https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"]),
@@ -270,90 +174,6 @@ LIBRARIES = [(re.compile(r"\bd3\.(select|selectAll|create|scale\w*|axis\w*|line|
              (re.compile(r"\bvegaEmbed\s*\("), ["https://cdn.jsdelivr.net/npm/vega@5.30.0/build/vega.min.js",
                                                "https://cdn.jsdelivr.net/npm/vega-lite@5.21.0/build/vega-lite.min.js",
                                                "https://cdn.jsdelivr.net/npm/vega-embed@6.26.0/build/vega-embed.min.js"])]
-KINDS = {"chart": "chart", "animation": "chart", "table": "table", "hero card": "hero", "layout": "text"}
-OWN = {"chart": "CT-34", "html": "TB-09"}
-MONEY = re.compile(r"(paid|amount|cost|allowed|charge|spend|revenue|premium|price|dollar|pmpm|billed|payment|expense|sales|budget|reserve|ibnr)", re.I)
-
-
-def visual_item(lib: Path, iid: str) -> dict:
-    """A library visual: items/<type>/<id>-<name>.visual.js, or a folder item holding one *.visual.js (a text box)."""
-    files = sorted((lib / "items").glob(f"*/{iid}-*.visual.js"))
-    if not files:
-        folders = [p for p in sorted((lib / "items").glob(f"*/{iid}-*")) if p.is_dir()]
-        inner = sorted(folders[0].glob("*.visual.js")) if folders else []
-        if folders and len(inner) > 1:
-            t = item_meta(folders[0]).get("type", "folder item")
-            raise Stop(f"{iid} is a {t} with {len(inner)} visual files ({', '.join(p.name for p in inner)}): not supported in the "
-                       "plain form. A section holds one visual.js, and the frame (app.js) draws no second box (visual-2.js). "
-                       "For a note beside a chart: add the chart, then a text box (--use LY-14), and put the two in one row "
-                       'of the tab in page-map.json (["s7_chart:2", "s8_note:1"]); or use the npm form')
-        if folders and not inner:
-            t = item_meta(folders[0]).get("type", "folder item")
-            raise Stop(f"{iid} is a {t} with no visual file: new-section copies a chart, table, hero card or text box")
-        if not inner:
-            raise Stop(f"{iid}: no visual with that id in the design library (its support/index/ lists the ids)")
-        files = inner
-    text = files[0].read_text(encoding="utf-8").replace("\r\n", "\n")
-    sheets = [p for p in sorted(files[0].parent.glob("*.css"))] if files[0].parent.name.startswith(iid) else []
-    if sheets and not re.search(r"^export const css\s*=", text, re.M):
-        # a folder item (a text box) keeps its styles in a css file beside its visual: carried as `export const css`, which the
-        # runtime puts on the page under the box's own scope
-        css = "\n".join(re.sub(r"^\s*/\*[^\n]*copied from the design library[^\n]*\*/\s*\n", "", p.read_text(encoding="utf-8"))
-                        .replace("\r\n", "\n").strip() for p in sheets)
-        css = css.replace("\\", "\\\\").replace("`", "\\`").replace("$", "\\$")
-        text = text.rstrip() + "\n\nexport const css = `\n" + css + "\n`;\n"
-    h = parse_visual(text)
-    if "id" not in h:   # a text box's folder: its item.md says what it is
-        meta = item_meta(files[0].parent)
-        h.update(id=meta.get("id", iid), name=meta.get("name", "item"), type=meta.get("type", "layout"))
-        h.setdefault("purpose", meta.get("purpose", ""))
-        h.setdefault("data", meta.get("data", ""))
-        h.setdefault("recipe", meta.get("recipe", ""))
-        h["slots"], h["kind"] = parse_note(h.get("data", "")), KINDS.get(h.get("type", ""), "chart")
-    return h
-
-
-def parse_visual(text: str) -> dict:
-    """A library visual file's header (id, name, type, data, recipe ...), its script (the consts, its css and the default
-    export), its slots and the section kind it makes. A box whose line 1 reads "// CT-47 line-lead, copied ..." gives
-    copied_id and copied_name."""
-    text = text.replace("\r\n", "\n")
-    lines = text.split("\n")
-    head, i = [], 0
-    while i < len(lines) and (lines[i].startswith("//") or not lines[i].strip()):
-        head.append(lines[i])
-        i += 1
-    h = {}
-    for n, ln in enumerate(head):
-        t = re.sub(r"^//\s?", "", ln).strip()
-        m = re.match(r"^([A-Z]{2}-\d{2,}) (\S+) \(([^)]+)\), from: (.*)$", t) if n == 0 else None
-        copied = re.match(r"^([A-Z]{2}-\d{2,}) ([\w-]+), copied from", t) if n == 0 else None
-        if m:
-            h.update(id=m.group(1), name=m.group(2), type=m.group(3))
-        elif copied:   # a box file (a masthead's): visual_item goes by item.md, masthead by this
-            h.update(copied_id=copied.group(1), copied_name=copied.group(2))
-        elif (m := re.match(r"^(\w+):\s*(.*)$", t)) and m.group(1) in ("data", "recipe", "frames", "fits"):
-            h[m.group(1)] = m.group(2).strip()
-        elif n == 1 and t:
-            h["purpose"] = t
-    body, j = [], i
-    while j < len(lines):   # the consts and the default export; named exports dropped but the item's css
-        m = re.match(r"^export const (\w+)\s*=", lines[j])
-        if not m:
-            body.append(lines[j])
-            j += 1
-            continue
-        start = j
-        if not re.search(r";\s*$", lines[j]):
-            while j < len(lines) and not re.match(r"^(`|\]|\})?;$", lines[j]):
-                j += 1
-        j += 1
-        if m.group(1) in KEEP_EXPORTS:
-            body += lines[start:j]
-    script = re.sub(r"\n{3,}", "\n\n", re.sub(r"^\s*\n", "", "\n".join(body))).rstrip() + "\n"
-    h["script"], h["slots"] = script, parse_note(h.get("data", ""))
-    h["kind"] = KINDS.get(h.get("type", ""), "chart")
-    return h
 
 
 def parse_note(line: str) -> list:
@@ -370,7 +190,7 @@ def parse_note(line: str) -> list:
 SAMPLE_WORDS = ["Sample values", "What is measured, the period and the basis", "What is counted, the period and the basis",
                 "Heading: what", "Caption: the", "Label: what", "Sentence: "]   # the library's support/wording.json "sample"
 _SAMPLES: dict = {}
-SAMPLE_LINE = "// sample words to replace: "   # a copy's header line naming the library's sample words new-section found in it
+SAMPLE_LINE = "// sample words to replace: "   # an older copy's header line naming the library's sample words found in it
 
 
 def recorded_samples(text: str) -> list:
@@ -539,12 +359,12 @@ def library_samples(lib, iid: str) -> list:
 def sample_spots(text: str, samples: list) -> list:
     """[(line number, sample words)] for each line of a copied visual still holding sample wording (one per line, the longest)."""
     found = {}
-    lines = (text or "").replace("\r\n", "\n").split("\n")
+    text = (text or "").replace("\r\n", "\n")
+    text = blank_lines(text, [b for b in export_blocks(text) if b["name"] in ("css", "motionJs")])   # styles and motion code: not words
+    lines = text.split("\n")
     start = next((n for n, ln in enumerate(lines) if ln.startswith("export ")), 0)
     for n in range(start, len(lines)):
         ln = lines[n]
-        if re.match(r"^export\s+const\s+(css|motionJs)\b", ln):
-            break
         flat = re.sub(r"\$\{[^{}]*\}", " ", re.sub(r"\s+", " ", ln)).lower()
         for w in samples:
             ww = re.sub(r"\$\{[^{}]*\}", " ", re.sub(r"\s+", " ", str(w))).strip()
@@ -562,24 +382,6 @@ def copied_id(text: str):
     return m.group(1) if m else None
 
 
-def guess_format(cols: list, rows: list):
-    """As the library: money words with values of 1,000 or more: $short; share, rate or pct between -1 and 1: .1%; else ","."""
-    vals_all = [r.get(c) for r in rows or [] for c in cols if isinstance(r, dict) and r.get(c) is not None]
-    vals = [v for v in vals_all if isinstance(v, (int, float)) and not isinstance(v, bool)]
-    name = " ".join(cols)
-    if not vals and vals_all:
-        return "text", f"{', '.join(cols)}: text values"
-    if not vals:
-        if MONEY.search(name):
-            return "$short", f"money word in {', '.join(cols)} (no values to go by)"
-        return ",", "no values to go by"
-    if MONEY.search(name) and max(abs(v) for v in vals) >= 1000:
-        return "$short", f"money word in {', '.join(cols)}, values of 1,000 or more"
-    if re.search(r"(share|rate|pct)", name, re.I) and all(-1 <= v <= 1 for v in vals):
-        return ".1%", f"share, rate or pct in {', '.join(cols)}, values between -1 and 1"
-    return ",", f"{', '.join(cols)}: plain numbers"
-
-
 def format_slot(name: str, slots: list) -> str:
     if name != "format":
         return name[:-7]
@@ -590,388 +392,204 @@ def format_slot(name: str, slots: list) -> str:
     return fig["key"] if fig else "value"
 
 
-def lit(v) -> str:
-    if v is None:
-        return "null"
-    if isinstance(v, list):
-        return "[" + ", ".join(json.dumps(x, ensure_ascii=False) for x in v) + "]"
-    return json.dumps(v, ensure_ascii=False)
-
-
-def fill_visual(it: dict, sid: str, cols: dict, rows: list, lib: Path, own: bool) -> tuple:
-    """The item's script with line 1 naming it and its header filled: file, each slot's column(s), each format guessed.
-    A required slot with no column is null with a MANUAL comment. -> (text, manual, info)."""
-    manual, info = [], []
-    top = [f"// {it['id']} {it['name']}, copied from the design library. Edit freely." if not own
-           else f"// own, started from {it['id']} {it['name']}. Edit freely."]
-    if it.get("data"):
-        top.append(f"// data: {it['data']}")
-    if it.get("recipe"):
-        top.append(f"// recipe: {it['recipe']}")
-    loads = [u for rx, urls in LIBRARIES if rx.search(it["script"]) for u in urls]
-    if loads:
-        top.append(f"// loads: {' '.join(loads)}")
-    maps = sorted({m for m in re.findall(r"""["']?\bmap["']?\s*:\s*["']([\w-]+)["']""", it["script"])
-                   if (lib / "support" / "maps" / f"{m}.js").is_file()})
-    if maps:
-        top.append(f"// maps: {' '.join(maps)}")
-        info.append(f"it draws the map {', '.join(maps)}: the frame has no map files yet (the library's support/maps/)")
-    lines = it["script"].split("\n")
-    end = next((n for n, ln in enumerate(lines) if ln.startswith("export ")), len(lines))
-    slots = it["slots"]
-    by_key = {s["key"]: s for s in slots}
-    for n in range(end):
-        m = CONST_LINE.match(lines[n])
-        if not m:
-            continue
-        name, comment, value = m.group(2), m.group(5) or "", None
-        if name == "file":
-            value = sid
-        elif name.endswith("_file"):
-            comment = f"   // MANUAL: {name}: give its source"
-            manual.append(f"{name}: give its source")
-        elif name == "format" or name.endswith("_format"):
-            cs = cols.get(format_slot(name, slots), [])
-            if cs and cs[0] == "rows":
-                value, why = ",", "a count of rows"
-            else:
-                value, why = guess_format(cs, rows)
-            if cs:
-                info.append(f'{name}: "{value}" ({why}); edit the line to choose')
-        elif name in cols:
-            s = by_key.get(name)
-            many = s and s["count"] in ("one or more", "any")
-            value = cols[name] if many else cols[name][0]
-        else:
-            s = by_key.get(name)
-            if not s:
-                continue
-            value = [] if s["count"] == "any" else None
-            if s["count"] in ("one", "one or more"):
-                msg = f"{name}: give a {'number' if s['kind'] == 'number' else 'text'} column of {sid}"
-                comment = f"   // MANUAL: {msg}"
-                manual.append(msg)
-            else:
-                info.append(f"{name} ({s['count']}): no column given, so {lit(value)}")
-        lines[n] = m.group(1) + lit(value) + ";" + comment
-    text = "\n".join(top) + "\n" + "\n".join(lines)
-    if it["kind"] != "chart":   # the section's headline is the heading
-        text = re.sub(r'(<div class="lib-panelhead">\s*<div>)\s*<h2>[\s\S]*?</h2>', r"\1", text)
-    return text, manual, info
-
-
-# ------------------------------------------------------------------ data.py: a pylib/dash.py helper when the slots allow it
-
-def pretty(col: str) -> str:
-    return "The row count" if col == "rows" else col.replace("_", " ").strip().capitalize()
-
-
-def word_format(spec: str) -> str:
-    return {"$short": "compact", ",": "int", ".1%": "pct:1"}.get(spec, "short")
-
-
-def is_date(ctype: str) -> bool:
-    return bool(re.match(r"(DATE|TIMESTAMP)", ctype or "", re.I))
-
-
 NUMBER_TYPE = re.compile(r"(TINYINT|SMALLINT|INTEGER|INT|BIGINT|HUGEINT|UTINYINT|USMALLINT|UINTEGER|UBIGINT|UHUGEINT|"
                          r"FLOAT|REAL|DOUBLE|DECIMAL|NUMERIC)", re.I)
 
 
-def plan_data(it: dict, table, cols: dict, types: dict, manual=None, only=None) -> dict:
-    """What data.py does: {code, how, manual: [...], headline, note, label_fill}. A shape the helpers cannot make gets MANUAL.
-    only: {column: value} the rows always keep (--only), written as only={...}."""
-    keep = f", only={json.dumps(only, ensure_ascii=False)}" if only else ""
-    keys = {s["key"]: s for s in it["slots"]}
-    need = [s["key"] for s in it["slots"] if s["count"] in ("one", "one or more") and s["kind"] != "figure"]
-    label, value = cols.get("label", []), cols.get("value", [])
-    out = {"manual": list(manual or []), "headline": "", "note": [], "label_fill": None}
-    if not table:
-        out["manual"].append("no --table given: write the query that returns the rows (see pylib/dash.py)")
-    elif "label" in keys and "value" in keys and len(label) == 1 and len(value) == 1:
-        lab, val = label[0], value[0]
-        month = is_date(types.get(lab, ""))
-        call = (f'count_by(db, "{table}", by="{lab}", name="rows", filters=filters{keep}{", month=True" if month else ""})' if val == "rows"
-                else f'sum_by(db, "{table}", by="{lab}", value="{val}", filters=filters{keep}{", month=True" if month else ""})')
-        f = word_format("," if val == "rows" else guess_format([val], [])[0])
-        if month:
-            out["code"] = (f"from pylib.dash import {'count_by' if val == 'rows' else 'sum_by'}, extremes\n\n\n"
-                           f"def run(db, filters):\n    rows = {call}\n    figures = extremes(rows, \"{lab}\", \"{val}\")\n"
-                           f"    last = rows[-1] if rows else {{}}\n"
-                           f"    figures.update(latest=last.get(\"{val}\"), latest_label=last.get(\"{lab}\"))\n"
-                           f"    return {{\"rows\": rows, \"figures\": figures}}\n")
-            out["headline"] = f"{pretty(val)} was highest in {{largest_label|month}}, at {{largest|{f}}}"
-            out["note"] = [f"{{latest_label|month}}: {{latest|{f}}}."]
-            out["how"] = f"{call.split('(')[0]} by month of {lab}"
-        else:
-            out["code"] = (f"from pylib.dash import {'count_by' if val == 'rows' else 'sum_by'}, extremes\n\n\n"
-                           f"def run(db, filters):\n    rows = {call}\n"
-                           f"    return {{\"rows\": rows, \"figures\": extremes(rows, \"{lab}\", \"{val}\")}}\n")
-            out["headline"] = f"{{largest_label|name}} is largest, with {{largest|{f}}} ({{largest_share|pct:0}} of the total)"
-            out["note"] = [f"{{smallest_label|name}} is smallest, with {{smallest|{f}}}."]
-            out["how"] = f"{call.split('(')[0]} of {val} by {lab}"
-    elif "value" in keys and len(value) == 1 and not label and it["kind"] in ("hero", "text"):
-        val = value[0]
-        f = word_format("," if val == "rows" else guess_format([val], [])[0])
-        measure = "count(*)" if val == "rows" else f'coalesce(sum("{val}"), 0)'
-        lab_line = f'"label": "{pretty(val)}", ' if "label" in keys else ""
-        out["code"] = ("from pylib.dash import columns, one, where\n\n\n"
-                       f"def run(db, filters):\n    w, params = where(filters, columns(db, \"{table}\"){keep})\n"
-                       f"    f = one(db, f'SELECT {measure} AS \"{val}\" FROM \"{table}\" {{w}}', params)\n"
-                       f"    rows = [{{{lab_line}\"{val}\": f.get(\"{val}\")}}]\n"
-                       f"    return {{\"rows\": rows, \"figures\": {{\"total\": f.get(\"{val}\")}}}}\n")
-        out["headline"] = f"{pretty(val)} totals {{total|{f}}}"
-        out["how"] = f"one row: {'rows counted' if val == 'rows' else f'{val} summed'}"
-        if "label" in keys:
-            out["label_fill"] = "label"
-    else:
-        given = ", ".join(f"{k}={','.join(v)}" for k, v in cols.items()) or "none"
-        out["manual"].append(f"the helpers make rows for a label and one value (a chart or table: --slot label=<column> "
-                             f"--slot value=<column>) or one total (one total: give only --slot value=<column>); "
-                             f"slots given: {given}. Else write the query (pylib/dash.py: where, rows, one)")
-        if only:
-            out["manual"].append(f"keep only these rows: pass only={json.dumps(only, ensure_ascii=False)} to where(filters, "
-                                 f"columns(db, \"{table}\"), only=...)")
-    if "code" in out:
-        filled = set(cols) | ({"label"} if out["label_fill"] else set())
-        for k in need:
-            if k not in filled:
-                out["manual"].append(f"{k}: the rows need a {'number' if keys[k]['kind'] == 'number' else 'text'} column for this slot")
-        if it.get("recipe"):
-            out["manual"].append(f"recipe: work out {it['recipe']}")
-    if out["manual"]:
-        lines = [f"# MANUAL: {m}" for m in out["manual"]]
-        want = ", ".join(s["key"] for s in it["slots"] if s["kind"] != "figure") or "the columns the visual's header names"
-        if "code" in out:
-            head, _, rest = out["code"].partition("\n\n\n")
-            out["code"] = head + "\n\n" + "\n".join(lines) + "\n\n\n" + rest
-        else:
-            out["code"] = ("from pylib.dash import columns, one, rows, where  # noqa: F401\n\n"
-                           + "\n".join(lines) + "\n\n\n"
-                           f"def run(db, filters):\n    # rows: one dict per row, with columns for {want}\n"
-                           "    return {\"rows\": [], \"figures\": {}}\n")
-            out["how"] = "a MANUAL line (no helper fits)"
+# ------------------------------------------------------------------ a section as a hand leaves it: its kind, notes, blocks, what it reads
+
+KIND_OF_ID = {"CT": "chart", "AN": "chart", "TB": "table", "HC": "hero", "LY": "text"}   # a library id's letters -> section kind
+LIB_ONLY = {   # blocks a library visual carries for its library page only; a dashboard never shows them
+    "sample": "the library's made-up sample rows, not this dashboard's data",
+    "notesText": "the library page's notes on the item",
+    "basisLine": "the library page's basis line (the section's basis in settings.json says what the data is)",
+    "keyHtml": "the key the library page shows under the chart (say what the marks mean in the section's note)",
+    "wrapHtml": "the library page's heading and frame round the chart (the section has its own)",
+}
+FILTER_USE = re.compile(r"""\bfilters\s*(?:\.get\(\s*|\[\s*)["']([^"']+)["']|["']([^"']+)["']\s+(?:not\s+)?in\s+filters\b""")
+
+
+def kind_of(st: dict, vtext) -> str:
+    """The section's kind: settings.json "kind", else what its visual's line 1 names (CT, AN chart; TB table; HC hero;
+    LY text), else chart. A text section with no visual.js says "kind": "text". The page reads it the same way (app.js)."""
+    if isinstance(st, dict) and st.get("kind"):
+        return st["kind"]
+    if vtext is None:
+        return "chart"
+    cid = copied_id(vtext)
+    return KIND_OF_ID.get(cid[:2], "chart") if cid else "chart"
+
+
+def export_blocks(text: str) -> list:
+    """The script's "export const <name> = ..." blocks: [{name, start, end}] (1-based lines), as the deck tool reads them."""
+    lines, out, i = (text or "").replace("\r\n", "\n").split("\n"), [], 0
+    while i < len(lines):
+        m = re.match(r"^export const (\w+)\s*=", lines[i])
+        if m:
+            j = i
+            if not re.search(r";\s*$", lines[i]):
+                j = i + 1
+                while j < len(lines) and not re.match(r"^(`|\]|\})?;\s*$", lines[j]):
+                    j += 1
+            j = min(j, len(lines) - 1)
+            out.append({"name": m.group(1), "start": i + 1, "end": j + 1})
+            i = j
+        i += 1
     return out
 
 
-def run_section(sid: str):
-    """The section's rows and figures with no filter set, or (None, None, why)."""
-    db, why = open_db()
-    if db is None:
-        return None, None, why
-    import importlib.util
-    sys.path.insert(0, str(ROOT))
+def blank_lines(text: str, blocks: list) -> str:
+    """The text with those blocks' lines emptied (the line count kept)."""
+    lines = (text or "").replace("\r\n", "\n").split("\n")
+    for b in blocks:
+        for n in range(b["start"] - 1, b["end"]):
+            lines[n] = ""
+    return "\n".join(lines)
+
+
+def piece_notes(text, mark: str) -> list:
+    """A piece's note: its comment lines starting "<mark> note:" in the comment lines at its top (directly under line 1).
+    Notes are for the next builder: nothing shows them or reads them as words or figures."""
+    out = []
+    for ln in (text or "").replace("\r\n", "\n").split("\n")[1:]:
+        s = ln.strip()
+        if not s.startswith(mark):
+            if s:
+                break
+            continue
+        hit = re.match(rf"^{re.escape(mark)}\s*note:\s*(.*)$", s)
+        if hit:
+            out.append(hit.group(1).strip())
+    return out
+
+
+def purposes(m: dict) -> dict:
+    """The map's "purpose" block: {section id: one or two sentences on why the section is there}."""
+    p = m.get("purpose") if isinstance(m, dict) else None
+    return {str(k): str(v) for k, v in p.items() if isinstance(v, str)} if isinstance(p, dict) else {}
+
+
+def traced_run(mod, db, filters: dict):
+    """data.py's run(db, filters), noting the tables it read and each where() it made (pylib/dash.py TRACE). -> (out, seen)."""
+    from pylib import dash
+    dash.TRACE = []
     try:
-        spec = importlib.util.spec_from_file_location(f"section_{sid}", SECTIONS / sid / "data.py")
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        out = mod.run(db, {}) or {}
-        return as_plain_rows(out.get("rows")) or [], dict(out.get("figures") or {}), ""
-    except Exception as e:   # noqa: BLE001 - said, not raised: the files stay for the user to fix
-        from pylib.dash import plain_error
-        return None, None, plain_error(e, f"sections/{sid}/data.py")
+        out = mod.run(db, filters)
     finally:
-        db.close()
+        seen, dash.TRACE = dash.TRACE, None
+    return out, seen
 
 
-# ------------------------------------------------------------------ new-section
+def code_only(py: str) -> str:
+    """A Python file without its comment lines and its def run line (what a filter use or a table name is looked for in)."""
+    return "\n".join(ln for ln in (py or "").split("\n") if not ln.strip().startswith("#") and not re.match(r"^def run\s*\(", ln))
 
-def parse_slots(given) -> dict:
-    out = {}
-    for s in given or []:
-        k, eq, v = str(s).partition("=")
-        names = [c.strip() for c in v.split(",") if c.strip()]
-        if not eq or not k.strip() or not names:
-            raise Stop(f"--slot {s}: write SLOT=COLUMN (several columns: SLOT=a,b)")
-        out[k.strip().replace("-", "_")] = names
+
+def reads_of(seen: list, table_cols: dict, dtext: str) -> dict:
+    """What a section's data.py read with no filter set: {"tables": [...], "wheres": [(table or None, [columns], {only})]}.
+    A data.py that used no helper: the loaded tables its code names."""
+    tables = list(dict.fromkeys(x[1] for x in seen if x[0] == "table" and x[1] in table_cols))
+    wheres = []
+    for x in seen:
+        if x[0] != "where":
+            continue
+        cols = list(x[1])
+        t = next((t for t in tables if list(table_cols[t]) == cols), None) or \
+            next((t for t, c in table_cols.items() if list(c) == cols), None)
+        wheres.append((t, cols, x[2]))
+    if not tables:
+        code = code_only(dtext)
+        tables = [t for t in table_cols if re.search(rf"""(?<![\w.]){re.escape(t)}(?![\w])""", code)]
+    return {"tables": tables, "wheres": wheres}
+
+
+def filter_effects(sid: str, tab, ignores: list, specs: list, reads: dict, dtext: str) -> list:
+    """How each page-map filter bears on a section: [(filter line, state, why)]; state is "changes", "ignored", "not reached"
+    (placed on another tab or section), "regroups" (a period filter on a section grouped by month) or "cannot narrow"."""
+    from pylib.dash import reaches
+    out = []
+    code = code_only(dtext)
+    for f in specs:
+        name = f["name"]
+        kind = base_kind(f.get("kind"))
+        if not reaches(f.get("place"), sid, tab):
+            out.append((f, "not reached", f'placed at {f.get("place")}'))
+        elif name in ignores:
+            out.append((f, "ignored", 'listed under "ignores"'))
+        elif f.get("reloads"):
+            out.append((f, "changes", "it reloads the data"))
+        elif kind == "period":
+            grouped = re.search(r"month\s*=\s*True|\bgrain\s*\(", code)
+            out.append((f, "regroups" if grouped else "not grouped", "grouped by month" if grouped else "not grouped by month"))
+        else:
+            col = f.get("column") or name
+            if reads["wheres"]:
+                holders = [w for w in reads["wheres"] if col in w[1]]
+                if holders and all(col in w[2] for w in holders):
+                    out.append((f, "cannot narrow", f"data.py always keeps {col} = {holders[0][2][col]} (only=...)"))
+                elif holders:
+                    out.append((f, "changes", ""))
+                else:
+                    which = ", ".join(dict.fromkeys(w[0] or "the table it reads" for w in reads["wheres"]))
+                    out.append((f, "cannot narrow", f"{which} has no {col} column"))
+            elif re.search(r"\bfilters\b", code):
+                ok = [t for t in reads["tables"] if col in TABLE_COLS.get(t, {})]
+                out.append((f, "changes", "") if ok or not reads["tables"] else
+                           (f, "cannot narrow", f"{', '.join(reads['tables'])} has no {col} column"))
+            else:
+                out.append((f, "cannot narrow", "its data.py does not use filters (pass filters to where(), sum_by or count_by)"))
     return out
 
 
-def new_section(a) -> int:
-    if not a.rest:
-        raise Stop("use: python run.py new-section <name> --use <library id> --tab <tab id> [--table T --slot SLOT=COLUMN ...]")
-    name = re.sub(r"^s\d+_", "", re.sub(r"[^a-z0-9]+", "_", a.rest[0].lower()).strip("_"))
-    if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
-        raise Stop(f'"{a.rest[0]}" is not a usable name (letters, numbers, _; e.g. paid_by_month)')
-    if bool(a.use) == bool(a.own):
-        raise Stop("say what to copy: --use <library id> (CT-34, TB-09, HC-15 ...) or --own chart|html for a blank one")
-    if a.own and a.own not in OWN:
-        raise Stop("--own takes chart or html")
-    m = read_map()
-    tabs = m.get("tabs") or []
-    if not a.files_only:
-        ids = [t["id"] for t in tabs]
-        if not a.tab:
-            raise Stop(f"--tab <tab id> is needed (tabs: {', '.join(ids) or 'none'}); --files-only leaves page-map.json alone")
-        if a.tab not in ids:
-            raise Stop(f'no tab "{a.tab}" in page-map.json (tabs: {", ".join(ids) or "none"})')
-    if any(f.split("_", 1)[1] == name for f in section_folders()):
-        raise Stop(f"a section named {name} is already there: {next(f for f in section_folders() if f.split('_', 1)[1] == name)}")
-    lib = find_library(a.library)
-    own = bool(a.own)
-    it = visual_item(lib, need_id(OWN[a.own] if own else a.use, "new-section <name> --use CT-34 --tab <tab id>"))
-    cols = parse_slots(a.slot)
-    unknown = [k for k in cols if k not in {s["key"] for s in it["slots"]}]
-    if unknown:
-        raise Stop(f"{unknown[0]} is not a slot of {it['id']} (its slots: {', '.join(s['key'] for s in it['slots']) or 'none'})")
-    for s in it["slots"]:
-        if s["key"] in cols and s["count"] not in ("one or more", "any") and len(cols[s["key"]]) > 1:
-            raise Stop(f"{s['key']} takes one column; give one (--slot {s['key']}=<column>)")
-    only = {}
-    for kv in a.only or []:
-        k, eq, v = str(kv).partition("=")
-        if not eq or not k.strip():
-            raise Stop(f"--only {kv}: write COLUMN=VALUE (e.g. --only status=paid)")
-        only[k.strip()] = v.strip()
-    types, notes, counted, extra = {}, [], None, []
-    if a.table:
-        db, why = open_db()
-        if db is None:
-            notes.append(f"columns not checked: {why}")
+TABLE_COLS: dict = {}   # table -> {column: type}, filled by status and check once the data is open
+
+
+def is_num(v) -> bool:
+    import decimal
+    return isinstance(v, (int, float, decimal.Decimal)) and not isinstance(v, bool) and v == v
+
+
+def plain_total(v) -> str:
+    v = float(v)
+    return f"{v:,.0f}" if abs(v - round(v)) < 1e-9 else f"{v:,.2f}"
+
+
+def totals_line(rows: list, reads: dict, db) -> str:
+    """Goal: a section's figures agree with its source. Its row count, and each number column's total beside the same total
+    taken straight from the table it read (under its fixed only= conditions, no filter set)."""
+    from pylib.dash import where
+    nums = [c for c in dict.fromkeys(k for r in rows for k in r) if any(is_num(r.get(c)) for r in rows)]
+    sources = list(dict.fromkeys((w[0], json.dumps(w[2], sort_keys=True)) for w in reads["wheres"] if w[0])) or \
+        [(t, "{}") for t in reads["tables"]]
+    found = []   # (table, only, {column: total}, row count)
+    for t, only_s in sources:
+        only = json.loads(only_s)
+        types = TABLE_COLS.get(t, {})
+        tnum = [c for c, ty in types.items() if NUMBER_TYPE.match(ty)]
+        w, p = where({}, list(types), only)
+        got = db.execute(f'SELECT count(*), {", ".join(f"sum({chr(34)}{c}{chr(34)})" for c in tnum) or "0"} FROM "{t}" {w}', p).fetchone()
+        found.append((t, only, dict(zip(tnum, got[1:])), got[0]))
+    say = lambda t, only: t + (" where " + " and ".join(f"{k} = {v}" for k, v in only.items()) if only else "")  # noqa: E731
+    parts = []
+    for c in nums:
+        total = sum(float(r[c]) for r in rows if is_num(r.get(c)))
+        near = lambda x: x is not None and abs(float(x) - total) <= max(0.005, abs(total) * 1e-9)  # noqa: E731
+        same = [(t, o, s[c]) for t, o, s, _ in found if c in s]
+        hit = next(((t, o, c2) for t, o, s, n in found for c2, x in [*([(c, s[c])] if c in s else []), *s.items(), ("rows", n)] if near(x)), None)
+        if hit:
+            t, o, c2 = hit
+            parts.append(f"{c} {plain_total(total)} = {'row count' if c2 == 'rows' else 'sum of ' + c2} in {say(t, o)}")
+        elif same:
+            t, o, x = same[0]
+            parts.append(f"{c} {plain_total(total)}, but the sum of {c} in {say(t, o)} is {plain_total(x or 0)} "
+                         f"(off by {plain_total(total - float(x or 0))})")
         else:
-            try:
-                types = table_columns(db, a.table)
-                if not types:
-                    raise Stop(f'no table "{a.table}" in data/app.duckdb (tables: {", ".join(table_names(db)) or "none"}); '
-                               "load.py's TABLES names them")
-                if own and not cols:   # a blank section: a text column with few values, and the first number column
-                    texts = [c for c, t in types.items() if re.match(r"(VARCHAR|TEXT)", t, re.I)
-                             and db.execute(f'SELECT count(DISTINCT "{c}") FROM "{a.table}"').fetchone()[0] <= 30]
-                    nums = [c for c, t in types.items() if re.match(r"(DOUBLE|DECIMAL|FLOAT|REAL|BIGINT|INTEGER|HUGEINT|SMALLINT)", t, re.I)]
-                    if texts:
-                        cols["label"] = [texts[0]]
-                    nums = [c for c in nums if MONEY.search(c)] + [c for c in nums if not MONEY.search(c)]   # a money column first
-                    cols["value"] = [nums[0]] if nums else ["rows"]
-                vc = cols.get("value", [])
-                if len(vc) == 1 and vc[0] in types and not NUMBER_TYPE.match(types[vc[0]]):   # a text value: counted, not summed
-                    n_all, n_vals, n_distinct = db.execute(
-                        f'SELECT count(*), count("{vc[0]}"), count(DISTINCT "{vc[0]}") FROM "{a.table}"').fetchone()
-                    counted = (vc[0], types[vc[0]], n_all, n_vals, n_distinct)
-            finally:
-                db.close()
-            for k, v in cols.items():
-                bad = [c for c in v if c != "rows" and c not in types]
-                if bad:
-                    raise Stop(f'column "{bad[0]}" is not in {a.table} (its columns: {", ".join(types)})')
-            for k, v in list(only.items()):
-                if k not in types:
-                    raise Stop(f'--only {k}={v}: no column "{k}" in {a.table} (its columns: {", ".join(types)})')
-                if NUMBER_TYPE.match(types[k]) and re.fullmatch(r"-?\d+(\.\d+)?", v):
-                    only[k] = float(v) if "." in v else int(v)
-    elif only:
-        raise Stop("--only needs --table (the rows it keeps come from that table)")
-    elif cols:
-        notes.append("no --table: data.py gets a MANUAL line; the slots fill only the visual's header")
-
-    if counted:
-        col, ctype, n_all, n_vals, n_distinct = counted
-        cols["value"] = ["rows"]
-        kind = "date" if is_date(ctype) else "text"
-        per = f" per {cols['label'][0]}" if cols.get("label") else ""
-        notes.append(f"value: {col} is a {kind} column ({ctype}), so data.py counts rows{per} (count_by) instead of summing it; "
-                     "the visual's value column is rows")
-        if n_distinct < n_all:
-            extra.append(f"{col} repeats ({n_all:,} rows, {n_distinct:,} different values"
-                         + (f", {n_all - n_vals:,} empty" if n_vals < n_all else "") + f"): the count is of rows, not of {col} "
-                         f'values; to count each {col} once, write count(DISTINCT "{col}") (pylib/dash.py: rows, where)')
-    n = max([int(re.match(r"s(\d+)_", f).group(1)) for f in section_folders()] + [0]) + 1
-    sid = f"s{n}_{name}"
-    plan = plan_data(it, a.table, cols, types, extra, only)
-    if only and "code" in plan and "only=" not in plan["code"]:
-        plan["manual"].append(f"--only {', '.join(f'{k}={v}' for k, v in only.items())}: add only={json.dumps(only)} to the query "
-                              "(where(filters, columns(db, table), only={...}))")
-    vcols = dict(cols)
-    if plan["label_fill"]:
-        vcols["label"] = [plan["label_fill"]]
-    folder = SECTIONS / sid
-    folder.mkdir(parents=True)
-    head = f"# {it['name'].replace('-', ' ').capitalize()} ({it['id']}) for {name.replace('_', ' ')}: {plan['how']}.\n"
-    (folder / "data.py").write_text(head + plan["code"], encoding="utf-8")
-    settings = {"headline": plan["headline"] or pretty(name), "note": plan["note"], "basis": "", "kind": it["kind"]}
-    (folder / "settings.json").write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    rows, figures, why = run_section(sid) if a.table else (None, None, "")
-    text, manual, info = fill_visual(it, sid, vcols, rows or [], lib, own)
-    (folder / "visual.js").write_text(text, encoding="utf-8")
-    words_left = sample_spots(text, library_samples(lib, it["id"]))   # the library's sample words still in the copy
-    if words_left:   # recorded in the header, so check finds them with no library at hand
-        tl = text.split("\n")
-        at = next((n for n, ln in enumerate(tl) if not ln.startswith("//")), len(tl))
-        tl.insert(at, SAMPLE_LINE + " | ".join(json.dumps(w, ensure_ascii=False) for _, w in words_left))
-        text = "\n".join(tl)
-        (folder / "visual.js").write_text(text, encoding="utf-8")
-        words_left = [(n + 1, w) for n, w in words_left]
-    empty_figures = [s["key"] for s in it["slots"] if s["count"] == "figure" and s["key"] not in vcols]
-    if "rows" in vcols.get("value", []) and re.search(r"h\.title\(", text):
-        words_left.append(("value", 'the value column "rows", shown as the heading "Rows": name the count for the reader '
-                           'in data.py (count_by(..., name="claim_lines")) and in the value line'))
-    if rows is not None and plan["headline"]:   # the headline's format word follows the guessed format
-        spec = re.search(r'^const format\s*=\s*"([^"]*)"', text, re.M)
-        if spec:
-            fw = word_format(spec.group(1))
-            for k in ("headline",):
-                settings[k] = re.sub(r"\{(largest|smallest|latest|total)\|(compact|int|pct:1|short)\}", rf"{{\1|{fw}}}", settings[k])
-            settings["note"] = [re.sub(r"\{(largest|smallest|latest|total)\|(compact|int|pct:1|short)\}", rf"{{\1|{fw}}}", x)
-                                for x in settings["note"]]
-            (folder / "settings.json").write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    if not a.files_only:
-        m = read_map()
-        tab = next(t for t in m["tabs"] if t["id"] == a.tab)
-        tab.setdefault("sections", []).append(sid)
-        write_map(m)
-    standard = record_standard_cards(lib)
-
-    print(f"{sid}: sections/{sid}/visual.js, settings.json and data.py ({it['id']} {it['name']}"
-          + (f", last on tab {a.tab})" if not a.files_only else ", not listed in page-map.json)"))
-    print(f"  data.py: {plan['how']}")
-    if rows is not None:
-        print(f"  its rows with no filter set: {len(rows)}, columns {', '.join(rows[0]) if rows else 'none'}; "
-              f"figures: {', '.join(figures) or 'none'}")
-    elif why:
-        print(f"  check: rows not run: {why}")
-    print("Its visual's header (sections/%s/visual.js):" % sid)
-    for ln in text.split("\n"):
-        if ln.startswith("export "):
-            break
-        if ln.strip():
-            print(f"  {ln}")
-    print("Words to write (settings.json):")
-    print(f"  headline: {settings['headline']}" + ("" if plan["headline"] else "  (a placeholder: make it the finding, built from figures)"))
-    for ln in settings["note"]:
-        print(f"  note: - {ln}")
-    print("  basis: what data, what period, what was left out (one line)")
-    print("  column words: the visual shows h.title(<column>) (\"paid_amount\" as \"Paid amount\"); write the reader's words in visual.js where they differ")
-    for s in standard:
-        print(f"  card frame: {s}: that card stays in the standard card (page-map.json card_frames)")
-    for x in notes:
-        print(f"note: {x}")
-    for x in info:
-        print(f"info: {x}")
-    if "by month" in plan.get("how", "") and it["kind"] == "chart":
-        print('info: the rows hold months as 2024-10; to show them as "Oct 24", add formatter: h.fmt("month") to the '
-              "x-axis axisLabel in visual.js (many months in a narrow card: also interval: <every Nth label>, about 6 shown)")
-    if only:
-        print(f"  only: data.py keeps only the rows with {', '.join(f'{k} = {v}' for k, v in only.items())} (only={json.dumps(only)})")
-    for x in manual:
-        print(f"MANUAL: {x} - edit sections/{sid}/visual.js (the const's line) and give the rows that column in data.py")
-    for n, w in words_left:
-        if n == "value":
-            print(f"MANUAL: sections/{sid}/visual.js: {w}")
-        else:
-            print(f'MANUAL: sections/{sid}/visual.js line {n}: the library\'s sample words "{cut(w, 90)}": write your own '
-                  "(check warns until they are gone)")
-    if empty_figures and it["kind"] in ("text", "hero"):
-        print(f"MANUAL: sections/{sid}/visual.js: {len(empty_figures)} figure slot(s) with no column ({', '.join(empty_figures)}): "
-              "give each a column of the rows (const figure = \"<column>\";) or delete the ones your words do not use, with their markup")
-    for x in plan["manual"]:
-        print(f"MANUAL: {x} - edit sections/{sid}/data.py")
-    if a.files_only:
-        print(f"  page-map.json not touched: list {sid} in a tab's \"sections\"")
-    if not a.files_only:
-        print("Next: python server.py and open the page")
-    return 0
+            parts.append(f"{c} {plain_total(total)} (matches no table total: fine for an average, a share or a peak)")
+    head = f"{len(rows)} row{'s' if len(rows) != 1 else ''}"
+    return head + ("; " + "; ".join(parts) if parts else "; no number column")
 
 
-# ------------------------------------------------------------------ show, swap, reword
+# ------------------------------------------------------------------ small readers check and status share
 
 def header_consts(text: str) -> dict:
     """{const name: value} of a visual's header: its const lines before the first export."""
@@ -993,193 +611,6 @@ def cut(s: str, n: int) -> str:
     return s if len(s) <= n else s[:n - 3] + "..."
 
 
-SLOT_NEED = {"one": "required, one column", "one or more": "required, one or more columns",
-             "optional": "optional, one column", "any": "optional, any number of columns"}
-TIME_SLOT = re.compile(r"period|month|quarter|year|date|week|day")
-
-
-def show_cmd(a) -> int:
-    iid = need_id(a.rest[0] if len(a.rest) == 1 else (a.use or ""), "show CT-34 (ids: the library's support/index/ pages)")
-    it = visual_item(find_library(a.library), iid)
-    print(f"{it['id']} {it['name']} ({it.get('type', '?')}): a section of kind {it['kind']}")
-    if it.get("purpose"):
-        print(f"  {cut(re.sub(r'^Use (it )?(for|to) ', 'For: ', it['purpose']), 150)}")
-    slots = it["slots"]
-    pad = max([6] + [len(s["name"]) for s in slots]) + 2
-    figure = lambda s: s["count"] == "figure" or s["kind"] == "figure"  # noqa: E731
-    if not slots:
-        print("Slots: none (its data is in its own script)")
-    else:
-        print("Slots its visual names (each a const in sections/sN_<name>/visual.js; new-section --slot sets it):")
-        for s in slots:
-            what = ("one figure: a column of data.py's rows, its first value used" if figure(s) else SLOT_NEED.get(s["count"], s["count"]))
-            print(f"  {s['name']:<{pad}}{'number' if s['kind'] == 'figure' else s['kind']}, {what}")
-    if it.get("recipe"):
-        print(f"Recipe (work it out in data.py): {cut(it['recipe'], 200)}")
-    db, why = open_db()
-    if db is None:
-        print(f"Columns that fit: not worked out ({why})")
-        return 0
-    try:
-        tables = {}
-        for t in table_names(db):
-            cols = {}
-            for c, ty in table_columns(db, t).items():
-                kind = "date" if is_date(ty) else "number" if NUMBER_TYPE.match(ty) else "text"
-                cols[c] = (kind, db.execute(f'SELECT count(DISTINCT "{c}") FROM "{t}"').fetchone()[0] if kind == "text" else None)
-            tables[t] = cols
-    finally:
-        db.close()
-    if not tables:
-        print("No tables loaded yet: name the input files in load.py, python load.py, then show again for columns.")
-        return 0
-    table, cols = next(iter(tables.items()))
-    others = list(tables)[1:]
-    texts = sorted([c for c, (k, _) in cols.items() if k == "text"], key=lambda c: cols[c][1] + (100000 if cols[c][1] > 200 else 0))
-    dates = [c for c, (k, _) in cols.items() if k == "date"]
-    nums = [c for c, (k, _) in cols.items() if k == "number"]
-    nums = [c for c in nums if MONEY.search(c)] + [c for c in nums if not MONEY.search(c)]   # a money column first
-    label = lambda c: f"{c} ({cols[c][1]:,} values)" if cols[c][0] == "text" else f"{c} (date, grouped by month)"  # noqa: E731
-    print(f"Columns that fit, from table {table}" + (f" (other tables: {', '.join(others)}; python run.py status lists theirs)" if others else "") + ":")
-    for s in slots:
-        if s["kind"] == "text" and not figure(s):
-            order = dates + texts if TIME_SLOT.search(s["name"]) else texts + dates
-            fit = [label(c) for c in order]
-        else:
-            fit = nums + (["rows (counts rows)"] if s["kind"] == "number" and not figure(s) else [])
-        print(f"  {s['name']:<{pad}}{cut(', '.join(fit) or '(none)', 110)}")
-    good = next((c for c in texts if 1 < cols[c][1] <= 50), texts[0] if texts else None)
-    parts, n = [], 0
-    for s in slots:
-        if s["count"] not in ("one", "one or more") or figure(s):
-            continue
-        if s["kind"] == "text":
-            parts.append(f"--slot {s['key']}=" + ((dates[0] if TIME_SLOT.search(s["name"]) and dates else None) or good or "<text column>"))
-        else:
-            parts.append(f"--slot {s['key']}={nums[n] if n < len(nums) else nums[0] if nums else 'rows'}")
-            n += 1
-    if it["kind"] in ("hero", "text") and not parts and "value" in {s["key"] for s in slots}:
-        parts.append(f"--slot value={nums[0] if nums else 'rows'}")
-    m = read_map()
-    tab = next((t["id"] for t in m.get("tabs") or []), "main")
-    print("Copy (change the name and columns as needed; optional slots are left out):")
-    print(f"  python run.py new-section {re.sub(r'[^a-z0-9]+', '_', it['name'].lower())} --use {it['id']} --tab {tab} --table {table}"
-          + "".join(f" {p}" for p in parts))
-    figs = [s["name"] for s in slots if figure(s)]
-    if figs:
-        print(f"  {', '.join(figs)}: a column data.py's rows carry, its first value used; write it in data.py, then set the const "
-              "in visual.js")
-    return 0
-
-
-def swap_cmd(a) -> int:
-    use = "swap <section> --use <library id> [--slot SLOT=COLUMN ...]"
-    if not a.rest or len(a.rest) > (1 if a.use else 2):
-        raise Stop(f"use: python run.py {use}")
-    sid = section_of(a.rest[0])
-    folder = SECTIONS / sid
-    vf, old = folder / "visual.js", folder / "visual.old.txt"
-    if not vf.is_file():
-        raise Stop(f"sections/{sid}/visual.js is not there: nothing to swap")
-    if old.exists():
-        raise Stop(f"sections/{sid}/visual.old.txt is still there (the visual before an earlier swap); redo its hand edits in "
-                   "visual.js, delete it, then swap")
-    lib = find_library(a.library)
-    it = visual_item(lib, need_id(a.use or (a.rest[1] if len(a.rest) > 1 else ""), use))
-    before = vf.read_text(encoding="utf-8").replace("\r\n", "\n")
-    old_slots, old_cols = visual_columns(before)
-    old_consts = header_consts(before)
-    hit = ID_RE.search(before.split("\n", 1)[0])
-    old_id = hit.group(0) if hit else "an own visual"
-    keys = {s["key"]: s for s in it["slots"]}
-    given = parse_slots(a.slot)
-    unknown = [k for k in given if k not in keys]
-    if unknown:
-        raise Stop(f"{unknown[0]} is not a slot of {it['id']} (its slots: {', '.join(keys) or 'none'})")
-    for k, v in given.items():
-        if keys[k]["count"] not in ("one or more", "any") and len(v) > 1:
-            raise Stop(f"{k} takes one column; give one (--slot {k}=<column>)")
-    # each new slot: --slot, else the old slot of the same name, else (a required one) an unused old slot of the same kind
-    cols, carried, by_kind, notes = dict(given), [], [], []
-    old_kind = {s["key"]: s["kind"] for s in old_slots}
-    for k in keys:
-        if k not in cols and old_cols.get(k):
-            cols[k] = old_cols[k]
-            carried.append(k)
-    used = set(carried)
-    for k, s in keys.items():
-        if k in cols or s["count"] not in ("one", "one or more") or s["kind"] == "figure":
-            continue
-        o = next((o for o in old_cols if o not in used and o not in keys and old_cols[o] and old_kind.get(o) == s["kind"]), None)
-        if o:
-            cols[k] = old_cols[o]
-            used.add(o)
-            by_kind.append(f"{k}={','.join(old_cols[o])} (the old {o}, also {s['kind']})")
-    for k in carried + [x.split("=", 1)[0] for x in by_kind]:
-        if keys[k]["count"] not in ("one or more", "any") and len(cols[k]) > 1:
-            notes.append(f"{k} takes one column: kept {cols[k][0]}, left out {', '.join(cols[k][1:])}")
-            cols[k] = cols[k][:1]
-    rows, figures, why = run_section(sid)
-    if rows:
-        have = set(k for r in rows for k in r)
-        for k, v in cols.items():
-            for c in v:
-                if c not in have:
-                    notes.append(f"{k}={c}: the section's rows have no column {c} (they have: {', '.join(sorted(have))}); data.py must return it")
-    text, manual, info = fill_visual(it, sid, cols, rows or [], lib, False)
-    lines, kept = text.split("\n"), []
-    for n, ln in enumerate(lines):   # a carried slot keeps its format
-        if ln.startswith("export "):
-            break
-        m = CONST_LINE.match(ln)
-        name = m.group(2) if m else ""
-        if not (name == "format" or name.endswith("_format")) or name not in old_consts:
-            continue
-        slot = format_slot(name, it["slots"])
-        if slot in carried and format_slot(name, old_slots) == slot:
-            lines[n] = m.group(1) + lit(old_consts[name]) + ";" + (m.group(5) or "")
-            kept.append(f"{name}={lit(old_consts[name])}")
-            info = [x for x in info if not x.startswith(f"{name}:")]
-    text = "\n".join(lines)
-    old.write_text(before, encoding="utf-8")
-    vf.write_text(text, encoding="utf-8")
-    sf = folder / "settings.json"
-    kind_note = ""
-    try:
-        st = json.loads(sf.read_text(encoding="utf-8")) if sf.is_file() else None
-    except ValueError:
-        st = None
-    if isinstance(st, dict) and st.get("kind", "chart") != it["kind"]:
-        was = st.get("kind", "chart")
-        st["kind"] = it["kind"]
-        sf.write_text(json.dumps(st, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        kind_note = f'settings.json "kind" is now "{it["kind"]}" (was "{was}"); its words are unchanged'
-    standard = record_standard_cards(lib)
-    print(f"swap: {sid}: sections/{sid}/visual.js is now {it['id']} {it['name']} (was {old_id}); the old script is kept as "
-          f"sections/{sid}/visual.old.txt. settings.json words and data.py are unchanged.")
-    print("  carried: " + (", ".join([f"{k}={','.join(cols[k])}" for k in carried if k not in given] + by_kind + kept) or "nothing"))
-    print("Its header:")
-    for ln in text.split("\n"):
-        if ln.startswith("export "):
-            break
-        if ln.startswith(("const ", "// data:")):
-            print(f"  {ln}")
-    if kind_note:
-        print(f"note: {kind_note}")
-    for x in notes:
-        print(f"note: {x}")
-    for x in info:
-        print(f"info: {x}")
-    for s in standard:
-        print(f"card frame: {s}: that card stays in the standard card (page-map.json card_frames)")
-    if rows is None:
-        print(f"info: the section's rows did not run ({why}), so no column was checked")
-    for x in manual:
-        print(f"MANUAL: {x} - edit sections/{sid}/visual.js (the const's line) and give the rows that column in data.py")
-    print("Next: redo any hand edits from visual.old.txt in visual.js, delete visual.old.txt, python run.py check.")
-    return 0
-
-
 RATIO_FORMATS = ("pct", "pts", "change", "direction", "signed")
 
 
@@ -1197,100 +628,11 @@ def ratio_problem(inner: str, metric: str, figures: dict):
     return None
 
 
-def reword_cmd(a) -> int:
-    use = 'reword <section> [--headline "..."] [--note "first line | second"] [--basis "..."]'
-    if len(a.rest) != 1:
-        raise Stop(f"use: python run.py {use}")
-    sid = section_of(a.rest[0])
-    in_script = [o for o, v in (("--name", a.name), ("--format", a.format), ("--caption", a.caption), ("--x-axis", a.x_axis),
-                                ("--y-axis", a.y_axis)) if v is not None]
-    if in_script:
-        raise Stop(f"{', '.join(in_script)}: edit sections/{sid}/visual.js instead (column words: h.title(c) or your own text; "
-                   "formats: its format consts; axis names: its chart option)")
-    if a.description is not None:
-        raise Stop("--description: a plain section has no description (settings.json holds headline, note, basis)")
-    if a.headline is not None and a.title is not None:
-        raise Stop("--headline and --title are the same words: give one")
-    headline = a.headline if a.headline is not None else a.title
-    if headline is None and a.note is None and a.basis is None:
-        raise Stop(f"say what to set: python run.py {use}")
-    sf = SECTIONS / sid / "settings.json"
-    try:
-        st = json.loads(sf.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        raise Stop(f"sections/{sid}/settings.json could not be read ({e}); fix it by hand first")
-    if not isinstance(st, dict):
-        raise Stop(f"sections/{sid}/settings.json must be one JSON object {{...}}")
-    new, changed = dict(st), []
-    if headline is not None:
-        if not headline.strip():
-            raise Stop("--headline: give the words (a section always has a headline)")
-        new["headline"] = headline.strip()
-        changed.append("headline")
-    if a.note is not None:
-        new["note"] = [re.sub(r"^-\s+", "", x.strip()) for x in re.split(r"\s+\|\s+", a.note) if x.strip()]
-        changed.append("note")
-    if a.basis is not None:
-        new["basis"] = a.basis.strip()
-        changed.append("basis")
-    live = ([("headline", new["headline"])] if headline is not None else []) + [("note", x) for x in (new["note"] if a.note is not None else [])] \
-        + ([("basis", new["basis"])] if a.basis is not None else [])
-    rows, figures, why = run_section(sid)
-    checks = []
-    for key, line in live:
-        for r in REF_RE.finditer(line):
-            inner = r.group(1)
-            metric, bar, fmt = inner.partition("|")
-            f0 = fmt.split(":", 1)[0].strip()
-            if not bar or not f0:
-                raise Stop(f'"{{{inner}}}" in "{line}" has no format: write {{name|format}}, e.g. {{total|compact}}')
-            if not format_ok(f0):
-                raise Stop(f'"{{{inner}}}" in "{line}": unknown format "{f0}" (word formats: {", ".join(WORD_FORMATS)})')
-            if figures is not None and metric.strip() not in figures:
-                raise Stop(f'"{{{inner}}}" in "{line}": no figure "{metric.strip()}" (data.py returns: {", ".join(figures) or "none"})')
-            if figures is not None and (p := ratio_problem(inner, metric.strip(), figures)):
-                checks.append(p)
-    if new == st:
-        print(f"reword: {sid} already reads that way; nothing to change")
-        return 0
-    sf.write_text(json.dumps(new, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"reword: {sid} (sections/{sid}/settings.json): {', '.join(changed)} changed")
-    for key, line in live:
-        print(f"  {key}: {line}")
-    if a.note is not None and not new["note"]:
-        print("  note: (none)")
-    for c in checks:
-        print(f"  check: {c}")
-    if figures is None and any(REF_RE.search(x) for _, x in live):
-        print(f"  check: the figures in the words were not checked ({why}); run python run.py check")
-    return 0
-
-
-# ------------------------------------------------------------------ new-filter and control
-
-def control_by_kind(lib: Path, kind: str):
-    for folder in sorted((lib / "items" / "controls").glob("CL-*")):
-        meta = item_meta(folder)
-        if folder.is_dir() and meta.get("kind") == kind:
-            return folder, meta
-    raise Stop(f"no library control draws a {kind} filter (items/controls)")
-
-
-def copy_kind(folder: Path, kind: str, again: bool) -> bool:
-    """controls/<kind>.js copied from the library once; False when it is already there."""
-    dest = ROOT / "controls" / f"{kind}.js"
-    if dest.exists() and not again:
-        return False
-    src = folder / "control.js"
-    if not src.is_file():
-        raise Stop(f"{folder.name} has no control.js in the library")
-    copy_keeping(dest, src.read_text(encoding="utf-8"))
-    return True
-
+# ------------------------------------------------------------------ filter kinds, and the masthead's files
 
 FILTER_KINDS = ("dropdown", "multi-select", "date-range", "search", "toggle", "period", "range")
-KIND_CONTROL = {"period": "CL-02"}   # a kind whose library control's item.md names another kind (CL-02: switch)
-GRAINS = {"m": "m", "month": "m", "q": "q", "quarter": "q", "y": "y", "year": "y"}
+CONTROL_ITEM = {"dropdown": "CL-05-dropdown", "multi-select": "CL-06-multi-select", "date-range": "CL-07-date-range",
+                "search": "CL-09-search-box", "toggle": "CL-08-toggle", "period": "CL-02-period-switch", "range": "CL-03-range-gate"}
 
 
 def base_kind(kind) -> str:
@@ -1298,355 +640,6 @@ def base_kind(kind) -> str:
     return re.sub(r"-\d+$", "", str(kind or "dropdown"))
 
 
-def kind_control(lib: Path, kind: str):
-    """(folder, item.md) of the library control that draws this filter kind."""
-    if kind in KIND_CONTROL:
-        return piece(lib, KIND_CONTROL[kind], "control")
-    return control_by_kind(lib, kind)
-
-
-def split_list(v) -> list:
-    return [x.strip() for x in str(v or "").split(",") if x.strip()]
-
-
-def grain_users() -> list:
-    """Sections whose data.py follows a period filter: month=True in a helper call, or grain(filters)."""
-    out = []
-    for sid in section_folders():
-        f = SECTIONS / sid / "data.py"
-        t = f.read_text(encoding="utf-8") if f.is_file() else ""
-        if re.search(r"month\s*=\s*True|\bgrain\s*\(", t):
-            out.append(sid)
-    return out
-
-
-def new_filter(a) -> int:
-    use = ("use: python run.py new-filter <name> --column C --kind dropdown|multi-select|date-range|search|toggle|range "
-           "[--label \"...\"] [--place dashboard|tab:<id>|section:<id>] [--step N]; --kind period [--options month,quarter,year] "
-           "[--default month]; --reloads --choices a,b,c [--default a]")
-    if not a.rest:
-        raise Stop(use)
-    name = re.sub(r"[^a-z0-9]+", "_", a.rest[0].lower()).strip("_")
-    if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
-        raise Stop(f'"{a.rest[0]}" is not a usable name (letters, numbers, _; e.g. claim_type)')
-    kind = a.kind or "dropdown"
-    if kind not in FILTER_KINDS:
-        raise Stop(f"--kind {kind}: one of {', '.join(FILTER_KINDS)}")
-    slow = bool(a.reloads)
-    if slow and kind in ("period", "range", "date-range", "search", "toggle", "multi-select"):
-        raise Stop(f"--reloads: a slow filter is one value from a list (--kind dropdown, the default), not a {kind}")
-    if (slow or kind == "period") and a.column:
-        raise Stop("--column: " + ("a slow filter has no column: load.py gets its value (--set name=value)" if slow else
-                                   "a period filter has no column: it sets the grain of every section grouped by month"))
-    if not slow and kind != "period" and not a.column:
-        raise Stop("--column <col> is needed (python run.py status lists the tables and their columns)")
-    for opt, val, ok in (("--choices", a.choices, slow), ("--options", a.options, kind == "period"),
-                         ("--step", a.step, kind == "range"), ("--default", a.default, slow or kind == "period")):
-        if val is not None and not ok:
-            raise Stop(f"{opt} goes with " + {"--choices": "--reloads", "--options": "--kind period", "--step": "--kind range",
-                                              "--default": "--kind period or --reloads"}[opt])
-    place = a.place or "dashboard"
-    m = read_map()
-    filters = m.get("filters", [])
-    if isinstance(filters, dict):
-        if filters:
-            raise Stop('page-map.json "filters" is the older form {"<name>": "<place>"}: write each as a line '
-                       '{"name", "label", "kind", "column", "place"} first')
-        filters = []
-    if not isinstance(filters, list):
-        raise Stop('page-map.json "filters" is a list: [{"name": "claim_type", "label": "Claim type", "kind": "dropdown", '
-                   '"column": "claim_type", "place": "dashboard"}]')
-    if any(isinstance(f, dict) and f.get("name") == name for f in filters):
-        raise Stop(f"a filter named {name} is already in page-map.json; edit its line")
-    tab_ids = [t["id"] for t in m.get("tabs") or []]
-    if place.startswith("tab:"):
-        if place[4:] not in tab_ids:
-            raise Stop(f'no tab "{place[4:]}" (tabs: {", ".join(tab_ids) or "none"})')
-    elif place.startswith("section:"):
-        if place[8:] not in section_folders():
-            raise Stop(f"no section {place[8:]} (sections: {', '.join(section_folders()) or 'none yet'})")
-    elif place != "dashboard":
-        raise Stop(f'--place {place}: "dashboard", "tab:<tab id>" or "section:<section id>"')
-    line = {"name": name, "label": a.label or (a.column or name).replace("_", " ").capitalize(), "kind": kind}
-    said = []
-    if slow:
-        choices = split_list(a.choices)
-        if not choices:
-            raise Stop("--choices a,b,c: the values load.py can be run with (--reloads needs them)")
-        default = a.default if a.default is not None else choices[0]
-        if default not in choices:
-            raise Stop(f'--default {default} is not one of --choices ({", ".join(choices)})')
-        line.update(reloads=True, choices=choices, default=default)
-    elif kind == "period":
-        if any(isinstance(f, dict) and base_kind(f.get("kind")) == "period" for f in filters):
-            raise Stop("a period filter is already in page-map.json; a page has one time grain (grain() reads the first)")
-        given = split_list(a.options) or ["m", "q", "y"]
-        bad = [g for g in given if g.lower() not in GRAINS]
-        if bad:
-            raise Stop(f"--options {', '.join(bad)}: the grains are month, quarter, year (or m, q, y)")
-        options = list(dict.fromkeys(GRAINS[g.lower()] for g in given))
-        default = GRAINS.get(str(a.default).lower()) if a.default is not None else options[0]
-        if default not in options:
-            raise Stop(f"--default {a.default}: one of the options ({', '.join(options)})")
-        line.update(options=options, default=default)
-    else:
-        if any(isinstance(f, dict) and f.get("column") == a.column and f.get("place", "dashboard") == place for f in filters):
-            raise Stop(f"a filter on {a.column} at {place} is already in page-map.json")
-        line["column"] = a.column
-        if kind == "range" and a.step is not None:
-            try:
-                step = float(a.step)
-            except ValueError:
-                step = 0
-            if step <= 0:
-                raise Stop(f"--step {a.step}: a positive number (the sliders move by it)")
-            line["step"] = int(step) if step == int(step) else step
-    line["place"] = place
-    if a.column:
-        db, why = open_db()
-        if db is None:
-            said.append(f"note: column not checked: {why}")
-        else:
-            try:
-                holders = {t: table_columns(db, t) for t in table_names(db)}
-                holders = {t: c for t, c in holders.items() if a.column in c}
-                if not holders:
-                    raise Stop(f'column "{a.column}" is in no loaded table ('
-                               + "; ".join(f"{t}: {', '.join(table_columns(db, t))}" for t in table_names(db)) + ")")
-                if kind == "range" and not any(NUMBER_TYPE.match(c[a.column]) for c in holders.values()):
-                    said.append(f"note: {a.column} is not a number column ({', '.join(sorted({c[a.column] for c in holders.values()}))}); "
-                                "a range compares numbers, so rows whose value does not read as one drop out once a bound is set")
-            finally:
-                db.close()
-    lib = find_library(a.library)
-    folder, meta = kind_control(lib, kind)
-    copied = copy_kind(folder, kind, False)
-    filters.append(line)
-    m["filters"] = filters
-    write_map(m)
-    lid = "-".join(folder.name.split("-")[:2])
-    what = ("slow, choices " + ", ".join(line["choices"]) + f", default {line['default']}" if slow
-            else f"grains {', '.join(line['options'])}, default {line['default']}" if kind == "period"
-            else f"{kind} on {a.column}")
-    print(f"new-filter: {name} ({what}, {place}) is a line in page-map.json filters; controls/{kind}.js "
-          + (f"copied ({lid} {meta.get('name')})" if copied else "was already there"))
-    if slow:
-        print(f"  A change reruns python load.py --set {name}=<value> in the background (the page says Loading data); the "
-              "loaded value is kept in data/loaded.json.")
-        load_text = (ROOT / "load.py").read_text(encoding="utf-8") if (ROOT / "load.py").is_file() else ""
-        prep = " ".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "prepare").glob("*.py"))) if (ROOT / "prepare").is_dir() else ""
-        if name not in load_text and name not in prep:
-            print(f"MANUAL: load.py: nothing uses {name} yet: add \"{name}\": \"{line['default']}\" to SETTINGS and use {{{name}}} "
-                  f"in a TABLES path, or settings[\"{name}\"] in a prepare/<table>.py build(db, settings)")
-    elif kind == "period":
-        users = grain_users()
-        print("  It narrows nothing: it sets the grain (month, quarter, year) of each section grouped by month "
-              "(sum_by or count_by with month=True, or grain(filters) in your own query).")
-        print(f"  Sections that follow it now: {', '.join(users) or 'none yet'}")
-    elif kind == "range":
-        print(f"  It keeps the rows whose {a.column} lies between the two bounds, in every section whose table has the column; "
-              "the sliders start at the column's lowest and highest value.")
-    else:
-        where = (f"section {place[8:]} only" if place.startswith("section:") else
-                 f"every section on tab {place[4:]} whose table has the column" if place.startswith("tab:") else
-                 "every section whose table has the column")
-        print(f"  It narrows {where}; a section that compares its values lists it under "
-              "\"ignores\" in its settings.json.")
-    for x in said:
-        print(x)
-    return 0
-
-
-def sample_line(folder: Path, kind: str) -> dict:
-    """One map line for the kind, from the item's sample.json: its sample targets written as s1_name, s2_name ..."""
-    try:
-        sj = json.loads((folder / "sample.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        sj = {}
-    st, n = dict(sj.get("settings") or {}), [0]
-
-    def tgt(ts):
-        if not ts:
-            return []
-        n[0] += 1
-        return [f"s{n[0]}_name"]
-    if isinstance(st.get("options"), dict):
-        st["options"] = {o: tgt(ts) for o, ts in st["options"].items()}
-    for k in ("shows", "shows_off", "rows"):
-        if k in st:
-            st[k] = [f"s{i}_name" for i, _ in enumerate(st[k], 1)]
-    return {"kind": kind, "label": sj.get("label") or kind, "place": "dashboard", **st}
-
-
-def control_cmd(a) -> int:
-    iid = need_id(a.rest[0] if len(a.rest) == 1 else "", "control CL-05 (the library's support/index/controls.md lists them)")
-    folder, meta = piece(find_library(a.library), iid, "control")
-    kind = meta.get("kind", "").strip()
-    if not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
-        raise Stop(f"{iid}: its item.md has no `kind:` line, so the kind's file cannot be named: tell the library's owner")
-    if copy_kind(folder, kind, bool(a.again)):
-        print(f"Copied controls/{kind}.js ({iid} {meta.get('name')}): its markup, styles and script.")
-    else:
-        print(f"controls/{kind}.js is already there: nothing changed (--again copies it again, over your edits).")
-    m = read_map()
-    line = sample_line(folder, kind)
-    ctl = m.get("controls", [])
-    if not isinstance(ctl, list):
-        raise Stop('page-map.json "controls" is a list of lines {"kind": "buttons", "label": "...", "place": "dashboard", ...}')
-    ctl.append(line)
-    m["controls"] = ctl
-    write_map(m)
-    print(f"Added a {kind} line to page-map.json controls: replace s1_name, s2_name with your section ids.")
-    if meta.get("settings"):
-        print(f"  keys of this kind: {meta['settings']}")
-    if kind in FILTER_KINDS:
-        print(f"  To filter the data by a column, use new-filter <name> --column <col> --kind {kind} instead.")
-    print("  " + FRAME_NOTE["control"])
-    return 0
-
-
-# ------------------------------------------------------------------ theme, fonts, card frame, nav, motion
-
-# What the frame (app.js) does not do yet; printed after the command that copies that piece.
-FRAME_NOTE = {
-    "control": "The frame does not wire page-map.json \"controls\" lines yet (it wires only filters): the line is kept, "
-               "nothing on the page changes.",
-}
-
-
-def set_fonts(lib: Path, fid: str, from_theme: bool = False) -> list:
-    folder, meta = piece(lib, fid, "font-set")
-    names = piece_files(folder)
-    if "fonts.css" not in names:
-        raise Stop(f"{fid} has no fonts.css")
-    done = [f for f, p in names.items() if copy_keeping(ROOT / f, p.read_text(encoding="utf-8")) != "same"]
-    m = read_map()
-    m["fonts"] = "fonts.css"
-    if from_theme:
-        m["fonts_from"] = "theme"
-    else:
-        m.pop("fonts_from", None)
-    write_map(m)
-    return [meta.get("name"), done]
-
-
-def theme_cmd(a) -> int:
-    tid = need_id(a.rest[0] if a.rest else "", "theme TH-02 (themes: the library's support/index/themes.md)")
-    lib = find_library(a.library)
-    folder, meta = piece(lib, tid, "theme")
-    names = piece_files(folder)
-    if "theme.css" not in names:
-        raise Stop(f"{tid} has no theme.css")
-    done = [f for f, p in names.items() if copy_keeping(ROOT / f, p.read_text(encoding="utf-8")) != "same"]
-    old = ROOT / "theme-fonts.css"
-    if "theme-fonts.css" not in names and old.is_file():
-        old.replace(old.with_name("theme-fonts.css.old.txt"))
-        done.append(f"theme-fonts.css ({tid} has no font; the old one kept as .old.txt)")
-    set_map_line("theme", "theme.css")
-    print(f"theme: {tid} {meta.get('name')} ({', '.join(done) or 'unchanged'}). The map's theme line names theme.css.")
-    if "theme-fonts.css" in names:
-        print("  note: theme-fonts.css (this theme's own font) is copied, but the page loads only theme.css and the fonts line")
-    pair = ID_RE.search(meta.get("fonts", ""))
-    if pair and not a.no_fonts:
-        fid, m = pair.group(0), read_map()
-        if "fonts" not in m or m.get("fonts_from") == "theme":
-            fname, fdone = set_fonts(lib, fid, from_theme=True)
-            print(f"fonts: {fid} {fname}, this theme's pairing ({', '.join(fdone) or 'unchanged'}). Another: python run.py fonts <FS id>; "
-                  'take the "fonts" line out of page-map.json for the theme\'s own fonts, or run theme with --no-fonts.')
-        else:
-            print(f"fonts: kept the ones you chose; {tid} pairs with {fid} (python run.py fonts {fid}).")
-    print("Reload the page to see it.")
-    return 0
-
-
-def fonts_cmd(a) -> int:
-    fid = need_id(a.rest[0] if a.rest else "", "fonts FS-03 (font sets: the library's support/index/font-sets.md)")
-    fname, done = set_fonts(find_library(a.library), fid)
-    print(f"fonts: {fid} {fname} ({', '.join(done) or 'unchanged'}). The map's fonts line names fonts.css; it loads after the theme.")
-    return 0
-
-
-def record_standard_cards(lib: Path) -> list:
-    """A section whose library item has a `frames:` line without the frame chosen for it gets "<id>": "standard" under
-    card_frames (drawn without the frame); a "standard" line whose item now suits is taken out. -> lines newly standard."""
-    m = read_map()
-
-    def frame_name(f):
-        p = ROOT / str(f or "")
-        if not f or f == "standard" or not p.is_file():
-            return None
-        hit = re.search(r'\[data-card-frame="([^"]+)"\]', p.read_text(encoding="utf-8"))
-        return hit.group(1) if hit else None
-    own, added, changed = dict(m.get("card_frames") or {}), [], False
-    for sid in section_folders():
-        vf = SECTIONS / sid / "visual.js"
-        first = vf.read_text(encoding="utf-8").split("\n", 1)[0] if vf.is_file() else ""
-        iid = ID_RE.search(first)
-        if not iid or "copied from the design library" not in first:
-            continue
-        files = sorted((lib / "items").glob(f"*/{iid.group(0)}-*.visual.js"))
-        if not files:
-            continue
-        fm = re.search(r"^// frames:[ \t]*([^\n]+)", files[0].read_text(encoding="utf-8"), re.M)
-        frames = fm.group(1).strip() if fm else ""
-        mine = own.get(sid)
-        chosen = frame_name(mine if mine and mine != "standard" else m.get("card_frame"))
-        suits = not chosen or not frames or frames.lower().startswith("any") or \
-            chosen.lower() in [x.strip().lower() for x in re.split(r"[;,]", frames)]
-        if not suits and mine != "standard":
-            own[sid], changed = "standard", True
-            added.append(f'{sid} ({iid.group(0)} suits {frames}, not "{chosen}")')
-        elif suits and mine == "standard" and frame_name(m.get("card_frame")):
-            own.pop(sid)
-            changed = True
-    if changed:
-        if own:
-            m["card_frames"] = own
-        else:
-            m.pop("card_frames", None)
-        write_map(m)
-    return added
-
-
-def card_frame_cmd(a) -> int:
-    cid = need_id(a.rest[0] if a.rest else "", "card-frame CF-04 [--in <section id>] (card frames: the library's support/index/card-frames.md)")
-    lib = find_library(a.library)
-    sid = section_of(a.in_) if a.in_ else None
-    folder, meta = piece(lib, cid, "card-frame")
-    if not (folder / "frame.css").is_file():
-        raise Stop(f"{cid} has no frame.css")
-    text = (folder / "frame.css").read_text(encoding="utf-8")
-    hit = re.search(r'\[data-card-frame="([^"]+)"\]', text)
-    if not hit:
-        raise Stop(f'{cid}\'s frame.css has no [data-card-frame="<name>"] rule')
-    dest = f"card-frame-{hit.group(1)}.css" if sid else "card-frame.css"
-    r = copy_keeping(ROOT / dest, text)
-    m = read_map()
-    if sid:
-        m.setdefault("card_frames", {})[sid] = dest
-    else:
-        m["card_frame"] = dest
-    write_map(m)
-    print(f"card-frame: {cid} {meta.get('name')} ({dest} {r})" + (f" for {sid}" if sid else "")
-          + f'. Each hero card\'s and table\'s box carries data-card-frame="{hit.group(1)}".')
-    for s in record_standard_cards(lib):
-        print(f"card-frame: {s}: that visual stays in the standard card (recorded in page-map.json card_frames as \"standard\")")
-    return 0
-
-
-def nav_cmd(a) -> int:
-    nid = need_id(a.rest[0] if a.rest else "", "nav NV-01 (tabs across the top) or NV-02 (a rail down the side)")
-    folder, meta = piece(find_library(a.library), nid, "nav")
-    if not (folder / "nav.js").is_file():
-        raise Stop(f"{nid} has no nav.js")
-    r = copy_keeping(ROOT / "nav.js", (folder / "nav.js").read_text(encoding="utf-8"))
-    sits = "side" if meta.get("sits", "").strip() == "side" else "top"
-    m = read_map()
-    m["nav"], m["nav_sits"] = "nav.js", sits
-    write_map(m)
-    print(f"nav: {nid} {meta.get('name')} sits {sits} (nav.js {r}); the map's nav line names it. Its tabs come from the map's "
-          '"tabs". To go back to the plain tab row, delete the "nav" and "nav_sits" lines.')
-    return 0
 
 
 MASTHEAD_BOX = "masthead.visual.js"   # the period box: reads GET /api/meta (const file = "meta")
@@ -1654,26 +647,14 @@ META_COLS = ("source", "data_through", "updated")   # the one row GET /api/meta 
 MASTHEAD_WORDS = ("title", "description", "prepared_by", "date", "logo")   # filled from the page map
 PLACE_RE = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\s*\}\}")
 MASTHEAD_PY = ROOT / "masthead.py"   # run(db) -> {"data_through": ...}: the masthead's "Data through" (server.py GET /api/meta)
-MASTHEAD_PY_TEXT = '''# Masthead figure: the last day the data covers, shown as "Data through ...".
-# Reads: one table of data/app.duckdb (the server passes the connection). Writes nothing.
-# Run: called by server.py for GET /api/meta, and by python run.py check; run(db) -> {"data_through": a date}.
-# MANUAL: set TABLE and DATE_COLUMN to the table and date column whose last day is "Data through" (e.g. "claims", "paid_date")
-TABLE = ""
-DATE_COLUMN = ""
-
-
-def run(db):
-    if not TABLE or not DATE_COLUMN:
-        return {"data_through": None}
-    return {"data_through": db.execute(f'SELECT max("{DATE_COLUMN}") FROM "{TABLE}"').fetchone()[0]}
-'''
 
 
 def masthead_through(given=None):
     """What masthead.py gives as "Data through": (value, None) or (None, why in plain words). given: an open connection."""
     if not MASTHEAD_PY.is_file():
-        return None, ('there is no masthead.py, so "Data through" is empty: python run.py masthead <MH id> writes one, or write '
-                      'masthead.py beside run.py: def run(db): return {"data_through": <the last date>}')
+        return None, ('there is no masthead.py, so the page top\'s "Data through" is empty: copy masthead.py from the dashboard '
+                      "skill's starter-plain folder here and set its TABLE and DATE_COLUMN, or write masthead.py beside run.py: "
+                      'def run(db): return {"data_through": <the last date>}')
     db, why = (given, "") if given is not None else open_db()
     if db is None:
         return None, f"masthead.py not run: {why}"
@@ -1689,211 +670,97 @@ def masthead_through(given=None):
         if given is None:
             db.close()
     if got is None or not str(got).strip():
+        empty = [k for k in ("TABLE", "DATE_COLUMN") if hasattr(mod, k) and not str(getattr(mod, k) or "").strip()]
+        if empty:   # the starter's masthead.py, not filled in yet
+            dates = [] if given is None else [f"{t}.{c}" for t, c in given.execute(
+                "SELECT table_name, column_name FROM information_schema.columns WHERE data_type LIKE 'DATE%' "
+                "OR data_type LIKE 'TIMESTAMP%' ORDER BY table_name, ordinal_position").fetchall()]
+            return None, (f"{' and '.join(empty)} {'are' if len(empty) > 1 else 'is'} empty, so the page top's \"Data through\" is "
+                          'blank: in masthead.py set TABLE = "<table>" and DATE_COLUMN = "<its date column>", the column whose last '
+                          "day the data runs to" + (f" (date columns loaded: {', '.join(dates[:8])})" if dates else ""))
         manual = next((m.group(1).strip() for m in re.finditer(r"#\s*MANUAL:\s*(.*)$", MASTHEAD_PY.read_text(encoding="utf-8"), re.M)), "")
         return None, ('masthead.py returns no data_through, so "Data through" is empty: '
                       + (manual if manual else 'make run(db) return {"data_through": <the last date of the data>}'))
     return got, None
 
 
-def parse_cols(given) -> dict:
-    """--col SLOT=COLUMN (as --slot)."""
+# ------------------------------------------------------------------ status
+
+def tab_of_sections(m: dict) -> dict:
+    """{section id: its tab id} from the page map's tabs (rows and ":N" shares included)."""
+    out = {}
+    for t in m.get("tabs") or []:
+        for e in (t.get("sections") if isinstance(t, dict) and isinstance(t.get("sections"), list) else []):
+            for x in (e if isinstance(e, list) else [e]):
+                if isinstance(x, str):
+                    out.setdefault(entry_name(x), t.get("id"))
+    return out
+
+
+def filter_lines(m: dict) -> list:
+    """The page map's filter lines with a name, with the page's defaults filled (kind dropdown, column its name, place dashboard)."""
+    fl = m.get("filters") if isinstance(m.get("filters"), list) else []
+    return [{"kind": "dropdown", "place": "dashboard", **f} for f in fl if isinstance(f, dict) and f.get("name")]
+
+
+def sections_report(m: dict, folders: list):
+    """status: per section, what it is, its purpose, the filters that change it, and its totals against its table."""
+    if not folders:
+        return
+    db, why = open_db()
+    if db is not None:
+        TABLE_COLS.clear()
+        TABLE_COLS.update({t: table_columns(db, t) for t in table_names(db)})
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    import importlib.util
+    tabs, specs, purpose = tab_of_sections(m), filter_lines(m), purposes(m)
+    print("sections (no filter set; the totals beside the same totals taken straight from the table):")
     try:
-        return parse_slots(given)
-    except Stop as e:
-        raise Stop(str(e).replace("--slot", "--col"))
-
-
-def masthead_box(lib_text: str, lib: Path, mid: str, mname: str, file, cols: dict, rows: list) -> tuple:
-    """A box's script with its header filled (file, each slot's column, formats), as new-section fills a section's.
-    file None: the header keeps the library's sample columns and file is null with a MANUAL line. -> (text, manual, info)."""
-    it = parse_visual(lib_text)
-    it["id"], it["name"] = it.get("copied_id") or mid, it.get("copied_name") or mname
-    if file is None:
-        lines, manual = it["script"].split("\n"), []
-        for n, ln in enumerate(lines):
-            if ln.startswith("export "):
-                break
-            mm = CONST_LINE.match(ln)
-            if mm and mm.group(2) == "file":
-                lines[n] = mm.group(1) + "null;   // MANUAL: the section whose rows this box shows (a section id)"
-        top = [f"// {it['id']} {it['name']}, copied from the design library. Edit freely."]
-        top += [f"// {k}: {it[k]}" for k in ("data", "recipe") if it.get(k)]
-        return "\n".join(top) + "\n" + "\n".join(lines), manual, []
-    return fill_visual(it, file, cols, rows, lib, False)
-
-
-def masthead_cmd(a) -> int:
-    use = ("use: python run.py masthead MH-02 [--col value=data_through] [--box <spot> --file <section id> --col SLOT=COLUMN ...]"
-           "   or   python run.py masthead --none (mastheads: the library's support/index/mastheads.md)")
-    if a.none:
-        if a.rest or a.file or a.col or a.box:
-            raise Stop("--none takes nothing else: python run.py masthead --none")
-        m = read_map()
-        if "masthead" not in m:
-            print("masthead: page-map.json has no masthead line; nothing to take out")
-            return 0
-        was = m.pop("masthead")
-        write_map(m)
-        left = [p.name for p in sorted(ROOT.glob("masthead*.*")) if p.suffix in (".html", ".css", ".js")]
-        print(f"masthead: the map's masthead line ({was}) is taken out; the page draws the frame's own masthead. The files stay "
-              f"({', '.join(left) or 'none'}): delete them by hand when they are not wanted.")
-        return 0
-    mid = need_id(a.rest[0] if len(a.rest) == 1 else "", use)
-    lib = find_library(a.library)
-    folder, meta = piece(lib, mid, "masthead")
-    names = piece_files(folder)
-    if "masthead.html" not in names:
-        raise Stop(f"{mid} has no masthead.html")
-    spots = sorted(n[:-len(".visual.js")] for n in names if n.endswith(".visual.js") and n != "period.visual.js")
-    cols = parse_cols(a.col)
-    box = None
-    if a.box and not a.file:
-        raise Stop(f"--box {a.box} goes with --file <section id> (the section whose rows the box shows)")
-    if a.file:
-        if not spots:
-            raise Stop(f"{mid} has no box but the period box, which reads the masthead's meta (GET /api/meta), not a section. "
-                       f"Leave out --file (--col value=<{' | '.join(META_COLS)}> picks its column)")
-        box = a.box or (spots[0] if len(spots) == 1 else None)
-        if box is None:
-            raise Stop(f"{mid} has {len(spots)} boxes ({', '.join(spots)}): say which with --box <spot>")
-        if box not in spots:
-            raise Stop(f"--box {box}: {mid}'s boxes are {', '.join(spots)}")
-        if a.file not in section_folders():
-            raise Stop(f'--file {a.file}: no section with that id (sections: {", ".join(section_folders()) or "none yet"}); a box '
-                       "reads one section's rows, as its data.py returns them")
-    elif cols and set(cols) != {"value"}:
-        raise Stop(f"--col {', '.join(cols)}: the period box has one slot, value (one of {', '.join(META_COLS)}); a box's slots "
-                   "go with --box <spot> --file <section id>")
-    said, manual, info = [], [], []
-    for fn in ("masthead.html", "masthead.css"):
-        if fn in names:
-            r = copy_keeping(ROOT / fn, names[fn].read_text(encoding="utf-8"))
-            said.append(fn + {"same": " (unchanged)", "written": "", "replaced": f" (the one before kept as {fn}.old.txt)"}[r])
-    if "period.visual.js" in names:
-        col = (cols.get("value") or [None])[0] if not a.file else None
-        pbox = ROOT / MASTHEAD_BOX
-        first = names["period.visual.js"].read_text(encoding="utf-8").split("\n", 1)[0]
-        if col is None and pbox.is_file() and pbox.read_text(encoding="utf-8").split("\n", 1)[0] == first:
-            said.append(f"{MASTHEAD_BOX} (kept)")
-        else:
-            col = col or "data_through"
-            if col not in META_COLS:
-                raise Stop(f"--col value={col}: the period box reads GET /api/meta, one row with {', '.join(META_COLS)}")
-            text, man, inf = masthead_box(names["period.visual.js"].read_text(encoding="utf-8"), lib, mid, meta.get("name", ""),
-                                          "meta", {"value": [col]}, [{"source": "", "data_through": "2026-01-31", "updated": "2026-02-01"}])
-            r = copy_keeping(pbox, text)
-            said.append(MASTHEAD_BOX + {"same": " (unchanged)", "written": "", "replaced": f" (the one before kept as {MASTHEAD_BOX}.old.txt)"}[r])
-            manual += man
-    for spot in spots:   # every other box: masthead.<spot>.visual.js
-        dest = ROOT / f"masthead.{spot}.visual.js"
-        lib_text = names[f"{spot}.visual.js"].read_text(encoding="utf-8")
-        if spot != box and dest.is_file() and dest.read_text(encoding="utf-8").split("\n", 1)[0] == lib_text.split("\n", 1)[0]:
-            said.append(f"{dest.name} (kept)")
-            continue
-        rows = None
-        if spot == box:
-            rows, _, why = run_section(a.file)
+        for sid in folders:
+            vf, sf, df = (SECTIONS / sid / n for n in ("visual.js", "settings.json", "data.py"))
+            vtext = vf.read_text(encoding="utf-8") if vf.is_file() else None
+            try:
+                st = json.loads(sf.read_text(encoding="utf-8")) if sf.is_file() else {}
+            except ValueError:
+                st = {}
+            st = st if isinstance(st, dict) else {}
+            what = copied_id(vtext or "") or ("own visual" if vtext else "no visual")
+            first = (vtext or "").split("\n", 1)[0]
+            if copied_id(vtext or "") and (hit := re.match(r"^//\s*(?:own, started from\s+)?[A-Z]{2}-\d{2,}\s+([\w-]+)", first)):
+                what += f" {hit.group(1)}"
+            print(f"  {sid} ({what}, {kind_of(st, vtext)}, " + (f"tab {tabs[sid]})" if sid in tabs else "on no tab)"))
+            print(f"    purpose: {purpose[sid]}" if sid in purpose else '    purpose: none (add it to "purpose" in page-map.json)')
+            dtext = df.read_text(encoding="utf-8") if df.is_file() else None
+            if db is None or dtext is None:
+                print(f"    not run: {why or 'no data.py'}")
+                continue
+            try:
+                spec = importlib.util.spec_from_file_location(f"status_{sid}", df)
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                out, seen = traced_run(mod, db, {})
+                rows = as_plain_rows((out or {}).get("rows")) if isinstance(out, dict) else None
+            except Exception as e:   # noqa: BLE001 - said, not raised
+                from pylib.dash import plain_error
+                print(f"    not run: {plain_error(e, f'sections/{sid}/data.py')}")
+                continue
+            reads = reads_of(seen, TABLE_COLS, dtext)
+            ignores = st.get("ignores") if isinstance(st.get("ignores"), list) else []
+            eff = filter_effects(sid, tabs.get(sid), ignores, specs, reads, dtext)
+            label = lambda f: f.get("label") or f["name"]  # noqa: E731
+            changes = [label(f) + (f" ({w})" if w else "") for f, s, w in eff if s in ("changes", "regroups")]
+            print(f"    changes with: {', '.join(changes) or 'no filter'}")
+            rest = [f"{label(f)}: {s}, {w}" for f, s, w in eff if s in ("ignored", "cannot narrow")]
+            if rest:
+                print(f"    does not change with: {'; '.join(rest)}")
             if rows is None:
-                info.append(f"{a.file}'s rows did not run ({why}), so no column was checked")
+                print('    totals: data.py does not return {"rows": [...], "figures": {...}}')
             else:
-                have = set(k for r in rows for k in r)
-                for k, v in cols.items():
-                    for c in v:
-                        if have and c not in have:
-                            raise Stop(f"--col {k}={c}: {a.file}'s rows have no column {c} (they have: {', '.join(sorted(have))})")
-            slots = {s["key"] for s in parse_visual(lib_text)["slots"]}
-            bad = [k for k in cols if k not in slots]
-            if bad:
-                raise Stop(f"--col {bad[0]}: not a slot of the {spot} box (its slots: {', '.join(sorted(slots)) or 'none'})")
-        text, man, inf = masthead_box(lib_text, lib, mid, meta.get("name", ""), a.file if spot == box else None,
-                                      cols if spot == box else {}, rows or [])
-        r = copy_keeping(dest, text)
-        said.append(dest.name + {"same": " (unchanged)", "written": "", "replaced": f" (the one before kept as {dest.name}.old.txt)"}[r])
-        if spot == box:
-            manual += [f"{dest.name}: {x}" for x in man]
-            info += inf
-        else:
-            manual.append(f"{dest.name}: point its header at a section's rows: python run.py masthead {mid} --box {spot} "
-                          f"--file <section id> --col SLOT=COLUMN (its slots: {', '.join(s['key'] for s in parse_visual(lib_text)['slots'])})")
-    for old in sorted(ROOT.glob("masthead.*.visual.js")):   # a box of the masthead before that this one has no place for
-        if old.name.split(".")[1] not in spots:
-            old.replace(old.with_name(old.name + ".old.txt"))
-            said.append(f"{old.name} put aside as {old.name}.old.txt (this item has none)")
-    set_map_line("masthead", "masthead.html")
-    places = list(dict.fromkeys(PLACE_RE.findall((ROOT / "masthead.html").read_text(encoding="utf-8"))))
-    words = [p for p in places if p in MASTHEAD_WORDS]
-    print(f"Masthead {mid} ({meta.get('name')}): {', '.join(said)}. The map's masthead line names masthead.html. "
-          f"Its words are in page-map.json ({', '.join(words) or 'none'}).")
-    if "period" in places and (ROOT / MASTHEAD_BOX).is_file():
-        print(f"  Its period box ({MASTHEAD_BOX}) reads GET /api/meta: const file = \"meta\" ({', '.join(META_COLS)}); "
-              "data_through comes from masthead.py.")
-        if not MASTHEAD_PY.is_file():
-            MASTHEAD_PY.write_text(MASTHEAD_PY_TEXT, encoding="utf-8")
-            print("  masthead.py: written, as there was none.")
-        through, why = masthead_through()
-        if why:
-            manual.append(why)
-        else:
-            print(f"  Data through: {through} (masthead.py)")
-    for x in info:
-        print(f"info: {x}")
-    for x in manual:
-        print(f"MANUAL: {x}")
-    print("Next: python run.py check")
-    return 0
-
-
-def motion_cmd(a) -> int:
-    iid = need_id(a.rest[0] if len(a.rest) == 1 else "", "motion MO-01 [--on <section>] (the library's support/index/motion.md lists them)")
-    folder, meta = piece(find_library(a.library), iid, "motion")
-    name = meta.get("name", "").strip()
-    if not re.fullmatch(r"[a-z][a-z0-9-]*", name) or not (folder / "motion.js").is_file():
-        raise Stop(f"{iid}: its item.md has no `name:` or the folder has no motion.js: tell the library's owner")
-    sid = section_of(a.on) if a.on else None
-    st = {}
-    for kv in a.set or []:
-        k, eq, v = str(kv).partition("=")
-        if not eq or not k.strip():
-            raise Stop(f"--set {kv}: write key=value (for focus: on=West)")
-        st[k.strip()] = v
-    dst = ROOT / "motion" / f"{name}.js"
-    if dst.is_file():
-        print(f"motion/{name}.js is already there: nothing changed.")
-    else:
-        copy_keeping(dst, (folder / "motion.js").read_text(encoding="utf-8"))
-        print(f"Copied motion/{name}.js ({iid}).")
-    if sid:
-        m = read_map()
-        m.setdefault("motion", {})[sid] = {"kind": name, **st} if st else name
-        write_map(m)
-        print(f"Added {sid} to page-map.json motion.")
-    else:
-        print(f'A line for page-map.json "motion": "<section id>": "{name}" (or: python run.py motion {iid} --on <section>)'
-              + (f" (settings: {meta['settings']})" if meta.get("settings") and meta["settings"] != "none" else ""))
-    return 0
-
-
-# ------------------------------------------------------------------ update-library and status
-
-HOST_FILES = {"host-runtime.js": "lib/host-runtime.js", "host.css": "lib/host.css", "host-motion.js": "lib/host-motion.js"}
-
-
-def update_library(a) -> int:
-    lib = find_library(a.library)
-    pairs = [(lib / "support" / f, ROOT / to) for f, to in HOST_FILES.items()
-             if (lib / "support" / f).is_file() and (f != "host-motion.js" or (ROOT / to).is_file())]
-    maps = ROOT / "lib" / "maps"
-    pairs += [(lib / "support" / "maps" / p.name, p) for p in sorted(maps.glob("*.js")) if (lib / "support" / "maps" / p.name).is_file()] \
-        if maps.is_dir() else []
-    for src, dst in pairs:
-        if dst.is_file() and dst.read_bytes() == src.read_bytes():
-            print(f"{rel(dst)}: unchanged")
-            continue
-        before = dst.stat().st_size if dst.is_file() else 0
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dst)
-        print(f"{rel(dst)}: updated ({before:,} -> {dst.stat().st_size:,} bytes)")
-    return 0
+                print(f"    totals: {totals_line(rows, reads, db)}")
+    finally:
+        if db is not None:
+            db.close()
 
 
 def status_cmd(a) -> int:
@@ -1916,6 +783,7 @@ def status_cmd(a) -> int:
             print(f"  {shown}" + (f"  (no folder: {', '.join(miss)})" if miss else ""))
     loose = [f for f in folders if f not in listed]
     print(f"section folders on no tab: {', '.join(loose)}" if loose else "every section folder is on a tab")
+    sections_report(m, folders)
     filters = m.get("filters") or []
     if isinstance(filters, dict):
         print("filters (the older form): " + ", ".join(f"{k} at {v}" for k, v in filters.items()))
@@ -1946,7 +814,7 @@ def status_cmd(a) -> int:
         print(f"masthead: {m['masthead']}" + (f" ({mid.group(0)})" if mid else "") + ("" if mf.is_file() else "  (missing)")
               + (f"; boxes: {', '.join(boxes)}" if boxes else "; no box"))
     else:
-        print("masthead: the frame's own (no masthead line; python run.py masthead <MH id> copies one)")
+        print("masthead: the frame's own (no masthead line; a library page top: references/change-the-look.md)")
     prep = sorted(p.name for p in (ROOT / "prepare").glob("*.py") if not p.name.startswith("_")) if (ROOT / "prepare").is_dir() else []
     print(f"prepare scripts (tables load.py makes from loaded tables): {', '.join(prep)}" if prep else "prepare scripts: none")
     reps = []
@@ -1970,8 +838,8 @@ def status_cmd(a) -> int:
         finally:
             db.close()
         if names:
-            print("add a section: python run.py new-section <name> --use <library id> --tab <tab id> --table <table> "
-                  "--slot label=<column> --slot value=<number column> (value=rows counts rows)")
+            print("add a section: a folder sections/<id>/ with visual.js (a copy of a library visual), data.py and settings.json, "
+                  "and its id in a tab's \"sections\" in page-map.json; python run.py check names any step left")
     return 0
 
 
@@ -1981,7 +849,6 @@ WORD_FORMATS = ("pct", "pts", "money", "compact", "short", "month", "int", "num"
 LIB_SPEC = re.compile(r"^\+?((,|\$,|short|\$short)(\.[0-3])?|\$cents|\.[0-3]%)$")   # the library's number formats
 SETTINGS_KEYS = ("headline", "note", "basis", "kind", "ignores", "commentary")
 SECTION_KINDS = ("chart", "table", "hero", "text")
-FILTER_KEYS = ("name", "label", "kind", "column", "place")
 FILTER_LINE_KEYS = ("name", "label", "kind", "column", "place", "order", "options", "labels", "default", "step", "reloads", "choices")
 REF_RE = re.compile(r"\{([^{}]*)\}")
 NOTE_RE = re.compile(r"\[\[(C\d+)\]\]")
@@ -1990,7 +857,10 @@ MACHINE_RE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]+(?:Users|Documents and 
 LIBRARY_RE = re.compile(r"[^\s\"'`<>()]*(?:[\\/]design-library\b|\bdesign-library[\\/])[^\s\"'`<>()]*")
 SCAN_SUFFIXES = {".js", ".mjs", ".json", ".py", ".css", ".html", ".md", ".txt"}
 SCAN_SKIP_DIRS = {"data", "exports", "Exports", "__pycache__", "node_modules", ".git"}   # data/, exports/: written, never flagged
-SCAN_SKIP_FILES = {"run.py", "new_dashboard.py"}   # the tools: they look the library up at command time and save no path
+SCAN_SKIP_FILES = {"run.py", "new_dashboard.py"}   # the tool (and an older copy's new_dashboard.py): it saves no path
+SYSTEM_FONT = re.compile(r"^(segoe ui|system-ui|-apple-system|blinkmacsystemfont|roboto|helvetica( neue)?|arial|georgia|times( new roman)?|"
+                         r"calibri|cambria|verdana|tahoma|trebuchet ms|consolas|cascadia (mono|code)|sfmono-regular|menlo|courier( new)?|"
+                         r"ui-sans-serif|ui-serif|ui-monospace|sans-serif|serif|monospace|var\(.*)$", re.I)   # as app.js
 ROW_LIMIT = 10000   # a visual reads a prepared table
 
 
@@ -2066,6 +936,18 @@ def check_cmd(a) -> int:
         print(f"check OK: {n_sections} section(s), {n_filters} filter(s), {len(dict.fromkeys(warnings))} warning(s)")
         return 0
 
+    try:   # the design library, for each copy's own sample words and item names; not found: no matter (a project needs no library)
+        check_lib = find_library(getattr(a, "library", None))
+    except Stop:
+        if getattr(a, "library", None):
+            raise
+        check_lib = None
+
+    def lib_item(kind_folder: str, suffix: str) -> str:
+        """The library folder of a piece by its name ("MO-02-grow"), when the library is found; else a pattern."""
+        hit = sorted((check_lib / "items" / kind_folder).glob(f"*-{suffix}")) if check_lib is not None else []
+        return hit[0].name if hit else f"<id>-{suffix}"
+
     # ---- the page map
     m = None
     if not MAP_FILE.is_file():
@@ -2117,7 +999,19 @@ def check_cmd(a) -> int:
                 listed.append(name)
     for f in folders:
         if f not in listed:
-            warn(f"sections/{f}/", "on no tab in page-map.json, so not shown")
+            warn(f"sections/{f}/", f'on no tab in page-map.json, so not shown: add "{f}" to a tab\'s "sections" list')
+    # ---- purposes: one or two sentences per section on why it is there (status prints them; the page does not show them)
+    pur = m.get("purpose")
+    if pur is not None and not isinstance(pur, dict):
+        err("page-map.json", '"purpose" is {"<section id>": "one or two sentences on why the section is there", ...}')
+    for k, v in (pur.items() if isinstance(pur, dict) else []):
+        if k not in listed:
+            err("page-map.json", f'"purpose" names {k}, which no tab lists{near(k, listed)}: correct the id, or take the line out')
+        if not isinstance(v, str) or not v.strip():
+            err("page-map.json", f'"purpose" {k}: write one or two sentences on why the section is there')
+    for sid in listed:
+        if sid in folders and sid not in purposes(m):
+            warn("page-map.json", f'{sid} has no purpose: add "{sid}": "<why it is there, one or two sentences>" to "purpose"')
     nt = m.get("no_title", [])
     if not isinstance(nt, list):
         err("page-map.json", '"no_title" must be a list of section ids')
@@ -2130,9 +1024,11 @@ def check_cmd(a) -> int:
     db, why = open_db()
     table_cols = {}
     if db is None:
-        err("data/app.duckdb", f"{why}: sections not run, filter columns not checked")
+        err("data/app.duckdb", f"{why}; until then no section is run and no filter column checked")
     else:
         table_cols = {t: table_columns(db, t) for t in table_names(db)}
+    TABLE_COLS.clear()
+    TABLE_COLS.update(table_cols)
     fl = m.get("filters", [])
     if isinstance(fl, dict):
         if fl:
@@ -2148,13 +1044,14 @@ def check_cmd(a) -> int:
             err("page-map.json", f"filter line {i} is not {{...}}")
             continue
         who = f"filter {f.get('name') or f'line {i}'}"
-        kind = f.get("kind")
-        bk = base_kind(kind) if kind else None
+        kind = f.get("kind") or "dropdown"   # the page's defaults: kind dropdown, column its name, place dashboard
+        bk = base_kind(kind)
         slow = bool(f.get("reloads"))
-        need = [k for k in FILTER_KEYS if not (k == "column" and (slow or bk == "period"))]
-        miss = [k for k in need if f.get(k) in (None, "")]
-        if miss:
-            err("page-map.json", f"{who}: no {', '.join(miss)} (each line has {', '.join(need)})")
+        if f.get("name") in (None, ""):
+            err("page-map.json", f'{who}: no "name" (a line is {{"name": "claim_type", "label": "Claim type", "kind": "dropdown", '
+                '"column": "claim_type", "place": "dashboard"}; kind, column and place may be left out: dropdown, its name, dashboard)')
+        elif not f.get("label"):
+            warn("page-map.json", f'{who}: no "label", so the page shows its name ({f["name"]}): add "label": "<the reader\'s words>"')
         for k in f:
             if k not in FILTER_LINE_KEYS:
                 warn("page-map.json", f'{who}: unknown key "{k}" (keys: {", ".join(FILTER_LINE_KEYS)}){near(k, list(FILTER_LINE_KEYS))}')
@@ -2162,11 +1059,12 @@ def check_cmd(a) -> int:
             if f["name"] in filter_names:
                 err("page-map.json", f"{who} is listed twice")
             filter_names.append(f["name"])
-        if kind and bk not in FILTER_KINDS:
+        if bk not in FILTER_KINDS:
             err("page-map.json", f'{who}: kind "{kind}" is not one of {", ".join(FILTER_KINDS)} (a copy: <kind>-2)')
-        elif kind and not (ROOT / "controls" / f"{kind}.js").is_file():
-            err(f"controls/{kind}.js", f"missing, but {who} is a {kind} (python run.py control <CL id> copies it"
-                + (", or copy controls/" + bk + ".js as " + kind + ".js" if bk != kind else "") + ")")
+        elif not (ROOT / "controls" / f"{kind}.js").is_file():
+            err(f"controls/{kind}.js", f"missing, so {who} (a {kind}) shows no control: copy the library's "
+                f"items/controls/{CONTROL_ITEM[bk]}/control.js here as controls/{kind}.js"
+                + (f" (or copy controls/{bk}.js as {kind}.js)" if bk != kind else ""))
         place = f.get("place")
         if isinstance(place, str) and place:
             if place.startswith("tab:"):
@@ -2178,6 +1076,8 @@ def check_cmd(a) -> int:
             elif place != "dashboard":
                 err("page-map.json", f'{who}: place "{place}" is not "dashboard", "tab:<tab id>" or "section:<section id>"')
         col = f.get("column")
+        if not slow and bk != "period" and not col:
+            col = f.get("name")   # no column: the filter's name is the column (as the page and the server read it)
         if slow:
             if bk in ("period", "range", "date-range", "search", "toggle", "multi-select"):
                 err("page-map.json", f'{who}: "reloads": true is one value from a list (kind dropdown), not a {bk}')
@@ -2222,7 +1122,8 @@ def check_cmd(a) -> int:
         if bk == "range" and "step" in f and (not isinstance(f["step"], (int, float)) or isinstance(f["step"], bool) or f["step"] <= 0):
             err("page-map.json", f'{who}: "step" must be a positive number (the sliders move by it)')
         if col and table_cols and not any(col in c for c in table_cols.values()):
-            err("page-map.json", f'{who}: column "{col}" is in no loaded table ('
+            err("page-map.json", f'{who}: column "{col}" is in no loaded table'
+                + ("" if f.get("column") else ' (it has no "column", so its name is taken as the column)') + " ("
                 + "; ".join(f"{t}: {', '.join(c)}" for t, c in table_cols.items()) + ")")
         elif col and bk == "range" and table_cols and not any(NUMBER_TYPE.match(c[col]) for c in table_cols.values() if col in c):
             warn("page-map.json", f"{who}: a range on {col}, which is not a number column; its values that do not read as numbers drop out once a bound is set")
@@ -2230,37 +1131,63 @@ def check_cmd(a) -> int:
         err("page-map.json", f"{len(periods)} period filters ({', '.join(map(str, periods))}); a page has one time grain (grain() reads the first)")
 
     # ---- the files the map names
+    where_from = {"theme": "a theme's theme.css (items/themes/)", "fonts": "a font set's fonts.css (items/font-sets/)",
+                  "card_frame": "a card frame's frame.css (items/card-frames/)", "nav": "a nav's nav.js (items/nav/)"}
     for k in ("theme", "fonts", "card_frame", "nav"):
         v = m.get(k)
         if v and not (ROOT / str(v)).is_file():
-            err("page-map.json", f'"{k}": {v} does not exist')
+            err("page-map.json", f'"{k}": {v} does not exist: copy {where_from[k]} from the library here as {v}, or take the line out')
+    named = {str(m.get(k)) for k in ("theme", "fonts", "card_frame", "nav", "masthead") if m.get(k)}
     cf = m.get("card_frames") or {}
     for sid, v in (cf.items() if isinstance(cf, dict) else []):
+        named.add(str(v))
         if sid not in folders:
             err("page-map.json", f'"card_frames" names {sid}, which is no section{near(sid, folders)}')
         if v != "standard" and not (ROOT / str(v)).is_file():
-            err("page-map.json", f'"card_frames" {sid}: {v} does not exist')
+            err("page-map.json", f'"card_frames" {sid}: {v} does not exist: copy a card frame\'s frame.css (items/card-frames/) here as {v}')
+    for p, line in ([(ROOT / "fonts.css", '"fonts": "fonts.css"'), (ROOT / "nav.js", '"nav": "nav.js"'),
+                     (ROOT / "masthead.html", '"masthead": "masthead.html"')]
+                    + [(x, f'"card_frame": "{x.name}" (every card) or "card_frames": {{"<section id>": "{x.name}"}}')
+                       for x in sorted(ROOT.glob("card-frame*.css"))]):
+        if p.is_file() and p.name not in named:
+            warn(p.name, f"is here, but page-map.json does not name it, so the page does not use it: add {line} to page-map.json "
+                 "(or delete the file)")
+    theme_file = ROOT / str(m.get("theme") or "theme.css")
+    if theme_file.is_file() and not m.get("fonts"):
+        own_font = next((x.split(",")[0].strip().strip("\"'") for x in re.findall(r"--(?:heading|body)-font\s*:\s*([^;]+);",
+                         theme_file.read_text(encoding="utf-8")) if not SYSTEM_FONT.match(x.split(",")[0].strip().strip("\"'"))), None)
+        if own_font and not (theme_file.parent / "theme-fonts.css").is_file():
+            warn(rel(theme_file), f'names the font {own_font}, which nothing loads (the page falls back to a system font): copy the '
+                 "theme's theme-fonts.css beside it, or a font set's fonts.css with a \"fonts\" line")
     mo = m.get("motion") or {}
     if not isinstance(mo, dict):
         err("page-map.json", '"motion" must be {"<section id>": "<motion>"}')
         mo = {}
+    used_motions = set()
     for sid, v in mo.items():
         if sid not in folders:
             err("page-map.json", f'"motion" on {sid}, which is no section{near(sid, folders)}')
         kind = v if isinstance(v, str) else v.get("kind") if isinstance(v, dict) else None
+        used_motions.add(kind)
         if not kind:
             err("page-map.json", f'"motion" {sid}: give the motion\'s name ("grow" or {{"kind": "focus", ...}})')
         elif not (ROOT / "motion" / f"{kind}.js").is_file():
-            err("page-map.json", f'"motion" {sid}: motion/{kind}.js does not exist (python run.py motion <MO id> copies it)')
+            err("page-map.json", f'"motion" {sid}: motion/{kind}.js does not exist, so the section does not move: copy the library '
+                f"motion's motion.js (items/motion/{lib_item('motion', kind)}/motion.js) here as motion/{kind}.js")
+    for p in sorted((ROOT / "motion").glob("*.js")) if (ROOT / "motion").is_dir() else []:
+        made = re.findall(r"""__motions\s*\[\s*["']([\w-]+)["']\s*\]\s*=|__motions\.([\w$]+)\s*=""", p.read_text(encoding="utf-8"))
+        made = [a or b for a, b in made]
+        if made and p.stem not in made:
+            err(f"motion/{p.name}", f'holds the motion "{made[0]}", so the name "{p.stem}" plays nothing: rename the file '
+                f'motion/{made[0]}.js and name it "{made[0]}" in page-map.json "motion"')
+        elif p.stem not in used_motions:
+            warn(f"motion/{p.name}", f'is here, but no section uses it: add "motion": {{"<section id>": "{p.stem}"}} to '
+                 "page-map.json (or delete the file)")
 
     # ---- each section: its files, then its data.py run with no filter, with each dropdown's first value and with each
     #      grain of the period filter but its default (a range and a slow filter stay at their defaults)
     shown_notes, shown_units = {}, {}   # commentary id -> the file that shows it
     first_rows = {}   # section id -> its rows with no filter set (a masthead box's columns are checked against them)
-    try:   # the design library, for each copy's own sample words; not found: the built-in list only (a project needs no library)
-        check_lib = find_library(None)
-    except Stop:
-        check_lib = None
     runs = [("with no filter", None, None)]
     for f in fl:
         if not isinstance(f, dict) or not f.get("name") or f.get("reloads") or db is None:
@@ -2291,7 +1218,7 @@ def check_cmd(a) -> int:
         vf, sf, df = SECTIONS / sid / "visual.js", SECTIONS / sid / "settings.json", SECTIONS / sid / "data.py"
         st = {}
         if not sf.is_file():
-            err(f"{base}/settings.json", "missing")
+            err(f"{base}/settings.json", 'missing: write it, at least {"headline": "...", "note": ["..."], "basis": "..."}')
         else:
             try:
                 st = json.loads(sf.read_text(encoding="utf-8"))
@@ -2304,8 +1231,9 @@ def check_cmd(a) -> int:
             if k not in SETTINGS_KEYS:
                 warn(f"{base}/settings.json", f'unknown key "{k}" (keys: {", ".join(SETTINGS_KEYS)}){near(k, list(SETTINGS_KEYS))}')
         if st and not str(st.get("headline") or "").strip():
-            err(f"{base}/settings.json", "no headline")
-        kind = st.get("kind", "chart")
+            err(f"{base}/settings.json", 'no headline: add "headline": "<the finding, with its {figure|format}>"')
+        vtext = vf.read_text(encoding="utf-8") if vf.is_file() else None
+        kind = kind_of(st, vtext)
         kinds[sid] = kind
         if st and kind not in SECTION_KINDS:
             err(f"{base}/settings.json", f'kind "{kind}" is not one of {", ".join(SECTION_KINDS)}')
@@ -2316,7 +1244,7 @@ def check_cmd(a) -> int:
             warn(f"{base}/settings.json", f'a {kind} section with no note line beyond its headline: add one or two in "note", '
                  "each saying what else to read from it, with a figure data.py returns")
         for p in sorted((SECTIONS / sid).glob("*.old.txt")):
-            warn(f"{base}/{p.name}", f"the file before a swap or a copy; redo any hand edits in {p.name[:-8]}.js, then delete it")
+            warn(f"{base}/{p.name}", f"the file kept from before a copy; redo any hand edits in {p.name[:-8]}.js, then delete it")
         ignores = st.get("ignores") or []
         if not isinstance(ignores, list):
             err(f"{base}/settings.json", '"ignores" must be a list of filter names')
@@ -2324,37 +1252,83 @@ def check_cmd(a) -> int:
         for x in ignores:
             if x not in filter_names:
                 err(f"{base}/settings.json", f'"ignores" names {x}, which is no filter (filters: {", ".join(filter_names) or "none"})')
-        vtext = vf.read_text(encoding="utf-8") if vf.is_file() else None
         if vtext is None and kind != "text":
-            err(f"{base}/visual.js", "missing")
+            err(f"{base}/visual.js", "missing: copy a library visual here as visual.js (a chart, table or hero card file from "
+                "items/charts, items/tables, items/hero-cards; a text box's text.visual.js), or write your own")
         vconsts = header_consts(vtext or "")
-        if "file" in vconsts and vconsts["file"] != sid:
-            err(f"{base}/visual.js", f'const file is {json.dumps(vconsts["file"])}; a dashboard visual reads its section\'s rows: '
-                f'const file = "{sid}";')
+        if vtext is not None and not isinstance(vconsts.get("file"), str):
+            err(f"{base}/visual.js", ('const file is null' if "file" in vconsts else "no const file line") + ", so it draws "
+                'nothing: keep the library\'s const file = "sample"; at the top (any name works: the page hands a visual its '
+                "own section's rows)")
+        if vtext is not None:
+            n_default = len(re.findall(r"^[ \t]*export\s+default\b", vtext, re.M))
+            if n_default != 1:
+                err(f"{base}/visual.js", ("no export default: a visual ends in export default (rows, h) => ... (what it draws)"
+                                          if not n_default else f"{n_default} export default lines; a visual has one"))
+            if re.search(r"^[ \t]*import\b", vtext, re.M):
+                err(f"{base}/visual.js", "imports a file; a visual imports nothing (an outside chart library: a // loads: line)")
+            for b in export_blocks(vtext):
+                if b["name"] in LIB_ONLY:
+                    span = f"line {b['start']}" if b["start"] == b["end"] else f"lines {b['start']} to {b['end']}"
+                    err(f"{base}/visual.js", f'{span}: library-only block "{b["name"]}": {LIB_ONLY[b["name"]]}. Delete {span} '
+                        f"(export const {b['name']} ...)")
+            head = "\n".join(ln for ln in vtext.split("\n") if ln.startswith("//"))
+            for rx, urls in LIBRARIES:
+                if rx.search(blank_lines(vtext, [b for b in export_blocks(vtext) if b["name"] in LIB_ONLY or b["name"] == "css"])) \
+                        and not any(u in head for u in urls):
+                    err(f"{base}/visual.js", f"draws with an outside chart library but its top has no line naming it, so the page "
+                        f"cannot load it: add // loads: {' '.join(urls)} under line 1")
+            for mname in re.findall(r"^//\s*maps:\s*(.*)$", vtext, re.M):
+                for mp in mname.split():
+                    if not (ROOT / "lib" / "maps" / f"{mp}.js").is_file():
+                        err(f"{base}/visual.js", f'its "// maps:" line names the map {mp}, which is not in the dashboard, so it draws no '
+                            f"map: copy the library's support/maps/{mp}.js (and {mp}-LICENSE.txt) to lib/maps/")
+            cid = copied_id(vtext)
+            if cid and st.get("kind"):
+                lib_kind = KIND_OF_ID.get(cid[:2])
+                if lib_kind == "hero" and kind != "hero":
+                    warn(f"{base}/settings.json", f'"kind" is {kind}, but {cid} is a hero card, so the page puts it in a box with its '
+                         'headline above: take the "kind" line out (the page reads the kind from visual.js line 1) or write "hero"')
+                elif lib_kind in ("chart", "table") and kind in ("hero", "text"):
+                    warn(f"{base}/settings.json", f'"kind" is {kind}, but {cid} is a {lib_kind}: take the "kind" line out (the page '
+                         "reads the kind from visual.js line 1)")
+        dnotes = piece_notes(df.read_text(encoding="utf-8") if df.is_file() else "", "#")
+        if (vtext is not None or df.is_file()) and not piece_notes(vtext, "//") and not dnotes:
+            warn(base, "no note for the next builder: add two or three sentences as // note: lines directly under line 1 of "
+                 "visual.js, or # note: lines directly under line 1 of data.py")
         extra_src = [k for k, v in vconsts.items() if k.endswith("_file") and v]
         if extra_src:
             err(f"{base}/visual.js", f"names a second source ({', '.join(extra_src)}); a dashboard visual reads only its section's "
                 "rows: add those columns to the rows in data.py")
         dtext = df.read_text(encoding="utf-8") if df.is_file() else None
         if dtext is None:
-            err(f"{base}/data.py", "missing")
+            err(f"{base}/data.py", 'missing: write it: def run(db, filters): return {"rows": [...], "figures": {...}} '
+                "(pylib/dash.py has the helpers)")
         elif not re.search(r"^def run\s*\(", dtext, re.M):
-            err(f"{base}/data.py", "defines no run(db, filters)")
+            err(f"{base}/data.py", 'defines no run(db, filters): the page calls it for the rows and figures')
             dtext = None
+        for text_, fname_ in ((dtext, "data.py"),):
+            for a_, b_ in FILTER_USE.findall(code_only(text_ or "")):
+                nm = a_ or b_
+                if nm not in filter_names:
+                    err(f"{base}/{fname_}", f'reads the filter "{nm}", which page-map.json does not declare{near(nm, filter_names)}, '
+                        f'so it never arrives: add a line for it to "filters", or correct the name')
         for fname, text in (("visual.js", vtext), ("data.py", df.read_text(encoding="utf-8") if df.is_file() else None)):
             for n, ln in enumerate((text or "").split("\n"), 1):
                 hit = re.search(r"(?://|#)\s*MANUAL:\s*(.*)$", ln)
                 if hit:
                     warn(f"{base}/{fname}", f"line {n}: MANUAL: {hit.group(1).strip()}")
         if vtext:   # the library's sample words still in the copy (the item's own when the library is found)
-            for n, w in sample_spots(vtext, library_samples(check_lib, copied_id(vtext)) + recorded_samples(vtext)):
+            plain_v = blank_lines(vtext, [b for b in export_blocks(vtext) if b["name"] in LIB_ONLY])   # a block left is said once, above
+            for n, w in sample_spots(plain_v, library_samples(check_lib, copied_id(vtext)) + recorded_samples(vtext)):
                 warn(f"{base}/visual.js", f'line {n}: the library\'s sample words "{cut(w, 90)}" are still there: write your own')
             cid = copied_id(vtext)
             if check_lib is not None and cid and not re.search(r"^export const css\s*=", vtext, re.M):
                 lf = [p for p in sorted((check_lib / "items").glob(f"*/{cid}-*")) if p.is_dir()]
                 if lf and list(lf[0].glob("*.css")):
                     warn(f"{base}/visual.js", f"{cid} keeps its styles in a css file, which this copy lacks, so it draws unstyled "
-                         f"(an older copy): python run.py swap {sid} --use {cid} copies it again with its styles")
+                         f"(an older copy): copy the library's {lf[0].name}/{next(iter(sorted(lf[0].glob('*.visual.js'))), Path('text.visual.js')).name} "
+                         "over it again (its styles are inside), then redo your edits")
             vc = header_consts(vtext).get("value")
             body_rows = vtext.split("\nexport ", 1)[-1].count('"rows"')
             if kind == "table" and (vc == "rows" or (isinstance(vc, list) and "rows" in vc)) and re.search(r"h\.title\(", vtext) \
@@ -2401,7 +1375,19 @@ def check_cmd(a) -> int:
                 continue
             ran.append(label)
             try:
-                out = mod.run(db, {fname: fval} if fname else {})
+                if fname:
+                    out = mod.run(db, {fname: fval})
+                else:   # with no filter set: what it reads, so a filter that reaches it but cannot narrow it is said
+                    out, seen = traced_run(mod, db, {})
+                    for f, state, why in filter_effects(sid, tab_of.get(sid), ignores, filter_lines(m), reads_of(seen, TABLE_COLS, dtext), dtext):
+                        if state == "cannot narrow":
+                            lab, col = f.get("label") or f["name"], f.get("column") or f["name"]
+                            cure = (f'take {col} out of only= in data.py' if "always keeps" in why else
+                                    "pass filters to where(), sum_by or count_by in data.py" if "does not use filters" in why else
+                                    f"add the column {col} to the table it reads (load.py or prepare/)")
+                            warn(base, f'the filter {lab} reaches it but cannot narrow it ({why}), so the page shows the same figures '
+                                 f'whatever is chosen: {cure}, or list "{f["name"]}" under "ignores" in {base}/settings.json '
+                                 f'(the page then tags it "{lab}: all")')
             except Exception as e:   # noqa: BLE001
                 said_at = plain_error(e, f"{base}/data.py")   # "sections/<id>/data.py[ line N]: words"
                 say(said_at.split(": ", 1)[0], f"run failed @: {said_at.split(': ', 1)[1]}", label)
@@ -2435,8 +1421,10 @@ def check_cmd(a) -> int:
             have = set(k for r in rows for k in r)
             lost = [c for c in want if c not in have]
             if lost:
-                say(f"{base}/data.py", f"its rows have no column {', '.join(lost)} @, which visual.js names "
-                    f"(rows have: {', '.join(sorted(have))})", label)
+                named_by = [f"const {k}" for k, cs in vcols.items() if any(c in lost for c in cs)]
+                say(f"{base}/visual.js", f"{', '.join(named_by)} at its top name{'s' if len(named_by) == 1 else ''} the column"
+                    f"{'s' if len(lost) > 1 else ''} {', '.join(lost)}, which data.py's rows do not have @ (they have: "
+                    f"{', '.join(sorted(have))}): set each const to one of those columns, or return that column from data.py", label)
             if fname is None:   # the rows with no filter set: too many, numbers typed as text, a percent format on values over 2
                 if len(rows) > ROW_LIMIT:
                     err(f"{base}/data.py", f"returns {len(rows):,} rows with no filter set; a visual reads a prepared table: aggregate it in data.py")
@@ -2486,15 +1474,17 @@ def check_cmd(a) -> int:
     if mh is not None:
         mf = ROOT / str(mh)
         if not isinstance(mh, str) or not mh or not mf.is_file():
-            err("page-map.json", f'"masthead": {json.dumps(mh)} does not exist (python run.py masthead <MH id> copies one; '
-                "python run.py masthead --none takes the line out)")
+            err("page-map.json", f'"masthead": {json.dumps(mh)} does not exist: copy the library masthead\'s masthead.html and '
+                "masthead.css here (references/change-the-look.md), or take the line out for the plain page top")
         else:
             if not mf.with_suffix(".css").is_file():
-                warn(rel(mf), f"no {mf.with_suffix('.css').name} beside it: the masthead draws unstyled")
+                warn(rel(mf), f"no {mf.with_suffix('.css').name} beside it, so the masthead draws unstyled: copy the library "
+                     f"masthead's masthead.css here as {mf.with_suffix('.css').name}")
             places = list(dict.fromkeys(PLACE_RE.findall(mf.read_text(encoding="utf-8"))))
             pbox = ROOT / MASTHEAD_BOX
             if "period" in places and not pbox.is_file():
-                warn(rel(mf), f"its {{{{period}}}} place has no box: python run.py masthead <MH id> writes {MASTHEAD_BOX}")
+                warn(rel(mf), f"its {{{{period}}}} place has no box, so it shows no date: copy the library masthead's period.visual.js "
+                     f'here as {MASTHEAD_BOX} and set its const value = "data_through";')
             for box in [pbox] + sorted(ROOT.glob("masthead.*.visual.js")):
                 if not box.is_file():
                     continue
@@ -2509,13 +1499,12 @@ def check_cmd(a) -> int:
                     err(box.name, f"names a second source ({', '.join(extra)}); a box reads one: add those columns to its rows")
                 named = list(dict.fromkeys(c for cs in vcols.values() for c in cs))
                 src = consts.get("file", "")
-                if box == pbox:
-                    if src != "meta":
-                        err(box.name, f'const file is {json.dumps(src)}; the period box reads GET /api/meta: const file = "meta";')
-                    else:
-                        bad = [c for c in named if c not in META_COLS]
-                        if bad:
-                            err(box.name, f"names {', '.join(bad)}, which the meta row does not have ({', '.join(META_COLS)})")
+                if box == pbox:   # it reads the meta row whatever its const file says ("meta", or the library's "sample")
+                    bad = [c for c in named if c not in META_COLS]
+                    if bad:
+                        err(box.name, f"its const lines name {', '.join(bad)}, which the masthead's meta row does not have, so it shows "
+                            'nothing: set its const value = "data_through"; (the last day of the data, from masthead.py), "updated" '
+                            'or "source"')
                     continue
                 spot = box.name.split(".")[1]
                 if spot not in places:
@@ -2523,8 +1512,9 @@ def check_cmd(a) -> int:
                 if src is None:
                     continue   # its MANUAL line says it: not pointed at a section yet
                 if not isinstance(src, str) or src not in folders:
-                    err(box.name, f"const file is {json.dumps(src)}, which is no section{near(str(src), folders)}; a box reads one "
-                        f"section's rows: const file = \"<section id>\"; (python run.py masthead <MH id> --box {spot} --file <section id>)")
+                    err(box.name, f"const file is {json.dumps(src)}, which is no section{near(str(src), folders)}, so the box shows "
+                        f"nothing: point it at the section whose rows it shows (const file = \"<section id>\";) and set its column "
+                        "consts to columns of those rows")
                     continue
                 rows = first_rows.get(src)
                 have = set(k for r in rows or [] for k in r)
@@ -2533,7 +1523,8 @@ def check_cmd(a) -> int:
                     err(box.name, f"names {', '.join(lost)}, which {src}'s rows do not have (they have: {', '.join(sorted(have))})")
             for p in places:
                 if p not in MASTHEAD_WORDS and p != "period" and not (ROOT / f"masthead.{p}.visual.js").is_file():
-                    warn(rel(mf), f"its {{{{{p}}}}} place has no box (masthead.{p}.visual.js): python run.py masthead <MH id> writes it")
+                    warn(rel(mf), f"its {{{{{p}}}}} place has no box, so it is left out: copy the library masthead's {p}.visual.js "
+                         f"here as masthead.{p}.visual.js and point it at a section (const file = \"<section id>\";)")
 
     for p in sorted(ROOT.glob("*.old.txt")):   # a copy's earlier file (theme, masthead, frame ...)
         warn(p.name, f"the file before a copy; redo any hand edits in {p.name[:-8]}, then delete it")
@@ -2632,8 +1623,8 @@ def check_cmd(a) -> int:
         first = flatten(t["sections"][:1])
         if first and first[0] in kinds and kinds[first[0]] not in ("text", "hero"):
             warn("page-map.json", f'tab {t.get("id")} does not open with a summary: its first section is {first[0]} (kind '
-                 f'{kinds[first[0]]}). Add one (a text or hero section, e.g. LY-10, LY-11, LY-12): python run.py new-section summary '
-                 f'--use LY-12 --tab {t.get("id")} --table <table>, then move its line first in the tab')
+                 f'{kinds[first[0]]}). Add one: a section whose visual.js is a copy of a text box (items/layout/LY-10, LY-11 or LY-12, '
+                 'its text.visual.js) or a hero card, listed first in the tab')
 
     # ---- the notes in commentary.json
     cfile = ROOT / "commentary.json"
@@ -2926,6 +1917,9 @@ SHOT_FINDINGS = """(() => {
     faults: [...document.querySelectorAll('section.section[data-faults]')].filter(shown).map((s) => [s.id, s.dataset.faults]),
     checks: [...document.querySelectorAll('section.section [data-visual][data-checks]')].filter(shown)
       .flatMap((x) => x.dataset.checks.split('\\n').map((c) => [x.closest('section.section').id, c])),
+    all: [...document.querySelectorAll('section.section')].filter(shown).map((s) => s.id),
+    drawn: [...document.querySelectorAll('section.section')].filter(shown).filter((s) => !s.querySelector('.section-error')
+      && (s.querySelector('[data-visual][data-drawn]') || !s.querySelector('[data-visual]'))).map((s) => s.id),
   };
 })()"""
 
@@ -3067,6 +2061,9 @@ def shot_cmd(a) -> int:
             print(f"shot: {'' if a.no_picture else str(out) + ' '}({url.split('?', 1)[0]}{'?dev=1' if a.dev else ''}{('#' + url.split('#', 1)[1]) if '#' in url else ''})")
             if a.dev:
                 print(f"dev: {found.get('dev') or 'the dev layer did not load'}")
+            if found.get("all") is not None:
+                print(f"  drawn: {len(found.get('drawn') or [])} of {len(found['all'])} section(s) on the tab"
+                      + (f" ({', '.join(found.get('drawn') or [])})" if found.get("drawn") else ""))
             for sid, faults in found.get("faults") or []:
                 for line in str(faults).split(" | "):
                     print(f"  check {sid} (sections/{sid}/visual.js): {line}")
@@ -3088,11 +2085,13 @@ def shot_cmd(a) -> int:
 
 # ------------------------------------------------------------------ main
 
-COMMANDS = {"new-section": new_section, "new-filter": new_filter, "theme": theme_cmd, "fonts": fonts_cmd, "card-frame": card_frame_cmd,
-            "nav": nav_cmd, "motion": motion_cmd, "control": control_cmd, "update-library": update_library, "status": status_cmd,
-            "check": check_cmd, "shot": shot_cmd, "show": show_cmd, "swap": swap_cmd, "reword": reword_cmd,
-            "masthead": masthead_cmd}
+COMMANDS = {"status": status_cmd, "check": check_cmd, "shot": shot_cmd}
 PASSTHROUGH = ("export", "probe", "tables", "wording", "convert")   # run tools/<name>.py with the same arguments
+REMOVED = {   # commands that copied a library piece in or filled one in: now done by hand, the steps on this page
+    "new-section": "add-a-section.md", "show": "add-a-section.md",
+    "swap": "change-a-section.md", "reword": "change-a-section.md", "new-filter": "change-a-section.md", "control": "change-a-section.md",
+    "theme": "change-the-look.md", "fonts": "change-the-look.md", "card-frame": "change-the-look.md", "nav": "change-the-look.md",
+    "masthead": "change-the-look.md", "motion": "change-the-look.md", "update-library": "change-the-look.md"}
 
 
 def passthrough(name: str, args: list) -> int:
@@ -3112,23 +2111,18 @@ def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] in PASSTHROUGH:
         return passthrough(argv[0], argv[1:])
+    if argv and argv[0] in REMOVED:
+        print(f'STOP: "{argv[0]}" was removed: do it by hand with an ordinary file copy and edit, as the dashboard skill\'s '
+              f"references/{REMOVED[argv[0]]} says. Nothing was written.")
+        return 1
     ap = Args(add_help=False)
     ap.add_argument("command", nargs="?")
     ap.add_argument("rest", nargs="*")
-    for o in ("--library", "--use", "--own", "--tab", "--table", "--column", "--label", "--kind", "--place", "--on",
-              "--headline", "--title", "--note", "--basis", "--caption", "--x-axis", "--y-axis", "--description"):
-        ap.add_argument(o)
-    ap.add_argument("--name", action="append")
-    ap.add_argument("--format", action="append")
-    ap.add_argument("--in", dest="in_")
-    ap.add_argument("--slot", action="append")
-    ap.add_argument("--only", action="append")
+    ap.add_argument("--library")
+    ap.add_argument("--file")
     ap.add_argument("--set", action="append")
     ap.add_argument("--width", type=int)
-    for o in ("--options", "--choices", "--default", "--step", "--file", "--box"):
-        ap.add_argument(o)
-    ap.add_argument("--col", action="append")
-    for o in ("--files-only", "--no-fonts", "--again", "--dev", "--reloads", "--none", "--no-picture"):
+    for o in ("--dev", "--no-picture"):
         ap.add_argument(o, action="store_true")
     ap.add_argument("-h", "--help", action="store_true")
     try:

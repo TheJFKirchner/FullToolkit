@@ -1,7 +1,8 @@
-// HC-17 lead-three (hero card), from: design-library
+// HC-17 lead-three, copied from the design library. Edit freely.
 // Use for opening a report or dashboard where one figure matters most: a lead card with a sentence, and exactly three smaller figures with their change below it.
 // data: label (text, one); value (number, one); unit (text, one); note (text, optional); change (number, optional); change_note (text, optional); status (text, optional)
 // frames: any
+// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

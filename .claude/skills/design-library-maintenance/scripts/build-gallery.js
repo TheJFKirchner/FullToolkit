@@ -6,7 +6,7 @@
  *
  *   node build-gallery.js [--out <file>]     by itself: writes the page (default <library>/gallery.html); nothing else is touched
  *   require('./build-gallery.js')({ S, items, order })   ->  { file, bytes }
- *     S      save-item.js (library folder, tokens, theme fonts, item.js as S.I)
+ *     S      build-parts.js (library folder, tokens, theme fonts, item.js as S.I)
  *     items  every item to show, in library order (type, then id): { file, rel, text, h }. A folder item (themes, shells, mastheads,
  *            controls, slides, layouts, text boxes) is its preview.html: rel and text are the preview's; folderRel names the folder;
  *            a theme also carries theme ({ css, series }) and fonts (its theme-fonts.css).
@@ -79,6 +79,7 @@ module.exports = function buildGallery({ S, items, order, out }) {
     const vs = visualOf(i);   // a converted item: its preview is the item's own page drawing its visual script; the pop-up lists the header
     if (vs) { o.visual = 1; o.header = vs; }
     if (i.h.fits) o.fits = i.h.fits;
+    if (i.h.acts) o.acts = i.h.acts;
     if ((i.h.type === 'hero card' || i.h.type === 'table') && i.h.frames) o.frames = i.h.frames;
     if (i.h.type === 'slide') o.spots = I.spotsOf(I.blockOf(i.text));
     return o;
@@ -793,6 +794,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
       '<dt>Type</dt><dd>' + esc(it.type) + '</dd>' +
       (it.visual ? '<dt>Form</dt><dd>Visual script, drawn from its sample rows</dd>' : '') +
       (it.fits ? '<dt>Fits</dt><dd>' + esc(it.fits) + '</dd>' : '') +
+      (it.acts ? '<dt>Acts on</dt><dd>' + esc(it.acts) + '</dd>' : '') +
       '<dt>From</dt><dd>' + esc(it.from || '?') + '</dd>' +
       '<dt>Name</dt><dd><code>' + esc(it.name) + '</code></dd>' +
       '<dt>' + (it.folder ? 'Folder' : 'File') + '</dt><dd><code>' + esc(it.folder || it.src || it.rel) + '</code></dd></dl></section>';
@@ -935,7 +937,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
 
 /* By itself: the same items and order build-index.js passes (type, then id; slides by group). */
 if (require.main === module) {
-  const S = require('./save-item.js');
+  const S = require('./build-parts.js');
   const order = Object.keys(S.TYPES);
   const rank = id => { const g = S.GROUPS.indexOf(id.split('-')[0]); return (g === -1 ? 99 : g) * 1000 + Number(id.split('-')[1]); };
   const I = S.I;

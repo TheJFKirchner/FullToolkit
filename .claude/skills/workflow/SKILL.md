@@ -1,6 +1,6 @@
 ---
 name: workflow
-description: A project's workflow document (workflow.md) - the steps that run the project again, in order, each with its command and a check. Use to run a project's workflow ("run the monthly", "refresh it for October", "run the workflow"), or to write one when a project is finished and will be run again. Not for building the scripts or outputs themselves; that is the work skill.
+description: A project's workflow document (workflow.md) - the steps that run the project again, in order, each with its command and a check. Use to run a project's workflow ("run the monthly", "refresh it for October", "run the workflow"), or to write one when a project is finished and will be run again. Not for building the scripts or outputs themselves; that is the work-grill skill.
 ---
 
 # Workflow
@@ -57,7 +57,7 @@ Two groups. The document itself is written with the second, once the first build
 Before the build, inside the work interview, as soon as the work is to be run again. Only these two:
 
 - What the person supplies each run (Needs).
-- A step done by hand today: left by hand (a Needs line), or a script first (that is `work`).
+- A step done by hand today: left by hand (a Needs line), or a script first (that is `work-grill`).
 
 At "Write one", never before the build:
 

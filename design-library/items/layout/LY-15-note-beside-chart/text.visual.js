@@ -18,3 +18,11 @@ export default (rows, h) => {
 <p class="nc-text" data-spot="text-2">June eased to ${n(figure_3, figure_3_format)}; one month is too few to call a turn.</p>
 </div>`;
 };
+
+export const css = `
+.nc-side { box-sizing: border-box; flex: 1 1 260px; min-width: 0; max-width: 24rem; height: 100%; display: flex; flex-direction: column; border-left: 3px solid var(--blue); padding: 4px 0 4px 20px; }
+.nc-side .lib-lab { margin: 0; font-size: 12px; }
+.nc-side .nc-head { margin: 8px 0 12px; font: var(--heading-weight) 18px/1.3 var(--heading-font); color: var(--navy); }
+.nc-side p.nc-text { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: var(--ink); }
+.nc-side .fg { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }
+`;

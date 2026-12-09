@@ -1,0 +1,6 @@
+# Words a project uses that a saved library item never shows: build-index.js fails a saved item (not one of original-samples.txt) holding any of them, whole words, any case, in its name, purpose, comments, text, strings or sample rows. Add a word when a project's word got through; one or more per line.
+claim claims claimant claimants paid payer payers premium premiums policy policies policyholder policyholders insured insurer insurers
+underwriting deductible deductibles copay copays coinsurance ibnr pmpm inpatient outpatient pharmacy hospital hospitals physician physicians
+clinic clinics patient patients provider providers diagnosis diagnoses drug drugs prescription prescriptions medical dental
+liability casualty broker brokers employer employers employee employees customer customers client clients vendor vendors supplier suppliers
+revenue sales carrier carriers

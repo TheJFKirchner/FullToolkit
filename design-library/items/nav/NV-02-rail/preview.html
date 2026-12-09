@@ -38,23 +38,23 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash);
 <body>
 <div class="fit">
 <!-- ITEM:START -->
-<script>window.__tabs = [{"label":"Paid","sections":["s1","s3"]},{"label":"Denied","sections":["s2"]},{"label":"Open","sections":["s4"]}];</script>
+<script>window.__tabs = [{"label":"Overview","sections":["s1","s3"]},{"label":"Detail","sections":["s2"]},{"label":"Notes","sections":["s4"]}];</script>
 <div class="pv-nav" data-nav-sits="side">
 <nav class="nv" data-nav-kind="rail" aria-label="Sections">
 <div class="nv-list" data-nav></div>
 </nav>
 <main class="pv-sections">
-<section class="lib-panel" id="s1"><h2>Claims paid by month</h2><p class="cap">One line saying what this section shows.</p></section>
-<section class="lib-panel" id="s2"><h2>Denied claims by reason</h2><p class="cap">One line saying what this section shows.</p></section>
-<section class="lib-panel" id="s3"><h2>Paid claims by group</h2><p class="cap">One line saying what this section shows.</p></section>
-<section class="lib-panel" id="s4"><h2>Open claims by age</h2><p class="cap">One line saying what this section shows.</p></section>
+<section class="lib-panel" id="s1"><h2>Measure A by period</h2><p class="cap">One line saying what this section shows.</p></section>
+<section class="lib-panel" id="s2"><h2>Measure B by group</h2><p class="cap">One line saying what this section shows.</p></section>
+<section class="lib-panel" id="s3"><h2>Measure A by group</h2><p class="cap">One line saying what this section shows.</p></section>
+<section class="lib-panel" id="s4"><h2>Measure C by band</h2><p class="cap">One line saying what this section shows.</p></section>
 </main>
 </div>
 <!-- ITEM:END -->
 </div>
 <script id="item-js">
 // NV-02 rail, copied from the design library. Edit freely.
-/* Rail: the page hands over its tabs as data: window.__tabs = [ { "label": "Paid", "sections": ["s1", "s3"] }, ... ] (set before this script runs).
+/* Rail: the page hands over its tabs as data: window.__tabs = [ { "label": "Overview", "sections": ["s1", "s3"] }, ... ] (set before this script runs).
    One link per entry; choosing one shows that entry's sections and hides the sections of the others (the data-tab-hidden attribute, by id; a section
    in no entry is never touched). The current one is marked (aria-current="page"); arrow keys, Home and End move between them; the choice is kept in the
    address as #tab=<label slug>. After a switch it fires item:tab ({ id, label }) and item:layout from the nav's root and calls ItemHost.resize(); before

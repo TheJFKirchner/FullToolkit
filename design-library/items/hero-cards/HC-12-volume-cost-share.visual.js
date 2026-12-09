@@ -1,8 +1,9 @@
-// HC-12 volume-cost-share (hero card), from: design-library
+// HC-12 volume-cost-share, copied from the design library. Edit freely.
 // Use for a count over a threshold set against its share of members and its share of total cost, as two bars on one scale; best used for large claimants over a pooling point, or any few cases that carry a large part of a total.
 // data: label (text, one); value (text, one); change (text, one); compare (text, optional); status (text, one); member-share (number, one); cost-share (number, one); last-share (number, optional); note (text, optional); basis (text, optional)
 // recipe: One card per threshold; member-share, cost-share, last-share as fractions (bar widths, the printed shares and the tick)
 // frames: any
+// from: design-library
 const file = "sample";
 const label = "measure";
 const value = "figure";

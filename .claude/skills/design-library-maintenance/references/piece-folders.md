@@ -1,4 +1,4 @@
-# Piece folders: themes, font sets, card frames, the frame, mastheads, controls, navs, motions, slides, text boxes
+# Piece folders: themes, font sets, card frames, the frame, mastheads, controls, navs, motions, slide effects, slides, text boxes
 
 - One folder per item: the files a project copies, nothing else.
 - Charts, tables, hero cards, animated charts: one file each, `item-shape.md`. Motions: a folder.
@@ -8,11 +8,12 @@
 Charts, tables, hero cards, animated charts: `items/<type>/<id>-<name>.visual.js`. Nothing else is hand-written. The build writes `<id>-<name>.preview.html` beside it: never opened, never copied.
 
 ```js
-// HC-05 streak-months (hero card), from: design-library
+// HC-05 streak-months, copied from the design library. Edit freely.
 // Use for how many months ran over or under plan, and the current run.
 // data: label (text, one); value (text, one); flag (text, one or more)
 // recipe: one card per measure; flag: one column per period, over or under
 // frames: any
+// from: design-library
 const file = "sample";
 const label = "measure";
 const value = "figure";
@@ -27,7 +28,7 @@ export const sample = [ { measure: "Paid claims", figure: "$4.2M", Jan: "under",
 export default (rows, h) => h.html`...`;
 ```
 
-- Top comments: id, name, type; `Use for`; `data`; `recipe`, `frames` when they apply. The index is built from them.
+- Top comments: line 1 (the id and name, as a project copy keeps it); `Use for`; `data`; `recipe`, `frames`, `loads`, `maps` when they apply; `from` last. The index is built from them.
 - Consts: where the rows are, which column is what.
 - `css` (optional): its own inside pieces only. Theme tokens only. Never a font, a typed colour, a card's border, fill, padding or text size. The host scopes it to this visual.
 - `sample`: rows for the preview. Two tables: `{ sample: [...], other: [...] }`.
@@ -37,7 +38,7 @@ export default (rows, h) => h.html`...`;
   - `notesText`: old authoring notes (39 charts), leftovers nobody reads; library-only, never copied.
   - `motionJs`: an animated chart's own script, run once per copy.
   - `wrapHtml`: `{ before, box, basisClass, after }`, the preview's frame round the box; library-only.
-- Added to a project: the same file, `sample` dropped, `file` pointed at the project's rows. One visual, one file, in the library and in the project.
+- Added to a project: the same file copied by hand, its library-only blocks deleted, `file` pointed at the project's rows. One visual, one file, in the library and in the project.
 - No shared drawing code, tokens or kit styles in it.
 
 **The rule:** placing = copy the files, fill the `{{name}}` places. No tool cuts markup out of a page or builds HTML from strings. After the copy the project owns the files.
@@ -90,9 +91,10 @@ places: title; description (optional); prepared_by (optional); date (optional); 
 | control (CL) | `control.js`: top comments, `export const html`, `export const css`, then its script | `{{name}}`, `{{label}}` | One file per kind of control (below, "`control.html`" means its `html` export, "`control.css`" its `css` export, "`control.js`" its script part), copied into a project once however many of that kind the page has; each use is one line in the page map (`{ "kind", "label", "place", "options" \| "shows" \| ..., "start" }`). Nothing in the files is about one use: no name, id, label or option typed. `item.md` has `kind: <the page map word>` (unique across controls), `options: <what they are>` when the kind has options, and `settings: <key> (what it is); ...` for keys beyond `options`, `shows`, `start`, `rows`. `control.html`: markup of one instance, root `data-control="<kind>"` and `data-name="{{name}}"` (a unique id the host makes), `{{label}}`, and an empty element marked `data-options` where there are options (the root may be it). The host writes one instance per page-map line, with `<script type="application/json" data-settings>` inside its root: `{ "options": { "<option label>": ["<target id>"] }, "shows": [...], "start": "...", "rows": [...], "label": "..." }` (only the keys that line has). `control.js` runs once per page, finds every `[data-control="<kind>"]`, builds options from `settings.options` in order (first selected unless `start` names another), sets `hidden` on targets not shown and clears it on shown ones on load and on each change (a control owns `hidden`; tabs use `data-tab-hidden`), fires `item:layout` after a change and sends `item:change`; a show/hide reads `shows` and `start` ("open" or "closed"), keeps `Show/Hide <label>`, `aria-expanded`, `aria-controls` and `beforeprint`. `control.css`: tokens only, selectors by `data-control` and the control's classes. `sample.json`: `{ "label", "settings", "target_html" }`, drawn by the preview as one working instance. Nothing specific to reports or dashboards; a tool never strips lines from it |
 | nav (NV) | `nav.js`: top comments, `export const html`, `export const css`, then its script | none | One file. Root `data-nav-kind="<name>"`; an empty list element marked `data-nav`, filled by `nav.js`; no label typed in any file. `item.md` has `sits: top` (tabs across the top) or `sits: side` (a rail down the left). The page hands over its tabs as data, before the script runs: `window.__tabs = [ { "label": "Paid", "sections": ["s1", "s3"] }, ... ]`. `nav.js` builds one link per entry, shows the sections of the current one and hides the others with `data-tab-hidden`, never `hidden` (a control owns `hidden`; a section in no entry is never hidden), marks the current (`role=tab` + `aria-selected`, or `aria-current="page"`), takes arrow keys, keeps `#tab=<label slug>` in the address, fires `item:tab` and `item:layout`, and shows every section before printing. It names no section; nothing in it is specific to reports or dashboards. `sample.json` holds `tabs` (the shape above) and `sections` (sample section markup for the preview) |
 | motion (MO) | `motion.js` | none | `item.md` also has `fits:` (which kinds of visual it works on) and `settings:` (the keys it takes, such as `on`, or `none`); `sample.json` is `{ "on_item": "CT-34", "settings": {} }`, the library visual the preview applies it to. Applied to a visual the project already has, by one page-map line; copied once as `motion/<name>.js`. See "A motion" |
+| slide effect (FX) | `effect.css` | none | `item.md` also has `acts: slide` (the whole slide, as it arrives) or `acts: part` (one part of a slide, on a click). Every rule is on `[data-transition="<name>"]` (slide) or `[data-build="<name>"]` (part). No colours or fonts. The end state, with no movement, under reduced motion, in print and under `html.is-export`. Copied once into a deck as `support/motion/<name>.css`; the map's `transition`, `transitions` or `builds` line uses it. The preview plays it on Replay |
 | slide | `slide.html`; `slide.css` only for styles the deck's own do not have; one `<spot>.visual.js` per chart or table spot | none | `slide.html` is the `<section>` as it lands in a deck: text in `data-spot` elements as sample wording; each visual spot `<div data-spot="chart" data-item="<CT id>" data-visual-file="chart.visual.js"></div>`. The spot's name is the script's file name |
 | layout (text boxes LY-10 to LY-15 are filed as layout; a project's own too) | `layout.html`, `layout.css`; one `<spot>.visual.js` per box | `{{chart}}`, `{{chart-2}}`, `{{bullets}}` | Headings and captions in it are sample wording. `item.md` names the library visual each box holds: `boxes: chart=CT-44; chart-2=TB-09` |
-| text box (LY-10 to LY-15) | `text.visual.js`, `text.css`; LY-15 also `chart.visual.js` | none | The script reads one row of figures and returns the sentences |
+| text box (LY-10 to LY-15) | `text.visual.js` (its styles inside, `export const css`); LY-15 also `chart.visual.js` | none | The script reads one row of figures and returns the sentences |
 | font set (FS) | `fonts.css`; an embedded font: its licence `.txt` | none | One `:root` block: `--heading-font` (headings, big figures), `--body-font` (labels, text, charts), `--mono-font` (aligned figures). Open fonts embedded as `@font-face`; system fonts (Segoe UI, Calibri, Georgia) by name with fallbacks. No colours |
 | card frame (CF) | `frame.css` | none | The outside of a hero card and its sizes. Every rule starts `[data-card-frame="<name>"]`. See "Card frames and hero cards" |
 
@@ -126,17 +128,17 @@ places: title; description (optional); prepared_by (optional); date (optional); 
 - A `{{place}}`: a piece of the page, or a word from the page map. Never a figure; a figure shows only through a box.
 - Places in the files and places in `item.md`: the same list.
 - A box's `.visual.js`: `item-shape.md`, sections 2 and 3. Its sample rows: `sample.json`, under its spot's name.
-- No special case by item id in any tool. A difference between two items of a type: a line in `item.md` the tools read (`once: true`, a control that works once per page; `sits: top`, a summary: the add command lists it first in the page map).
-- `fonts: <FS id>` in a theme's `item.md`: its paired font set; the tools' `theme` command applies it when the output has no `fonts` line. The check errors on an id that is not a font-set item.
+- No special case by item id in any tool. A difference between two items of a type: a line in `item.md` the tools read (`once: true`, a control that works once per page; `sits: top`, a summary: it goes first in the page map).
+- `fonts: <FS id>` in a theme's `item.md`: its paired font set, copied with the theme when the output has no `fonts` line. The check errors on an id that is not a font-set item.
 
 ## Commands
 
 | Task | Do |
 | --- | --- |
-| Start one | `save-item.js new <theme\|shell\|masthead\|control\|slide\|text\|motion> --name <name>`: writes the folder with every file its type needs, passing `item.js check` once its purpose is written |
+| Start one | `build-index.js --next-id <type>` for the next free id; copy the nearest item's folder under that id and a new name; delete its `preview.html`; edit `item.md` and line 1 of each file; rebuild until it passes |
 | Check one | `node design-library/support/item.js check <id>` |
-| What a tool copies | `node design-library/support/item.js files <id>`: the folder's files, less `item.md`, `sample.json` and `preview.html` |
-| Rename, retire | `save-item.js rename <id> <new-name>` renames the folder; retire: `item.js users <id>` first, then delete the folder, add the id to `support/retired-ids.txt`, rebuild |
+| What a project copies | Every file in the folder but `item.md`, `sample.json` and `preview.html` |
+| Rename, retire | Rename: the folder, the name in `item.md`, line 1 of each file, and for a slide its section id and `slide.css` selectors; the build names a mismatch. Retire: `item.js users <id>` first, then delete the folder, add the id to `support/retired-ids.txt`, rebuild |
 | Rebuild | `build-index.js` writes each `preview.html`, the gallery and the indexes |
 
 ## Checks (the build fails on each)

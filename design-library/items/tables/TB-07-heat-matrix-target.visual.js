@@ -1,8 +1,9 @@
-// TB-07 heat-matrix-target (table), from: design-library
+// TB-07 heat-matrix-target, copied from the design library. Edit freely.
 // Use for spotting where and when a book runs over target: loss ratio by group and period (such as product and quarter) with every cell shaded by its distance from target (good below, bad above, in three steps), over-target figures in bold so the reading survives greyscale, a premium-weighted overall column and total.
 // data: label (text, one); premium (number, one); period (number, one or more); overall (number, one); against (text, one); status (text, one); total-premium (figure, optional); total-overall (figure, optional); total-against (figure, optional); total-period (number, any); target (figure, optional)
 // recipe: period: one column per period, as a fraction; overall: the premium-weighted figure; against: overall minus target in points with its arrow; status: bad above target, good below; total-period: the total row, one column per period
 // frames: any
+// from: design-library
 const file = "sample";
 const label = "group";
 const premium = "premium";

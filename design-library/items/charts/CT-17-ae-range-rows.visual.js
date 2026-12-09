@@ -1,7 +1,8 @@
-// CT-17 ae-range-rows (chart), from: james-themes
+// CT-17 ae-range-rows, copied from the design library. Edit freely.
 // Use for showing actual against expected by segment over time, fairly across segments of different size; draws one row per segment with its expected range as a grey bar around 100%, the earlier periods as hollow dots, the current period as a dashed estimate marker, and any value outside the range as a labelled diamond in the favourable or unfavourable colour.
 // data: label (text, one); low (number, one); range (number, one); earlier (number, one); estimate (number, optional); above (number, optional); below (number, optional)
 // recipe: First one row per segment (label, low, range: the expected range, indexed to 100); then one row per point, giving its label and its value in earlier (a past period), estimate (the current period), above or below, other cells empty
+// from: james-themes
 const file     = "sample";
 const label    = "group";
 const low      = "low";

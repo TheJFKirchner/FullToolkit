@@ -1,7 +1,8 @@
-// CT-23 variance-split (chart), from: james-themes
+// CT-23 variance-split, copied from the design library. Edit freely.
 // Use for showing which groups are over or under plan and by how much, in dollars and as a percent of plan; draws horizontal bars around a zero line, over in the warning colour extending right, under in the favourable colour extending left, sorted, with the total as a last row.
 // data: label (text, one); variance (number, one); share (number, optional)
 // recipe: Sort by variance, the total as the last row; share: each variance over that group's plan, a fraction (0.053)
+// from: james-themes
 const file         = "sample";
 const label        = "group";
 const variance     = "variance";

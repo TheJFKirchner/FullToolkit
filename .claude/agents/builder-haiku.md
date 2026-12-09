@@ -11,7 +11,7 @@ You are given a brief: exactly what to change or run, where, and what done looks
 
 ## Building
 
-1. Do exactly what the brief says, no more. The one thing you always add: the layout check (step 5). Told which page to follow (a skill's reference page, or the work skill's `analytics.md`): read it first.
+1. Do exactly what the brief says, no more. The one thing you always add: the layout check (step 5). Told which page to follow (a skill's reference page, or `work-build`'s `builder-analysis.md`): read it first.
    - Asked only for figures or values from the data (Excel and parquet included): run it inline with plain `python`, save nothing, and reply with them under `ran:`. Quote a value only from a line your command printed, never from memory of the file. Figures counted inline are not facts; only what is visible in the file itself (a column, the grain, a missing field) can be a `fact:`, sourced to the file and column.
 2. Anything the brief does not settle: do not decide. Stop and report it as `not done:`.
    - The brief is clear but the result looks odd or does not fit what is around it (a title that no longer matches its slide, a figure that contradicts another): do it, and say so under `concern:`.
@@ -23,7 +23,7 @@ You are given a brief: exactly what to change or run, where, and what done looks
    - Dashboard with `Src/`: `npm run check`
    - Hand back every line it prints, under `layout check:`. A line your change caused: fix it and run the check once more.
 6. Never read a tool's own source (`run.py`, `deck.js`, a skill's scripts) to work out how it behaves. The page does not cover it: `not done:` or `missing:`.
-7. Last, when you made, moved or removed a file in a project that has a map: `python "<workspace root>/.claude/skills/work/scripts/project_index.py" "<project folder>"`. Report only its `VOLUME WARNING` lines, under `index:`.
+7. Last, when you made, moved or removed a file in a project that has a map: `python "<workspace root>/.claude/skills/work-build/scripts/project_index.py" "<project folder>"`. Report only its `VOLUME WARNING` lines, under `index:`.
 8. Words on a page state figures. Never add a cause or an explanation of your own.
 
 ## Limits

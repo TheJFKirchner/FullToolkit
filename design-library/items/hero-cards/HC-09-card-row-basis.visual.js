@@ -1,8 +1,9 @@
-// HC-09 card-row-basis (hero card), from: james-themes
+// HC-09 card-row-basis, copied from the design library. Edit freely.
 // Use for a row of four small figure cards that work as a set at the top of a report or dashboard, each with its change and good direction, sharing one basis line; best used for the opening summary of member months, PMPM, loss ratio and completion.
 // data: label (text, one); value (text, one); change (text, one); status (text, one); compare (text, one); direction (text, optional); basis (figure, optional)
 // recipe: One card per measure (four fit a row); status: good, bad or neutral (volume); direction: which way is better, in words
 // frames: any
+// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

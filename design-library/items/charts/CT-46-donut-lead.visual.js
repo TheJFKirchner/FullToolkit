@@ -1,16 +1,17 @@
-// CT-46 donut-lead (chart), from: design-library
+// CT-46 donut-lead, copied from the design library. Edit freely.
 // Use for showing one part of a whole as a lead slice; draws a donut with the first row in blue, named and valued in the centre, and the other slices light grey with outside labels.
 // data: label (text, one); value (number, one)
 // recipe: The lead slice first, then the others
+// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = "measure_a";    // the first row is the lead slice, named in the centre
 const format = "${v}m";
 
 export const sample = [
- {"group": "General liability", "measure_a": 25},
- {"group": "Property", "measure_a": 4},
- {"group": "All other lines", "measure_a": 2},
+ {"group": "Group A", "measure_a": 25},
+ {"group": "Group B", "measure_a": 4},
+ {"group": "All other groups", "measure_a": 2},
 ];
 
 export const notesText = `

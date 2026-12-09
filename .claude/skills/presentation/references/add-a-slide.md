@@ -1,99 +1,116 @@
 # Add a slide
 
-`<skill>` = `.claude/skills/presentation`. `<deck>` = the deck's name or folder. Run from the project folder.
+Goes with `deck-basics.md`.
 
-## What add writes
+## A new deck
 
-- `slides/<name>.html`: the library slide (or a plain slide) with its spot `<div data-item="CT-34" data-visual-file="<name>.visual.js" data-spot="chart"></div>`.
-- `slides/<name>.visual.js`: the item's visual in one file (the library's file without its sample, its own css inside), header filled:
-  ```js
-  // CT-34 plain-bars, copied from the design library. Edit freely.
-  // data: label (text, one); value (number, one or more)
-  const file   = "data/paid_by_type.csv";
-  const label  = "claim_type";
-  const value  = ["paid_amount"];
-  const format = "$short";
-  ```
-- One script per box: a slide with two (CH-06) gets `<name>.visual.js` (spot `chart`) and `<name>.visual-2.js` (spot `chart-2`).
-- The slide's name into `slides` in `page-map.json` (at the end, or where `--after` says), then rebuilds. No file is renamed.
-- Prints each header, `MANUAL:`, `info:` and `note:` lines, every placeholder the words can use, and the `WORD:` lines to write.
-
-| You give | You get |
-| --- | --- |
-| slide id | the slide; each box's library visual as a script with `const file = null;` and a `MANUAL:` line, ready to point at data |
-| slide id + data | the data in its first box; `--data chart-2=<file>` for another box |
-| slide id + item id + data | the item in the slide's chart (or table, figure) spot, in place of that box |
-| item id + data | a plain slide: headline, the item, commentary |
-| slide id + text box id (LY-10 to LY-15) + data | the text box in the slide's first `text` or `bullets` spot (or `--spot`) |
-| text box id + data | a plain slide: headline, the text box |
-| slide id with no chart or table spot + data | the slide, with the data named for its words |
+1. Copy the folder `<skill>/starter-deck/` to `decks/<name>/`.
+2. In `slides/page-map.json`: the title, and the `purpose` lines from your brief, word for word.
+3. Build. The first build brings the drawing code into `support/engine/`.
 
 ## Data first
 
-- `--data` names a chart-ready `.csv` or `.json` table: one row per bar or point, already summed, sorted and worked out. A deck never reshapes rows.
-- `.parquet`, `.xlsx`: stops; write a CSV in the Python script that makes it.
-- Over 10,000 rows: stops; aggregate in Python.
-- A table the deck needs: one function in the project script that writes it to `data/` (work skill, `references/analytics.md`, "Adding a table for a deck, report or dashboard"), unrounded. No script yet: one in `analytics/`, named for its purpose, line 1 a comment.
-- Recipe columns (a share, a running total, a sort): worked out in that script; add prints a `MANUAL: recipe:` line in the header until done.
+- A slide's table: `.csv` or `.json` in `data/`, one row per bar or point, 10,000 rows at most. Or a report table.
+- The table or a column is missing and your brief does not cover it: the slide goes in with a `MANUAL:` line saying so.
 
-## Steps
+## Design the slide
 
-1. Pick ids from the library's index pages.
-2. See the slots and your columns:
-   ```
-   node <skill>/scripts/deck.js show CT-34 <deck> --data data/paid_by_type.csv
-   ```
-   Prints each slot (a header const), the data's text and number columns, and a ready add command. For a slide: its boxes, each with its library visual and data note.
-3. Add:
-   ```
-   node <skill>/scripts/deck.js add <deck> CH-01 CT-34 --data data/paid_by_type.csv --slot label=claim_type --slot value=paid_amount --headline "Professional claims paid the most"
-   ```
+Start from the slide's purpose line. Its job decides its form.
 
-| Option | Does |
+| The slide's job | Form |
 | --- | --- |
-| `--data <file>` | the table, path from where you run (or from the project folder) |
-| `--data <spot>=<file>` | that box's table (a slide with several boxes) |
-| `--from "reports/<report>::<section>::<table>"` | a report table instead; `::metrics` for its metrics as one row; `--from "reports/<report>"` alone lists them |
-| `--slot <slot>=<col>[,<col>]` | a slot's column(s); slot names from `show` |
-| `--slot <spot>.<slot>=<col>` | a slot of that box |
-| `--format <spec>`, `--format <slot>=<spec>`, `--format <spot>.<slot>=<spec>` | number format: `,` `$,` `$cents` `short` `$short` `.1%` `month` `text` `{v} days`, `+` before any; default guessed (an `info:` line says why) |
-| `--spot chart-2` | which spot the item goes in |
-| `--after 3` | its line goes after slide 3 in the map (place number or name; `0` first); default: last |
-| `--id <name>`, `--section <name>`, `--headline "..."` | file name (also its name in the map), bottom-bar section, headline |
-| `--files-only` | writes the slide's files and nothing else: the map is not touched, no build (parallel workers, each with its own `--id`; it still prints the placeholders, and each worker words its slide; whoever assigned the slides lists them in the map in order, then builds once) |
+| One number matters | A big figure with a small label (a hero card) |
+| A few numbers side by side | A row of figure cards |
+| A trend over time | A line; the headline says the turn |
+| One group against the rest | Bars, one kept in colour |
+| A ranking or a split | Bars, largest first |
+| The detail behind a claim | A table, the row that matters marked |
+| Steps, a flow, before and after | Boxes joined by arrows, of the deck's own design; no figures |
+| A claim, a question, an ask | One sentence, large |
+| A new section | A divider slide |
 
-## If a part is missing
+- Every slide holds a visual, a figure or a diagram. A headline and bullets alone is the last resort.
+- Beside a visual: three bullets at most.
+- Vary the form. Never the same form three slides running.
+- The same on every slide: where the headline sits, how chart labels look.
+- Presented live: fewer words. Sent to be read: the words carry the argument.
+- No movement unless the brief asks for it.
+- Never: a decorative line or bar, centred body text, text shrunk to fit. Too much for one slide: two slides.
 
-- A column not in the data: stops, listing the data's columns.
-- A required slot not given: its const is `null` with `// MANUAL:`; build lists it until set.
-- An optional slot not given: `null`, with an `info:` line. A slot the item lacks: ignored, with a `note:`.
-- A box given no data: `const file = null;` with a `MANUAL:` line; the box stays empty and build lists it until set.
-- A slide with no spot for the item: the slide, then the item on a plain slide after it, with a `MANUAL:` line.
-- A library slide still holding a static chart or typed table: stops, nothing written; name an item for that spot, or add the item alone.
-- Two visuals on one slide: a slide with two boxes (CH-06). Prefer two slides.
+## Pick
 
-## Text boxes (LY-10 to LY-15)
+- Named in the brief: use it.
+- Not named: pick from the library's lists, `<lib>/support/index/` (`slides.md`, `charts.md`, `tables.md`, `hero-cards.md`, `animations.md`, `layout.md`). Report the pick and the runner-up.
+- Nothing fits, or the brief asks for the deck's own: "Your own design", below.
+- Two visuals on one slide: prefer two slides.
 
-- A script that reads one row of figures and writes the sentences, figures included. Its slots: `figure`, `figure_2`, ...; formats `format` (the `figure` slot's), `figure_2_format`, ...
-- `--format figure=<spec>`, `--format figure_2=<spec>`. None given: guessed from the column; a text column (a name) gets `text`.
-- Data: one row, written by the project's Python script to `data/`, or `--from "reports/<report>::<section>::metrics"`.
-- ```
-  node <skill>/scripts/deck.js add <deck> CH-01 LY-14 --data data/paid_summary.csv --slot figure=largest_share --slot figure_2=largest_label
-  ```
-- The library's sentences are sample wording: build lists them until rewritten in the script.
-- LY-15: its note only, beside the slide's own chart.
+## A library chart, table, hero card or animated chart
 
-## Word it, build, look
+1. Copy `<skill>/scripts/plain-slide.html` to `slides/<name>.html`. Set `id="<name>"` and `data-visual-file="<name>.visual.js"`.
+2. Copy the piece, `<lib>/items/<type>/<id>-<name>.visual.js`, to `slides/<name>.visual.js`.
+3. Fill it in (`deck-basics.md`, "A visual file").
+4. Add `"<name>"` to `slides` in the map, in its place.
+5. Write the words. Build, check.
 
-- Replace each `WORD:` text. Headline: what the slide is about. Bullets: what to look at, its figure, what it means. Footnote: one line.
-- Every figure, period and month as a placeholder from "Figures for the words" (`show <deck> <slide>` prints them again): `{largest:$short}`, `{first_label:month_long} to {latest_label:month_long}`, `{count} months`.
-- Change the visual in its `.visual.js`: header to point at other columns, body to change the drawing. Another library item in its place: `swap` (`references/change-a-slide.md`).
+## A library slide
 
+A folder, `<lib>/items/slides/<id>-<name>/`.
+
+1. `slide.html` to `slides/<name>.html`. Set its `id` to `<name>`. A `slide.css`: to `slides/<name>.css`.
+2. Each `<spot>.visual.js` to `slides/<name>.visual.js` (a second: `<name>.visual-2.js`). Point each `data-visual-file` at its file.
+3. Another library piece in a spot: copy that piece over the spot's file.
+4. Fill in each visual. Then the map line, the words, build, check.
+
+## A text box (LY-10 to LY-15)
+
+1. Copy `<skill>/scripts/plain-text-slide.html` to `slides/<name>.html`. Set `id` and `data-visual-file`.
+2. Copy `<lib>/items/layout/<id>-<name>/text.visual.js` to `slides/<name>.visual.js`.
+3. Its table is one row of figures: in `data/`, or `reports/<report>::<section>::metrics`. Set `file`, `figure`, `figure_2` and their formats.
+4. Rewrite its sentences in the script. Figures stay `h.format(h.first(rows, figure), format)`.
+5. Note, map line, build, check.
+
+## Your own design
+
+### A slide with no visual (boxes, steps, a quote, a diagram)
+
+- `slides/<name>.html`: a `<!-- note: ... -->` line, then `<section id="<name>">` holding a `headline` spot and your own markup. No `chart`, `table` or `figure` spot.
+- A text slide (a headline and bullets): a `headline` spot and a `bullets` spot. No file to copy.
+- Styles: `slides/<name>.css`, every rule starting `#<name>`.
+- Colours and fonts by name from the deck's `support/theme.css` (`var(--navy)`, `var(--heading-font)`). Spacing: the settings at the top of `support/styles.css`.
+- Map line, build, check.
+
+### A visual of your own
+
+- The slide: `plain-slide.html`, as above. The visual: `slides/<name>.visual.js`, line 1 `// own`.
+- The table first: the project's script writes every figure it shows (an average, a share, a fitted line) as a column.
+- The header: `const file`, one const per column the body reads, `const format`. Values are JSON on one line.
+- The body returns one of:
+  - an ECharts option (echarts.apache.org/en/option.html);
+  - a draw function `(el) => { ... }` for D3, Chart.js, Plotly, Vega-Lite or hand SVG, with a `// loads: <url>` line for the library (`<lib>/support/item.js`, LIBRARIES);
+  - HTML from `` h.html`...` `` with the kit classes (a table, cards).
+- Helpers: `h.fmt(format)`, `h.format(v, spec)`, `h.title(column)`, `h.first(rows, column)`, `h.unique(rows, column)`, `h.theme`. More only when these are not enough: `<lib>/support/chart-scripts.md`.
+- No tooltip (the runtime adds it). No figure typed in the script's text.
+
+Bars with a dashed line at the overall average (`overall_avg` is a column the Python writes):
+
+```js
+// own
+// note: Average paid per claim by line of business, with the overall average as a dashed line.
+const file    = "data/avg_paid_by_lob.csv";
+const label   = "line_of_business";
+const value   = "avg_paid";
+const overall = "overall_avg";
+const format  = "$,";
+
+export default (rows, h) => ({
+  grid:   { left: 8, right: 30, top: 30, bottom: 8, containLabel: true },
+  xAxis:  { type: "category", data: rows.map(r => r[label]) },
+  yAxis:  { type: "value", axisLabel: { formatter: h.fmt(format) } },
+  series: [{
+    type: "bar", name: h.title(value), itemStyle: { color: "var(--chart-muted)" },
+    label: { show: true, position: "top", formatter: h.fmt(format) },
+    data: rows.map(r => r[value]),
+    markLine: { symbol: "none", lineStyle: { type: "dashed", color: "var(--navy)" }, data: [{ yAxis: h.first(rows, overall) }] },
+  }],
+});
 ```
-node <skill>/scripts/deck.js build <deck>        problems to fix, then warnings
-node <skill>/scripts/deck.js check <deck>        draws every slide; exits 1 until clean
-node <skill>/scripts/screenshot.js <deck>        once all slides are in: read the sheet pages it prints (six slides each)
-node <skill>/scripts/screenshot.js <deck> - <slide> <slide>     only those slides; --full <slide> adds that one at full size
-```
-
-- When done, add the deck's row to the project map: `| decks/may-claims/ | Slide deck: May claims readout |`.

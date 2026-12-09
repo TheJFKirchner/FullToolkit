@@ -1,7 +1,8 @@
-// CT-04 line-fit (chart), from: presentation
+// CT-04 line-fit, copied from the design library. Edit freely.
 // Use for showing a steady rate of change, or how closely actuals follow a fitted or expected path, such as quarterly PMPM against a fitted annual trend; draws the actual line in blue, the latest period dashed as an estimate, and a dashed grey fitted line, both ends labelled.
 // data: period (text, one); actual (number, one); fitted (number, optional); estimate (number, optional); rate (figure, optional)
 // recipe: fitted: a log-linear fit to the complete periods; actual: empty for incomplete periods; estimate: empty except the last complete period and the incomplete ones, so the dashed line joins the solid one; rate: the fit's rate a year as a fraction (0.06), the same on every row
+// from: presentation
 const file        = "sample";
 const period      = "period";
 const actual      = "actual";

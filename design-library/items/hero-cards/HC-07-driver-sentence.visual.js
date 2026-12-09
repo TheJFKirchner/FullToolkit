@@ -1,8 +1,9 @@
-// HC-07 driver-sentence (hero card), from: james-themes
+// HC-07 driver-sentence, copied from the design library. Edit freely.
 // Use for one sentence naming the biggest driver of a change, on the band colour, with a strip showing its share of the total; best used beside the figure cards when the reader's next question is what caused the movement.
 // data: label (text, one); said (text, one); share (number, one); share-label (text, one); compare (text, optional); note (text, optional); basis (text, optional); status (text, one)
 // recipe: One card per driver; said: the finding as one sentence; share: the driver's part as a % (the bar's width); status: good or bad
 // frames: any
+// from: james-themes
 const file = "sample";
 const label = "measure";
 const said = "said";

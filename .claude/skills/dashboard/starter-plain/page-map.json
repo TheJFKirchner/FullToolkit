@@ -1,0 +1,10 @@
+{
+  "title": "Dashboard",
+  "description": "",
+  "theme": "theme.css",
+  "filters": [],
+  "tabs": [
+    {"id": "main", "label": "Overview", "sections": []}
+  ],
+  "purpose": {}
+}

@@ -1,8 +1,9 @@
-// HC-10 trend-split-three (hero card), from: design-library
+// HC-10 trend-split-three, copied from the design library. Edit freely.
 // Use for a PMPM trend with its split into unit cost, utilisation and mix as three small signed bars on one scale; best used when the reader needs to see which of the three moved the cost trend, and whether any part pulled the other way.
 // data: label (text, one); value (text, one); compare (text, one); status (text, one); check (text, optional); basis (text, optional); part (text, one); part-delta (text, one); part-tone (text, one); part-bar (number, one)
 // recipe: One card per group, its rows repeating the card's columns; part, part-delta, part-tone, part-bar: one row per part; the bar is signed, on one shared scale
 // frames: any
+// from: design-library
 const file = "sample";
 const label = "measure";
 const value = "figure";

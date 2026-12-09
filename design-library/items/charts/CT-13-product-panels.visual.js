@@ -1,7 +1,8 @@
-// CT-13 product-panels (chart), from: james-themes
+// CT-13 product-panels, copied from the design library. Edit freely.
 // Use for comparing several groups over time without a tangle of lines, such as PMPM actual against expected by product and quarter; draws one small panel per group on a shared scale, actual against expected in each, with the A/E ratio in the panel title and the line coloured by whether it is over, under or within tolerance.
 // data: period (text, one); expected-1 (number, one); actual-1 (number, one); latest-1 (number, one); expected-2 (number, optional); actual-2 (number, optional); latest-2 (number, optional); expected-3 (number, optional); actual-3 (number, optional); latest-3 (number, optional); panel-name (text, optional); panel-ratio (number, optional); panel-tone (text, optional); panel-note (text, optional)
 // recipe: One row per period; one panel per group (1 to 3): actual empty for the latest period; latest empty except the last complete period and the latest one; panel_file: a second small table, one row a panel in panel order, with the group's name, its A/E ratio over the last four periods (1.05), its tone against tolerance (over, under, within) and the words after the ratio (over by 5%)
+// from: james-themes
 const file        = "sample";
 const panel_file  = "panels";        // one row a panel, in panel order: its name, A/E and state; null: no panel titles
 const period      = "period";

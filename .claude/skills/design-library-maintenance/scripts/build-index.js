@@ -1,14 +1,21 @@
 #!/usr/bin/env node
 
 /**
- * Keeps every item's shared blocks in step, checks every item, and writes the library's gallery.html,
- * support/index.md, support/index/<type>.md and support/host.css. No dependencies.
- * Usage: node build-index.js [--library <folder>] [--skip MH,SH] [--no-gallery] [--only ID,ID]   (default library: design-library beside the .claude folder this skill sits in;
+ * Checks every item, writes the previews and the library's gallery.html, support/index.md, support/index/<type>.md and
+ * support/host.css, and refreshes the skills' starter copies of library files. No dependencies.
+ * Usage: node build-index.js [--library <folder>] [--skip MH,SH] [--no-gallery] [--only ID,ID] [--next-id [<type|prefix>]]
+ *   (default library: design-library beside the .claude folder this skill sits in;
  *   exits 1 when anything fails; --only: the checks for those items alone, nothing written;
+ *   --next-id: prints the next free id of every type (or of one: chart, CT, slide group FR ...), nothing written;
  *   --skip: items with those id prefixes keep their shared blocks as they are, and their problems are listed without failing the build;
  *   --no-gallery: everything but gallery.html;
  *   (--sync is still accepted and changes nothing.))
- * Folder items (themes, font sets, card frames, the shell, navs, mastheads, controls, motions, slides, text boxes: items/<type folder>/<id>-<name>/) are checked by
+ * Items go into the library by hand: a file copy, then edits (the design-librarian agent). This build is the safety net: it names
+ * every missed hand step in plain words with what to do, and fails an item that is too large, holds more rows than its kind
+ * allows, holds real-looking data or a project word (support/project-words.txt), holds a data file, or bundles shared code.
+ * Starters: the skills' starter folders hold copies of library files (a theme, a font set, host-runtime.js, host-motion.js,
+ * host.css); each run copies the library's file over a copy that differs and prints one line per file it changed (STARTERS).
+ * Folder items (themes, font sets, card frames, the shell, navs, mastheads, controls, motions, slide effects, slides, text boxes: items/<type folder>/<id>-<name>/) are checked by
  * pieceProblems (references/piece-folders.md). The build writes preview.html in each folder, and in support/: tokens.css (the default theme's
  * tokens), kit.css (the kit styles), deck.css (the deck styles), item-engine.js (the shared engine); a preview loads those, never embeds them.
  * Slot names are checked too: a slot named after a field (product, region, month ...: FIELD_WORDS below) fails; name it for its role.
@@ -17,7 +24,7 @@
  *
  * Shared blocks, rewritten from one source each: the tokens (from the default theme item, or a
  * theme item's own tokens), the deck stylesheet in slides (from the presentation skill's
- * base-styles.css), the kit and chart styles and the item engine (from save-item.js and host-runtime.js).
+ * base-styles.css), the kit and chart styles and the item engine (from build-parts.js and host-runtime.js).
  *
  * Fails on: a missing or duplicate id or name, an id in the wrong scheme or a retired one, a missing
  * purpose, anything loaded from outside the file except the ECharts CDN, and a colour or font
@@ -29,20 +36,21 @@
  * the visual checks 2 to 4; no [data-echart] or [data-draw]; text boxes one box with no figure-n, {...} or WORD:;
  * slide chart or table spots are boxes naming a library visual item, no typed figure in a table cell (words in text,
  * bullets, figure and headline spots are sample wording, figures included); mastheads typed text in every spot, the period a box
- * and any other box naming a library visual item; the shell its spots; navs window.__tabs, item:layout and item:tab; controls their settings read from script[data-settings]. Items saved by the librarian (all but this skill's original-samples.txt) also fail
- * on a date, on more than 6 data points, and on any word this skill's denylist.json recorded from their source.
+ * and any other box naming a library visual item; the shell its spots; navs window.__tabs, item:layout and item:tab; controls their settings read from script[data-settings]. Items saved by the librarian (all but the closed list
+ * support/original-samples.txt) also fail on a date, on more than 6 sample rows, on a sample value that looks real (more than 4
+ * significant digits) and on any word of support/project-words.txt.
  * A visual drawing with another library (D3 ...) loads it from the pinned urls in support/item.js LIBRARIES (the only other
  * outside files allowed).
  * Every item, in its own styles (style-checks.js): text under 11px that is not an uppercase label, a body line height under
  * 1.25, transition: all, a bouncy easing (a cubic-bezier value outside 0 to 1, a named back, elastic, bounce or spring); and the
- * shared text-wrapping lines (WRAP_CSS in save-item.js) must be in host.css and in every kit-css and chart-css block.
+ * shared text-wrapping lines (WRAP_CSS in build-parts.js) must be in host.css and in every kit-css and chart-css block.
  * Not checked for colours: the tokens block, a theme's JSON block,
  * an embedded SOURCE block (older saved items had one) and HTML comments. No other exceptions.
  */
 
 const fs = require('fs');
 const path = require('path');
-const S = require('./save-item.js');   // finds the library (--library, or design-library beside .claude)
+const S = require('./build-parts.js');   // finds the library (--library, or design-library beside .claude); the engine, kit styles and preview page
 const I = S.I;                          // <library>/support/item.js
 const { styleProblems } = require('./style-checks.js');
 
@@ -56,20 +64,72 @@ const skips = file => skip.some(x => path.basename(file).startsWith(x + '-'));
 /* ---------- previews ---------- */
 function sync() {
   /* a .visual.js item: its preview.html is written again when it differs */
-  let previews = 0;
+  let previews = 0, removed = 0;
   I.visualItems().forEach(it => {
     if (it.src === undefined || skips(it.file)) return;
     const f = I.visualPreviewOf(it), t = S.previewPage(it);
     if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== t) { fs.writeFileSync(f, t); previews++; }
   });
-  return previews;
+  /* a preview left by a renamed or retired item (its .visual.js is gone): written by the build, so the build deletes it */
+  ONE_FILE_DIRS().forEach(d => fs.readdirSync(d).filter(f => f.endsWith('.preview.html') && !fs.existsSync(path.join(d, f.replace(/\.preview\.html$/, '.visual.js')))).forEach(f => { fs.unlinkSync(path.join(d, f)); removed++; }));
+  return { previews, removed };
 }
+const ONE_FILE_DIRS = () => Object.values(S.TYPES).filter(d => !I.FOLDER_DIRS.includes(d)).map(d => path.join(S.LIB, 'items', d)).filter(d => fs.existsSync(d));
+
+/* ---------- the next free id: one past the highest the library has ever had with that prefix (present, retired or seen) ---------- */
+function nextId(prefix) {
+  const seen = path.join(S.LISTS, 'ids-seen.txt');
+  const ids = I.visualItems().concat(I.pieces(true)).map(i => i.h.id).concat(I.retiredIds(), fs.existsSync(seen) ? fs.readFileSync(seen, 'utf8').split('\n').filter(l => !l.startsWith('#')).map(l => l.trim()) : []);
+  const used = ids.filter(id => id && new RegExp(`^${prefix}-\\d{2,}$`).test(id)).map(id => Number(id.split('-')[1]));
+  return `${prefix}-${String((used.length ? Math.max(...used) : 0) + 1).padStart(2, '0')}`;
+}
+
+/* ---------- what a hand save can leave behind, and the limits every item meets ---------- */
+/* Size per type: the item's .visual.js, or its folder's files but preview.html; just above the largest item of each type in
+   December 2026 (chart CT-27 14.2 KB, table TB-02 7.5, hero card HC-11 6.3, animation AN-04 7.1, theme TH-05 95.2 with its
+   embedded font, shell SH-01 9.2, masthead MH-01 8.8, control CL-06 13.2, nav NV-02 8.1, motion MO-04 3.4, effect FX-02 1.2,
+   slide CH-06 6.1, text box LY-12 3.9, font set FS-05 162.2 with its fonts, card frame CF-07 2.4). */
+const SIZE_KB = { chart: 16, table: 8, 'hero card': 7, animation: 8, theme: 100, shell: 10, masthead: 10, control: 15, nav: 9, motion: 4, effect: 2, slide: 7, layout: 5, 'font-set': 170, 'card-frame': 3 };
+const LARGEST_KB = { chart: 14.2, table: 7.5, 'hero card': 6.3, animation: 7.1, theme: 95.2, shell: 9.2, masthead: 8.8, control: 13.2, nav: 8.1, motion: 3.4, effect: 1.2, slide: 6.1, layout: 3.9, 'font-set': 162.2, 'card-frame': 2.4 };
+/* Sample rows per source: a saved item 4 to 6 made-up rows (at most 6); the hand-made originals at most the most any of
+   them held in December 2026 (CT-28 100, TB-02 24, HC-15 12, AN-04 12, BK-02 14, MH-01 6, LY-12 6). */
+const SAVED_ROWS = 6;
+const ORIGINAL_ROWS = { chart: 100, table: 24, 'hero card': 12, animation: 12, slide: 14, masthead: 6, layout: 6 };
+const kindWord = t => (t === 'layout' ? 'text box' : t === 'font-set' ? 'font set' : t === 'card-frame' ? 'card frame' : t);
+const tooBig = (t, bytes) => (SIZE_KB[t] && bytes > SIZE_KB[t] * 1024 ? `it is ${(bytes / 1024).toFixed(1)} KB; a ${kindWord(t)} is at most ${SIZE_KB[t]} KB (the largest today is ${LARGEST_KB[t]} KB): keep only the drawing and its made-up sample rows; real rows, data files and shared code never go in` : null);
+const tooManyRows = (t, n, original, where) => {
+  const cap = original ? ORIGINAL_ROWS[t] || SAVED_ROWS : SAVED_ROWS;
+  return n > cap ? `${where}${n} sample rows; ${original ? `a ${kindWord(t)} holds at most ${cap}` : 'a saved item holds 4 to 6 made-up rows'}: cut the rows to ${original ? cap : 6} at most${original ? '' : ' and make them up (Group A, Group B ...; round values)'}` : null;
+};
+/* the shared drawing code a page loads once, never copied into an item */
+const BUNDLED = [[/window\.ItemHost\s*=|ItemEngineInside|host-runtime\.js: the design library's one shared runtime/, 'the shared runtime (support/host-runtime.js)'],
+  [/host\.css: the styles a page needs/, 'the shared page styles (support/host.css)'], [/host-motion\.js: plays copied design-library animations/, 'the shared motion code (support/host-motion.js)'],
+  [/Licensed to the Apache Software Foundation/, 'the ECharts library'], [/https:\/\/d3js\.org v\d/, 'the D3 library'], [/Chart\.js v\d/, 'the Chart.js library'], [/plotly\.js v\d/i, 'the Plotly library']];
+const bundled = text => BUNDLED.filter(([re]) => re.test(text)).map(([, what]) => what);
+/* a number with more than 4 significant digits (48213, 1843217.42) is not a made-up sample value */
+function realLooking(n) {
+  if (typeof n !== 'number' || !isFinite(n) || n === 0) return false;
+  let s = Math.abs(n).toPrecision(15).replace(/e.*$/, '');
+  s = s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+  const int = !s.includes('.'), digits = s.replace('.', '').replace(/^0+/, '');
+  return (int ? digits.replace(/0+$/, '') : digits).length > 4;
+}
+/* the words of support/project-words.txt in a text: words a project uses that a library item never shows */
+const projectWordsIn = text => { const ws = new Set(String(text).toLowerCase().match(/[a-z]+/g) || []); return PROJECT_WORDS.filter(w => ws.has(w)); };
 
 /* ---------- check ---------- */
 const retired = I.retiredIds();   // <library>/support/retired-ids.txt
 const list = f => (fs.existsSync(path.join(S.LISTS, f)) ? fs.readFileSync(path.join(S.LISTS, f), 'utf8').split('\n').filter(l => !l.startsWith('#')).join(' ').split(/\s+/).filter(Boolean) : []);
-const originals = list('original-samples.txt');
-const deny = fs.existsSync(path.join(S.LISTS, 'denylist.json')) ? JSON.parse(fs.readFileSync(path.join(S.LISTS, 'denylist.json'), 'utf8')) : {};
+/* original-samples.txt is closed: the hand-made items the library started with, exempt from the saved-item rules (dates, 4 to
+   6 rows, real-looking values, project words). An id added to it later gains nothing and fails the build (CLOSED_ORIGINALS). */
+const CLOSED_ORIGINALS = ('BD-01 BD-02 BD-03 BD-04 BD-05 BD-06 BD-07 BD-08 BK-01 BK-02 CH-01 CH-02 CH-03 CH-04 CH-05 CH-06 CH-07 CP-01 CP-02 CP-03 CP-04 CP-05 CP-06 CP-07 CP-08 ' +
+  'CT-02 CT-04 CT-06 CT-07 CT-08 CT-10 CT-11 DE-01 DE-02 DE-03 DE-04 DE-05 DE-06 DE-07 EX-01 EX-02 FR-01 FR-02 FR-03 FR-04 FR-05 LV-01 LV-02 LV-03 LV-04 LV-05 LV-06 ' +
+  'TH-01 TH-02 TH-03 UN-01 UN-02 HC-01 TB-01 TH-04 TH-05 TH-06 TH-07 TB-02 TB-03 TB-04 TB-05 TB-06 TB-07 HC-02 HC-03 HC-04 HC-05 HC-06 HC-07 HC-08 HC-09 HC-10 HC-11 HC-12 HC-13 HC-14 ' +
+  'AN-03 AN-04 AN-05 AN-07 AN-08 AN-10 CT-12 CT-13 CT-14 CT-15 CT-16 CT-17 CT-18 CT-19 CT-20 CT-21 CT-22 CT-23 CT-24 CT-27 CT-28 TB-08 CT-29 CT-30 CT-31 CT-32 CT-33 CT-34 CT-35 CT-36 CT-37 TB-09 HC-15 ' +
+  'MH-01 MH-02 MH-03 MH-04 SH-01 CL-01 CL-02 CL-03 CL-04 CL-05 CL-06 CL-07 CL-08 CL-09 CT-38 CT-39 CT-40 LY-10 LY-11 LY-12 LY-13 LY-14 LY-15 CT-41 CL-10 FX-01 FX-02').split(' ');
+const listedOriginals = list('original-samples.txt');
+const originals = listedOriginals.filter(id => CLOSED_ORIGINALS.includes(id));
+const PROJECT_WORDS = list('project-words.txt').map(w => w.toLowerCase());
 const NAMED = /(?:color|background|fill|stroke|border[a-z-]*)\s*["']?\s*:\s*["']?(white|black|red|green|blue|gr[ae]y|navy|orange|teal|silver|yellow|purple)\b/i;
 /* ---------- slot names: the role a column plays, never a field ----------
    A slot is named for its part in the visual (label, group, second-group, period, category, series, value ...), so no item
@@ -152,27 +212,42 @@ function ruleProblems(it, block, boxes, visual, ownJs) {
 }
 /* ctx: the ids and names already seen ({ seen: { id: rel }, names: { name: rel } }), filled as items are checked */
 const WARNINGS = [];
-function context(items = []) { const ctx = { seen: {}, names: {} }; items.forEach(i => { if (i.h.id) ctx.seen[i.h.id] = i.rel; if (i.h.name) ctx.names[`${i.h.type}:${i.h.name}`] = i.rel; }); return ctx; }
+function context(items = []) { const ctx = { seen: {}, names: {} }; items.forEach(i => { if (i.h.id) ctx.seen[i.h.id] = i.folderRel || i.rel; if (i.h.name) ctx.names[`${i.h.type}:${i.h.name}`] = i.folderRel || i.rel; }); return ctx; }
 function itemProblems(it, ctx = context()) {
   const out = [], say = (x, msg) => out.push(`${x.rel}: ${msg}`), seen = ctx.seen, names = ctx.names;
   const h = it.h;
-  if (!h.id) { say(it, 'no id in the top comments (// <id> <name> (<type>), from: <from>)'); return out; }
+  if (!h.id) { const t = h.type || Object.keys(S.TYPES).find(k => S.TYPES[k] === it.rel.split('/')[1]) || 'chart'; say(it, `line 1 does not name the item: make it "// <id> <name>, copied from the design library. Edit freely." (the next free id: ${S.PREFIX[t] ? nextId(S.PREFIX[t]) : `build-index.js --next-id ${t}`}; the name: a few neutral words joined by hyphens, as the file name says after the id)`); return out; }
+  const src = it.src !== undefined;
+  if (src) {   // what a hand copy can carry in: its size, shared code, too many or real-looking rows
+    const big = tooBig(h.type, Buffer.byteLength(it.src));
+    if (big) say(it, big);
+    bundled(it.src).forEach(w => say(it, `it holds ${w}: a library item never carries the shared drawing code (a page loads it once); delete it from the file`));
+  }
   if (it.bad) say(it, `the file does not run as a module: ${it.bad}`);
+  if (it.src !== undefined) {   // a .visual.js: complete as it sits, so a plain file copy is recognised and draws (line 1, loads:, maps:)
+    const first = it.src.split('\n')[0];
+    if (first !== `// ${h.id} ${h.name}, copied from the design library. Edit freely.`) say(it, `line 1 is not "// ${h.id} ${h.name}, copied from the design library. Edit freely." (the form every tool reads in a copy)`);
+    const need = I.scriptsOf(it), maps = I.mapsOfScript(it.script), has = it.loads || [], hasMaps = it.maps || [];
+    if (need.join(' ') !== has.join(' ')) say(it, need.length ? `its top comments need "// loads: ${need.join(' ')}" (the library files it draws with), once` : `"// loads:" names ${has.join(' ')}, which it does not draw with: delete the line`);
+    if (maps.join(' ') !== hasMaps.join(' ')) say(it, maps.length ? `its top comments need "// maps: ${maps.join(' ')}" (the maps it draws), once` : `"// maps:" names ${hasMaps.join(' ')}, which it does not draw: delete the line`);
+  }
   if (!/^[A-Z]{2}-\d{2,}$/.test(h.id)) say(it, `id "${h.id}" is not two letters, a hyphen and two digits`);
-  if (seen[h.id]) say(it, `id ${h.id} also used by ${seen[h.id]}`);
+  if (seen[h.id]) say(it, `id ${h.id} is used twice, here and by ${seen[h.id]}: give the item you saved last the next free id, ${nextId(h.id.split('-')[0])}, in its line 1 and its file name`);
   seen[h.id] = it.rel;
-  if (retired.includes(h.id)) say(it, `id ${h.id} is retired; ids are never reused`);
+  if (retired.includes(h.id)) say(it, `id ${h.id} is retired (support/retired-ids.txt) and ids are never reused: give this item the next free id, ${nextId(h.id.split('-')[0])}, in its line 1 and its file name`);
   if (!S.TYPES[h.type]) say(it, `type "${h.type}" is not one of ${Object.keys(S.TYPES).join(', ')}`);
   else if (it.rel.split('/')[1] !== S.TYPES[h.type]) say(it, `a ${h.type} belongs in items/${S.TYPES[h.type]}/`);
   const prefix = h.id.split('-')[0];
   if (h.type === 'slide' ? !S.GROUPS.includes(prefix) : S.PREFIX[h.type] !== prefix) say(it, `id prefix ${prefix} does not fit type ${h.type}`);
-  if (!path.basename(it.file).startsWith(h.id + '-')) say(it, 'file name must start with the id');
+  const want = `${h.id}-${h.name}${src ? '.visual.js' : '.html'}`;
+  if (h.name && path.basename(it.file) !== want) say(it, `the file is named ${path.basename(it.file)} but its line 1 says "${h.id} ${h.name}": rename the file ${want}, or change line 1 to match the file`);
   if (!h.name) say(it, 'no name');
   else if (names[`${h.type}:${h.name}`]) say(it, `name "${h.name}" also used by ${names[`${h.type}:${h.name}`]}`);   // unique within a type
   names[`${h.type}:${h.name}`] = it.rel;
-  if (!h.purpose || /^WRITE/i.test(h.purpose)) say(it, 'no purpose sentence');
-  else if (!/^Use for( |$)/.test(h.purpose)) say(it,'the purpose must start with "Use for"');
-  if (!h.from) say(it, 'no "from" (the skill it came from)');
+  if (!h.purpose || /^WRITE/i.test(h.purpose)) say(it, src ? 'no purpose: add line 2, "// Use for <what it shows and when to use it>." (neutral words, no project words)' : 'no purpose sentence');
+  else if (!/^Use for( |$)/.test(h.purpose)) say(it, 'the purpose must start with "Use for"');
+  if (!h.from) say(it, src ? 'no "from:" line: add "// from: <the skill it came from>" as the last top comment (analysis for a report, presentation for a deck, dashboard, or design-library)' : 'no "from" (the skill it came from)');
+  if (src && /^(chart|table|hero card|animation)$/.test(h.type) && !h.data) say(it, 'no data note: add "// data: <slot> (<text|number>, <one|one or more|optional>); ..." under the purpose line, one slot for each column const it reads (label, value ...)');
   if (h.type === 'slide' && !new RegExp(`<section id="${h.name}" data-component="${h.id}"`).test(it.text)) say(it, 'the slide\'s section needs id="<name>" data-component="<id>"');
   // what a project copies: data note and slots (charts, tables, hero cards), a bare chart block, slide spots (support/using-items.md)
   const block = I.blockOf(it.text);
@@ -180,10 +255,14 @@ function itemProblems(it, ctx = context()) {
      draw checks; a library it draws with (D3 ...) is loaded from the pinned urls, like a freeform chart's */
   const visual = I.isVisual(block);
   if (visual) {
-    I.visualProblems(it, { basis: /^(chart|table|hero card|animation)$/.test(h.type) }).forEach(p => say(it, p));   // a text box needs no basis line
+    I.visualProblems(it, { basis: /^(chart|table|hero card|animation)$/.test(h.type) }).filter(p => !(src && /^no data note/.test(p))).forEach(p => say(it, p));   // a text box needs no basis line
     const v = I.visualParts(block), hd = I.CORE.header(v.script);
     Object.values(hd.columns).flatMap(c => [].concat(c == null ? [] : c)).forEach(c => { const w = fieldWord(String(c).toLowerCase()); if (w) say(it, `sample column ${c} is named after a field ("${w}"); name it for its role (group, measure_a, period ...)`); });
-    if (!originals.includes(h.id)) Object.values(v.rows || {}).forEach(rs => { if (Array.isArray(rs) && rs.length > 6) say(it, `${rs.length} sample rows; sample data is 4 to 6 rows`); });
+    const orig = originals.includes(h.id), sets = Object.entries(v.rows || {}).filter(([, rs]) => Array.isArray(rs));
+    if (!sets.some(([, rs]) => rs.length)) say(it, 'no sample rows: add 4 to 6 made-up rows as export const sample = [ {...}, ... ], with the role-named columns its consts name (group, measure_a ...)');
+    sets.forEach(([k, rs]) => { const m = tooManyRows(h.type, rs.length, orig, sets.length > 1 ? `sample "${k}": ` : ''); if (m) say(it, m); });
+    const real = orig ? [] : sets.flatMap(([, rs]) => rs.flatMap(r => Object.entries(r || {}).filter(([, x]) => realLooking(x))));
+    if (real.length) say(it, `${real.length} sample value${real.length > 1 ? 's look' : ' looks'} like real data (${real[0][1]} in column ${real[0][0]}): sample values are made up and round (60, 45, 80, 412000 ...); replace the rows`);
   } else if (/^(chart|table|hero card|animation)$/.test(h.type)) say(it, 'no visual script in its block: every chart, table, hero card and animation holds one (support/chart-scripts.md, section 6)');
   const free = visual && h.type === 'chart' && I.scriptsOf(it).length > 0;   // a visual drawing with another library (D3 ...)
   const ownJs = (it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1] || '';
@@ -264,8 +343,9 @@ function itemProblems(it, ctx = context()) {
   const short = [...cssOnly.matchAll(/[{;\s]font\s*:\s*([^;}]*)/g)].find(m => !/var\(--[a-z-]*font\)/.test(m[1]) && m[1].trim() !== 'inherit');   // font: inherit is allowed
   if (short) say(it, `font shorthand without a font token: "${short[1].trim()}"`);
 
-  // Saved items (not the hand-made originals): no dates, at most 6 points, no word from the project copied
+  // Saved items (not the hand-made originals): no dates, at most 6 points, no project word
   if (originals.includes(h.id)) return out;
+  if (src) { const pw = projectWordsIn(it.src); if (pw.length) say(it, `holds ${pw.map(w => `"${w}"`).join(', ')}: ${pw.length > 1 ? 'words' : 'a word'} a project uses, never shown by a library item (support/project-words.txt): rewrite its name, purpose, comments, strings and sample rows in neutral words (Group A, Measure A, a step, a period)`); }
   let all = text.replace(/<style id="(tokens|deck-css|kit-css)">[\s\S]*?<\/style>/g, '').replace(/<script id="item-engine">[\s\S]*?<\/script>/, '').replace(S.ECHARTS, '');
   if (free) I.LIBRARY_URLS.concat('http://www.w3.org/2000/svg').forEach(u => { all = all.split(u).join(''); });   // a pinned version number or the SVG namespace is not a date
   const date = all.match(/\b(?:19|20)\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+'?\d{2}\b/i);
@@ -277,22 +357,13 @@ function itemProblems(it, ctx = context()) {
     const most = Math.max(0, ...cats, ...pts);
     if (most > 6) say(it, `${most} points; sample data is 4 to 6 points`);
   }
-  const words = deny[h.id] || [];
-  if (words.length) {
-    const toks = new Set();
-    for (const m of all.matchAll(/(["'`])((?:(?!\1)[^\\\n]){2,40})\1/g)) toks.add(m[2].trim());
-    const plain = all.replace(/<[^>]+>/g, ' ').match(/[A-Za-z][\w-]*/g) || [];
-    plain.forEach((w, i) => { toks.add(w); toks.add(`${w} ${plain[i + 1] || ''}`); toks.add(`${w} ${plain[i + 1] || ''} ${plain[i + 2] || ''}`); });
-    const hit = [...toks].find(t => !S.isCode(t) && words.includes(S.hash(t)));   // ECharts option names are never project words
-    if (hit) say(it, `"${hit}" comes from the project it was copied from; replace it with neutral wording`);
-  }
   return out;
 }
 
 /* ---------- folder items: themes, shells, mastheads, controls, slides, layouts, text boxes (references/piece-folders.md) ----------
    Each message names the fix. Written for item.js check as well (support/item.js calls pieceProblems). */
-const NEED = { theme: ['theme.css'], 'font-set': ['fonts.css'], 'card-frame': ['frame.css'], shell: ['frame.html', 'frame.css'], masthead: ['masthead.html', 'masthead.css'], control: ['control.js'], nav: ['nav.js'], motion: ['motion.js'],
-  slide: ['slide.html'], layout: ['layout.html', 'layout.css'], text: ['text.visual.js', 'text.css'] };
+const NEED = { theme: ['theme.css'], 'font-set': ['fonts.css'], 'card-frame': ['frame.css'], shell: ['frame.html', 'frame.css'], masthead: ['masthead.html', 'masthead.css'], control: ['control.js'], nav: ['nav.js'], motion: ['motion.js'], effect: ['effect.css'],
+  slide: ['slide.html'], layout: ['layout.html', 'layout.css'], text: ['text.visual.js'] };
 const HTML_OF = { shell: 'frame.html', masthead: 'masthead.html', control: "control.js's html", nav: "nav.js's html", slide: 'slide.html', layout: 'layout.html' };
 const NEEDED_PLACES = { shell: ['masthead', 'controls', 'nav', 'sections', 'footer'], masthead: ['title'], control: ['name', 'label'] };
 const stripComments = t => String(t || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"`])\/\/[^\n]*/g, '$1');
@@ -304,20 +375,41 @@ function pieceProblems(p, ctx = context()) {
   // ---- the header (item.md)
   if (!h.id) { say('item.md has no id'); return out; }
   if (!/^[A-Z]{2}-\d{2,}$/.test(h.id)) say(`id "${h.id}" is not two letters, a hyphen and two digits`);
-  if (seen[h.id]) say(`id ${h.id} also used by ${seen[h.id]}`);
-  seen[h.id] = p.rel;
-  if (retired.includes(h.id)) say(`id ${h.id} is retired; ids are never reused`);
+  if (seen[h.id]) say(`id ${h.id} is used twice, here and by ${seen[h.id]}: give the item you saved last the next free id, ${nextId(h.id.split('-')[0])}, in item.md, the folder name and line 1 of each file`);
+  seen[h.id] = p.folderRel;
+  if (retired.includes(h.id)) say(`id ${h.id} is retired (support/retired-ids.txt) and ids are never reused: give this item the next free id, ${nextId(h.id.split('-')[0])}, in item.md, the folder name and line 1 of each file`);
   if (!S.TYPES[h.type] || !I.PIECE_TYPES.includes(h.type)) say(`type "${h.type}" is not one of ${I.PIECE_TYPES.join(', ')}`);
   else if (p.typeDir !== S.TYPES[h.type]) say(`a ${h.type} belongs in items/${S.TYPES[h.type]}/`);
   const prefix = h.id.split('-')[0];
   if (h.type === 'slide' ? !S.GROUPS.includes(prefix) : S.PREFIX[h.type] !== prefix) say(`id prefix ${prefix} does not fit type ${h.type}`);
-  if (p.folder !== `${h.id}-${h.name}`) say(`the folder name must be <id>-<name>: ${h.id}-${h.name}`);
-  if (!h.name) say('no name');
+  if (h.name && p.folder !== `${h.id}-${h.name}`) say(`the folder is named ${p.folder} but its item.md says id ${h.id}, name ${h.name}: rename the folder ${h.id}-${h.name}, or change item.md to match the folder`);
+  if (!h.name) say('item.md has no name: add "name: <a few neutral words joined by hyphens>", as the folder name says after the id');
   else if (names[`${h.type}:${h.name}`]) say(`name "${h.name}" also used by ${names[`${h.type}:${h.name}`]}`);   // unique within a type
-  names[`${h.type}:${h.name}`] = p.rel;
-  if (!h.purpose || /^WRITE/i.test(h.purpose)) say('no purpose sentence');
+  names[`${h.type}:${h.name}`] = p.folderRel;
+  // ---- what a hand copy can carry in: its size, data files, shared code, too many or real-looking rows, project words
+  const orig = originals.includes(h.id), mine = p.names.filter(f => f !== 'preview.html');
+  const big = tooBig(h.type, mine.reduce((n, f) => n + fs.statSync(path.join(p.dir, f)).size, 0));
+  if (big) say(big);
+  mine.forEach(f => {
+    const full = path.join(p.dir, f);
+    if (fs.statSync(full).isDirectory()) return say(`${f}/ is a folder inside the item: an item is flat (item.md, its .html, .css and .js files, sample.json); delete it`);
+    const licence = /\.txt$/.test(f) && /^(theme|font-set)$/.test(h.type);
+    if (!/^(item\.md|sample\.json)$/.test(f) && !/\.(html|css|js)$/.test(f) && !licence) say(`${f} is a data or other file: an item holds only item.md, its .html, .css and .js files and its made-up sample rows in sample.json (a theme or font set also its licence .txt); delete it`);
+    else if (!licence && f !== 'item.md') bundled(fs.readFileSync(full, 'utf8')).forEach(w => say(`${f} holds ${w}: a library item never carries the shared drawing code (a page loads it once); delete it`));
+  });
+  Object.entries(((p.sample || {}).rows) || {}).forEach(([spot, set]) => Object.entries(set || {}).forEach(([k, rs]) => {
+    const m = Array.isArray(rs) && tooManyRows(h.type, rs.length, orig, `sample.json rows.${spot}${k !== 'sample' ? `.${k}` : ''}: `);
+    if (m) say(m);
+  }));
+  if (!orig) {
+    const real = Object.values(((p.sample || {}).rows) || {}).flatMap(set => Object.values(set || {})).filter(Array.isArray).flatMap(rs => rs.flatMap(r => Object.entries(r || {}).filter(([, x]) => realLooking(x))));
+    if (real.length) say(`sample.json: ${real.length} sample value${real.length > 1 ? 's look' : ' looks'} like real data (${real[0][1]} in column ${real[0][0]}): sample values are made up and round (60, 45, 80, 412000 ...); replace the rows`);
+    const pw = [...new Set(mine.filter(f => !/\.txt$/.test(f) && !fs.statSync(path.join(p.dir, f)).isDirectory()).flatMap(f => projectWordsIn(f + ' ' + fs.readFileSync(path.join(p.dir, f), 'utf8'))).concat(projectWordsIn(p.folder)))];
+    if (pw.length) say(`holds ${pw.map(w => `"${w}"`).join(', ')}: ${pw.length > 1 ? 'words' : 'a word'} a project uses, never shown by a library item (support/project-words.txt): rewrite its name, purpose, text and sample in neutral words (a step, Group A, Measure A, a period)`);
+  }
+  if (!h.purpose || /^WRITE/i.test(h.purpose)) say('item.md has no purpose: add "purpose: Use for <what it shows and when to use it>." (neutral words, no project words)');
   else if (!/^Use for( |$)/.test(h.purpose)) say('the purpose must start with "Use for"');
-  if (!h.from) say('no "from" (the skill it came from)');
+  if (!h.from) say('item.md has no "from:" line: add "from: <the skill it came from>" (presentation for a deck, analysis for a report, dashboard, or design-library)');
   if (h.recipe !== undefined && !h.data) say('a recipe without a data note');
   if (kind === 'nav') { if (h.sits !== 'top' && h.sits !== 'side') say('a nav needs "sits: top" (tabs across the top) or "sits: side" (a rail down the side) in item.md'); }
   else if (h.sits !== undefined && h.sits !== 'top') say('sits: top is the only value');
@@ -386,7 +478,6 @@ function pieceProblems(p, ctx = context()) {
       b.problems.forEach(m => say(`${where}: ${m}`));
       Object.values(I.CORE.header(v.text).columns).flatMap(c => [].concat(c == null ? [] : c)).forEach(c => { const w = fieldWord(String(c).toLowerCase()); if (w) say(`${where}: sample column ${c} is named after a field ("${w}"); name it for its role (group, measure_a, period ...)`); });
     }
-    if (!originals.includes(h.id)) Object.values(rows || {}).forEach(rs => { if (Array.isArray(rs) && rs.length > 6) say(`${v.file}: ${rs.length} sample rows; sample data is 4 to 6 rows`); });
     // the box's place or spot
     if (kind === 'masthead' || kind === 'layout') {
       if (!listed.includes(v.spot)) say(`${v.file} has no {{${v.spot}}} place in ${htmlName}`);
@@ -403,7 +494,12 @@ function pieceProblems(p, ctx = context()) {
   // ---- by type
   if (kind === 'slide') {
     const tree = I.parse(html);
-    if (!new RegExp(`<section id="${h.name}" data-component="${h.id}"`).test(html)) say('the slide\'s section needs id="<name>" data-component="<id>"');
+    if (!new RegExp(`<section id="${h.name}" data-component="${h.id}"`).test(html)) say(`slide.html's section must open <section id="${h.name}" data-component="${h.id}"> (the name and id in item.md); a selector in slide.css names it too (#${h.name})`);
+    if (p.has('slide.css')) {   // its own styles reach only this slide: each rule starts with the section's id
+      const sc = (p.read('slide.css') || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '');
+      const off = sc.replace(/\{[^{}]*\}/g, '{').split('{').map(s => s.trim()).filter(Boolean).find(sel => !sel.split(',').every(s => s.trim().startsWith(`#${h.name}`)));
+      if (off) say(`slide.css: the rule "${off.slice(0, 50)}" does not start with #${h.name}, so it would style other slides too: start every selector with #${h.name}`);
+    }
     I.slideProblems(html).forEach(m => say(m));
     I.walk(tree, n => {
       const spot = I.attr(n, 'data-spot');
@@ -420,6 +516,7 @@ function pieceProblems(p, ctx = context()) {
     if (/class="[^"]*\bfigure-\d/.test(t)) say('a figure-n span: write the figure in the box\'s script, h.format(h.first(rows, figure), format)');
     if (/WORD:/.test(t)) say('a WORD: marker: the script\'s sentences are the sample wording; delete the marker');
     if (!p.visuals.some(v => v.spot === 'text' && v.own)) say('text.visual.js must be the item\'s own script (line 1 names this item\'s id)');
+    if (p.has('text.css')) say('text.css: a text box is one file; its styles go in text.visual.js as export const css = `...`; (after its export default)');
     if (!dataLine) say('no data note in item.md ("data: figure (number, figure); figure_2 (text, figure)")');
   }
   if (kind === 'masthead') {
@@ -449,6 +546,21 @@ function pieceProblems(p, ctx = context()) {
     if (!/^\(function\s*\(\s*\)\s*\{[\s\S]*\}\)\s*\(\s*\)\s*;$/.test(js.trim()) || (js.match(/\(function/g) || []).length !== 1) say('motion.js is not wrapped in one function: (function () { ... })(); with nothing declared outside it');
     let on = null; try { on = I.get(s.on_item); } catch (e) { on = null; }
     if (!on || !I.isVisual(I.blockOf(on.text))) say('sample.json "on_item" must name a library chart, table or hero card the preview applies it to');
+  }
+  if (kind === 'effect') {   // a slide effect: one style file a deck copies as support/motion/<name>.css (between slides, or a build's parts)
+    const css = (p.read('effect.css') || '').replace(/\/\*[\s\S]*?\*\//g, ''), acts = String(h.acts || '').split(/[\s(]/)[0];
+    if (!['slide', 'part'].includes(acts)) say('item.md needs "acts: slide" (the whole slide, as it arrives) or "acts: part" (one part of a slide, on a click)');
+    else {
+      const want = acts === 'part' ? `[data-build="${h.name}"]` : `[data-transition="${h.name}"]`;
+      if (!css.includes(want)) say(`effect.css has no rule on ${want}: the deck sets that attribute ${acts === 'part' ? 'on each part of a build' : 'on each slide that uses the effect'}`);
+      [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].map(m => m[1].trim()).filter(Boolean).forEach(sel => {
+        if (!sel.split(',').every(x => x.includes(want))) say(`effect.css: the rule "${sel.slice(0, 50)}" is not on ${want}: an effect styles only what it moves`);
+      });
+    }
+    if (!/prefers-reduced-motion:\s*reduce/.test(css)) say('effect.css does not show the end state under reduced motion: add @media (prefers-reduced-motion: reduce) with the end state and no transition');
+    if (!/@media[^{]*\bprint\b/.test(css)) say('effect.css does not show the end state in print: add print to that @media rule');
+    if (!/\.is-export\b/.test(css)) say('effect.css does not show the end state in an export: add an html.is-export rule with the end state and no transition');
+    p.names.filter(f => !['item.md', 'effect.css', 'preview.html'].includes(f)).forEach(f => say(`${f}: an effect is item.md and effect.css only`));
   }
   if (kind === 'nav') {
     const js = stripComments(p.part('js') || ''), css = stripComments(p.part('css') || '');
@@ -557,8 +669,11 @@ function pieceProblems(p, ctx = context()) {
   });
   // ---- colours and fonts only through tokens; nothing from outside; text and motion checks
   const own = p.names.filter(f => /\.(html|css|js)$/.test(f) && !/\.visual\.js$/.test(f) && !['preview.html', 'theme.css', 'theme-fonts.css', 'fonts.css'].includes(f));
-  own.forEach(f => {
-    const body = (p.read(f) || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  /* a box's own styles (its export const css: a text box keeps them there) are checked as a css file of the item */
+  const visCss = Object.fromEntries(p.visuals.map(v => [`${v.file}'s css`, I.CORE.cssOf(v.text)]).filter(([, c]) => c.trim()));
+  const readOwn = f => (f in visCss ? visCss[f] : p.read(f));
+  own.concat(Object.keys(visCss)).forEach(f => {
+    const body = (readOwn(f) || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
     const hex = body.match(/(?<![&\w])#[0-9a-fA-F]{3,8}\b/);
     if (hex) say(`${f}: hard-coded colour ${hex[0]}; use a token such as var(--blue)`);
     if (/\b(?:rgba?|hsla?)\(/.test(body)) say(`${f}: hard-coded rgb()/hsl() colour; use a token`);
@@ -567,11 +682,11 @@ function pieceProblems(p, ctx = context()) {
     const font = body.match(/font-family\s*:\s*([^;}"]*)/i);
     if (font && !/var\(--/.test(font[1])) say(`${f}: hard-coded font "${font[1].trim()}"; use var(--body-font) or var(--heading-font)`);
     const short = [...body.matchAll(/[{;\s]font\s*:\s*([^;}]*)/g)].find(m => !/var\(--[a-z-]*font\)/.test(m[1]) && m[1].trim() !== 'inherit');
-    if (short && /\.(css)$/.test(f)) say(`${f}: font shorthand without a font token: "${short[1].trim()}"`);
+    if (short && (/\.(css)$/.test(f) || f in visCss)) say(`${f}: font shorthand without a font token: "${short[1].trim()}"`);
     const refs = [...body.matchAll(/\b(?:src|href)\s*=\s*"([^"]*)"|(?<![A-Za-z])url\(([^)]*)\)|@import|<link\b/g)].filter(m => !/^#/.test(m[1] || ''));
     refs.forEach(m => say(`${f}: loads "${m[1] || m[2] || m[0]}" from outside the item`));
   });
-  const css = own.filter(f => f.endsWith('.css')).map(f => p.read(f)).join('\n'), js = own.filter(f => f.endsWith('.js')).map(f => p.read(f)).join('\n');
+  const css = own.filter(f => f.endsWith('.css')).map(f => p.read(f)).concat(Object.values(visCss)).join('\n'), js = own.filter(f => f.endsWith('.js')).map(f => p.read(f)).join('\n');
   styleProblems(`<style id="item-css">\n${css}\n</style>\n<script id="item-js">\n${js}\n</script>`, html).forEach(m => say(m));
   (I.parseNote(h.data) || []).filter(s => s.name).forEach(s => { const w = fieldWord(s.name); if (w) say(`slot ${s.name} is named after a field ("${w}"); name it for the role the column plays`); });
   return [...new Set(out)];
@@ -591,10 +706,36 @@ if (oi !== -1) {   /* --only ID,ID: the checks for those items, as the build run
   o.problems.forEach(p => console.log('  - ' + p));
   process.exit(o.problems.length ? 1 : 0);
 }
+const ni = process.argv.indexOf('--next-id');
+if (ni !== -1) {   /* --next-id [type | prefix]: the id a new item takes; writes nothing */
+  const ask = String(process.argv[ni + 1] && !process.argv[ni + 1].startsWith('--') ? process.argv[ni + 1] : '').toLowerCase().replace(/-/g, ' ');
+  const rows = Object.keys(S.PREFIX).map(t => [t, S.PREFIX[t]]).concat(S.GROUPS.map(g => [`slide (${g})`, g]));
+  const pick = !ask ? rows : ask === 'slide' ? rows.filter(([t]) => t.startsWith('slide')) : rows.filter(([t, p]) => t === ask || p.toLowerCase() === ask || (ask === 'text box' && p === 'LY'));
+  if (!pick.length) { console.error(`STOP: --next-id takes a type (${Object.keys(S.PREFIX).join(', ')}, slide) or a prefix (${Object.values(S.PREFIX).concat(S.GROUPS).join(' ')})`); process.exit(1); }
+  pick.forEach(([t, p]) => console.log(`${nextId(p)}  next free ${kindWord(t)} id (in items/${S.TYPES[t.replace(/ \(.*$/, '')]}/)`));
+  process.exit(0);
+}
 const synced = sync();
 const visual = I.visualItems(), ctx = context();
 const problems = [];
 visual.forEach(it => problems.push(...itemProblems(it, ctx)));
+/* the closed list of hand-made items: an id added to it later is held to the saved-item rules all the same, and named here */
+listedOriginals.filter(id => !CLOSED_ORIGINALS.includes(id)).forEach(id => problems.push(`support/original-samples.txt: ${id} was added to the list of hand-made items, which is closed (the items the library started with): take it out; a new item meets the saved-item rules`));
+/* anything in the item folders the build does not read as an item: a stray data file, a folder without its id or item.md */
+Object.entries(S.TYPES).forEach(([t, d]) => {
+  const dir = path.join(S.LIB, 'items', d);
+  if (!fs.existsSync(dir)) return;
+  const folders = I.FOLDER_DIRS.includes(d);
+  fs.readdirSync(dir, { withFileTypes: true }).forEach(e => {
+    const rel = `items/${d}/${e.name}`;
+    if (folders && e.isDirectory()) {
+      if (!/^[A-Z]{2}-\d{2,}-.+$/.test(e.name)) problems.push(`${rel}/: not read as an item: name the folder <id>-<name> (the next free id: build-index.js --next-id ${t.replace(' ', '-')})`);
+      else if (!fs.existsSync(path.join(dir, e.name, 'item.md'))) problems.push(`${rel}/: not read as an item: it has no item.md (copy one from the item you started from and edit its id, name and purpose)`);
+    } else if (folders) { if (!(d === 'themes' && /\.txt$/.test(e.name))) problems.push(`${rel}: a loose file among the ${d} folders: an item is a folder <id>-<name>/; delete it or move it into its item`); }
+    else if (e.isDirectory()) problems.push(`${rel}/: a folder among the ${kindWord(t)} files: a ${kindWord(t)} is one file <id>-<name>.visual.js; delete the folder`);
+    else if (!/\.(visual\.js|preview\.html)$/.test(e.name)) problems.push(`${rel}: not an item: a ${kindWord(t)} is one file <id>-<name>.visual.js holding its made-up sample rows; delete this file (data files never go in the library)`);
+  });
+});
 
 /* ---------- folder items: checked, then drawn by themselves in preview.html (from their files, loading support/ for the rest) ---------- */
 const SUPDIR = path.join(S.LIB, 'support');
@@ -617,7 +758,7 @@ problems.push(...I.referenceProblems());
 {
   const f = path.join(S.LISTS, 'ids-seen.txt'), now = new Set(all.map(i => i.h.id).filter(Boolean)), gone = new Set(retired);
   const was = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(l => l && !l.startsWith('#')).map(l => l.trim()) : [];
-  was.filter(id => !now.has(id) && !gone.has(id)).forEach(id => problems.push(`${id} is gone: add it to retired-ids.txt or restore it`));
+  was.filter(id => !now.has(id) && !gone.has(id)).forEach(id => problems.push(`${id} is gone (its file or folder was deleted): to retire it, add ${id} to support/retired-ids.txt (ids are never reused); else put it back`));
   const next = [...new Set(was.concat([...now], retired.filter(id => /^[A-Z]{2}-\d{2,}$/.test(id))))].sort();
   const text = '# Every id this library has ever had, written by build-index.js; do not edit. An id here that is neither present nor in retired-ids.txt fails the build.\n' + next.join('\n') + '\n';
   if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== text) fs.writeFileSync(f, text);
@@ -630,7 +771,7 @@ const byType = t => all.filter(i => i.h.type === t).sort((a, b) => rank(a.h.id) 
 /* support/index.md holds every type; support/index/<type folder>.md one type each, so a reader can load only the charts. */
 /* library: the outside drawing library the item uses, detected from the item itself (support/item.js, LIBRARIES); the data note stays last */
 const typeLabel = t => t === 'layout' ? 'text box' : t;   // the library's layout folder holds text boxes only (LY-10 to LY-15)
-const line = i => `- ${i.h.id} | ${typeLabel(i.h.type)} | ${i.h.name} | ${i.h.purpose} | library: ${I.libraryOf(i)}${i.h.type === 'motion' ? ` | fits: ${i.h.fits} | settings: ${i.h.settings}` : ''}${i.h.data ? ` | data: ${i.h.data}` : ''}`;
+const line = i => `- ${i.h.id} | ${typeLabel(i.h.type)} | ${i.h.name} | ${i.h.purpose} | library: ${I.libraryOf(i)}${i.h.type === 'motion' ? ` | fits: ${i.h.fits} | settings: ${i.h.settings}` : ''}${i.h.type === 'effect' ? ` | acts: ${i.h.acts}` : ''}${i.h.data ? ` | data: ${i.h.data}` : ''}`;
 const section = t => {
   const list = byType(t), out = [`## ${typeLabel(t).charAt(0).toUpperCase() + typeLabel(t).slice(1)}s (\`items/${S.TYPES[t]}/\`)`, ''];
   if (!list.length) out.push('None yet. Saved by the design-librarian agent.');
@@ -641,12 +782,12 @@ const section = t => {
 const md = ['# Design library index', '',
   'One line per item: id, type, name, purpose, the drawing library it uses (`ECharts`, or `HTML/CSS` for none) and, for charts, tables and hero cards, the data it needs. One type alone: `support/index/<type folder>.md`.', '',
   '## Use (paths from the library folder)',
-  '- An item is a file `items/<type folder>/<id>-<name>.visual.js` (charts, tables, hero cards, animated charts; the build writes its `.preview.html`, never opened) or a folder `items/<type folder>/<id>-<name>/` (themes, font sets, card frames, the shell, navs, mastheads, controls, motions, slides, text boxes); open only the one you need. A folder: `node support/item.js files <id>` lists the files a project copies; `check <id>`, `run <id>` and `shot <id>` work on it.',
-  '- Into a project: `node support/item.js <id>` prints its block (or visual script), data note, recipe and own CSS (never the engine). A visual item (its block is a visual script, `support/chart-scripts.md`): `node support/item.js script <id> --file <source> --data <rows> --col <slot>=<column>` fills its header; `node support/item.js run <id|file.visual.js>` runs it. An item holding boxes (slides, mastheads): its html has each box emptied (`data-visual-file=""`) and `visuals` lists their scripts; `script <id> --spot <spot> ...` fills one. A swap: `script <new id> --from <old.visual.js>`.',
-  '- `node support/item.js theme <TH id>` prints a theme\'s tokens; `node support/item.js shot <id>` takes a picture; `node support/item.js swap <slide id> <chart id>` puts a chart in a slide\'s chart spot.',
+  '- An item is a file `items/<type folder>/<id>-<name>.visual.js` (charts, tables, hero cards, animated charts; the build writes its `.preview.html`, never opened) or a folder `items/<type folder>/<id>-<name>/` (themes, font sets, card frames, the shell, navs, mastheads, controls, motions, slide effects, slides, text boxes); open only the one you need. A folder: `node support/item.js files <id>` lists the files a project copies; `check <id>`, `run <id>` and `shot <id>` work on it.',
+  "- Into a project: by hand. Copy the item's file (a folder item: the files `node support/item.js files <id>` lists) into the project with an ordinary file copy, then edit the copy: point its `const file` at the data and set its columns. Each skill's add page gives the steps: presentation `references/add-a-slide.md`; reports and dashboard `references/add-a-section.md`. The tool's build or check names any step missed.",
+  "- Helpers: `node support/item.js <id>` prints an item's script, data note and recipe; `run <id|file.visual.js>` runs a script; `check <id>`, `shot <id>` (a picture) and `theme <TH id>` (its tokens) work on any item.",
   '- The page carries `support/host.css` and `support/host-runtime.js` once, and `support/host-motion.js` when it has an animation.',
-  '- A freeform chart (library `D3`, `Chart.js`, `SVG` ...) draws with its own draw function; `node support/item.js <id>` prints its `scripts:` (library files the page loads once). The skills add it like any chart.',
-  '- Each skill adds by id, then you edit the file: reports `python run.py add-section NAME --use <id> --source SRC --slot ...`; presentation `deck.js add <deck> <id> [<chart id>]`; dashboard `npm run new-section -- NAME --use <id> ...`.',
+  '- A freeform chart (library `D3`, `Chart.js`, `SVG` ...) draws with its own draw function; its `// loads:` line names the library files the page loads once.',
+  '- Into the library: by hand too (the design-librarian agent: a file copy, then edits). `node .claude/skills/design-library-maintenance/scripts/build-index.js` checks every item and names each missed step; `--next-id <type>` prints the next free id.',
   '- See every item in every theme: open `gallery.html`. Detail: `support/using-items.md`.', ''];
 order.forEach(t => md.push(...section(t)));
 const SUP = path.join(S.LIB, 'support');
@@ -656,7 +797,41 @@ order.forEach(t => fs.writeFileSync(path.join(SUP, 'index', `${S.TYPES[t]}.md`),
 /* what a project's page carries once to draw copied items (support/host-runtime.js is the other half) */
 const hostCss = S.HOST_CSS();
 fs.writeFileSync(path.join(SUP, 'host.css'), hostCss);
-if (!S.WRAP_CSS.split('\n').every(l => hostCss.includes(l))) problems.push('support/host.css: the text-wrapping lines (text-wrap: balance on headings, pretty on paragraphs) are missing; put WRAP_CSS back in KIT_CSS in save-item.js');
+if (!S.WRAP_CSS.split('\n').every(l => hostCss.includes(l))) problems.push('support/host.css: the text-wrapping lines (text-wrap: balance on headings, pretty on paragraphs) are missing; put WRAP_CSS back in KIT_CSS in build-parts.js');
+
+/* ---------- the skills' starter folders: their copies of library files, refreshed from the library ----------
+   Each starter holds copies a new deck, report or dashboard starts from. A copy that differs from the library's file is
+   overwritten and named, one line per file; nothing is printed when all are current. A starter folder or file that does not
+   exist is skipped (a library copy elsewhere has no skills beside it). A theme or font-set copy names its item on line 1
+   ("TH-01 light, copied from ..."): it is refreshed from that item, and a font set's licence .txt files with it. */
+const STARTERS = [
+  ['presentation/starter-deck/support', ['theme.css', 'fonts.css']],
+  ['reports/starter-report', ['host-runtime.js', 'host-motion.js', 'host.css']],
+  ['reports/starter-report/page', ['theme.css', 'fonts.css']],
+  ['dashboard/starter-plain', ['lib/host-runtime.js', 'lib/host.css', 'theme.css']],
+];
+const refreshed = [];
+{
+  const skills = path.join(S.LIB, '..', '.claude', 'skills');
+  const sourceOf = (dir, f) => {
+    const base = path.basename(f);
+    if (/^host(-runtime|-motion)?\.(js|css)$/.test(base)) return [[f, path.join(SUP, base)]];
+    const id = (fs.readFileSync(path.join(dir, f), 'utf8').match(/^\/\* ([A-Z]{2}-\d{2,}) /) || [])[1], pc = id && I.pieceOf(id);
+    if (!pc || !pc.has(base)) { problems.push(`${path.relative(path.join(S.LIB, '..'), path.join(dir, f)).split(path.sep).join('/')}: line 1 names no library ${base === 'theme.css' ? 'theme' : 'font set'} holding ${base}, so the starter copy cannot be refreshed: make line 1 the item's own line 1`); return []; }
+    return [[f, path.join(pc.dir, base)]].concat(base === 'fonts.css' ? pc.names.filter(n => /\.txt$/.test(n) && fs.existsSync(path.join(dir, path.dirname(f), n))).map(n => [path.join(path.dirname(f), n), path.join(pc.dir, n)]) : []);
+  };
+  if (fs.existsSync(skills)) STARTERS.forEach(([folder, files]) => {
+    const dir = path.join(skills, ...folder.split('/'));
+    if (!fs.existsSync(dir)) return;
+    files.filter(f => fs.existsSync(path.join(dir, f))).flatMap(f => sourceOf(dir, f)).forEach(([f, from]) => {
+      const to = path.join(dir, f), want = fs.readFileSync(from);
+      const lf = b => b.toString('utf8').split('\r\n').join('\n');   // a copy differing only in line endings (a git checkout) is current
+      if (lf(fs.readFileSync(to)) === lf(want)) return;
+      fs.writeFileSync(to, want);
+      refreshed.push(`Starter refreshed: .claude/skills/${folder}/${f.split(path.sep).join('/')} (from ${path.relative(S.LIB, from).split(path.sep).join('/')})`);
+    });
+  });
+}
 
 /* ---------- gallery.html (build-gallery.js; items linked as items/<type folder>/<file>, from the library folder) ---------- */
 /* --no-gallery: checks, indexes and host.css only, gallery.html left as it is (while someone else is changing the gallery). */
@@ -667,7 +842,8 @@ const gallery = noGallery ? null : require('./build-gallery.js')({ S, items: sho
 const counts = order.map(t => `${byType(t).length} ${t}`).join(', ');
 const libCounts = {};
 all.forEach(i => { const l = I.libraryOf(i); libCounts[l] = (libCounts[l] || 0) + 1; });
-console.log(`${all.length} items (${counts}). Libraries: ${Object.entries(libCounts).map(([l, n]) => `${n} ${l}`).join(', ')}.${synced ? ` Previews written: ${synced}.` : ''} Wrote ${gallery ? `gallery.html (${Math.round(gallery.bytes / 1024)} KB), ` : ''}support/index.md, support/index/ and support/host.css in ${S.LIB}${gallery ? '' : ' (gallery.html not rebuilt: --no-gallery)'}.`);
+console.log(`${all.length} items (${counts}). Libraries: ${Object.entries(libCounts).map(([l, n]) => `${n} ${l}`).join(', ')}.${synced.previews ? ` Previews written: ${synced.previews}.` : ''}${synced.removed ? ` Old previews deleted (renamed or retired items): ${synced.removed}.` : ''} Wrote ${gallery ? `gallery.html (${Math.round(gallery.bytes / 1024)} KB), ` : ''}support/index.md, support/index/ and support/host.css in ${S.LIB}${gallery ? '' : ' (gallery.html not rebuilt: --no-gallery)'}.`);
+refreshed.forEach(l => console.log(l));
 WARNINGS.forEach(w => console.log('warning: ' + w));
 const skipped = problems.filter(p => skip.some(x => new RegExp(`/${x}-\\d+[^/]*:`).test(p)));
 const failing = problems.filter(p => !skipped.includes(p));

@@ -1,9 +1,10 @@
-// AN-04 projection-extend (animation), from: james-themes
+// AN-04 projection-extend, copied from the design library. Edit freely.
 // Use for an animated chart, placed whole (a motion moves a chart the project already has): a monthly PMPM line that draws in to the latest actual month, pauses, then extends as a dashed projection with its range opening behind it, against a monthly plan line and a full-year projected-against-plan readout, so the reader sees where actuals stop and compares like with like.
 // data: title (figure, optional); caption (figure, optional); period (text, one); actual (number, one); projection (number, one); plan (number, optional); range-low (number, optional); range-width (number, optional); readout (figure, optional); tone (figure, optional); axis-start (figure, optional)
 // recipe: One row per period (months); actual: empty after the latest period; projection, range-low and range-width: empty before the latest period, projection starting at the latest actual; range-width: the likely range's high minus its low; readout: the full-year line as text, **bold** and [the change] marked (**Full year:** projected $452 · plan $448 · [+$4 (0.9%)] · range $446 to $458); tone: good or bad, the change's colour
 // attaches: chart
 // fits: deck, report
+// from: james-themes
 const file         = "sample";
 const title        = "title";       // a figure: the heading; null: none
 const caption      = "caption";     // a figure: the line under it; null: none

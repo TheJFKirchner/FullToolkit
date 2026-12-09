@@ -1,7 +1,8 @@
-// CT-42 waterfall-bridge (chart), from: design-library
+// CT-42 waterfall-bridge, copied from the design library. Edit freely.
 // Use for bridging from a starting figure to an ending figure by cause, or showing which driver accounts for most of a change; draws a vertical bridge with the totals dark grey, the step that matters in blue and the other steps light grey, signed labels, the axis starting at zero.
 // data: step (text, one); base (number, one); total (number, optional); rise (number, optional); fall (number, optional); key (number, optional)
 // recipe: One row per bar; total: the opening and closing figures, empty on steps; each step size goes in rise or fall (always positive; the label adds + or -), or in key for the one step to stand out (a rise); base: 0 on totals, the running total before a rise, after a fall
+// from: design-library
 const file   = "sample";
 const step   = "step";
 const base   = "base";     // the invisible lift under each bar

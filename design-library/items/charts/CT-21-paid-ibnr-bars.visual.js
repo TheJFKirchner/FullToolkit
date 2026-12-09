@@ -1,7 +1,8 @@
-// CT-21 paid-ibnr-bars (chart), from: james-themes
+// CT-21 paid-ibnr-bars, copied from the design library. Edit freely.
 // Use for a monthly measure whose recent months are not yet complete, such as incurred PMPM with IBNR; draws bars by incurred month with the paid amount solid and the estimated unreported amount as a dashed, lighter cap, the total above each bar and last year as a dashed line.
 // data: period (text, one); paid (number, one); ibnr (number, one); prior (number, optional)
 // recipe: One row per period (months); ibnr: empty for complete periods; prior: the same periods a year earlier
+// from: james-themes
 const file   = "sample";
 const period = "period";
 const paid   = "paid";

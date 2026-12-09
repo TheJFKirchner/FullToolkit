@@ -1,6 +1,7 @@
-// CT-36 plain-stacked-bars (chart), from: design-library
+// CT-36 plain-stacked-bars, copied from the design library. Edit freely.
 // Use for showing how parts make up a total across groups or periods: plain stacked bars, one colour per part, a legend naming them.
 // data: label (text, one); part (number, one or more)
+// from: design-library
 const file   = "sample";
 const label  = "group";
 const part   = ["part_a", "part_b", "part_c"];

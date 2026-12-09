@@ -5,12 +5,12 @@ description: Entry point for dev mode, the author's view of a report, deck or da
 - Author's view of an output: labels, marked text, source cards, reword by clicking
 - The file that gets sent carries none of it; the code lives in each tool
 
-| Output | Start | Read (from `.claude/skills/`) |
+| Output | Start | Read |
 | --- | --- | --- |
-| Report | `python run.py dev` | `reports/references/dev-mode.md` |
-| Deck | `node <skill>/scripts/deck.js dev <deck>` | `presentation/references/dev-mode.md` |
-| Dashboard, npm form (`Src/`) | `npm run dev` (`?dev=1`) | `dashboard/references/dev-mode.md` |
-| Dashboard, plain form (`app.js`, `sections/<id>/`) | `python server.py --dev` (`?dev=1`) | `dashboard/references/plain-dashboard.md`, "Dev mode" |
+| Report | `python run.py dev` | `references/report.md` |
+| Deck | `node .claude/skills/presentation/scripts/deck.js dev <deck>` | `references/deck.md` |
+| Dashboard, npm form (`Src/`) | `npm run dev` (`?dev=1`) | `references/dashboard-npm.md` |
+| Dashboard, plain form (`app.js`, `sections/<id>/`) | `python server.py --dev` (`?dev=1`) | `references/dashboard-plain.md` |
 
 Which output: `run.py` and `sections/` = report; `slides/` = deck; `dashboard.config.json` = dashboard; else ask. `page-map.json` is in all three: it does not tell them apart.
 
@@ -51,6 +51,6 @@ Editing
 
 Rules
 - Before changing a piece named by label, say in one line what it is now
-- `dev-checked.json` in an output's folder: the author's record of checked text; never edit or delete; keep it when the output moves
+- `dev-checked.json` in an output's folder (a deck: in `slides/`): the author's record of checked text; never edit or delete; keep it when the output moves
 - Dev mode records nothing in project logs
 - Browser windows for looking run hidden unless the user asks; to view it themselves, start the command and give the printed address

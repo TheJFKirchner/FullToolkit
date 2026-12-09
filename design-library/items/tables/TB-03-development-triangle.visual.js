@@ -1,8 +1,9 @@
-// TB-03 development-triangle (table), from: design-library
+// TB-03 development-triangle, copied from the design library. Edit freely.
 // Use for setting or explaining a lag reserve: cumulative paid claims by incurral month and lag with the latest diagonal boxed, age-to-age and completion factors in the footer, and the ultimate and IBNR each row implies.
 // data: label (text, one); lag (number, one or more); ultimate (number, one); ibnr (number, one); total-paid (text, optional); total-ultimate (figure, optional); total-ibnr (figure, optional)
 // recipe: One row per incurral period; lag: one column per development month, cumulative paid, empty after the latest diagonal; foot_file: the age-to-age and completion rows as text
 // frames: any
+// from: design-library
 const file         = "sample";
 const label        = "incurred";
 const lag          = ["lag_0", "lag_1", "lag_2", "lag_3", "lag_4", "lag_5"];

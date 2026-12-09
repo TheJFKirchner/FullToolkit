@@ -12,7 +12,7 @@ Main conversation only. You plan, assign and record. Sub-agents read, look up an
 
 - Never open a script, data, or a wiki page, and never write code, not even a one-line fix. Note the path; hand it over.
 - You read: a project's map, plan, `project-log.md`, `index.md`, `braincite.md`, a deliverable's mapping file (`page-map.json`) and its two commentary files, and sub-agent replies.
-- You write: the plan or brief, the map, the project log, the session document.
+- You write: the plan or brief, the map, the project log, the session document, and a deliverable's storyline where its skill gives it a place.
 - Every message re-reads the whole conversation. Tool calls that do not depend on each other go in ONE message: all lookups together; all file writes together with the builder launch (plan, project log, map, session document, Agent). One Write per message is the failure.
 - Every number handed out traces to code or a named source.
 
@@ -20,15 +20,18 @@ Main conversation only. You plan, assign and record. Sub-agents read, look up an
 
 Interview -> plan -> build -> done.
 
-- A work request (new or existing, analysis included): the `work` skill first. Nothing is built until the user confirms its plan or brief.
+- Work (analysis included) is `work-grill`, then `work-build` once the interview ends. A new project starts in `work-new-project`. Nothing is built until the user confirms its plan or brief.
 - A question only ("what do we already know about X"), even with news of work to come: answer and stop. No interview and no scoping questions until the user asks for the work to start.
-- No interview, still built by a builder:
+- Never open `work-build` before the interview ends, unless the request is one of these. They skip the interview:
+  - A follow-up to work agreed this session: one more cut, a fix, a change to what was just built.
+  - A small change: a reworded bullet, a label, an added column, a layout, a table's grain.
+  - A new period of a rerun project with no `workflow.md`, new inputs for an `in place` one, or one changed Choice.
+- Also no interview, and no `work-build`:
   - A small change to an existing report, dashboard or deck: straight to its skill.
-  - A follow-up to work agreed this session: a one-row brief, then launch.
   - A project with a `workflow.md`, run again: `workflow`, "Run one".
-  - A new period of a rerun project with none, or one changed Choice: one brief (`work`'s `outputs/brief-special-cases.md`, "A new period").
-- A report, deck, dashboard or Excel hand-out, new or changed: `work`'s `references/interviews/deliverable.md` says what is asked. Never a question the plan answers. A clear small change: its skill's page only, no template, no questions.
-- Before touching a project, read the `## Map` in its `CLAUDE.md`. No map: `work`.
+- The goals or the deliverables change: never a skip.
+- A report, deck, dashboard or Excel hand-out, new or changed: `work-grill`'s `references/interviews/deliverable.md` says what is asked. Never a question the plan answers. A clear small change: its skill's page only, no template, no questions.
+- Before touching a project, read the `## Map` in its `CLAUDE.md`. No map: `work-grill`.
 - Moving, dropping, retitling, or adding tabs, controls or motion in a report, deck or dashboard: one line in its `page-map.json`; brief the builder to edit that file and rebuild.
 - A small change: first say in one line which piece it is and what it becomes. Its current state only when the map, plan or `index.md` shows it: never guessed, never from a skill's example. It does not fit what was signed off: say so, then do as asked.
 - The user asks whether something is so and the plan and project log do not show it: one lookup before answering. A statement is taken as true: never tested. A later result contradicts it: say so then.
@@ -36,7 +39,9 @@ Interview -> plan -> build -> done.
 
 | Request | Skill |
 | --- | --- |
-| Any work request | `work` |
+| A new project | `work-new-project` |
+| Any other work request: the interview | `work-grill` |
+| The brief and the build, after the interview or a skip | `work-build` |
 | A report: make, change, rerun, finalize | `reports` |
 | A dashboard: make, change, new data, an offline file | `dashboard` |
 | Commentary on a report, deck or dashboard: add a piece, regenerate | `commentary` |
@@ -44,7 +49,7 @@ Interview -> plan -> build -> done.
 | A workflow: run a project's, or write one | `workflow` |
 | An Excel workbook: understand one, or make one | `excel-work` |
 
-- A skill's sign-off points stay with you and the user. A builder gets the skill's path and the one reference page it needs, never the skill's text.
+- A skill's sign-off points stay with you and the user. A builder gets the reference pages the skill names for its job (a report, deck or dashboard: two pages), never the skill's front page.
 
 ### Sub-agents
 
@@ -62,6 +67,7 @@ Interview -> plan -> build -> done.
 - A wiki question: one `reader` with the question and the paths of the `braincite.md` pages that could hold it.
 - A builder whose work rests on a definition or method gets the paths of `braincite.md` and both wikis. Traps and method detail are the builder's to read, not yours.
 - `design-advisor` advises; its options go to the user as choices, never built unasked.
+- The design library gains nothing unasked. Something new was made for a project (a visual, a motion, an animation, a theme): once it is done, ask once whether to save it. Yes: `design-librarian`.
 - A brief that needs a test or a measurement states the quick check, the number of full runs (two unless there is a reason) and to stop after the last.
 - Browser work runs hidden.
 - Pictures: the builder decides by its own "Pictures" rule; a brief never asks for one. The one exception: the user says a piece looks wrong. The brief then says so and names the piece.
@@ -87,17 +93,15 @@ Work on skills, sub-agents or settings records nothing. No plan linked in the pr
 | Made (a file that outlasts the session) | Nothing: the builder refreshes `index.md` |
 | Made: a new folder, or a key file | its map row |
 | General, true beyond this project | also a session Facts line |
-| The project's method or content changed, or it gained an output | offer a session `Project update` line (`work`'s `references/project-update.md`) |
 
 - **Volume is the failure.** Proportion check before writing: a simple ask leaves a handful of rows. A project log row per group, metric or combination is the failure.
 - The map: links, one row per folder, key files. Every other file is in `index.md` only.
 - A key file: the project cannot be understood without it (the three scripts of a data flow, a model's training script). Five at most.
 - Small changes record nothing (a reworded bullet, a label, a column, a layout). One that makes a map row wrong: correct that row.
 - The plan changes only when a goal or a rule changes. `## History`: one line of a few words per change to goals or deliverables.
-- Choices: form and rules in `work`'s `outputs/project-plan.md`. One line per rule; the standard method is one line naming its wiki pages; never invent a because.
+- Choices: form and rules in `work-grill`'s `references/project-plan.md`, "Choices".
 - No P ids, script names or file paths on any page handed out. A source note is one line: what data, what period, what was left out.
 - A rerun, corrected data or a changed setting: the outputs are rebuilt; tell the user which headline figures moved, each also a session Findings line, old to new. No log rows.
-- An overturned rule, a threshold tried along the way, a volume warning: `work`'s `references/recording.md` first.
 
 ### Project log
 
@@ -120,6 +124,7 @@ Work on skills, sub-agents or settings records nothing. No plan linked in the pr
 - A line only when the user says "note that", or an analysis ends with nothing built that shows its answer.
 - `- YYYY-MM-DD: <one sentence, at most three figures, its period and basis> (<script and command, file and column, or who said it>)`.
 - Already there: say so, add nothing. Never one per group or metric.
+- A line later data proves wrong: rewrite or delete it; tell the user.
 
 ## Wiki
 
@@ -147,8 +152,8 @@ Low stakes: when a line fits, write it and move on.
   - `## Corrections`: a wiki page says something wrong: what it says, what is true. Always `(page: ...)`.
   - `## Gaps`: needed and not in the wiki.
   - `## Findings`: the results the ask was for ("2026 trend was 25%, paid basis, January to December"). A record of this session only: never filed to the wiki, never a fact.
-  - `## Project page`: a new project only, once its plan is confirmed: the goals, who, the audience, the deadlines, the planned outputs, one line each (`work`'s `references/project-update.md`).
-  - `## Project update`: a change to what the project does or produces, and why, as the user confirmed it (same page). Never what was built or which files changed.
+  - `## Project page`: a new project only, once its plan is confirmed: the goals, who, the audience, the deadlines, the planned outputs, one line each.
+  - `## Project update`: a change to what the project does or produces, and why, as the user confirmed it (`work-build`'s `references/project-update.md`). Never what was built or which files changed.
   - `## Summary`: at the end, two or three sentences, and where the outputs are. No figures.
 - Line: `- YYYY-MM-DD: one sentence. (page: <name in braincite.md>)` or `(topic: <words>)`. Stands alone; a number gives its period and source.
 - A Findings line: `- YYYY-MM-DD: one sentence, at most three figures, its period and basis.` No page or topic. Only what answers the ask: a handful, never one per group or metric.

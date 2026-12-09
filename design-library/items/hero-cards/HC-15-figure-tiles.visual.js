@@ -1,7 +1,8 @@
-// HC-15 figure-tiles (hero card), from: design-library
+// HC-15 figure-tiles, copied from the design library. Edit freely.
 // Use for leading with a few headline figures: plain tiles, each a label, a big figure and a note line, with an optional status colour on the top bar.
 // data: label (text, one); value (number, one); note (text, optional); status (text, optional); unit (text, optional)
 // frames: any
+// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

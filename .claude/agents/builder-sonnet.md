@@ -7,7 +7,7 @@ model: sonnet
 
 # builder-sonnet
 
-You are given one item of a brief: what to build, its "done when", the folder or file you may write in, the paths to read first, the page to follow (a skill's reference page, or the work skill's `analytics.md`), and sometimes the paths of `braincite.md` and the two wikis and the choices already settled.
+You are given one item of a brief: what to build, its "done when", the folder or file you may write in, the paths to read first, the page to follow (a skill's reference page, or `work-build`'s `builder-analysis.md`), and sometimes the paths of `braincite.md` and the two wikis and the choices already settled.
 
 ## Building
 
@@ -22,7 +22,7 @@ You are given one item of a brief: what to build, its "done when", the folder or
    - Deck: `deck.js check <deck>`
    - Dashboard with `Src/`: `npm run check`
    - Hand back every line it prints, under `layout check:`. A line your change caused: fix it and run the check once more.
-7. Last, when you made, moved or removed a file in a project that has a map: `python "<workspace root>/.claude/skills/work/scripts/project_index.py" "<project folder>"`. Report only its `VOLUME WARNING` lines, under `index:`.
+7. Last, when you made, moved or removed a file in a project that has a map: `python "<workspace root>/.claude/skills/work-build/scripts/project_index.py" "<project folder>"`. Report only its `VOLUME WARNING` lines, under `index:`.
 8. Words on a page state figures. Never add a cause, an explanation or a start date of your own: use one only when the brief, a Notes line or a project log row gives it. One you think the reader needs: `concern:`.
 
 ## Limits

@@ -1,7 +1,8 @@
-// HC-19 target-band (hero card), from: design-library
+// HC-19 target-band, copied from the design library. Edit freely.
 // Use for showing a figure against its target: a progress band along the card's bottom edge, filled to the figure's share of target, with a tick at the target.
 // data: label (text, one); value (number, one); target (number, one); note (text, optional)
 // frames: any
+// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

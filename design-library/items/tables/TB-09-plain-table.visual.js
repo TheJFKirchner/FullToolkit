@@ -1,7 +1,8 @@
-// TB-09 plain-table (table), from: design-library
-// Use for a plain table: a label column and one or more value columns, numbers right-aligned, with a CSV button that downloads the rows as shown.
+// TB-09 plain-table, copied from the design library. Edit freely.
+// Use for a plain table: a label column and one or more value columns, numbers right-aligned, with a CSV button that downloads the rows as shown (the shared runtime runs the button wherever the table is drawn).
 // data: label (text, one); value (number, one or more)
 // frames: any
+// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = ["measure_a", "measure_b"];
@@ -16,18 +17,6 @@ export const sample = [
 ];
 
 export const basisLine = "Sample values";
-
-export const motionJs = `
-(function () {
-  function bind() {
-    document.querySelectorAll('button[data-csv]').forEach(b => {
-      if (b._csv) return; b._csv = true;
-      b.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\\ufeff' + Array.from(b.closest('.lib-card').querySelector('table').rows, r => Array.from(r.cells, c => '"' + c.innerText.trim().replace(/"/g, '""') + '"')).join('\\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'table.csv'; a.click(); };
-    });
-  }
-  bind(); window.addEventListener('item:draw', bind);
-})();
-`;
 
 export default (rows, h) => h.html`
 <div class="lib-panel lib-card lib-card--table">

@@ -1,7 +1,8 @@
-// CT-45 stacked-rows (chart), from: design-library
+// CT-45 stacked-rows, copied from the design library. Edit freely.
 // Use for comparing how parts make up a whole across a few rows (two periods, a few groups); draws horizontal stacked bars, the first part in blue and the others light grey, each segment named and valued inside.
 // data: label (text, one); part (number, one or more)
 // recipe: One column per part; the part that matters first
+// from: design-library
 const file   = "sample";
 const label  = "group";
 const part   = ["commercial", "personal_auto", "homeowners", "other"];   // the first part in blue, the rest grey

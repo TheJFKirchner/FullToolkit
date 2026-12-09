@@ -1,7 +1,8 @@
-// CT-08 dumbbell (chart), from: presentation
+// CT-08 dumbbell, copied from the design library. Edit freely.
 // Use for showing movement between two points for several items at once, and which moved most and which way, such as loss ratio by product last year against this year to date; draws two dots per item joined by a short bar, the earlier grey, the later dark, the item that matters in blue.
 // data: label (text, one); start (number, one); end (number, one); low (number, one); gap (number, one)
 // recipe: low: the smaller of start and end; gap: the difference between them (the joining bar)
+// from: presentation
 const file   = "sample";
 const label  = "group";
 const start  = "2025";

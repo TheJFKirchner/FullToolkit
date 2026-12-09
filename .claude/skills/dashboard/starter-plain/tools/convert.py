@@ -1,8 +1,9 @@
 # Converts an npm-form dashboard into a new plain dashboard folder; the old folder is only read.
 # Reads: <npm dashboard>/page-map.json, dashboard.config.json, commentary.json, Src/ (sections, filters, css), Pipeline/,
 #   Analysis/*.py; the plain machinery from the folder above this script.
-# Writes: <new folder>/ (machinery, page-map.json, sections/<id>/, load.py TABLES, prepare/, masthead.py, controls/, css,
-#   the masthead's files via run.py masthead). Filters: choice, multi, dates, search, toggle, period and range lines; a
+# Writes: <new folder>/ (machinery, page-map.json, sections/<id>/, load.py TABLES, prepare/, masthead.py, css; the library
+#   copies, by tools/_convert_pieces.py: controls/, nav.js, the masthead's files). Filters: choice, multi, dates, search,
+#   toggle, period and range lines; a
 #   "within" needs no key (the plain page narrows dependent lists itself); a config parameter with a fixed list becomes a
 #   slow filter line ("reloads": true). What has no plain form yet is listed under "Needs a hand".
 # Run: python tools/convert.py <npm dashboard folder> <new folder> [--library <design-library folder>]
@@ -12,7 +13,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -239,33 +239,50 @@ def data_py(meta, sid, analytic, old_jsx_meta):
     return "\n".join(body), None
 
 
-def run_tool(new, args, library, where):
-    """python run.py <args> in the new folder: True when it ran; a failure, and each MANUAL line it printed, go on the
-    needs-a-hand list."""
-    cmd = [sys.executable, str(new / "run.py")] + args + (["--library", library] if library else [])
-    r = subprocess.run(cmd, cwd=new, capture_output=True, text=True, encoding="utf-8")
-    if r.returncode:
-        need(where, f"`python run.py {' '.join(args)}` failed: {(r.stdout + r.stderr).strip().splitlines()[-1:]}")
+_PIECES = []
+BY_HAND = {"add_filter": "its line in page-map.json filters and controls/<kind>.js copied from the library "
+                         "(the dashboard skill's references/change-a-section.md, A filter)",
+           "add_nav": "the library nav's nav.js copied as nav.js and a \"nav\" line in page-map.json "
+                      "(the dashboard skill's references/change-the-look.md)",
+           "add_masthead": "the library masthead's files copied and a \"masthead\" line in page-map.json "
+                           "(the dashboard skill's references/change-the-look.md)"}
+
+
+def pieces(new):
+    """tools/_convert_pieces.py, working in the new folder (it imports the new folder's run.py)."""
+    if not _PIECES:
+        sys.path.insert(0, str(new))
+        import _convert_pieces
+        _PIECES.append(_convert_pieces)
+    return _PIECES[0]
+
+
+def library_copy(new, where, fn, **kw):
+    """One library copy in the new folder (_convert_pieces.<fn>): True when made; each MANUAL line it leaves, or why it
+    could not be made with the by-hand steps, go on the needs-a-hand list."""
+    p = pieces(new)
+    try:
+        manual = getattr(p, fn)(**kw)
+    except Exception as e:   # noqa: BLE001 - said, not raised: the rest of the conversion goes on
+        why = str(e) if isinstance(e, p.Stop) else f"{type(e).__name__}: {e}"
+        need(where, f"not copied ({why}); by hand: {BY_HAND[fn]}")
         return False
-    for ln in (r.stdout or "").splitlines():
-        if ln.startswith("MANUAL: "):
-            need(where, ln[len("MANUAL: "):])
+    for ln in manual:
+        need(where, ln)
     return True
 
 
 def set_filter_keys(new, name, keys):
-    """Extra keys on a filter's page-map line (written after new-filter made it), in the file's one-line-per-filter form."""
-    sys.path.insert(0, str(new))
-    import run as tool   # the new folder's run.py: its map writer keeps one line per filter
+    """Extra keys on a filter's page-map line (written after add_filter made it), in the file's one-line-per-filter form."""
     m = json.loads((new / "page-map.json").read_text(encoding="utf-8"))
     for f in m.get("filters") or []:
         if isinstance(f, dict) and f.get("name") == name:
             f.update(keys)
-    (new / "page-map.json").write_text(tool.map_text(m), encoding="utf-8")
+    (new / "page-map.json").write_text(pieces(new).map_text(m), encoding="utf-8")
 
 
 def convert_filter(new, name, place, src, where, library):
-    """One Src/Filters/<name>.filter.jsx into a page-map filter line (python run.py new-filter)."""
+    """One Src/Filters/<name>.filter.jsx into a page-map filter line and its control (_convert_pieces.add_filter)."""
     h = {k: js_const(src, k) for k in ("column", "label", "type", "within", "options", "labels", "start", "step", "measure", "format")}
     use = js_string(src, "use")
     kind = KINDS.get(h["type"] or "choice")
@@ -275,18 +292,18 @@ def convert_filter(new, name, place, src, where, library):
     if kind != "period" and not h["column"]:
         need(where, f"no column: a {kind} filter needs one; left out")
         return
-    args = ["new-filter", name, "--kind", kind, "--label", h["label"] or name, "--place", place]
+    kw = {"name": name, "kind": kind, "label": str(h["label"] or name), "place": place, "library": library}
     said = []
     if kind == "period":
         opts = h["options"] if isinstance(h["options"], list) and h["options"] else ["m", "q", "y"]
-        args += ["--options", ",".join(map(str, opts))] + (["--default", str(h["start"])] if h["start"] else [])
+        kw.update(options=",".join(map(str, opts)), **({"default": str(h["start"])} if h["start"] else {}))
         said.append(f"grains {', '.join(map(str, opts))}" + (f", starts on {h['start']}" if h["start"] else ""))
     else:
-        args += ["--column", h["column"]]
+        kw["column"] = str(h["column"])
         if kind == "range" and isinstance(h["step"], (int, float)) and not isinstance(h["step"], bool):
-            args += ["--step", str(h["step"])]
+            kw["step"] = str(h["step"])
             said.append(f"step {h['step']}")
-    if not run_tool(new, args, library, where):
+    if not library_copy(new, where, "add_filter", **kw):
         return
     if kind == "period" and isinstance(h["labels"], dict) and h["labels"]:
         set_filter_keys(new, name, {"labels": h["labels"]})
@@ -306,17 +323,17 @@ def convert_filter(new, name, place, src, where, library):
 
 
 def convert_slow(new, name, spec, library):
-    """A dashboard.config.json parameter with a fixed list into a slow filter line (python run.py new-filter --reloads)."""
+    """A dashboard.config.json parameter with a fixed list into a slow filter line (_convert_pieces.add_filter, reloads)."""
     where = f"dashboard.config.json parameters.{name}"
     if not isinstance(spec, dict) or not isinstance(spec.get("options"), list) or not spec["options"]:
         need(where, "its choices are worked out (month ends), not a fixed list: the plain slow filter takes \"choices\": "
              "[...] in its page-map line; its default is in load.py SETTINGS")
         return
     choices = [str(x) for x in spec["options"]]
-    args = ["new-filter", name, "--reloads", "--choices", ",".join(choices), "--label", str(spec.get("label") or name)]
+    kw = {"name": name, "reloads": True, "choices": ",".join(choices), "label": str(spec.get("label") or name), "library": library}
     if spec.get("default") is not None and str(spec["default"]) in choices:
-        args += ["--default", str(spec["default"])]
-    if run_tool(new, args, library, where):
+        kw["default"] = str(spec["default"])
+    if library_copy(new, where, "add_filter", **kw):
         clean.append(f"slow filter {name}: choices {', '.join(choices)}, default {spec.get('default', choices[0])} "
                      "(a change reruns load.py --set; the old pipeline's use of it is in the prepare/ stubs)")
 
@@ -328,9 +345,9 @@ def convert_masthead(old, new, pm, library):
         return
     mid = library_id(old / pm["masthead"], "MH")
     if not mid:
-        need("page-map.json", f"masthead {pm['masthead']}: no MH id on its first line; python run.py masthead <MH id>")
+        need("page-map.json", f"masthead {pm['masthead']}: no MH id on its first line; by hand: {BY_HAND['add_masthead']}")
         return
-    if run_tool(new, ["masthead", mid], library, "page-map.json masthead"):
+    if library_copy(new, "page-map.json masthead", "add_masthead", mid=mid, library=library):
         period = old / Path(pm["masthead"]).parent / "masthead.visual.js"
         clean.append(f"masthead: {mid} (masthead.html, .css)" + (" and its period box (masthead.visual.js, data_through from "
                                                                   "masthead.py)" if period.exists() else ""))
@@ -471,7 +488,8 @@ def main() -> int:
                 (new / "motion").mkdir(exist_ok=True)
                 shutil.copyfile(src, new / "motion" / f"{name}.js")
             else:
-                need("page-map.json", f"motion {name} on {sid}: Src/Motion/{name}.js missing; python run.py motion <MO id> --on {sid}")
+                need("page-map.json", f"motion {name} on {sid}: Src/Motion/{name}.js missing; by hand: the library motion's "
+                     f"motion.js copied as motion/{name}.js (the dashboard skill's references/change-the-look.md)")
     for k in pm:
         if k not in npm and k not in ("frame", "masthead", "nav", "filters", "motion"):
             need("page-map.json", f'"{k}" not carried over: not a plain page map key')
@@ -495,14 +513,14 @@ def main() -> int:
 
     if pm.get("nav"):
         nv = library_id(old / pm["nav"], "NV")
-        if not nv or not run_tool(new, ["nav", nv], library, "page-map.json nav"):
-            need("page-map.json", f"nav: python run.py nav {nv or 'NV-01|NV-02'}")
+        if not nv or not library_copy(new, "page-map.json nav", "add_nav", nid=nv, library=library):
+            need("page-map.json", f"nav: {nv or 'NV-01 or NV-02'}: {BY_HAND['add_nav']}")
     convert_masthead(old, new, pm, library)
     for name, place in (pm.get("filters") or {}).items():
         f = old / "Src" / "Filters" / f"{name}.filter.jsx"
         where = f"Src/Filters/{name}.filter.jsx"
         if not f.exists():
-            need(where, "missing: add the filter with python run.py new-filter")
+            need(where, f"missing; by hand: {BY_HAND['add_filter']}")
             continue
         convert_filter(new, name, place, f.read_text(encoding="utf-8"), where, library)
     for name, spec in params.items():

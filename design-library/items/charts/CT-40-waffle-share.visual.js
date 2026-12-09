@@ -1,7 +1,8 @@
-// CT-40 waffle-share (chart), from: design-library
+// CT-40 waffle-share, copied from the design library. Edit freely.
 // Use for showing how one whole splits into a few parts (members by plan type, spend by category) so each share reads as a count of 100 squares: a 10 by 10 grid filled part by part, largest first, with a legend giving each share.
 // data: label (text, one); value (number, one)
 // recipe: value: each part's share of the whole as a fraction (0.45 shows 45%), one row per part, largest first, small parts already grouped as All other
+// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = "value";

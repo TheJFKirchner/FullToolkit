@@ -972,7 +972,10 @@ window.ItemEngineInside = true;
   function drawTheme(el) {
     var cs = getComputedStyle(el && el.nodeType === 1 ? el : root), t = {};
     TOKENS.forEach(function (k) { t[k.replace(/-(\w)/g, function (m, c) { return c.toUpperCase(); })] = cs.getPropertyValue('--' + k).trim(); });
-    t.series = cs.getPropertyValue('--series').split(/\s+/).filter(Boolean).map(function (n) { return cs.getPropertyValue(n).trim(); });
+    /* the chart colours in order: the older --series list of token names, else --series-1, --series-2 ... (a theme.css; each points at a colour) */
+    var names = cs.getPropertyValue('--series').split(/\s+/).filter(Boolean);
+    t.series = names.map(function (n) { return cs.getPropertyValue(n).trim(); });
+    if (!names.length) for (var i = 1; cs.getPropertyValue('--series-' + i).trim(); i++) t.series.push(cs.getPropertyValue('--series-' + i).trim());
     t.dark = light(t.paper) < 0.45;
     return t;
   }
@@ -1271,6 +1274,24 @@ window.ItemEngineInside = true;
     Array.prototype.forEach.call(document.querySelectorAll(BOXES), function (b) {
       if (b._holderKind === 'draw') drawVisual(b); else if (b._chart) b._chart.resize();
       (b._subs || []).forEach(function (s) { if (s._chart) s._chart.resize(); });
+    });
+  }
+  /* A CSV button in a visual's HTML (<button data-csv>, TB-09): downloads the table beside it, as shown, wherever the box is drawn
+     (report, deck, dashboard, export, library preview). One listener on the page, so it works after every redraw. */
+  if (!window.__itemCsv) {
+    window.__itemCsv = true;
+    document.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-csv]') : null, box = b && b.closest('[data-visual]');
+      var t = box && ((b.closest('.lib-card, .lib-panel') || box).querySelector('table.lib-table') || box.querySelector('table'));
+      if (!t || b._csv) return;   /* an item's own script (an older table's motionJs) bound it already */
+      /* each cell as written (textContent), not as styled: headers show in capitals */
+      var cell = function (c) { var s = (c.textContent || '').replace(/\s+/g, ' ').trim(); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      var text = Array.prototype.map.call(t.rows, function (r) { return Array.prototype.map.call(r.cells, cell).join(','); }).join('\r\n');
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+      a.download = (b.getAttribute('data-csv') || (box.closest('[id]') || {}).id || 'table').replace(/[^\w-]+/g, '-') + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     });
   }
   window.ItemHost = { css: css, theme: theme, prepare: prepare, draw: draw, chart: chart, tableTips: tableTips, drawTheme: drawTheme, maps: maps,

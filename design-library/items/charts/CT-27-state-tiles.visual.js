@@ -1,7 +1,8 @@
-// CT-27 state-tiles (chart), from: james-themes
+// CT-27 state-tiles, copied from the design library. Edit freely.
 // Use for comparing every state fairly whatever its area, such as PMPM trend by state: equal square tiles in the usual 11 by 8 US layout shaded in four steps, the highest, lowest and steps beside, optional region and state highlights.
 // data: name (text, one); value (number, one); label (text, optional); group (text, optional); small (number, optional); breaks (figure, optional); chosen-name (figure, optional); chosen-group (figure, optional)
 // recipe: name: a state code (NY) or full name; label: the value as shown (+5.5%), else the value is printed; group: the region (hover, chosen-group); small: 1 under the volume floor (outlined, unshaded); breaks: three cuts between the shades, such as 3 6 9
+// from: james-themes
 const file         = "sample";
 const name         = "area";
 const value        = "trend";

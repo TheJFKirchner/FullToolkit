@@ -1,7 +1,8 @@
-// CT-20 target-band-lines (chart), from: james-themes
+// CT-20 target-band-lines, copied from the design library. Edit freely.
 // Use for showing a rate against its target or assumption over time, such as loss ratio by product against target, or the effect of a change against a group that did not change; draws several lines against a shaded target range and a thin target line, the line that matters in blue, an event marked, the latest period dashed as an estimate and each line labelled at its end.
 // data: period (text, one); group (number, one or more); estimate (number, any); target (figure, optional); band-low (figure, optional); band-high (figure, optional); event (text, optional)
 // recipe: group: one column per group, empty for incomplete periods; estimate: one column per group in the same order, empty except the last complete period and the incomplete ones; band-low and band-high: the target range shaded around the target; event: the words for an event (a rate change) on the row of the period it happened in, empty elsewhere
+// from: james-themes
 const file      = "sample";
 const period    = "period";
 const group     = ["Product B", "Product A", "Product C"];                              // the first one is the line that matters (blue)

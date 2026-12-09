@@ -1,9 +1,10 @@
-// AN-05 triangle-fill (animation), from: design-library
+// AN-05 triangle-fill, copied from the design library. Edit freely.
 // Use for an animated chart, placed whole (a motion moves a chart the project already has): a paid claims development triangle that fills in one calendar diagonal at a time and ends on the latest diagonal highlighted, so the reader sees that each new month of payments adds one diagonal.
 // data: title (figure, optional); caption (figure, optional); label (text, one); lag (number, one or more); key-note (figure, optional)
 // recipe: One row per incurral month; lag: one column per month since incurred, cumulative paid, empty after the latest diagonal (empty cells become gaps)
 // attaches: table
 // fits: deck, report
+// from: design-library
 const file     = "sample";
 const title    = "title";    // a figure: the heading; null: none
 const caption  = "caption";  // a figure: the line under it; null: none

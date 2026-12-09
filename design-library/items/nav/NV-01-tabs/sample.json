@@ -1,24 +1,24 @@
 {
   "tabs": [
     {
-      "label": "Paid",
+      "label": "Overview",
       "sections": [
         "s1",
         "s3"
       ]
     },
     {
-      "label": "Denied",
+      "label": "Detail",
       "sections": [
         "s2"
       ]
     },
     {
-      "label": "Open",
+      "label": "Notes",
       "sections": [
         "s4"
       ]
     }
   ],
-  "sections": "<section class=\"lib-panel\" id=\"s1\"><h2>Claims paid by month</h2><p class=\"cap\">One line saying what this section shows.</p></section>\n<section class=\"lib-panel\" id=\"s2\"><h2>Denied claims by reason</h2><p class=\"cap\">One line saying what this section shows.</p></section>\n<section class=\"lib-panel\" id=\"s3\"><h2>Paid claims by group</h2><p class=\"cap\">One line saying what this section shows.</p></section>\n<section class=\"lib-panel\" id=\"s4\"><h2>Open claims by age</h2><p class=\"cap\">One line saying what this section shows.</p></section>"
+  "sections": "<section class=\"lib-panel\" id=\"s1\"><h2>Measure A by period</h2><p class=\"cap\">One line saying what this section shows.</p></section>\n<section class=\"lib-panel\" id=\"s2\"><h2>Measure B by group</h2><p class=\"cap\">One line saying what this section shows.</p></section>\n<section class=\"lib-panel\" id=\"s3\"><h2>Measure A by group</h2><p class=\"cap\">One line saying what this section shows.</p></section>\n<section class=\"lib-panel\" id=\"s4\"><h2>Measure C by band</h2><p class=\"cap\">One line saying what this section shows.</p></section>"
 }

@@ -29,7 +29,7 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Skills: `.claude/skills/`. Agents: `.claude/agents/`. Both at the root of this repo.
 - `design-library/` and `brain/`: beside that `.claude` folder.
 - These are the working copies: edit them here.
-- A finished project holds no link back to `design-library/`: copy from it or run its commands, but a build never reads it. `update-library` refreshes a project's shared drawing code and styles only when asked.
+- A finished project holds no link back to `design-library/`: pieces are copied from it by hand and edited in the project. A project's shared drawing code is refreshed only when asked.
 - A project is small visual files that draw data, `page-map.json` (title, theme, fonts, card frame, order, tabs, controls, motion), and reusable pieces copied in once.
 
 ### Needed before first use (once per machine)
@@ -71,5 +71,5 @@ Folders appear only when they hold a file. Other names only if the user asks.
 
 ### Project index
 - `index.md` in a project folder lists every file with what it is: a script's line 1, a table's columns, a page's title.
-- Make or refresh it: `python .claude/skills/work/scripts/project_index.py "<project folder>"`. Never edit it by hand.
+- Make or refresh it: `python .claude/skills/work-build/scripts/project_index.py "<project folder>"`. Never edit it by hand.
 - Looking for a file in a project: read `index.md`. Do not search the folders.

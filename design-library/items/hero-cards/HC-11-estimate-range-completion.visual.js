@@ -1,8 +1,9 @@
-// HC-11 estimate-range-completion (hero card), from: design-library
+// HC-11 estimate-range-completion, copied from the design library. Edit freely.
 // Use for a best estimate of incurred claims as paid to date plus IBNR, with its low-to-high range and how complete the period is; best used to report an ultimate or reserve estimate so the reader sees both the figure and how much of it is still estimated.
 // data: label (text, one); value (text, one); change (text, one); compare (text, optional); status (text, one); paid-bar (number, one); ibnr-left (number, one); ibnr-bar (number, one); range-left (number, one); range-width (number, one); best (number, one); scale-high (text, one); paid-key (text, one); ibnr-key (text, one); range-key (text, one); complete (text, one); complete-note (text, optional); complete-tone (text, optional); basis (text, optional)
 // recipe: One card per period; every bar as % of the card's scale from zero to scale-high: paid-bar the paid width, ibnr-left = paid-bar, ibnr-bar the IBNR width, range-left and range-width the whisker, best the tick
 // frames: any
+// from: design-library
 const file = "sample";
 const label = "measure";
 const value = "figure";

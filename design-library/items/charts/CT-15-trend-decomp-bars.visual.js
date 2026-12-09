@@ -1,7 +1,8 @@
-// CT-15 trend-decomp-bars (chart), from: design-library
+// CT-15 trend-decomp-bars, copied from the design library. Edit freely.
 // Use for showing what drives each group's trend and where the drivers offset, such as trend by product; draws horizontal bars per group split into unit cost, utilisation and mix, increases right of zero and decreases left, a tick at the net and the net trend in a right-hand column.
 // data: label (text, one); driver (number, one or more); net (number, one); net-label (text, one)
 // recipe: driver: one column per driver, each its effect in points; net: the drivers combined (multiplicatively for a trend); net-label: net as text, e.g. +6.0%
+// from: design-library
 const file        = "sample";
 const label       = "group";
 const driver      = ["unit_cost", "utilisation", "mix"];

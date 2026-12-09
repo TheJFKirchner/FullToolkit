@@ -7,6 +7,10 @@
 //   Writes nothing but the address (#tab=detail&claim_type=facility).
 // Run: open the address the local server prints (it serves this folder). Plain JavaScript, no build:
 //   h(type, props, ...children) is React.createElement.
+// Built by hand from library copies: a section's kind is its settings.json "kind", else what its visual.js line 1 names
+//   (CT, AN chart; TB table; HC hero; LY text); a visual reads its own section's rows whatever its const file says; its
+//   "// loads:" urls and "// maps:" names (lib/maps/<name>.js) load before it draws; its "// frames:" line keeps the page's
+//   card frame off it when the frame is not named there. The page map's "purpose" lines are for builders: not shown.
 // Nav: page map "nav" (a library nav's copy, NV-01 tabs or NV-02 rail; "nav_sits": "side" puts it in a column left of the
 //   sections). The frame draws its tab links with the nav's markup and css and keeps the tab state and #tab=<id> itself; the
 //   nav's own script never readies it. No line: the starter's own tab row.
@@ -340,6 +344,17 @@ async function getFile(path, as, optional = false) {
   return as === 'json' ? res.json() : res.text();
 }
 
+/** A section's kind when settings.json gives none: what its visual's line 1 names ("// HC-15 ..., copied from the design
+ *  library": CT, AN chart; TB table; HC hero; LY text), else chart (a text section with no visual.js says "kind": "text"; run.py check
+ *  reads it the same way). */
+const KIND_OF_ID = { CT: 'chart', AN: 'chart', TB: 'table', HC: 'hero', LY: 'text' };
+function kindOf(settings, script) {
+  if (settings?.kind) return settings.kind;
+  if (script === null) return 'chart';
+  const m = /^\s*\/\/\s*(?:own, started from\s+)?([A-Z]{2})-\d{2,}\b/.exec(script);
+  return (m && KIND_OF_ID[m[1]]) || 'chart';
+}
+
 /** A section's own files, read once: { settings, script } (script null for a text section with no visual.js). */
 const sectionFiles = new Map();
 function filesOf(id) {
@@ -347,6 +362,7 @@ function filesOf(id) {
     const base = `sections/${encodeURIComponent(id)}/`;
     sectionFiles.set(id, Promise.all([getFile(`${base}settings.json`, 'json'), getFile(`${base}visual.js`, 'text', true)])
       .then(([settings, script]) => {
+        settings = { ...settings, kind: kindOf(settings, script) };
         if (script === null && settings.kind !== 'text') throw new Error(`${base}visual.js is missing`);
         return { settings, script };
       }));
@@ -415,7 +431,9 @@ async function loadNav(map) {
     style.setAttribute('data-nav-css', '');
     style.textContent = css;
     document.head.appendChild(style);
-    return { html, side: map.nav_sits === 'side', tabs: /role="tab"/.test(css) };
+    // a rail (data-nav-kind="rail") sits at the side unless the map's "nav_sits" says otherwise
+    const side = map.nav_sits ? map.nav_sits === 'side' : /data-nav-kind="rail"/.test(html);
+    return { html, side, tabs: /role="tab"/.test(css) };
   } catch (e) {
     console.warn(`page-map.json "nav": ${map.nav} could not load (${e.message}); the starter's own tab row is shown`);
     return null;
@@ -434,7 +452,7 @@ async function loadMotions(map) {
     kinds.add(kind);
   }
   await Promise.all([...kinds].map((k) => loadScripts([`motion/${k}.js`])
-    .catch(() => console.warn(`motion "${k}": motion/${k}.js could not load; its sections are left as drawn (python run.py motion <MO id>)`))));
+    .catch(() => console.warn(`motion "${k}": motion/${k}.js could not load; its sections are left as drawn (copy the library motion's motion.js here as motion/${k}.js: references/change-the-look.md)`))));
 }
 
 /* ---------- words: {name|format} filled from the section's figures, [[C1]] from commentary.json ---------- */
@@ -553,9 +571,19 @@ function fillVisualNotes(root) {
   }
 }
 
-/** The section's card frame on every top-level .lib-card box (hero card, table); a section holding one drops its own border. */
-function frameCards(root, id, frames) {
-  const name = Object.prototype.hasOwnProperty.call(frames.sections, id) ? frames.sections[id] : frames.default;
+/** The card frames a visual suits, from its own "// frames:" line (a library hero card or table keeps it): a list, or null for
+ *  any (no line, or "any"). */
+function framesOf(script) {
+  const m = /^\/\/\s*frames:\s*(.*)$/m.exec(String(script ?? ''));
+  const v = m ? m[1].trim() : '';
+  return !v || /^any\b/i.test(v) ? null : v.split(/[;,]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+}
+/** The section's card frame on every top-level .lib-card box (hero card, table); a section holding one drops its own border.
+ *  The page's frame is left off a visual whose "// frames:" line does not name it (a section's own card_frames line wins). */
+function frameCards(root, id, frames, script) {
+  const own = Object.prototype.hasOwnProperty.call(frames.sections, id);
+  const suits = framesOf(script);
+  const name = own ? frames.sections[id] : frames.default && suits && !suits.includes(String(frames.default).toLowerCase()) ? null : frames.default;
   let framed = false;
   for (const c of root.querySelectorAll('.lib-card')) {
     if (c.parentElement?.closest('.lib-card')) continue;
@@ -598,7 +626,8 @@ function Visual({ id, script, rows, basis, figures, frames }) {
   const wrap = useRef(null);
   const state = useRef({ waiting: false, size: '' });
   const H = host();
-  const hd = H ? H.header(script) : { from: null, file: null, loads: [] };
+  const hd = H ? H.header(script) : { from: null, file: null, loads: [], maps: [] };
+  const needs = [...(hd.loads ?? []), ...(hd.maps ?? []).map((m) => `lib/maps/${m}.js`)];   // an outside chart library; a map (lib/maps/)
   const use = (hd.from || '').split(' ')[0];
   const file = `sections/${id}/visual.js`;
   const motion = MOTIONS[id];   // played once by the runtime as the box first comes into view; the box stays armed through redraws
@@ -619,7 +648,7 @@ function Visual({ id, script, rows, basis, figures, frames }) {
       state.current.waiting = false;
       H.drawVisual(el, script, files);
       if (kind === 'html') { fillVisualNotes(el); if (D) D.markHtml(el, id); }
-      frameCards(el, id, frames);
+      frameCards(el, id, frames, script);
       el.dataset.rows = String(rows.length);
       el.dataset.drawn = String(Number(el.dataset.drawn ?? 0) + 1);
       if (kind === 'html') { noteFaults(el, htmlFaults(wrap.current, file)); return; }
@@ -644,7 +673,7 @@ function Visual({ id, script, rows, basis, figures, frames }) {
         noteFaults(el, faultLines(faults, raw, c.getOption(), el, file));
       });
     };
-    loadScripts(hd.loads).then(draw, (e) => noteFaults(el, [e.message]));
+    loadScripts(needs).then(draw, (e) => noteFaults(el, [e.message]));
     const refit = () => {   // a new width: the chart resized and its category labels fitted again
       const c = el._chart;
       if (!c || c.isDisposed()) return;
@@ -656,12 +685,12 @@ function Visual({ id, script, rows, basis, figures, frames }) {
       if (now === state.current.size) return;
       state.current.size = now;
       if (!el.clientWidth) return;
-      if (state.current.waiting) loadScripts(hd.loads).then(draw, () => {});
+      if (state.current.waiting) loadScripts(needs).then(draw, () => {});
       else refit();
     });
     ro.observe(el);
     const printing = window.matchMedia('print');   // printed pages are narrower: charts redraw to the printed width and back
-    const onPrint = () => { if (el.clientWidth) { if (state.current.waiting) loadScripts(hd.loads).then(draw, () => {}); else refit(); } };
+    const onPrint = () => { if (el.clientWidth) { if (state.current.waiting) loadScripts(needs).then(draw, () => {}); else refit(); } };
     printing.addEventListener('change', onPrint);
     return () => { gone = true; ro.disconnect(); printing.removeEventListener('change', onPrint); };
   }, [script, rows]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -839,7 +868,8 @@ async function loadMasthead(map) {
       const script = await getFile(file, 'text', true).catch(() => null);
       if (script === null) { console.warn(`${path}: {{${spot}}} has no ${file}; that place is left out`); continue; }
       const hd = host()?.header(script) ?? {};
-      boxes[spot] = { file, script, reads: hd.file || 'meta', loads: hd.loads ?? [] };
+      // the period box always reads the meta row (its const file may still say the library's "sample"); any other box a section
+      boxes[spot] = { file, script, reads: spot === 'period' ? 'meta' : hd.file || 'meta', name: hd.file || 'meta', loads: hd.loads ?? [] };
     }
     return { path, html, boxes };
   } catch (e) {
@@ -877,10 +907,11 @@ function LibMasthead({ map, meta, mast }) {
         H.echarts = window.echarts;
         el.setAttribute('data-visual', '');
         el.setAttribute('data-visual-file', b.file);
-        const pre = H.run(b.script, { [b.reads]: rows });
+        const given = { [b.reads]: rows, [b.name]: rows };
+        const pre = H.run(b.script, given);
         const kind = pre.error ? 'fail' : H.core.kindOf(pre.out);
         el.classList.toggle('chart', kind === 'option' || kind === 'draw');
-        H.drawVisual(el, b.script, { [b.reads]: rows });
+        H.drawVisual(el, b.script, given);
       };
       const rows = b.reads === 'meta' ? Promise.resolve([meta]) : getSection(b.reads, JSON.parse(asked)).then((r) => r.rows);
       Promise.all([rows, loadScripts(b.loads)]).then(([r]) => draw(r), (e) => {

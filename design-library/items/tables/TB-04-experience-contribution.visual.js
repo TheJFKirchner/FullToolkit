@@ -1,8 +1,9 @@
-// TB-04 experience-contribution (table), from: design-library
+// TB-04 experience-contribution, copied from the design library. Edit freely.
 // Use for explaining what drove cost trend: PMPM by service category, prior against current, with trend split into utilisation and unit cost for every row and the total, each trend coloured against the pricing assumption and a centred bar for each category's points of the total trend.
 // data: title (figure, optional); caption (figure, optional); label (text, one); prior (number, one); current (number, one); trend (text, one); trend-state (text, one); utilisation (text, one); unit-cost (text, one); contribution (text, one); bar-left (number, one); bar-width (number, one); total-prior (figure, optional); total-current (figure, optional); total-trend (figure, optional); total-utilisation (figure, optional); total-unit-cost (figure, optional); total-contribution (figure, optional); total-flag (figure, optional)
 // recipe: trend-state, total-flag: over or under the assumed trend; bar-left, bar-width: % of the bar scale
 // frames: any
+// from: design-library
 const file = "sample";
 const title = "title";
 const caption = "caption";

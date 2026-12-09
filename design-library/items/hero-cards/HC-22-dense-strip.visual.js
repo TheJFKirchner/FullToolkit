@@ -1,8 +1,9 @@
-// HC-22 dense-strip (hero card), from: design-library
+// HC-22 dense-strip, copied from the design library. Edit freely.
 // Use for a compact bar of many measures side by side, each a label, a figure and its change.
 // data: label (text, one); value (number, one); change (text, one); status (text, optional); unit (text, optional)
 // recipe: One row per cell of the bar; status: good, bad or neutral from the change against plan
 // frames: any
+// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

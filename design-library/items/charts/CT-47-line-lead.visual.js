@@ -1,7 +1,8 @@
-// CT-47 line-lead (chart), from: design-library
+// CT-47 line-lead, copied from the design library. Edit freely.
 // Use for one or more lines over periods with the line that matters in blue and the rest grey, each named at its end; an optional dashed marker where something happened. One line gets a label on every point.
 // data: label (text, one); value (number, one or more); event (figure, optional)
 // recipe: value: the line that matters first; event: the period label where the marker stands, the same on every row
+// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = ["guided_setup", "old_checklist"];   // the first line in blue, the rest grey; one line gets a label on every point

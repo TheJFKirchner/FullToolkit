@@ -1,7 +1,8 @@
-// CT-33 stop-loss-excess (chart), from: design-library
+// CT-33 stop-loss-excess, copied from the design library. Edit freely.
 // Use for showing how often and how far large claimants pierce the specific stop-loss attachment, year by year, against the expected excess; draws bars of excess dollars above the attachment with the claimant count under each year and the expected excess as a dashed line, the latest year dashed as an estimate.
 // data: label (text, one); excess (number, one); expected (number, optional); attachment (figure, optional)
 // recipe: excess: the claims above the attachment point only; label can carry the claimant count on a second line
+// from: design-library
 const file     = "sample";
 const label    = "group";
 const excess   = "excess";

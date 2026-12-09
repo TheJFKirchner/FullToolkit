@@ -14,10 +14,10 @@ Read by every session and subagent in this repo. How the main conversation behav
 - How to open each output in dev mode: its own `CLAUDE.md`, "Try it".
 
 ## Terms
-- Fact: durable knowledge, true beyond this project.
+- Fact: holds beyond this project: how a shared source behaves, what a term means, what is true of a client or group whatever the project, how a team or a block of business does something ("the reserving team uses a 12-month lag"). Never something decided for this work.
 - Takeaway: what a figure means for the project. It lives in the report, deck, dashboard or export that shows it and is recorded nowhere else in the project. The session document's Findings keep the ones that answer the ask. "Note that" puts one line in the plan's Notes.
 - Built: a durable thing created or changed, and what it is for.
-- Decision: a choice made, and why.
+- Decision: a choice made for this work, and why.
 - An item can be more than one; routine activity and small changes are none of them.
 - Record little: a table supports one or two takeaways, never one per group, metric or combination.
 - A source note on a page is one line: what data, what period, what was left out ("Comes from claims data, January to December 2026; denied claims left out"). One per table or set of figures, never one per figure.
@@ -34,8 +34,7 @@ Read by every session and subagent in this repo. How the main conversation behav
 
 ### Needed before first use (once per machine)
 - Reports: Python with pandas; pyarrow for kept or `.parquet` sources; openpyxl for `.xlsx` sources and Excel exports.
-- Dashboards, plain form (every new one): Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas. No Node.js.
-- Dashboards, npm form (older ones, with `Src/`): also Node.js.
+- Dashboards: Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas. No Node.js.
 - Decks, design library: Node.js.
 - Screenshots: Chrome or Edge (hidden Edge writes no picture on some machines; Chrome then). Opening a report, deck or library item: internet (charts load from a CDN).
 - Agents: a sign-in that allows the `sonnet` and `haiku` models.
@@ -68,6 +67,34 @@ Folders appear only when they hold a file. Other names only if the user asks.
 - A rerun project's script takes the period as an argument from the first build.
 - The script is the record of its figures. A figure a page or a note needs is one more metric in the kept script; no script is written just to record something.
 - Line 1 of every script and query: a comment saying what it is for, 15 words at most. Reads, writes and how to run go on the lines under it.
+
+### Rerun steps
+- `rerun-steps.md`: how to run a thing again. One in every report, deck and dashboard folder; one at the project's top level for its scripts and data assets.
+- Written at the first build, by whoever builds the thing. A change that alters a step, a setting or what is supplied: correct the file in the same change.
+- One screen at most. Commands exactly as run. No figures, no findings.
+
+```markdown
+# Rerun steps: <name>
+
+- Supply: <what a person provides each run: a file and where it goes, the period or version>
+- Settings: <each named value, where it is set, what it is now; or none>
+- First: <what is rerun before this, linked to its rerun steps; or none>
+
+1. <what the step does>: `<command>`, from `<folder>`. Writes <what>.
+2. ...
+
+- Updates: <what a rerun changes>
+- Stays: <what it never changes: hand-written words, earlier versions>
+```
+
+- The top-level file: one numbered list per purpose (the monthly analytics, a data asset), in the order they depend on each other.
+- A file never lists what is run after it: First lines and the map give the order.
+- A version (a period, a "data as of" value): a Supply value, never typed into Settings. Setting it is a step (a report or deck: `"version"` in its `page-map.json`).
+- Every step is a command a builder can run as written. Never "open it and look": the look is the thing's check command.
+- A step only a person can do: starts "By hand:".
+- Commentary the agent writes: its own step, "Regenerate the commentary", placed after the steps that refresh what it reads. The main conversation does that step.
+- A rerun project's deliverable: the last step copies what is handed out into `versions/<period>/`.
+- A check only where the command does not show it worked: end the step `Check: <what to look at>`.
 
 ### Project index
 - `index.md` in a project folder lists every file with what it is: a script's line 1, a table's columns, a page's title.

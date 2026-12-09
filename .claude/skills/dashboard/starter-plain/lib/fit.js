@@ -1,4 +1,4 @@
-// Chart fitting, moved from today's Src/Components/Item.jsx (fix texts reworded for this layout): category labels shown in full, room made for
+// Chart fitting: category labels shown in full, room made for
 // cut-off text, and what is still cut off or overlapping written as one line per fault with the setting to change.
 // More x-axis labels than fit (about 28px each, turned): ECharts thins them itself, which is not a fault; when they still overlap, the
 // fix line gives the interval that shows as many as fit (from the drawn label's width) and h.fmt("month") for 2024-10 months.

@@ -70,7 +70,7 @@
       var allBold = true; for (var c = segs[j][0]; c < segs[j][1]; c++) if (!out[c][1] && /\S/.test(txt[c])) { allBold = false; break; }
       if (allBold && segs[j][1] > segs[j][0]) segs.splice(j, 2, [segs[j][0], segs[j + 1][1]]);
     }
-    var pieces = [];   // a note (written by hand, kept in commentary.json) is a sentence of its own, whatever stands beside it
+    var pieces = [];   // a note (written by hand, kept in the words file in slides/commentary/) is a sentence of its own, whatever stands beside it
     segs.forEach(function (sg) {
       var a = sg[0];
       for (var i = sg[0]; i <= sg[1]; i++) {
@@ -171,7 +171,7 @@
       });
     });
   }
-  /* a note a visual's text box shows: marked as written text with a tick, like any written sentence (its hover names it; reword it in commentary.json) */
+  /* a note a visual's text box shows: marked as written text with a tick, like any written sentence (its hover names it; reword it in the words file) */
   function visualNotes() { Array.prototype.forEach.call(document.querySelectorAll('[data-visual] [data-note]'), function (n) { if (!n.classList.contains('dev-c')) n.classList.add('dev-w'); n.dataset.devU = 'w'; }); }
   window.addEventListener('item:draw', function () {
     Object.keys(sections).forEach(function (f) { heroes(sections[f]); }); visualNotes();
@@ -379,7 +379,7 @@
     bar.style.display = 'flex'; placeBar(sp); tip.style.display = 'none';
     sp.addEventListener('keydown', onKey, true); sp.addEventListener('paste', onPaste, true); sp.addEventListener('copy', onCopy, true); sp.addEventListener('cut', onCopy, true); sp.addEventListener('mousedown', onChipDown, true); sp.addEventListener('drop', function (ev) { ev.preventDefault(); }, true);
   }
-  /* a note inside a visual's text box: the note's span alone is made editable and saved to commentary.json; the rest of the box is untouched */
+  /* a note inside a visual's text box: the note's span alone is made editable and saved to the words file; the rest of the box is untouched */
   function startNoteEdit(n) {
     var was = n.textContent, id = n.getAttribute('data-note'), slide = n.closest('section[data-dev-file]');
     editing = { sp: n, note: true };
@@ -475,7 +475,7 @@
       body.html = serBlock(sp); changed = body.html !== cleanOf(sp._clean);
       if (!body.html) { setBar('The text is empty: nothing saved.'); return; }
     }
-    var noteEdits = [], seenN = {};   // reworded notes: new words go to commentary.json
+    var noteEdits = [], seenN = {};   // reworded notes: new words go to the words file
     (editing.list ? Array.prototype.slice.call(sp.children) : [sp]).forEach(function (b) {
       var o = el('div'); o.innerHTML = b._clean;
       var wn = wholeNote(b);

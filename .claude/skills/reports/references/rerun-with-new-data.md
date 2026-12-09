@@ -7,8 +7,6 @@ What this does
    change. A visual reading a `data/` file: rerun the script that writes it first.
 3. A source listed in `KEEP` is read from its saved copy in `data/` unless you ask for a fresh pull.
 
-The report has a `production-guide.md` (a finalized report): follow that file; it holds this report's own steps and what to watch for.
-
 Step 1: put the new data where the report reads it
   Replace the file a source points at (same name, same columns), or change its path in `report.py` SOURCES.
   Paths are relative to the report folder. A slow query kept in `data/`: add `--refresh` to the build.
@@ -40,3 +38,5 @@ Step 3: build and look
   `<folder name>.html` into `versions/<period>/<folder name>-<period>.html`; the version folder holds only the copy handed out.
   A rerun of the same version, or a wording change to the latest version's report, overwrites that version's copy and records nothing. An earlier version's files are never touched once delivered.
   With `Rerun: in place` nothing is copied: the report is rebuilt where it is.
+  A report with commentary and versions: set `"version"` in `page-map.json` to the new version before the build (`report-basics.md`, "The map").
+  The build stops when that version has no commentary words file yet: say so in your reply; the main conversation starts it.

@@ -1,0 +1,33 @@
+[
+  {
+    "id": "C1",
+    "writer": "agent",
+    "section": "s2_paid_by_month",
+    "per": [
+      "claim_type"
+    ],
+    "about": "When paid claims peaked and how the latest month moved. Two bullets.",
+    "reads": [
+      "python run.py tables --sections s2_paid_by_month --by claim_type --set as_of=<version>"
+    ],
+    "commentary": "",
+    "source": "",
+    "note": ""
+  },
+  {
+    "id": "C2",
+    "writer": "user",
+    "about": "Facility and professional claims are the two groups finance watches most closely.",
+    "commentary": "",
+    "source": "",
+    "note": ""
+  },
+  {
+    "id": "C3",
+    "writer": "user",
+    "about": "Pending lines are expected to clear once the month closes.",
+    "commentary": "",
+    "source": "",
+    "note": ""
+  }
+]

@@ -81,8 +81,8 @@ def where(filters, table_columns, only=None):
     kind come from its page-map line (no line: the filter's name is the column, one value): dropdown = that value,
     multi-select = any of the values, date-range {"from", "to"} = those days and the days between, search = the
     text appears in the column (any case), toggle true = the column is true, range {"low", "high"} = the number lies
-    between them (both included; either may be null). A period filter (a grain) and a line with "reloads" (a slow
-    filter: load.py used it) narrow nothing here.
+    between them (both included; either may be null). A period filter (a grain) and a line with "slow" (it picks
+    the saved copy of the data the section reads) narrow nothing here.
     only: fixed conditions the section always applies, e.g. {"status": "paid"}. Values are never pasted into SQL."""
     _note("where", tuple(table_columns or ()), dict(only or {}))
     parts, params = [], []
@@ -90,7 +90,7 @@ def where(filters, table_columns, only=None):
     for name, value in (filters or {}).items():
         spec = specs.get(name, {})
         col, kind = spec.get("column", name), _kind(spec)
-        if kind == "period" or spec.get("reloads"):
+        if kind == "period" or spec.get("slow"):
             continue
         if col not in table_columns or col in (only or {}) or not _chosen(value):   # a fixed condition wins
             continue

@@ -154,9 +154,8 @@ const LAYOUT = {
   page: 'presentation.html',                // the built deck: open this
   slides: 'slides',                         // <slide>.html, <slide>.visual.js (.visual-2.js ...) and <slide>.css (its own styles), with the four files below
   map: 'slides/page-map.json',              // title, theme file, slide order, motions, font set, card frames
-  notes: 'slides/commentary.json',          // hand-written words a slide shows by [[id]] (the commentary skill)
-  shell: 'slides/commentary-shell.json',    // what each note is for (the commentary skill; never read here)
-  checked: 'slides/dev-checked.json',       // the author's checked-text marks (dev mode)
+  notesDir: 'slides/commentary',            // the commentary folder: shell.json (what each note is for; never read here) and one words file per version (<version>.json, or commentary.json for a deck with no versions)
+  checked: 'slides/dev-checked.json',       // the author's checked-text marks (dev mode); with a "version" in the map: slides/dev-checked.<version>.json
   support: 'support',                       // the look files below, the font licences beside them
   styles: 'support/styles.css',
   theme: 'support/theme.css',
@@ -591,19 +590,40 @@ function syncHostCss(dir) {
 }
 const norm = f => { try { return fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); } catch (e) { return null; } };
 /* The deck's page and its parts, from the slide files. Writes nothing (build writes the page; dev serves it with dev marks). */
-/* ---------------------------------------------------------------- notes (commentary.json): hand-written words a slide shows by token */
-const NOTES_FILE = LAYOUT.notes, NOTE_TOKEN = /\[\[([A-Za-z][\w-]*)\]\]/g;
-const NOTE_WARN = [];
+/* ---------------------------------------------------------------- notes (slides/commentary/<version>.json): hand-written words a slide shows by token */
+const NOTE_TOKEN = /\[\[([A-Za-z][\w-]*)\]\]/g;
+const NOTE_WARN = [], NOTE_LABEL_WARN = [];
 let NOTES = { list: [], map: {}, error: null };
-/* The deck's notes: { list, map: id -> note, error }. No file: no notes, no error. */
+let NOTES_FILE = `${LAYOUT.notesDir}/commentary.json`;   // the words file in use: set by readNotes (the map's "version" names it)
+/* The version the map names: its file is slides/commentary/<version>.json. No "version" line: slides/commentary/commentary.json. */
+function noteVersion(dir) {
+  const m = readMap(dir), v = m && m.version;
+  if (v === undefined || v === null) return { name: null, error: null };
+  if (typeof v !== 'string' || !/^[\w][\w. -]*$/.test(v) || /\.\.|\.json$/i.test(v) || v === 'shell') return { name: null, error: `${MAP_FILE}: "version" must be a plain name (letters, digits, - _ . and spaces) that is not "shell": it names the words file ${LAYOUT.notesDir}/<version>.json. Fix the name, or delete the line` };
+  return { name: v, error: null };
+}
+const notesFileOf = (dir, name) => `${LAYOUT.notesDir}/${name || 'commentary'}.json`;
+/* The old layout: commentary.json and commentary-shell.json loose in slides/. Never read; named with how to move them. */
+function oldNotesLine(dir) {
+  const old = ['commentary.json', 'commentary-shell.json'].filter(f => fs.existsSync(inDeck(dir, 'slides', f)));
+  if (!old.length) return null;
+  const v = noteVersion(dir).name, to = f => f === 'commentary-shell.json' ? `${LAYOUT.notesDir}/shell.json` : notesFileOf(dir, v);
+  return `${old.map(f => `${LAYOUT.slides}/${f}`).join(' and ')} ${old.length === 1 ? 'is' : 'are'} the old commentary layout and ${old.length === 1 ? 'is' : 'are'} not read. Move by hand: make the folder ${LAYOUT.notesDir}/, then ${old.map(f => `move ${LAYOUT.slides}/${f} to ${to(f)}${f === 'commentary.json' ? ' and wrap its list as { "written_for": { "deliverable": "...", "version": "...", "identified_by": "..." }, "items": [ ...the list... ] }' : ''}`).join(', and ')}`;
+}
+/* The deck's notes: { list, map: id -> note, error, name, exists }. No file: no notes, no error (a slide that shows [[id]] is a problem in noteProblems). */
 function readNotes(dir) {
-  const f = inDeck(dir, 'notes'), res = { list: [], map: {}, error: null };
+  const nv = noteVersion(dir), res = { list: [], map: {}, error: nv.error, name: nv.name, exists: false, written_for: null };
+  NOTES_FILE = notesFileOf(dir, nv.name);
+  if (nv.error) return res;
+  const f = inDeck(dir, 'notesDir', `${nv.name || 'commentary'}.json`);
   if (!fs.existsSync(f)) return res;
+  res.exists = true;
   let j;
   try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { res.error = `${NOTES_FILE}: not valid JSON: ${e.message}`; return res; }
-  if (!Array.isArray(j)) { res.error = `${NOTES_FILE}: must be a list of { "id", "commentary", "source" }`; return res; }
-  j.forEach((n, i) => {
-    if (!n || typeof n.id !== 'string' || typeof n.commentary !== 'string') { res.error = res.error || `${NOTES_FILE}: entry ${i + 1} needs an "id" and a "commentary" (words)`; return; }
+  if (!j || typeof j !== 'object' || Array.isArray(j) || !Array.isArray(j.items)) { res.error = `${NOTES_FILE}: must be { "written_for": { "deliverable", "version", "identified_by" }, "items": [ { "id", "commentary", "source" } ] }`; return res; }
+  res.written_for = j.written_for;
+  j.items.forEach((n, i) => {
+    if (!n || typeof n.id !== 'string' || typeof n.commentary !== 'string') { res.error = res.error || `${NOTES_FILE}: item ${i + 1} needs an "id" and a "commentary" (words)`; return; }
     if (res.map[n.id]) { res.error = res.error || `${NOTES_FILE}: id "${n.id}" is used twice`; return; }
     res.list.push(n); res.map[n.id] = n;
   });
@@ -621,20 +641,30 @@ function applyNotes(html, map) {
 }
 /* Build problems: an id with no note, a {...} in a note, a bad file. Warning (NOTE_WARN): a note no slide shows. */
 function noteProblems(dir, parts, out) {
-  NOTE_WARN.length = 0;
-  const notes = readNotes(dir);
+  NOTE_WARN.length = 0; NOTE_LABEL_WARN.length = 0;
+  const notes = readNotes(dir), oldLine = oldNotesLine(dir);
   if (notes.error) out.push(notes.error);
-  const used = new Set();
+  if (oldLine) out.push(oldLine);
+  const used = new Set(), first = [];
   parts.forEach(p => {
     const f = `${LAYOUT.slides}/${p.file}`, base = p.file.replace(/\.html$/, '');
     const srcs = [[f, fs.readFileSync(inDeck(dir, 'slides', p.file), 'utf8')]].concat(fs.readdirSync(inDeck(dir, 'slides'))
       .filter(x => x.startsWith(base + '.visual') && /\.js$/.test(x)).map(x => [`${LAYOUT.slides}/${x}`, fs.readFileSync(inDeck(dir, 'slides', x), 'utf8')]));
-    srcs.forEach(([name, text]) => { for (const m of text.matchAll(NOTE_TOKEN)) { used.add(m[1]); if (!notes.map[m[1]] && !notes.error) out.push(`${name}:${lineAt(text, m.index)} note: [[${m[1]}]] has no note in ${NOTES_FILE}`); } });
+    srcs.forEach(([name, text]) => { for (const m of text.matchAll(NOTE_TOKEN)) {
+      used.add(m[1]);
+      if (notes.error || notes.map[m[1]]) continue;
+      if (!notes.exists) { first.push(`${name}:${lineAt(text, m.index)} note: [[${m[1]}]]`); continue; }
+      out.push(`${name}:${lineAt(text, m.index)} note: [[${m[1]}]] has no item in ${NOTES_FILE}`);
+    } });
   });
+  if (first.length && !notes.error && !oldLine) out.push(`${NOTES_FILE} is not there, and ${first.length === 1 ? 'a slide shows' : first.length + ' slides show'} a note (${first.slice(0, 3).join('; ')}${first.length > 3 ? '; ...' : ''}). ${notes.name ? `Add that file (the commentary skill), or change "version" in ${MAP_FILE}` : `Add that file (the commentary skill), or put "version": "<name>" in ${MAP_FILE} to read ${LAYOUT.notesDir}/<name>.json`}`);
   notes.list.forEach(n => {
     if (/\{[^{}]*\}/.test(n.commentary)) out.push(`${NOTES_FILE}: ${n.id} holds a {...} placeholder: a note is words only; put the figure in a sentence beside it`);
     if (!used.has(n.id)) NOTE_WARN.push(`${NOTES_FILE}: ${n.id} is shown by no slide`);
   });
+  const wf = notes.written_for;
+  if (notes.name && wf && typeof wf === 'object' && typeof wf.version === 'string' && wf.version !== notes.name)
+    NOTE_LABEL_WARN.push(`${NOTES_FILE}: "written_for" says version "${wf.version}" but the file is named "${notes.name}": check it was written for this version, then fix the label or the file name`);
 }
 /* The map's "fonts" file (a font set, after the theme so it wins) and its "card_frame" / "card_frames" files (the outside of a hero card or table).
    A listed file that is missing stops the build. A frame's name is read from its css: [data-card-frame="<name>"]. */
@@ -1766,6 +1796,7 @@ function typedWarning(dir, files) {
   if (n.length) out += `\n${n.length} more warning${n.length === 1 ? '' : 's'}, not counted above (file names on a slide):\n${n.map(x => '  ' + x).join('\n')}`;
   if (lc.length) out += `\n${lc.length} text${lc.length === 1 ? '' : 's'} starting with a lowercase letter (a warning, not counted above: every headline, bullet, label under a figure and note starts with a capital):\n${lc.map(x => '  ' + x).join('\n')}`;
   if (NOTE_WARN.length) out += `\n${NOTE_WARN.length} note${NOTE_WARN.length === 1 ? '' : 's'} no slide shows (a warning, not counted above):\n${NOTE_WARN.map(x => '  ' + x).join('\n')}`;
+  if (NOTE_LABEL_WARN.length) out += `\n${NOTE_LABEL_WARN.length} commentary label warning${NOTE_LABEL_WARN.length === 1 ? '' : 's'} (not counted above):\n${NOTE_LABEL_WARN.map(x => '  ' + x).join('\n')}`;
   let np = [], nn = [];
   try { np = noPurpose(dir, files); nn = noNote(dir, files); } catch (e) { /* never stops a build */ }
   if (np.length) out += `\n${np.length} slide${np.length === 1 ? '' : 's'} with no purpose (a warning, not counted above: say what each slide is for, in one sentence, in ${MAP_FILE}: "purpose": { "<slide>": "..." }):\n${np.map(x => `  ${x}`).join('\n')}`;
@@ -1964,7 +1995,7 @@ function libFolderOf(dir, typeDir, name) {
    what it did, one line each; none for a deck already in the layout. */
 function relayout(dir) {
   const did = [], moved = {}, kept = [], groups = {};
-  const slideSide = Object.fromEntries(['map', 'notes', 'shell', 'checked'].map(k => [path.basename(LAYOUT[k]), LAYOUT[k]]));
+  const slideSide = { [path.basename(LAYOUT.map)]: LAYOUT.map, [path.basename(LAYOUT.checked)]: LAYOUT.checked, 'commentary.json': `${LAYOUT.notesDir}/commentary.json`, 'commentary-shell.json': `${LAYOUT.notesDir}/shell.json` };
   const folders = { motion: LAYOUT.motion, maps: LAYOUT.maps };
   const placeOf = name => slideSide[name] || folders[name] || (HOST_FILES.includes(name) || name === LIBS_FILE ? `${LAYOUT.engine}/${name}` : `${LAYOUT.support}/${name}`);
   const move = (fromRel, toRel) => {   // a file, or a folder merged file by file into one already there
@@ -1995,6 +2026,7 @@ function relayout(dir) {
   const keep = new Set([LAYOUT.page, LAYOUT.slides, LAYOUT.support].map(x => x.split('/')[0]));
   fs.readdirSync(dir).filter(n => !keep.has(n) && n !== EARLIER.tools && !n.startsWith('.')).forEach(n => move(n, placeOf(n)));
   Object.entries(groups).forEach(([g, list]) => did.push(`moved into ${g}/: ${list.join(', ')}`));
+  if (moved['commentary.json']) did.push(`${LAYOUT.notesDir}/commentary.json is a bare list: wrap it by hand as { "written_for": { "deliverable": "...", "version": "...", "identified_by": "..." }, "items": [ ...the list... ] } (and rename it <version>.json if the map has a "version" line)`);
   if (kept.length) did.push(`left where ${kept.length === 1 ? 'it is' : 'they are'}: ${kept.join('; ')}. Keep one copy of each, delete the other, then run convert again`);
   const map = readMap(dir);
   if (map && Object.keys(moved).length) {   // the map's paths follow their files
@@ -2328,7 +2360,8 @@ const DEV_CLIENT = path.join(__dirname, 'dev-client.js');
 /* dev-checked.json (LAYOUT.checked): per slide file, {"checked": [fingerprints of the sentences marked as checked]}. The earlier
    shapes (a bare list; an object that also holds a "findings" field, which is ignored) are read the same way. Only dev mode reads
    and writes it; build never does. */
-const CHECKED_FILE = dir => inDeck(dir, 'checked');
+const CHECKED_NAME = dir => { const v = noteVersion(dir).name; return v ? LAYOUT.checked.replace(/\.json$/, `.${v}.json`) : LAYOUT.checked; };   // marks are kept per version: a tick on one version does not carry to another
+const CHECKED_FILE = dir => path.join(dir, ...CHECKED_NAME(dir).split('/'));
 const FP_RE = /^[0-9a-f]{16}$/;
 function checkedEntry(v) {   // one slide's checked fingerprints as a list; null when the entry is neither shape
   const fps = a => [...new Set(a.filter(x => typeof x === 'string' && FP_RE.test(x)))];
@@ -2392,7 +2425,7 @@ function cmdDev(a) {
             let have = {};
             if (fs.existsSync(CHECKED_FILE(dir))) {
               try { have = JSON.parse(fs.readFileSync(CHECKED_FILE(dir), 'utf8')); } catch (e) { have = null; }
-              if (!have || typeof have !== 'object' || Array.isArray(have)) return send(res, 409, JSON.stringify({ error: `${LAYOUT.checked} in the deck folder is not valid: fix it or delete it, then reload` }), 'application/json');
+              if (!have || typeof have !== 'object' || Array.isArray(have)) return send(res, 409, JSON.stringify({ error: `${CHECKED_NAME(dir)} in the deck folder is not valid: fix it or delete it, then reload` }), 'application/json');
             }
             const out = {};
             for (const f of files) {   // a slide that no longer exists is dropped
@@ -2411,19 +2444,19 @@ function cmdDev(a) {
         });
         return;
       }
-      if (req.method === 'POST' && url.pathname === '/note') {   // new words for one note: written to commentary.json only, never into a slide file
+      if (req.method === 'POST' && url.pathname === '/note') {   // new words for one note: written to the words file in use only, never into a slide file
         if (req.headers['x-dev-mode'] !== '1' || (req.headers.origin && req.headers.origin !== `http://${host}`)) return send(res, 403, 'forbidden');
         let raw = '';
         req.on('data', c => { raw += c; if (raw.length > 200000) req.destroy(); });
         req.on('end', () => {
           try {
-            const body = JSON.parse(raw), nf = inDeck(dir, 'notes'), notes = readNotes(dir);
+            const body = JSON.parse(raw), notes = readNotes(dir), nf = inDeck(dir, 'notesDir', `${notes.name || 'commentary'}.json`);
             if (notes.error) return send(res, 400, JSON.stringify({ error: notes.error }), 'application/json');
             const words = typeof body.commentary === 'string' ? body.commentary.replace(/\s+/g, ' ').trim() : '';
             if (!notes.map[body.id]) return send(res, 400, JSON.stringify({ error: `no note ${body.id} in ${NOTES_FILE}` }), 'application/json');
             if (!words || words.length > 2000) return send(res, 400, JSON.stringify({ error: 'a note needs words (2000 characters at most)' }), 'application/json');
-            const all = JSON.parse(fs.readFileSync(nf, 'utf8'));
-            all.find(n => n && n.id === body.id).commentary = words;
+            const all = JSON.parse(fs.readFileSync(nf, 'utf8'));   // the whole file is written back: only this item's words change, "written_for" stays
+            all.items.find(n => n && n.id === body.id).commentary = words;
             writeText(nf, JSON.stringify(all, null, 2) + '\n');
             const problems = build(dir, true);
             send(res, 200, JSON.stringify({ ok: true, warnings: problems.filter(p => p.startsWith(NOTES_FILE)) }), 'application/json');
@@ -2463,7 +2496,7 @@ function cmdDev(a) {
     const done = () => { if (server.closeAllConnections) server.closeAllConnections(); server.close(() => { console.log('dev mode stopped'); process.exit(0); }); setTimeout(() => { console.log('dev mode stopped'); process.exit(0); }, 1500).unref(); };
     process.once('SIGINT', done); process.once('SIGTERM', done);
     console.log(`Dev mode for ${titleOf(dir)}: http://127.0.0.1:${port}/  (Ctrl+C stops it; presentation.html stays the normal build)`);
-    console.log(`Edits save into slides/ only, checked marks into ${LAYOUT.checked}; the page is rebuilt on every load.`);
+    console.log(`Edits save into slides/ only, checked marks into ${CHECKED_NAME(dir)}; the page is rebuilt on every load.`);
   });
 }
 

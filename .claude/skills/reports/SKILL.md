@@ -18,7 +18,8 @@ reports/<name>/
   sections/sN_<name>.visual.js  that section's visual; draws the table the calculation returns
   texts/<name>.visual.js        a summary or a note
   controls/, motion/, page/     reader inputs, motions, and the look (theme, fonts, page top, frame, spacing)
-  commentary.json, commentary-shell.json     the commentary skill's
+  commentary/                   the commentary skill's: what each piece is for, and the words of each version
+  rerun-steps.md                how to run this report again
   run.py, host-*.js, host.css   the tool and the drawing code; never edit
 ```
 
@@ -49,7 +50,7 @@ Yours to write and keep: `"purpose"` in `page-map.json`.
 - A source that does not exist yet (a file, a pull): its own brief item, first.
 - The question the report answers, who reads it, and the answer in one sentence.
 - One point per section, each proved by one visual.
-- A rerun on new data: `rerun-with-new-data.md`. A final report can carry a production guide.
+- A rerun on new data: `rerun-with-new-data.md`.
 - Told "just do it": list what you assumed.
 - Written words that are not filled from the data: the `commentary` skill.
 
@@ -65,7 +66,6 @@ A builder reads two pages of this skill, never more: `references/report-basics.m
 | Reword a section, change or replace its visual, change its calculation, move or remove it | `report-basics.md`, `change-a-section.md` |
 | Theme, fonts, card frame, page top, tabs, spacing, where a visual sits, a reader input, motion | `report-basics.md`, `change-the-look.md` |
 | Rebuild with new data | `report-basics.md`, `rerun-with-new-data.md` |
-| Finalize a report: its production guide | `report-basics.md`, `finalize-a-report.md` |
 | Get a section's numbers out (CSV) | `report-basics.md`, `get-numbers-out.md` |
 | An old-form report (no `page-map.json`) | `report-basics.md`, `older-reports.md` |
 | Save a visual to the library | no builder: `save-a-visual-to-the-library.md` is yours |

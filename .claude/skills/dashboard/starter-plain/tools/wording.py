@@ -1,6 +1,6 @@
 # Wording check: every section's words under many filter choices, flagging those that read wrong.
-# Reads: page-map.json, sections/<id>/settings.json and data.py (run in this process), commentary.json, data/app.duckdb,
-#   and the stylesheets (theme.css, fonts.css, card-frame*.css, styles.css, lib/host.css, each visual's and control's css).
+# Reads: page-map.json, sections/<id>/settings.json and data.py (run in this process), the saved copy of the data the page
+#   starts on and its commentary file, and the stylesheets (theme.css, fonts.css, card-frame*.css, styles.css, lib/host.css, each visual's and control's css).
 # Writes nothing. No server needed. Run from the dashboard folder: python tools/wording.py   (or python run.py wording)
 # Prints one warning per offence, then a last line:
 #   wording <section> [<filter choice>] <part>: <what is wrong> in "<the words>"
@@ -9,9 +9,9 @@
 # Choices: nothing chosen; up to 6 values of each dropdown, spread over its list; up to 3 values of a multi-select alone and
 #   two together; a toggle on; a date range's last three months; each grain of a period filter but its default (only in
 #   the sections that follow it: month=True or grain()); the first value of every dropdown together (two or more).
-#   A range and a slow filter stay at their defaults (a note line says so).
+#   A range stays at its default; a slow filter on the copy the page starts on (a note line says so).
 # Offences: a long dash; a listed phrase or pattern; a word that needs evidence; unfilled text ({figure|format},
-#   [missing: ...], undefined, NaN, n/a, a [[C9]] commentary.json lacks); an empty figure; a share at 100%; a largest that
+#   [missing: ...], undefined, NaN, n/a, a [[C9]] the commentary file in use lacks); an empty figure; a share at 100%; a largest that
 #   is also the smallest; "1" before a plural; a section whose data.py fails. Floors: mixed-case text under 11px;
 #   transition: all. All are warnings: the exit code is 0 unless the check itself could not run.
 import json

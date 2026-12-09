@@ -7,7 +7,7 @@
 #   python tools/probe.py <steps.json> [--url <page>]
 # --hover-all: each tab (or the one named) with nothing chosen, then with the middle value of the last dashboard-wide
 #   dropdown or multi-select, then with each grain of a period filter but its default, then with the middle third of each
-#   dashboard-wide date range (a range and a slow filter stay at their defaults: a note line says so). Every bar, point, slice or
+#   dashboard-wide date range (a range stays at its default, a slow filter on the copy the page starts on: a note line says so). Every bar, point, slice or
 #   cell of every chart shown is hovered (60 at most per chart, spread over them) and its readout read. A readout that is
 #   empty, "undefined", a raw list of numbers, unfilled template text, or a value with no name is flagged.
 # steps.json: { "width": 1280, "height": 900, "hash": "tab=detail", "steps": [ ... ] }, each step one of:
@@ -353,7 +353,7 @@ def run(argv) -> tuple:
         out["ok"] = False
         out["error"] = str(e)
     finally:
-        out["errors"] = [e for e in dict.fromkeys(b.errors if b else []) if not e.startswith("failed request: 404 /commentary.json")]
+        out["errors"] = [e for e in dict.fromkeys(b.errors if b else []) if not e.startswith("failed request: 404 /commentary/")]
         if b:
             b.close()
         c.stop_server(proc, log)

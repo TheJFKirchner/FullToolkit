@@ -112,7 +112,7 @@ The top of a report or dashboard page. The root carries `data-masthead="<kind>"`
 | `figure`, `chart` | MH-01 only: its lead card (HC-01's box) and trend (CT-47's box), each a standard box naming its library visual; filled with `--spot figure`, `--spot chart` |
 
 - Every spot but `title` may be emptied or removed: the masthead closes up, with no gap, separator or empty label left. In the folder each optional place sits alone in its own element (a label is that element's `data-label`), so removing the element when the place is empty leaves nothing behind.
-- `node support/item.js MH-xx --json`: `html` with every box emptied (`data-visual-file=""`), `visuals` their scripts. Report: `reports/<r>/masthead.visual.js`; dashboard: `Src/Shell/masthead.visual.js` (`file = "meta"`, `value = "as_of"`). With no source the period is its sample words as plain text.
+- `node support/item.js MH-xx --json`: `html` with every box emptied (`data-visual-file=""`), `visuals` their scripts. Report: `reports/<r>/masthead.visual.js`; dashboard: its `masthead.*` files (the dashboard skill's `change-the-look.md`). With no source the period is its sample words as plain text.
 
 ### Shell and navigation (SH, NV)
 
@@ -135,7 +135,7 @@ One file per kind, `control.js`: top comments, `export const html` (one instance
 | CL-08 toggle | `true` or `false` |
 | CL-09 search-box | the trimmed text; `''` on clear |
 
-In a dashboard a filter is its own `Src/Filters/<name>.filter.jsx`, its column named at its top (`chart-scripts.md` 14.6).
+In a dashboard a filter is one line in its `page-map.json` and one `controls/<kind>.js` (the dashboard skill's `dashboard-basics.md`, "Filters").
 
 ### Text boxes (LY-10 to LY-15)
 

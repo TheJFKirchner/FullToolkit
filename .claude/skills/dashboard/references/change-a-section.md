@@ -38,5 +38,7 @@ Goes with `dashboard-basics.md`.
 ## New data
 
 - A replaced input file: `python load.py`, then `check` and `wording`.
+- A new value of a slow filter (a new "data as of"): `python load.py --set <name>=<value>`, then `status` (the copy is listed, and is the newest). Earlier copies are untouched.
+- A filter made slow, or fast again: its line in the map (`dashboard-basics.md`, "Fast and slow"), then one `load.py --set` per value to keep.
 - A new table or column: `dashboard-basics.md`, "The data".
 - Read the headlines and notes again: new data may need a new sentence.

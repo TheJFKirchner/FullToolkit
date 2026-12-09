@@ -103,6 +103,6 @@ After the yes.
 
 ## 5. Tell the user
 
-- The inbox: drop any document in `<personal wiki>/raw/` and run `brain-ingest`. The set-up notes are waiting there now.
+- The inbox: drop any document in `<personal wiki>/raw/`, any note of your own in `<personal wiki>/raw/notes/`, and run `brain-ingest`. The set-up notes are waiting there now.
 - To change the folders later: edit `folders.md`, or run this skill again. To add a kind of page: add a template.
 - What moved, if anything.

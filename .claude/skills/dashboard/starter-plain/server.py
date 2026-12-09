@@ -1,37 +1,34 @@
-# Local dashboard server: serves this folder's files, runs each section's data.py, reloads the data on request.
+# Local dashboard server: serves this folder's files and runs each section's data.py on the saved copy of the data asked for.
 # Reads: dashboard.config.json (port, dataSource), page-map.json (filters, tabs), sections/<id>/data.py and settings.json
-#   ("ignores"), masthead.py (optional: run(db) -> {"data_through": ...}), data/app.duckdb (built by python load.py).
-# Writes: only on a data reload: data/app.duckdb (swapped in from data/app.next.duckdb) and data/loaded.json (the slow
-#   filters' values that data was loaded with). Run: python server.py, then open http://127.0.0.1:<port>/ (Ctrl+C stops it).
+#   ("ignores"), masthead.py (optional: run(db) -> {"data_through": ...}), the data: data/app.duckdb, or with slow filters
+#   ("slow": true in page-map.json) the copies in data/copies/ (pylib/copies.py), all written by python load.py.
+# Writes nothing but, in dev mode, the files below. Never starts a load: a slow filter's value picks a saved copy, per request.
+# Run: python server.py, then open http://127.0.0.1:<port>/ (Ctrl+C stops it).
 # Dev mode editing: python server.py --dev adds the /__dev/ routes the ?dev=1 page saves through (this machine only):
 #   GET /__dev/ref, GET /__dev/checked; POST /__dev/note, /__dev/commentary, /__dev/section, /__dev/save-checked.
-#   They write only commentary.json, sections/<id>/settings.json and dev-checked.json in this folder, named by a section
-#   or note id that must exist (never a path). Without --dev they answer 404.
-# Routes: GET /api/health; GET /api/meta -> {"source", "data_through", "updated"};
-#   GET /api/filters?<name>=<value>&_changed=<name> -> {"filters": {name: {"choices"} | {"min", "max"} | {"choices", "value"}
-#     | {}}, "values": {name: value or null}, "changes": [{name, from, to: null, because}]}: dependent filters. Each
-#     dropdown and multi-select lists the values found with the other filters' values; a value left with no rows goes back
-#     to All (the filter just changed, _changed, always stands). Values as in the address: multi-select the name once per value.
-#   POST /api/section/<id> {"filters": {...}} -> {"rows", "figures"} (dropped: the filters its settings.json "ignores", and
-#     those placed on another tab or section: a "tab:<id>" filter reaches that tab's sections, "section:<id>" that one).
-#   Data reloads, one at a time, in the background: python load.py --out data/app.next.duckdb [--set name=value ...], then
-#     the new file is swapped in (every open connection closed first: Windows cannot replace a file in use).
-#     POST /api/slow-filter {"name", "value"}: a page-map filter with "reloads": true, a value among its "choices".
-#     POST /api/load {}: the same data again with the slow filters' current values (--dev only; 404 without).
-#     GET /api/load/status -> {"state": idle | running | failed, "elapsed", "error", "log", "set"}.
-# Never served: data/, pylib/, any .py file, dashboard.config.json. No commentary.json: it is served as [] (no notes).
+#   They write only the commentary file in use (commentary/<name>.json, named by the page, never shell.json),
+#   sections/<id>/settings.json and dev-checked.json in this folder, named by a section or note id that must exist.
+#   Without --dev they answer 404.
+# Routes: GET /api/health; GET /api/meta?<slow filter>=<value> -> {"source", "data_through", "updated"} of that copy;
+#   GET /api/filters?<name>=<value>&_changed=<name> -> {"filters": {name: {"choices"} | {"min", "max"} | {"choices", "value",
+#     "default"} | {}}, "values": {name: value or null}, "changes": [{name, from, to: null, because}]}: dependent filters, on
+#     the copy the slow filters' values pick. Each dropdown and multi-select lists the values found with the other filters'
+#     values; a value left with no rows goes back to All (the filter just changed, _changed, always stands). A slow filter:
+#     the values that have a saved copy (newest first), the value in force and the default (the newest by first saved,
+#     else its line's "default"). Values as in the address: multi-select the name once per value.
+#   POST /api/section/<id> {"filters": {...}} -> {"rows", "figures"}: the slow filters' values pick the copy (and are not
+#     passed on); dropped: the filters its settings.json "ignores", and those placed on another tab or section.
+# Never served: data/, pylib/, any .py file, dashboard.config.json. A commentary/<name>.json that is not there: null (none).
+# Old layout: commentary.json or commentary-shell.json loose here is not read; a page-map "reloads" line is not read;
+#   each is said once at start (pylib/copies.py words).
 # A data.py that fails: the browser gets one plain line (pylib/dash.py plain_error), the console the full traceback.
 import datetime as dt
 import decimal
 import importlib.util
 import json
 import math
-import os
 import re
-import subprocess
 import sys
-import threading
-import time
 import traceback
 from pathlib import Path
 
@@ -45,10 +42,9 @@ DB = HERE / "data" / "app.duckdb"
 CONFIG = HERE / "dashboard.config.json"
 PAGE_MAP = HERE / "page-map.json"
 MASTHEAD = HERE / "masthead.py"
-NEXT_DB = HERE / "data" / "app.next.duckdb"
-LOADED = HERE / "data" / "loaded.json"
 HIDDEN_DIRS = {"data", "pylib", "__pycache__"}
 sys.path.insert(0, str(HERE))   # so a data.py can say: from pylib.dash import ...
+from pylib import copies  # noqa: E402
 from pylib.dash import columns, plain_error, reaches, where  # noqa: E402
 
 app = FastAPI(title="Dashboard")
@@ -107,7 +103,7 @@ def read_json(path):
 def page_filters():
     """The page map's filters: [{name, label, kind, column, place, order?}, ...]."""
     found = read_json(PAGE_MAP).get("filters") or []
-    return [f for f in found if isinstance(f, dict) and f.get("name")] if isinstance(found, list) else []
+    return [f for f in found if isinstance(f, dict) and f.get("name") and "reloads" not in f] if isinstance(found, list) else []
 
 
 def base_kind(f):
@@ -115,56 +111,48 @@ def base_kind(f):
     return re.sub(r"-\d+$", "", str(f.get("kind") or "dropdown"))
 
 
-# ------------------------------------------------------------------ the data file: open connections, and the swap
-class Gate:
-    """Every connection to data/app.duckdb is counted; a swap waits until none is open and lets no new one open meanwhile."""
-    def __init__(self):
-        self.cond = threading.Condition()
-        self.open = 0
-        self.swapping = False
-
-    def enter(self):
-        with self.cond:
-            self.cond.wait_for(lambda: not self.swapping)
-            self.open += 1
-
-    def leave(self):
-        with self.cond:
-            self.open -= 1
-            self.cond.notify_all()
-
-    def swap(self, do):
-        with self.cond:
-            self.swapping = True
-            self.cond.wait_for(lambda: self.open == 0)
-        try:
-            do()
-        finally:
-            with self.cond:
-                self.swapping = False
-                self.cond.notify_all()
+# ------------------------------------------------------------------ the data: the saved copy a request asks for
+def slow_specs():
+    return [f for f in page_filters() if f.get("slow")]
 
 
-GATE = Gate()
+def slow_asked(source):
+    """{slow filter: the value asked} from a query string or a request's filters (missing ones left out)."""
+    out = {}
+    for f in slow_specs():
+        v = source.get(f["name"]) if hasattr(source, "get") else None
+        if v not in (None, "", "All") and not isinstance(v, (list, dict)):
+            out[f["name"]] = str(v)
+    return out
 
 
-def open_db():
-    """A read-only connection, or (None, the failure as a response). Give it back with release(db)."""
-    if not DB.exists():
-        return None, fail(503, "no data yet: run python load.py")
-    GATE.enter()
+def pick(asked=None):
+    """(the copy for these slow values: {"set", "db", "saved"}, None) or (None, the failure as a response)."""
+    specs = slow_specs()
+    if not specs:
+        if not DB.exists():
+            return None, fail(503, "no data yet: run python load.py")
+        return {"set": {}, "db": DB, "saved": dt.datetime.fromtimestamp(DB.stat().st_mtime).isoformat()}, None
+    found = copies.usable(copies.saved(HERE), specs)
+    if not found:
+        return None, fail(503, "no saved copy of the data yet: run python load.py "
+                          + " ".join(f"--set {f['name']}=<value>" for f in specs) + " (once per value the page should offer)")
+    return copies.resolve(specs, found, asked or {}), None
+
+
+def open_db(asked=None):
+    """(a read-only connection to the copy these slow values pick, None, the copy), or (None, the failure, None)."""
+    copy, failed = pick(asked)
+    if failed:
+        return None, failed, None
     try:
-        return duckdb.connect(str(DB), read_only=True), None
+        return duckdb.connect(str(copy["db"]), read_only=True), None, copy
     except Exception as e:  # noqa: BLE001 - e.g. load.py is writing the file
-        GATE.leave()
-        return None, fail(503, f"the data cannot be opened: {e}")
+        return None, fail(503, f"the data cannot be opened: {e}"), None
 
 
 def release(db):
-    try:
-        db.close()
-    finally:
-        GATE.leave()
+    db.close()
 
 
 def tables_with(db, column):
@@ -209,29 +197,6 @@ def covers(g, f, tabs):
 
 def in_force(v):
     return v not in (None, "", "All", []) and not (isinstance(v, list) and "All" in v)
-
-
-def stored_slow():
-    """The slow filters' values the data was last loaded with (data/loaded.json), {} when it is missing or stale."""
-    try:
-        found = read_json(LOADED)
-    except ValueError:
-        return {}
-    if not DB.exists() or abs(found.get("db_mtime", 0) - DB.stat().st_mtime) > 1:
-        return {}   # loaded by hand since (python load.py): the lines' defaults stand
-    return found.get("set") or {}
-
-
-def slow_values():
-    """{slow filter: the value the data is loaded with}: data/loaded.json, else the line's "default", else its first choice."""
-    have = stored_slow()
-    out = {}
-    for f in page_filters():
-        if f.get("reloads"):
-            choices = [str(c) for c in f.get("choices") or []]
-            v = str(have.get(f["name"], f.get("default", choices[0] if choices else "")))
-            out[f["name"]] = v
-    return out
 
 
 class Cascade:
@@ -313,21 +278,26 @@ def filter_choices(request: Request):
     """Each page-map filter's choices given the other filters' values (the query string), and the values made consistent.
     dropdown, multi-select: the values found with the others (its own left out; ticked values stay); a filter whose every
     value sits in one value of another (state in region) does not narrow that other's list. date-range: first and last
-    day. range: lowest and highest number. period: its grains. A line with "reloads": its "choices" and the loaded value.
+    day. range: lowest and highest number. period: its grains. A slow line: the values saved, the one in force, the default.
     search, toggle: none. Changes: in _changed then page-map order, a value with no rows beside those kept goes back to All."""
-    db, failed = open_db()
+    q = request.query_params
+    db, failed, copy = open_db(slow_asked(q))
     if failed:
         return failed
-    q = request.query_params
     changed = [c for c in q.get("_changed", "").split(",") if c]
     specs = page_filters()
-    out, slow = {}, slow_values()
+    out = {}
+    sspecs = slow_specs()
+    found = copies.usable(copies.saved(HERE), sspecs) if sspecs else []
+    first = copies.default_copy(sspecs, found) if found else None
+    slow_lists = copies.choices(sspecs, found, copy["set"]) if found else {}
     try:
         for f in specs:
             name, kind = f["name"], base_kind(f)
             col = f.get("column", name)
-            if f.get("reloads"):
-                out[name] = {"choices": [str(c) for c in f.get("choices") or []], "value": slow.get(name)}
+            if f.get("slow"):
+                out[name] = {"choices": slow_lists.get(name, []), "value": copy["set"].get(name),
+                             "default": (first or {}).get("set", {}).get(name)}
             elif kind in LISTED:
                 out[name] = {"choices": full_choices(db, f)}
             elif kind == "date-range":
@@ -352,7 +322,7 @@ def filter_choices(request: Request):
             else:
                 out[name] = {}
         # dependent filters: the list and search filters that share a table with another
-        parts = [f for f in specs if base_kind(f) in CASCADE and not f.get("reloads")]
+        parts = [f for f in specs if base_kind(f) in CASCADE and not f.get("slow")]
         c = Cascade(db, parts)
         tabs = section_tabs()
         rel = {f["name"]: [g["name"] for g in parts if g is not f and covers(g, f, tabs) and c.share(c.col(f["name"]), c.col(g["name"]))]
@@ -392,110 +362,26 @@ def filter_choices(request: Request):
         release(db)
 
 
-# ------------------------------------------------------------------ reloading the data (load.py), one run at a time
-LOAD = {"state": "idle", "started": None, "error": None, "log": "", "set": {}}
-LOAD_LOCK = threading.Lock()
-
-
-def load_public():
-    elapsed = round(time.time() - LOAD["started"], 1) if LOAD["started"] else None
-    return {"state": LOAD["state"], "elapsed": elapsed, "error": LOAD["error"], "log": LOAD["log"][-2000:], "set": LOAD["set"]}
-
-
-def run_load(values):
-    """python load.py --out data/app.next.duckdb --set name=value ...; then the new file replaces data/app.duckdb."""
-    cmd = [sys.executable, "load.py", "--out", str(NEXT_DB.relative_to(HERE).as_posix())]
-    for k, v in values.items():
-        cmd += ["--set", f"{k}={v}"]
+def meta_for(asked=None):
+    """The masthead's and footer's words for the copy these slow values pick: the source line (config dataSource), the last
+    day of data (masthead.py on that copy) and the day that copy was saved. A dict, or a failure response."""
+    source = read_json(CONFIG).get("dataSource") or None
+    db, failed, copy = open_db(asked)
+    if failed:
+        return {"source": source, "data_through": None, "updated": None}
     try:
-        NEXT_DB.unlink(missing_ok=True)
-        done = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True)
-        LOAD["log"] = (done.stdout or "") + (done.stderr or "")
-        if done.returncode != 0:
-            last = next((x for x in reversed(LOAD["log"].strip().splitlines()) if x.strip()), "")
-            raise RuntimeError(f"load.py stopped: {last or 'exit code ' + str(done.returncode)}")
-        if not NEXT_DB.is_file():
-            raise RuntimeError("load.py wrote no data/app.next.duckdb (it needs to take --out <file>)")
-
-        def swap():
-            for tries in range(20):   # another program (a picture run) may hold the file a moment
-                try:
-                    os.replace(NEXT_DB, DB)
-                    return
-                except PermissionError:
-                    if tries == 19:
-                        raise
-                    time.sleep(0.5)
-        GATE.swap(swap)
-        LOADED.write_text(json.dumps({"set": values, "db_mtime": DB.stat().st_mtime}, indent=2) + "\n", encoding="utf-8")
-        print(f"[dashboard] data reloaded{' with ' + json.dumps(values) if values else ''}", flush=True)
-        LOAD.update(state="idle", error=None)
-    except Exception as e:  # noqa: BLE001 - the page shows the words, the console the log
-        print(f"[dashboard] data reload failed: {e}\n{LOAD['log']}", file=sys.stderr, flush=True)
-        NEXT_DB.unlink(missing_ok=True)
-        LOAD.update(state="failed", error=str(e))
+        through = plain((load_module("masthead", MASTHEAD).run(db) or {}).get("data_through")) if MASTHEAD.is_file() else None
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        return fail(500, f"masthead.py: {e}")
     finally:
-        LOAD_LOCK.release()
-
-
-def start_load(values):
-    """Starts a reload with these slow values (the rest as loaded); a 409 when one is running."""
-    if not LOAD_LOCK.acquire(blocking=False):
-        return fail(409, "the data is already reloading; wait for it to finish")
-    merged = {**slow_values(), **values}
-    LOAD.update(state="running", started=time.time(), error=None, log="", set=merged)
-    threading.Thread(target=run_load, args=(merged,), daemon=True).start()
-    return load_public()
-
-
-@app.post("/api/slow-filter")
-async def slow_filter(request: Request):
-    """{"name", "value"}: reload the data with this slow filter's value (a page-map line with "reloads": true)."""
-    if not request.headers.get("content-type", "").startswith("application/json"):
-        return fail(415, "refused: a JSON body is needed")
-    body = await dev_body(request)
-    spec = next((f for f in page_filters() if f["name"] == body.get("name") and f.get("reloads")), None)
-    if spec is None:
-        return fail(400, f'"{body.get("name")}" is not a filter with "reloads": true in page-map.json')
-    value = str(body.get("value"))
-    if value not in [str(c) for c in spec.get("choices") or []]:
-        return fail(400, f'"{value}" is not one of the choices of {spec.get("label", spec["name"])}')
-    return start_load({spec["name"]: value})
-
-
-@app.post("/api/load")
-async def reload_data(request: Request):
-    """The same data loaded again with the slow filters' current values (--dev only)."""
-    refused = dev_refused(request, True)
-    if refused:
-        return refused
-    return start_load({})
-
-
-@app.get("/api/load/status")
-def load_status():
-    return load_public()
+        release(db)
+    return {"source": source, "data_through": through, "updated": (copy.get("saved") or "")[:10] or None}
 
 
 @app.get("/api/meta")
-def meta():
-    """The masthead's and footer's words: the source line (config dataSource), the last day of data (masthead.py),
-    and the day data/app.duckdb was last loaded."""
-    source = read_json(CONFIG).get("dataSource") or None
-    updated = dt.date.fromtimestamp(DB.stat().st_mtime).isoformat() if DB.exists() else None
-    through = None
-    if MASTHEAD.is_file() and DB.exists():
-        db, failed = open_db()
-        if failed:
-            return failed
-        try:
-            through = plain((load_module("masthead", MASTHEAD).run(db) or {}).get("data_through"))
-        except Exception as e:  # noqa: BLE001
-            traceback.print_exc()
-            return fail(500, f"masthead.py: {e}")
-        finally:
-            release(db)
-    return {"source": source, "data_through": through, "updated": updated}
+def meta(request: Request):
+    return meta_for(slow_asked(request.query_params))
 
 
 @app.post("/api/section/{sid}")
@@ -513,9 +399,11 @@ async def section(sid: str, request: Request):
         ignores = read_json(HERE / "sections" / sid / "settings.json").get("ignores") or []
     except ValueError as e:
         return fail(500, f"sections/{sid}/settings.json is not valid JSON: {e}")
+    asked = slow_asked(filters)   # the slow filters pick the copy; data.py never sees them
+    slow = {f["name"] for f in slow_specs()}
     places, tab = {f["name"]: f.get("place") for f in page_filters()}, section_tabs().get(sid)
-    filters = {k: v for k, v in filters.items() if k not in ignores and reaches(places.get(k), sid, tab)}
-    db, failed = open_db()
+    filters = {k: v for k, v in filters.items() if k not in ignores and k not in slow and reaches(places.get(k), sid, tab)}
+    db, failed, _ = open_db(asked)
     if failed:
         return failed
     try:
@@ -534,10 +422,21 @@ async def section(sid: str, request: Request):
 
 # ------------------------------------------------------------------ dev mode editing (python server.py --dev only)
 DEV = False
-COMMENTARY = HERE / "commentary.json"
 CHECKED = HERE / "dev-checked.json"
 SID = re.compile(r"[A-Za-z0-9_-]+")
 CID = re.compile(r"C\d+")
+
+
+def commentary_file(name):
+    """(the path of commentary/<name>.json the page reads, None) or (None, the failure): a file directly in commentary/,
+    never shell.json, that exists."""
+    m = re.fullmatch(r"commentary/([^/\\]+)\.json", name or "") if isinstance(name, str) else None
+    if not m or m.group(1) in ("shell", ".", "..") or re.search(r'[<>:"|?*\x00-\x1f]', m.group(1)):
+        return None, fail(400, "bad request: file must be the commentary file in use, commentary/<name>.json")
+    path = HERE / "commentary" / f"{m.group(1)}.json"
+    if not path.is_file():
+        return None, fail(404, f"{name} not found")
+    return path, None
 
 
 def dev_refused(request: Request, post: bool):
@@ -608,7 +507,7 @@ def dev_ref(request: Request):
 
 @app.post("/__dev/note")
 async def dev_note(request: Request):
-    """A hand-written note's words: {id, commentary, was} -> that item's "commentary" string in commentary.json."""
+    """A hand-written note's words: {file, id, commentary, was} -> that item's "commentary" string in that file."""
     refused = dev_refused(request, True)
     if refused:
         return refused
@@ -616,24 +515,28 @@ async def dev_note(request: Request):
     nid, words = body.get("id"), clean(body.get("commentary"))
     if not isinstance(nid, str) or not CID.fullmatch(nid) or not words:
         return fail(400, "bad request: id (C2) and commentary words are needed")
-    text, data = read_for_edit(COMMENTARY)
+    path, failed = commentary_file(body.get("file"))
+    if failed:
+        return failed
+    text, data = read_for_edit(path)
     if text is None:
         return data
-    items = data if isinstance(data, list) else data.get("items") if isinstance(data, dict) else None
+    items = data.get("items") if isinstance(data, dict) else None
     item = next((it for it in items or [] if isinstance(it, dict) and it.get("id") == nid and isinstance(it.get("commentary"), str)
                  and not it.get("filters") and not it.get("generated")), None)
     if item is None:
-        return fail(404, f"no note {nid} in commentary.json")
+        return fail(404, f"no note {nid} in {body.get('file')}")
     if item["commentary"] != body.get("was"):
-        return fail(409, "commentary.json changed on disk since the page read it; reload the page")
+        return fail(409, f"{body.get('file')} changed on disk since the page read it; reload the page")
     old, item["commentary"] = item["commentary"], words
-    write_json(COMMENTARY, text, data, old, words)
+    write_json(path, text, data, old, words)
     return {"ok": True}
 
 
 @app.post("/__dev/commentary")
 async def dev_commentary(request: Request):
-    """A commentary unit's bullets: {id, filters, commentary: [...], was: [...]} -> that item's list in commentary.json."""
+    """A commentary unit's bullets: {file, id, filters, commentary: [...], was: [...]} -> that item's list in that file
+    (the rest of the file, its written_for included, as it was)."""
     refused = dev_refused(request, True)
     if refused:
         return refused
@@ -642,19 +545,22 @@ async def dev_commentary(request: Request):
     if not isinstance(nid, str) or not CID.fullmatch(nid) or not isinstance(lines, list) or not all(isinstance(x, str) for x in lines):
         return fail(400, "bad request: id (C1) and a list of bullets are needed")
     lines = [clean(x) for x in lines if clean(x)]
-    text, data = read_for_edit(COMMENTARY)
+    path, failed = commentary_file(body.get("file"))
+    if failed:
+        return failed
+    text, data = read_for_edit(path)
     if text is None:
         return data
-    items = data if isinstance(data, list) else data.get("items") if isinstance(data, dict) else None
+    items = data.get("items") if isinstance(data, dict) else None
     want = body.get("filters") or {}
     item = next((it for it in items or [] if isinstance(it, dict) and it.get("id") == nid and isinstance(it.get("commentary"), list)
                  and (it.get("filters") or {}) == want), None)
     if item is None:
-        return fail(404, f"no commentary unit {nid} for those filters in commentary.json")
+        return fail(404, f"no commentary unit {nid} for those filters in {body.get('file')}")
     if [x for x in item["commentary"] if isinstance(x, str) and x.strip()] != body.get("was"):
-        return fail(409, "commentary.json changed on disk since the page read it; reload the page")
+        return fail(409, f"{body.get('file')} changed on disk since the page read it; reload the page")
     item["commentary"] = lines
-    write_json(COMMENTARY, text, data)
+    write_json(path, text, data)
     return {"ok": True}
 
 
@@ -710,11 +616,12 @@ def dev_checked(request: Request):
 
 
 def checked_key_ok(key):
-    """sections/<id>/settings.json or visual.js of a section that exists, or commentary.json#C1."""
+    """sections/<id>/settings.json or visual.js of a section that exists, or commentary/<name>.json#C1 (marks per version)."""
     m = re.fullmatch(r"sections/([A-Za-z0-9_-]+)/(settings\.json|visual\.js)", key)
     if m:
         return (HERE / "sections" / m.group(1) / m.group(2)).is_file()
-    return bool(re.fullmatch(r"commentary\.json#C\d+", key))
+    m = re.fullmatch(r"(commentary/[^/\\#]+\.json)#C\d+", key)
+    return bool(m) and commentary_file(m.group(1))[0] is not None
 
 
 @app.post("/__dev/save-checked")
@@ -726,7 +633,7 @@ async def dev_save_checked(request: Request):
     body = await dev_body(request)
     key, fp, on = body.get("key"), body.get("fp"), body.get("on")
     if not isinstance(key, str) or not checked_key_ok(key) or not isinstance(fp, str) or not re.fullmatch(r"[0-9a-f]{8}", fp):
-        return fail(400, "bad request: key (a section file or commentary.json#C1) and fp are needed")
+        return fail(400, "bad request: key (a section file or commentary/<name>.json#C1) and fp are needed")
     try:
         found = read_json(CHECKED)
     except ValueError:
@@ -746,8 +653,8 @@ async def dev_save_checked(request: Request):
 
 @app.get("/{path:path}")
 def static(path: str):
-    if path == "commentary.json" and not COMMENTARY.is_file():
-        return JSONResponse([])   # a dashboard with no notes yet
+    if re.fullmatch(r"commentary/[^/\\]+\.json", path) and not (HERE / path).is_file():
+        return JSONResponse(None)   # no commentary for this version: the page shows none
     target = (HERE / (path or "index.html")).resolve()
     parts = target.relative_to(HERE).parts if target.is_relative_to(HERE) else None
     if (not parts or parts[0] in HIDDEN_DIRS or target.suffix == ".py" or target == CONFIG
@@ -760,6 +667,10 @@ def main():
     global DEV
     DEV = "--dev" in sys.argv[1:]
     port = int((json.loads(CONFIG.read_text(encoding="utf-8")).get("server") or {}).get("port", 8766))
+    pmap = copies.page_map(HERE)
+    for words in [copies.old_layout(HERE), copies.rename_line(copies.old_reloads(pmap)) if copies.old_reloads(pmap) else None]:
+        if words:
+            print(f"[dashboard] {words}", flush=True)
     print(f"[dashboard] http://127.0.0.1:{port}/", flush=True)
     if DEV:
         print(f"[dashboard] dev mode, editing on: http://127.0.0.1:{port}/?dev=1", flush=True)

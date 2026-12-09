@@ -1,0 +1,40 @@
+{
+  "written_for": {
+    "deliverable": "Claims sample dashboard",
+    "version": "2026-09",
+    "identified_by": "data as of 2026-09"
+  },
+  "items": [
+    {
+      "id": "C1",
+      "commentary": [
+        "Paid claims peaked at $719.4K in May 2026, the highest of the 24 months.",
+        "The latest month, September 2026, paid $527.9K, up 9.2% on August."
+      ],
+      "source": "Hand-written sample, stamped with a generated time to show the feature. s2_paid_by_month, all: metrics largest, largest_label, count, latest, latest_label, change from the tables file",
+      "generated": "2026-11-29T10:30"
+    },
+    {
+      "id": "C1",
+      "filters": {
+        "claim_type": "facility"
+      },
+      "commentary": [
+        "Facility claims peaked at $292.9K in March 2026, within $2.8M paid over the 24 months.",
+        "The latest month, September 2026, paid $137.4K, up 39.6% on August."
+      ],
+      "source": "Hand-written sample, stamped with a generated time to show the feature. s2_paid_by_month, claim_type=facility: metrics total, largest, largest_label, latest, latest_label, change from the tables file",
+      "generated": "2026-11-29T10:30"
+    },
+    {
+      "id": "C2",
+      "commentary": "Facility and professional claims are the two groups finance watches most closely.",
+      "source": "Review with finance, November 2026"
+    },
+    {
+      "id": "C3",
+      "commentary": "Pending lines are expected to clear once the month closes.",
+      "source": "Claims operations check-in, November 2026"
+    }
+  ]
+}

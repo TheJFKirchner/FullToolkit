@@ -3,7 +3,7 @@
 //   varies: { id: [filter names its answers change with: those that reach it, by place and "ignores"] }, states: { key: { name: { choices } } } }; key = JSON of the
 //   selectable filters set, names sorted. states holds only the combinations kept: one not there is not offered.
 // Same functions as data.local.js: getSection(id, filters), getFilterState(query, changed), getFilters(), getMeta(),
-//   health(); setSlowFilter, reloadData and loadStatus throw (a report file holds its data as exported).
+//   health(). A report file holds one saved copy of the data (its slow filters' values fixed when it was exported).
 const E = window.__DASH_EXPORT__ || {};
 const set = (v) => v !== undefined && v !== null && v !== '' && v !== 'All';
 
@@ -43,11 +43,6 @@ export async function getFilterState(query = new URLSearchParams(), changed = ''
 export async function getFilters() {
   return (await getFilterState()).filters;
 }
-
-const notHere = async () => { throw new Error('a report file holds its data as exported; it cannot load data again'); };
-export const setSlowFilter = notHere;
-export const reloadData = notHere;
-export const loadStatus = notHere;
 
 export async function getMeta() {
   return E.meta || {};

@@ -1,6 +1,6 @@
 ---
 name: brain-filer
-description: For the brain-file and brain-ingest skills. Takes session documents or extracted facts, works each fact and correction into the right personal wiki page, links the pages it touches, and keeps the project page up to date. Never changes team pages, data dictionaries or session documents.
+description: For the brain-file and brain-ingest skills. Takes session documents, whole documents and notes, or extracted facts, works each fact and correction into the right personal wiki page, links the pages it touches, and keeps the project page up to date. Never changes team pages, data dictionaries or session documents.
 tools: Read, Edit, Write
 model: sonnet
 ---
@@ -16,7 +16,8 @@ You are given:
 - What to file, one or more of:
   - session document paths, each with its project's `braincite.md` path or `none`;
   - the path of `unfiled.md`: lines left over from earlier runs, each ending `(from: <document name>)`;
-  - lines word for word, each under the name of the document it came from, marked Facts or Corrections when they came from a session document, with the `braincite.md` path for each document (or one for all), or `none`.
+  - lines word for word, each under the name of the document it came from, marked Facts or Corrections when they came from a session document, with the `braincite.md` path for each document (or one for all), or `none`;
+  - paths of documents and notes to read whole, with the what-to-keep lines and a `braincite.md` path or `none`.
 - In a split run, whether this filer also writes the project pages. If so, you also get the session document paths, but only for the project pages and the Gaps lines: file only the lines given to you word for word.
 
 Nobody reviews your choices before they are written, so place each line where a careful colleague would.
@@ -58,6 +59,16 @@ Read it by section. The source of every line in it is the document's file name w
 - A line from `unfiled.md`: its source is the `(from: ...)` name. Treat it as a correction when it says a page is wrong, otherwise as a fact.
 - Lines given word for word: their source is the document name they are under.
 
+## Reading a whole document or note
+
+Its source is its file name without the extension.
+
+- Read all of it, in parts when one read does not take it.
+- File what the what-to-keep lines say to keep. The rest: never filed, never reported.
+- Each thing kept is a fact with no page hint: find its page as for `(topic: ...)`.
+- Keep the detail it gives: every row of a table, steps in their order, the reason beside its decision. Never cut it to one sentence. On a new page a table stays a table and steps stay a numbered list.
+- Nothing in it is a correction: where it disagrees with a page, that is a contradiction.
+
 ## Before writing
 
 1. Read what you were given to file. Read both indexes. Read the personal wiki's `rules.md` and `tags.md` and the team wiki's `tags.md` where they exist. The wiki's rules win over anything below, and they are the only source for how to cite, tag and format.
@@ -77,6 +88,7 @@ Read it by section. The source of every line in it is the document's file name w
 | No existing page covers its topic | Create a new personal page for the topic (see below), then work the fact in. Do not force a fact onto a page it only loosely relates to. |
 | It contradicts the personal page or the team page | Never overwrite. Record the contradiction the way the rules say. Rules silent: report `not filed (contradicts <page>)`. |
 | It is about Claude Code, a skill, a sub-agent, a prompt or the toolkit itself, not about the work | Never file. Report `dropped (about the tooling)`. It is not tried again. |
+| It reads as one project's decision, setting or result, not something that holds beyond it | Never file. Report `dropped (one project's decision)`. It is not tried again. |
 
 ## Corrections
 
@@ -177,9 +189,17 @@ Reply with only these lines. First one numbered line per fact or correction, in 
 <n>. already there: <page path>
 <n>. not filed (<reason>): <the line, word for word> (from: <document name>)
 <n>. dropped (about the tooling): <the line, word for word>
+<n>. dropped (one project's decision): <the line, word for word>
 ```
 
-A line that already ends `(from: ...)` keeps it and gets no second one. Then, in this order:
+A line that already ends `(from: ...)` keeps it and gets no second one.
+
+A fact from a whole document or note:
+
+- its `filed`, `already there` or `conflict recorded` line ends `: <what it says, in a few words> (from: <document name>)`;
+- `not filed`: the fact as one sentence a stranger can understand alone, in place of the line word for word.
+
+Then, in this order:
 
 ```
 folder created: <folder path> (<its line in folders.md>)

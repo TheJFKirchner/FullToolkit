@@ -52,7 +52,6 @@ A plain two-column table (skill in code style, what it is for), with a small gro
 
 The work loop
 - `work`: the interview, the plan and the hand-off for any piece of work.
-- `workflow`: the saved steps that run a finished project again.
 
 Deliverables
 - `reports`: a one-file report whose figures come from the data.

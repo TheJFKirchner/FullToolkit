@@ -21,6 +21,7 @@ A new project. Show the plan; on yes write `plan.md`, the map and the interview'
   - `no`: built once.
   - `in place`: rebuilt when inputs arrive, nothing handed out per period. No `versions/`.
   - `yes`: each period's hand-outs kept in `versions/`. Period, window and naming come from the project.
+  - A dashboard with a version filter, whatever the Rerun: `Versions:` says how its values are named and how many are kept.
 - Scope: what defines the project (population, line of business, client, what is out). Also a rule on what may not be shown that changes no figure, with who and when. Never also a Choice.
 - No P ids in the plan except inside Choices.
 - `## Notes`: last, only once it has a line.
@@ -56,19 +57,22 @@ The `## Map` section of the project's `CLAUDE.md`. Create the file as `# <plan t
 - Project plan: [plan.md](plan.md)
 - Project log: [project-log.md](project-log.md)
 - Every file: [index.md](index.md)
-- Workflow: [workflow.md](workflow.md)
+- Rerun steps: [rerun-steps.md](rerun-steps.md)
 
 | Folder or key file | Holds |
 | --- | --- |
 | `inputs/` | `sales.csv` from finance, 2026-11-18: sales 2025-01 to 2026-10 |
 | `analytics/` | Scripts: the monthly analytics. Goal 1 |
+| [analytics/monthly.py](analytics/monthly.py) | The monthly analytics: every figure the report and the export show |
 | `exports/` | Excel hand-outs: sales, one row per month. Goal 1 |
+| `reports/sales-review/` | The sales review report. Goal 1. Rerun: [rerun-steps.md](reports/sales-review/rerun-steps.md) |
 ```
 
 - Lines above the table: each only once its file exists. A rerun project adds `- Latest version: <period>`.
-- The run order is not on the map: it is `workflow.md`'s Steps.
+- The run order is not on the map: it is in the rerun steps (workspace `CLAUDE.md`, "Rerun steps").
 - A folder's row: what it holds, in a line, and its goal.
-- Each report, deck and dashboard folder: its own row, ending `Refresh: <one command or step>`. Filled from a script: `Refresh: the <skill> skill, <page>.md`.
+- A key file's row: the file as a link.
+- Each report, deck and dashboard folder: its own row, ending `Rerun:` and a link to its `rerun-steps.md`.
 - A new folder gets its row when its first file is made.
 - `inputs/` row: each file's source, the date it came, the window it covers.
 - Relative paths only.

@@ -13,7 +13,8 @@ Brief -> yes -> build -> done. You assign and check; sub-agents read, write and 
 | --- | --- | --- |
 | An interview | Full | Yes |
 | A follow-up or a small change | Short | No |
-| A new period, new inputs or a changed Choice | Full; rows from `references/brief-rerun.md` | Yes |
+| A new period or new inputs, nothing else changing | None: `references/brief-rerun.md`, "A plain rerun" | No |
+| A changed Choice or corrected inputs | Full; rows from `references/brief-rerun.md` | Yes |
 
 - Short: ask only what is a real decision for the user.
 - A follow-up that changes a Choice: update the plan, say so.
@@ -46,7 +47,7 @@ One request. Shown in the conversation; never saved. Each row becomes one sub-ag
 - Order: 1, then 2.
 ```
 
-A rerun project (a period's hand-outs, a new period, new inputs, one changed Choice): read `references/brief-rerun.md` first.
+A rerun (a new period, new inputs, one changed Choice, corrected inputs): read `references/brief-rerun.md` first.
 
 ### Rules
 
@@ -97,6 +98,7 @@ A rerun project (a period's hand-outs, a new period, new inputs, one changed Cho
 ### When a builder reports
 
 - `files:` against "done when". Not met, or `not done:`: the same builder, with what is missing.
+- A script, data asset, report, deck or dashboard built, or its steps or settings changed, and no `rerun-steps.md` in `files:`: ask the same builder.
 - `answers:` covers every "Answers wanted" name, or lists `no figure:`. Neither: ask the same builder.
 - `concern:`: to the user at once, one line each.
 - Built differs from what was signed off: ask the user.
@@ -107,6 +109,4 @@ A rerun project (a period's hand-outs, a new period, new inputs, one changed Cho
 
 - Every row's "done when" met.
 - Tell the user what was made and where, with the figures asked for and where each comes from.
-- Run again later, and no `workflow.md`: offer one (`workflow`).
-- A report the user calls final: `builder-sonnet` with the reports skill's `finalize-a-report.md`.
 - A really large change (a goal, the method, a deliverable): optionally offer a project wiki update, `references/project-update.md`.

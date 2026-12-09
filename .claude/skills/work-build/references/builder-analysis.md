@@ -27,6 +27,7 @@ Five parts, in this order:
 
 - Everything that reads, writes or prints runs under `if __name__ == "__main__":`, so its functions can be imported without rewriting its outputs.
 - A rerun project's period: `python analytics/monthly.py --period 2026-09`.
+- The project's top-level `rerun-steps.md` (workspace `CLAUDE.md`, "Rerun steps"): add or correct this script's steps. Each named choice goes under Settings, with where it is set.
 
 ### The results block
 

@@ -9,7 +9,7 @@ Sessions write session documents as they go. This is the separate step that puts
 
 1. **Prepare.** Run `python "<workspace root>/brain/scripts/filing.py" prepare "<workspace root>"` (the workspace root is the folder holding `.claude`).
    - It finds the wikis (`CLAUDE.local.md`, else `CLAUDE.md`), builds both indexes, finds the session documents not yet filed and the lines left over from last time, lists the template names, and prints the filer's brief.
-   - `Nothing to file.`: say so and stop. Only "Documents waiting in raw/" has entries: say they need `brain-ingest`, and stop.
+   - `Nothing to file.`: say so and stop. Only documents or notes are waiting: say they need `brain-ingest`, and stop.
    - Do not read the session documents or the indexes yourself.
 2. **Hand the brief to one `brain-filer` sub-agent**: the printed block from `Personal wiki:` down to `Unfiled lines:`, as it is. The filer reads the documents by section, files the facts and corrections (never the Findings lines, which stay in their session document), links the pages it touches and writes each project page.
    - The block says `SPLIT`: read the documents and group the lines by what they are about, judged from the lines alone. Never read an index or a page to do it.

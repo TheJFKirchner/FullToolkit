@@ -1,10 +1,11 @@
 # Commands that check, list and picture this dashboard; everything in it is put there by hand.
-# Reads: page-map.json, sections/, commentary.json, load.py (its TABLES, never run), masthead.py, data/app.duckdb (columns and
-#   rows, once python load.py has run); check: the design library's sample words when it is found (--library <folder>, else
-#   design-library beside a .claude folder above). Nothing records the library.
+# Reads: page-map.json, sections/, commentary/ (shell.json and the files the page reads), load.py (its TABLES, never run),
+#   masthead.py, the data (columns and rows, once python load.py has run: data/app.duckdb, or with slow filters the saved
+#   copy the page starts on, data/copies/: pylib/copies.py); check: the design library's sample words when it is found
+#   (--library <folder>, else design-library beside a .claude folder above). Nothing records the library.
 # Writes: status and check write nothing; shot writes pictures to <temporary folder>/dashboard-shots/<folder name>/ and
 #   starts server.py for the picture when none serves this folder (stopping only the one it started); export, probe,
-#   tables, wording and convert run tools/<name>.py.
+#   tables and wording run tools/<name>.py.
 # Built by hand: copy library files in with an ordinary file copy and edit them (the dashboard skill's references/); check
 #   names every step a hand can miss, status lists what each section is, why it is there, the filters that change it and
 #   its totals against its table. A command that used to copy or fill a piece stops with the page that has its steps.
@@ -31,7 +32,8 @@ USAGE = """python run.py <command> ... (from the dashboard folder)
   status             tabs and their sections, section folders on no tab; per section: its library id and kind, its
                      purpose (page-map.json "purpose"), the filters that change it, and with no filter set its row count and
                      each number column's total beside the same total taken straight from its table; filters, the masthead,
-                     prepare scripts, offline reports, tables and columns
+                     prepare scripts, offline reports, the saved copies of the data (which is newest, the version
+                     filter, each version's commentary file), tables and columns
   check [--library <folder>]
                      no server needed: the page map, every section (its data.py run with no filter, with each
                      dropdown's first value and each period grain), the masthead and its boxes, prepare/*.py,
@@ -47,7 +49,10 @@ USAGE = """python run.py <command> ... (from the dashboard folder)
                      It pictures a server already running with --dev on the config port, else starts its own with --dev
                      --no-picture: the same run and the same lines, but no picture file is written (and no path printed)
   shot [tab id] --file exports/<name>.html     a picture of an offline report file (no server)
-  export | probe | tables | wording | convert [args]
+  tables [--sections <id,id>] [--by <filter,filter>] [--set <slow filter>=<value>]
+                     scenario tables for commentary on one saved copy (--set picks it; default the newest)
+  export <name>      exports/<name>.html from reports/<name>.json (its "filters" may name the slow filters' values)
+  export | probe | tables | wording [args]
                      runs tools/<name>.py from this folder with the same arguments ("not built" when it is not there)
 
 Sections, filters, the theme and the page top are put in by hand: the dashboard skill's references/add-a-section.md,
@@ -122,8 +127,30 @@ def section_folders() -> list:
 
 # ------------------------------------------------------------------ the data: tables and columns in data/app.duckdb
 
+def slow_state():
+    """(page map's slow filter lines, their usable saved copies newest first) from pylib/copies.py."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from pylib import copies
+    specs = copies.slow_specs(copies.page_map(ROOT))
+    return specs, copies.usable(copies.saved(ROOT), specs) if specs else []
+
+
 def open_db():
-    """A read-only connection to data/app.duckdb, or (None, why)."""
+    """A read-only connection to the data the page starts on (data/app.duckdb, or with slow filters the default saved
+    copy), or (None, why)."""
+    specs, found = slow_state()
+    if specs:
+        from pylib import copies
+        if not found:
+            return None, ("no saved copy of the data yet: run python load.py "
+                          + " ".join(f"--set {f['name']}=<value>" for f in specs) + " (once per value the page should offer)")
+        first = copies.default_copy(specs, found)
+        try:
+            import duckdb
+            return duckdb.connect(str(first["db"]), read_only=True), ""
+        except Exception as e:   # noqa: BLE001
+            return None, f"data/copies/{first['folder'].name} could not be opened ({str(e).splitlines()[0]})"
     if not DB.is_file():
         if not load_tables() and not [p for p in (ROOT / "prepare").glob("*.py") if not p.name.startswith("_")]:
             return None, ("no data/app.duckdb yet, and load.py lists no input file: in load.py, add one line per file to TABLES, "
@@ -516,8 +543,8 @@ def filter_effects(sid: str, tab, ignores: list, specs: list, reads: dict, dtext
             out.append((f, "not reached", f'placed at {f.get("place")}'))
         elif name in ignores:
             out.append((f, "ignored", 'listed under "ignores"'))
-        elif f.get("reloads"):
-            out.append((f, "changes", "it reloads the data"))
+        elif f.get("slow"):
+            out.append((f, "changes", "it picks the saved copy"))
         elif kind == "period":
             grouped = re.search(r"month\s*=\s*True|\bgrain\s*\(", code)
             out.append((f, "regroups" if grouped else "not grouped", "grouped by month" if grouped else "not grouped by month"))
@@ -791,7 +818,9 @@ def status_cmd(a) -> int:
         print("filters:")
         for f in filters:
             k = f.get("kind", "dropdown")
-            what = (f"slow ({k}): choices {', '.join(map(str, f.get('choices') or []))}, default {f.get('default')}" if f.get("reloads")
+            what = (f"slow ({k}{', version' if f.get('version') else ''}{', keep ' + str(f['keep']) if 'keep' in f else ''}): "
+                    f"picks the saved copy" + (f", default {f.get('default')}" if f.get("default") else ", default the newest")
+                    if f.get("slow") else "OLD: rename \"reloads\" to \"slow\"" if "reloads" in f
                     else f"period: grains {', '.join(f.get('options') or ['m', 'q', 'y'])}, default {f.get('default', 'm')}"
                     if base_kind(k) == "period" else f"{k} on {f.get('column')}")
             print(f"  {f.get('name')}: {what}, {f.get('place', 'dashboard')}"
@@ -827,6 +856,7 @@ def status_cmd(a) -> int:
             what = "not valid JSON"
         reps.append(f"{rf.stem} ({what})")
     print(f"offline reports (python run.py export <name> writes exports/<name>.html): {'; '.join(reps)}" if reps else "offline reports: none")
+    copies_report(m)
     db, why = open_db()
     if db is None:
         print(f"data: {why}")
@@ -843,13 +873,53 @@ def status_cmd(a) -> int:
     return 0
 
 
+def copies_report(m: dict):
+    """status: the saved copies (newest first, which the page starts on), the version filter, each version's commentary file."""
+    from pylib import copies
+    specs, found = slow_state()
+    old = copies.old_layout(ROOT)
+    if not specs:
+        name = copies.commentary_name(m, {})
+        print("data: one copy, data/app.duckdb (no slow filter)" + ("" if DB.is_file() else ": not loaded yet (python load.py)"))
+        print(f"commentary: {name}" + ("" if (ROOT / name).is_file() else " (not there: no commentary shown)"))
+    else:
+        sets = " ".join(f"--set {f['name']}=<value>" for f in specs)
+        print(f"saved copies (python load.py {sets} adds or replaces one):")
+        first = copies.default_copy(specs, found) if found else None
+        for c in found:
+            tag = "  <- the page starts here" if c is first else ""
+            print(f"  {copies.describe(c['set'])}: first saved {c['first_saved'][:16].replace('T', ' ')}, last saved "
+                  f"{c['saved'][:16].replace('T', ' ')} (data/copies/{c['folder'].name}){tag}")
+        if not found:
+            print("  none yet")
+        if found:
+            print(f"newest: {copies.describe(found[0]['set'])} (by when first saved)"
+                  + (f"; the page starts on {copies.describe(first['set'])} (a line's \"default\")" if first is not found[0] else ""))
+        v = copies.version_spec(m)
+        if v is None:
+            name = copies.commentary_name(m, {})
+            print(f"version filter: none; commentary: {name}" + ("" if (ROOT / name).is_file() else " (not there: no commentary shown)"))
+        else:
+            print(f"version filter: {v['name']} (its value names the commentary file, commentary/<value>.json"
+                  + (f"; keep {v['keep']}: copies beyond the newest {v['keep']} versions are deleted after each load" if "keep" in v else "")
+                  + ")")
+            vals = list(copies.value_ages(found, v["name"]))
+            for x in vals:
+                f = ROOT / "commentary" / f"{x}.json"
+                print(f"  {v['name']}={x}: commentary/{x}.json" + ("" if f.is_file() else " not there (no commentary shown)"))
+        if DB.is_file():
+            print("data/app.duckdb: no longer read (the page reads data/copies/); delete it")
+    if old:
+        print(f"commentary, old layout: {old}")
+
+
 # ------------------------------------------------------------------ check: the page map, every section, the notes (no server)
 
 WORD_FORMATS = ("pct", "pts", "money", "compact", "short", "month", "int", "num", "change", "direction", "signed", "name")   # lib/format.js
 LIB_SPEC = re.compile(r"^\+?((,|\$,|short|\$short)(\.[0-3])?|\$cents|\.[0-3]%)$")   # the library's number formats
 SETTINGS_KEYS = ("headline", "note", "basis", "kind", "ignores", "commentary")
 SECTION_KINDS = ("chart", "table", "hero", "text")
-FILTER_LINE_KEYS = ("name", "label", "kind", "column", "place", "order", "options", "labels", "default", "step", "reloads", "choices")
+FILTER_LINE_KEYS = ("name", "label", "kind", "column", "place", "order", "options", "labels", "default", "step", "slow", "version", "keep")
 REF_RE = re.compile(r"\{([^{}]*)\}")
 NOTE_RE = re.compile(r"\[\[(C\d+)\]\]")
 MACHINE_RE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]+(?:Users|Documents and Settings)[\\/]+[^\s\"'`<>]*"
@@ -1023,8 +1093,10 @@ def check_cmd(a) -> int:
     # ---- filters, and the data they read
     db, why = open_db()
     table_cols = {}
+    slow_lines, slow_found = slow_state()
+    from pylib import copies
     if db is None:
-        err("data/app.duckdb", f"{why}; until then no section is run and no filter column checked")
+        err("data/copies" if slow_lines else "data/app.duckdb", f"{why}; until then no section is run and no filter column checked")
     else:
         table_cols = {t: table_columns(db, t) for t in table_names(db)}
     TABLE_COLS.clear()
@@ -1037,8 +1109,9 @@ def check_cmd(a) -> int:
     if not isinstance(fl, list):
         err("page-map.json", '"filters" must be a list of {"name", "label", "kind", "column", "place"} lines')
         fl = []
-    filter_names, periods = [], []
+    filter_names, periods, versions = [], [], []
     slow_text = None   # load.py and prepare/*.py, read once: a slow filter's name should appear in them
+    slow_saved = {f["name"]: list(copies.value_ages(slow_found, f["name"])) for f in slow_lines}   # name -> values saved
     for i, f in enumerate(fl, 1):
         if not isinstance(f, dict):
             err("page-map.json", f"filter line {i} is not {{...}}")
@@ -1046,7 +1119,11 @@ def check_cmd(a) -> int:
         who = f"filter {f.get('name') or f'line {i}'}"
         kind = f.get("kind") or "dropdown"   # the page's defaults: kind dropdown, column its name, place dashboard
         bk = base_kind(kind)
-        slow = bool(f.get("reloads"))
+        if "reloads" in f:
+            err("page-map.json", copies.rename_line([f.get("name") or f"line {i}"]))
+            filter_names.append(f.get("name"))
+            continue
+        slow = bool(f.get("slow"))
         if f.get("name") in (None, ""):
             err("page-map.json", f'{who}: no "name" (a line is {{"name": "claim_type", "label": "Claim type", "kind": "dropdown", '
                 '"column": "claim_type", "place": "dashboard"}; kind, column and place may be left out: dropdown, its name, dashboard)')
@@ -1079,14 +1156,33 @@ def check_cmd(a) -> int:
         if not slow and bk != "period" and not col:
             col = f.get("name")   # no column: the filter's name is the column (as the page and the server read it)
         if slow:
+            have = slow_saved.get(f.get("name"), [])
             if bk in ("period", "range", "date-range", "search", "toggle", "multi-select"):
-                err("page-map.json", f'{who}: "reloads": true is one value from a list (kind dropdown), not a {bk}')
-            ch = f.get("choices")
-            if not isinstance(ch, list) or not ch or not all(isinstance(x, (str, int, float)) for x in ch):
-                err("page-map.json", f'{who}: "reloads": true needs "choices": ["a", "b"] (the values load.py can be run with)')
-                ch = []
-            if "default" in f and ch and str(f["default"]) not in [str(x) for x in ch]:
-                err("page-map.json", f'{who}: "default" {json.dumps(f["default"])} is not one of its choices ({", ".join(map(str, ch))})')
+                err("page-map.json", f'{who}: "slow": true is one value from a list (kind dropdown), not a {bk}')
+            if "choices" in f:
+                warn("page-map.json", f'{who}: "choices" is no longer read (the dropdown offers each value saved with python load.py '
+                     f'--set {f.get("name")}=<value>): delete the "choices" line')
+            if f.get("version") is not None and f.get("version") is not True:
+                err("page-map.json", f'{who}: "version" is true or left out')
+            if f.get("version") is True:
+                versions.append(f.get("name"))
+                bad = [v for v in have if copies.UNSAFE.sub("", v) != v or v.strip(" .") != v]
+                if bad:
+                    warn("page-map.json", f'{who}: the version value {bad[0]} cannot be a file name, so commentary/{bad[0]}.json cannot '
+                         "exist and that version shows no commentary: save it under a value without < > : \" / \\ | ? * = ,")
+            if "keep" in f:
+                k = f["keep"]
+                if not f.get("version"):
+                    warn("page-map.json", f'{who}: "keep" is read only on the version filter ("version": true): take it out')
+                elif not isinstance(k, int) or isinstance(k, bool) or k < 1:
+                    err("page-map.json", f'{who}: "keep" is a whole number of versions, 1 or more (copies beyond the newest that many '
+                        "are deleted after each load)")
+            if place not in (None, "", "dashboard"):
+                warn("page-map.json", f'{who}: a slow filter picks the saved copy every section reads; place "{place}" only moves '
+                     'its control: "place": "dashboard" says what it does')
+            if "default" in f and slow_found and str(f["default"]) not in have:
+                warn("page-map.json", f'{who}: "default" {json.dumps(f["default"])} has no saved copy (saved: {", ".join(have)}), so '
+                     f'the page starts on the newest: python load.py --set {f.get("name")}={f["default"]}, or take the line out')
             if col:
                 warn("page-map.json", f'{who}: a slow filter narrows nothing by "column" ({col}); load.py gets its value: take the key out')
             if slow_text is None:
@@ -1097,9 +1193,12 @@ def check_cmd(a) -> int:
                      f'or settings["{f["name"]}"] in a prepare/<table>.py build(db, settings)')
             continue
         if "choices" in f:
-            warn("page-map.json", f'{who}: "choices" is read only on a slow filter ("reloads": true)')
+            warn("page-map.json", f'{who}: "choices" is not read (a list filter takes its values from the column): delete it')
         if "default" in f and bk != "period":
             warn("page-map.json", f'{who}: "default" is read only on a period or slow filter')
+        for k in ("version", "keep"):
+            if k in f:
+                warn("page-map.json", f'{who}: "{k}" is read only on a slow filter ("slow": true): take it out')
         if bk == "period":
             periods.append(f.get("name"))
             opts = f.get("options", ["m", "q", "y"])
@@ -1129,6 +1228,14 @@ def check_cmd(a) -> int:
             warn("page-map.json", f"{who}: a range on {col}, which is not a number column; its values that do not read as numbers drop out once a bound is set")
     if len(periods) > 1:
         err("page-map.json", f"{len(periods)} period filters ({', '.join(map(str, periods))}); a page has one time grain (grain() reads the first)")
+    if len(versions) > 1:
+        err("page-map.json", f'{len(versions)} filters say "version": true ({", ".join(map(str, versions))}); one names the '
+            'commentary file: take it off the others')
+    if versions and isinstance(m.get("version"), str):
+        warn("page-map.json", f'"version": "{m["version"]}" is not read while the filter {versions[0]} says "version": true (its '
+             'value names the commentary file): take the line out')
+    if slow_lines and DB.is_file():
+        warn("data/app.duckdb", "no longer read: with a slow filter the page reads the saved copies in data/copies/; delete it")
 
     # ---- the files the map names
     where_from = {"theme": "a theme's theme.css (items/themes/)", "fonts": "a font set's fonts.css (items/font-sets/)",
@@ -1190,7 +1297,7 @@ def check_cmd(a) -> int:
     first_rows = {}   # section id -> its rows with no filter set (a masthead box's columns are checked against them)
     runs = [("with no filter", None, None)]
     for f in fl:
-        if not isinstance(f, dict) or not f.get("name") or f.get("reloads") or db is None:
+        if not isinstance(f, dict) or not f.get("name") or f.get("slow") or "reloads" in f or db is None:
             continue
         if base_kind(f.get("kind")) == "dropdown":
             v = first_choice(db, f, table_cols)
@@ -1252,6 +1359,9 @@ def check_cmd(a) -> int:
         for x in ignores:
             if x not in filter_names:
                 err(f"{base}/settings.json", f'"ignores" names {x}, which is no filter (filters: {", ".join(filter_names) or "none"})')
+            elif x in {f["name"] for f in slow_lines}:
+                warn(f"{base}/settings.json", f'"ignores" names {x}, a slow filter: it picks the saved copy every section reads, so it '
+                     "cannot be ignored: take it out")
         if vtext is None and kind != "text":
             err(f"{base}/visual.js", "missing: copy a library visual here as visual.js (a chart, table or hero card file from "
                 "items/charts, items/tables, items/hero-cards; a text box's text.visual.js), or write your own")
@@ -1585,7 +1695,18 @@ def check_cmd(a) -> int:
                 err(where, f'filters {n}: give {{}}, {{"options": [...]}} or {{"value": "...", "locked": true}}')
                 continue
             f = specs[n]
-            listed = base_kind(f.get("kind")) in ("dropdown", "multi-select") and not f.get("reloads")
+            if f.get("slow"):
+                have = slow_saved.get(n, [])
+                if want.get("options"):
+                    err(where, f'filters {n}: a slow filter; a file holds one saved copy: give one "value", no "options"')
+                elif want.get("value") in (None, "", "All"):
+                    err(where, f'filters {n}: a slow filter: name the saved copy, "{n}": {{"value": "<value>"}} (saved: '
+                        f'{", ".join(have) or "none"}), or leave it out for the newest')
+                elif slow_found and str(want["value"]) not in have:
+                    err(where, f'filters {n}: no saved copy for {n}={want["value"]} (saved: {", ".join(have)}): python load.py '
+                        f'--set {n}={want["value"]}')
+                continue
+            listed = base_kind(f.get("kind")) in ("dropdown", "multi-select")
             values = None
             if listed and db is not None:
                 col = f.get("column", n)
@@ -1597,8 +1718,8 @@ def check_cmd(a) -> int:
                 elif values is not None and str(want["value"]) not in values:
                     err(where, f'filters {n}: no value "{want["value"]}" (values: {", ".join(values[:12])})')
                 continue
-            if base_kind(f.get("kind")) != "dropdown" or f.get("reloads"):
-                err(where, f"filters {n}: a {'slow' if f.get('reloads') else base_kind(f.get('kind'))} filter cannot stay selectable "
+            if base_kind(f.get("kind")) != "dropdown":
+                err(where, f"filters {n}: a {base_kind(f.get('kind'))} filter cannot stay selectable "
                     'offline (only a dropdown): lock it ({"value": "...", "locked": true}) or leave it out')
                 continue
             opts = want.get("options")
@@ -1626,32 +1747,68 @@ def check_cmd(a) -> int:
                  f'{kinds[first[0]]}). Add one: a section whose visual.js is a copy of a text box (items/layout/LY-10, LY-11 or LY-12, '
                  'its text.visual.js) or a hero card, listed first in the tab')
 
-    # ---- the notes in commentary.json
-    cfile = ROOT / "commentary.json"
-    items = []
-    if cfile.is_file():
+    # ---- commentary: commentary/shell.json and the file(s) the page reads (the old loose files are not read)
+    old = copies.old_layout(ROOT)
+    if old:
+        err("commentary.json" if (ROOT / "commentary.json").is_file() else "commentary-shell.json", old)
+    shell = ROOT / "commentary" / "shell.json"
+    if shell.is_file():
         try:
-            raw = json.loads(cfile.read_text(encoding="utf-8"))
-            items = raw if isinstance(raw, list) else raw.get("items", []) if isinstance(raw, dict) else []
+            if not isinstance(json.loads(shell.read_text(encoding="utf-8").lstrip("\ufeff")), list):
+                err("commentary/shell.json", "must be a list of the items to write [{...}, ...] (as the old commentary-shell.json)")
         except ValueError as e:
-            err("commentary.json", f"not valid JSON ({e})")
-    items = [it for it in items if isinstance(it, dict) and isinstance(it.get("id"), str)]
-    notes = {it["id"] for it in items if isinstance(it.get("commentary"), str) and not it.get("filters") and not it.get("generated")}
-    units = {it["id"] for it in items if isinstance(it.get("commentary"), list)}
-    for x, where in shown_notes.items():
-        if x not in notes:
-            err(where, f"[[{x}]] has no note in commentary.json"
-                + (" (that id is a generated unit: name it with \"commentary\" in settings.json)" if x in units else ""))
-    for x, where in shown_units.items():
-        if x not in units:
-            err(where, f'"commentary": "{x}" has no entry in commentary.json'
-                + (" (that id is a note: show it with [[%s]] in a note line)" % x if x in notes else ""))
-    for x in sorted((notes | units) - set(shown_notes) - set(shown_units)):
-        warn("commentary.json", f"{x}: nothing shows it (no [[{x}]] in a note, no \"commentary\": \"{x}\" in a settings.json)")
-    for it in items:
-        for t in [it["commentary"]] if isinstance(it.get("commentary"), str) else it.get("commentary") or []:
-            if isinstance(t, str) and REF_RE.search(t):
-                warn("commentary.json", f"{it['id']}: {REF_RE.search(t).group(0)} inside a note; a figure goes in the section's own sentence")
+            err("commentary/shell.json", f"not valid JSON ({e})")
+    vline = copies.version_spec(m)
+    first = copies.default_copy(slow_lines, slow_found) if slow_found else None
+    in_use = copies.commentary_name(m, (first or {}).get("set", {}))   # the file the page starts on
+    others = {f["name"] for f in slow_lines if not f.get("version")}   # slow filters every item's filters must name
+    files = sorted(p for p in (ROOT / "commentary").glob("*.json") if p.name != "shell.json") if vline else \
+        ([ROOT / in_use] if in_use else [])
+    if vline and in_use and not (ROOT / in_use).is_file():
+        warn(in_use, f"not there, so the version the page starts on ({copies.describe(first['set'])}) shows no commentary: write it "
+             "(the commentary skill), or leave it if this version has none")
+    for cpath in files:
+        cname = rel(cpath)
+        data, why = copies.read_commentary(cpath)
+        if why:
+            err(cname, why)
+            continue
+        is_main = cname == in_use
+        items = [it for it in (data or {}).get("items") or [] if isinstance(it, dict) and isinstance(it.get("id"), str)]
+        if data is not None:
+            wf = data.get("written_for")
+            if not isinstance(wf, dict):
+                warn(cname, 'no "written_for": add {"deliverable": "...", "version": "...", "identified_by": "..."} (read by '
+                     "people, never used to choose a file)")
+            elif str(wf.get("version") or "") != cpath.stem:
+                warn(cname, f'written_for.version is "{wf.get("version")}" but the file is named {cpath.name}; the page reads this '
+                     f"file for {vline['name'] + '=' + cpath.stem if vline else 'this dashboard'}, whatever written_for says: correct "
+                     "written_for or the file name")
+        say = err if is_main or not vline else warn
+        notes = {it["id"] for it in items if isinstance(it.get("commentary"), str) and not it.get("filters") and not it.get("generated")}
+        units = {it["id"] for it in items if isinstance(it.get("commentary"), list)}
+        if data is not None or not vline:
+            for x, where in shown_notes.items():
+                if x not in notes:
+                    say(where, f"[[{x}]] has no note in {cname}"
+                        + (" (that id is a generated unit: name it with \"commentary\" in settings.json)" if x in units else ""))
+            for x, where in shown_units.items():
+                if x not in units:
+                    say(where, f'"commentary": "{x}" has no entry in {cname}'
+                        + (" (that id is a note: show it with [[%s]] in a note line)" % x if x in notes else ""))
+        for x in sorted((notes | units) - set(shown_notes) - set(shown_units)):
+            warn(cname, f"{x}: nothing shows it (no [[{x}]] in a note, no \"commentary\": \"{x}\" in a settings.json)")
+        for it in items:
+            for tx in [it["commentary"]] if isinstance(it.get("commentary"), str) else it.get("commentary") or []:
+                if isinstance(tx, str) and REF_RE.search(tx):
+                    warn(cname, f"{it['id']}: {REF_RE.search(tx).group(0)} inside a note; a figure goes in the section's own sentence")
+            fs = it.get("filters") if isinstance(it.get("filters"), dict) else {}
+            if isinstance(it.get("commentary"), list) and others - set(fs):
+                warn(cname, f'{it["id"]} ({", ".join(f"{k}={v}" for k, v in fs.items()) or "all"}): names no '
+                     f'{", ".join(sorted(others - set(fs)))}, a slow filter that always holds a value, so it never shows: add it to '
+                     '"filters"')
+            if vline and vline["name"] in fs:
+                warn(cname, f'{it["id"]}: its filters name the version filter {vline["name"]}, which only picks the file: take it out')
 
     # ---- a path to this machine or to the design library, saved in any dashboard file
     for p in sorted(ROOT.rglob("*")):
@@ -1998,8 +2155,11 @@ def shot_cmd(a) -> int:
     exes = browsers()
     if not exes:
         raise Stop("no Chrome or Edge found (looked in the standard Windows, macOS and Linux places and on the path)")
-    if not DB.is_file() and not file_url:
-        raise Stop("no data/app.duckdb yet: python load.py first")
+    if not file_url:
+        db, why = open_db()
+        if db is None:
+            raise Stop(why)
+        db.close()
     from urllib.parse import urlencode
     proc = log = None
     port = int((json.loads((ROOT / "dashboard.config.json").read_text(encoding="utf-8")).get("server") or {}).get("port", 8766)) \
@@ -2070,7 +2230,7 @@ def shot_cmd(a) -> int:
             for sid, c in found.get("checks") or []:
                 print(f"  {'warning' if c.startswith('warning: ') else 'check'} {sid} (sections/{sid}/visual.js): {c.removeprefix('warning: ')}")
             errs = [e for e in dict.fromkeys((found.get("errors") or []) + (found.get("page") or []))
-                    if not (a.dev and "/__dev/" in e) and not e.startswith("failed request: 404 /commentary.json")]   # no notes
+                    if not (a.dev and "/__dev/" in e) and not e.startswith("failed request: 404 /commentary/")]   # no commentary
             if errs:
                 worst = 2
                 print(f"page errors: {len(errs)}")
@@ -2086,7 +2246,7 @@ def shot_cmd(a) -> int:
 # ------------------------------------------------------------------ main
 
 COMMANDS = {"status": status_cmd, "check": check_cmd, "shot": shot_cmd}
-PASSTHROUGH = ("export", "probe", "tables", "wording", "convert")   # run tools/<name>.py with the same arguments
+PASSTHROUGH = ("export", "probe", "tables", "wording")   # run tools/<name>.py with the same arguments
 REMOVED = {   # commands that copied a library piece in or filled one in: now done by hand, the steps on this page
     "new-section": "add-a-section.md", "show": "add-a-section.md",
     "swap": "change-a-section.md", "reword": "change-a-section.md", "new-filter": "change-a-section.md", "control": "change-a-section.md",

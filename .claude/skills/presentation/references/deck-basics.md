@@ -44,6 +44,7 @@ node <skill>/scripts/screenshot.js <deck>          the contact sheet, six slides
 - `slides`: file names in `slides/`, no `.html`, first slide first. A slide's number is its place in the list.
 - `title`: the bottom bar; 30 characters at most.
 - `purpose`: the storyline, kept by the main conversation. Name a new slide's files by its `purpose` name.
+- `version` (optional): `"2026-11"`: the version this build is. It names the commentary words file read, `slides/commentary/2026-11.json`. Set it only as the brief or the rerun steps say.
 - The look and motion lines: `look-and-motion.md`.
 
 ## A slide file

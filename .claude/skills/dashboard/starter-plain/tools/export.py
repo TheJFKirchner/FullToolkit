@@ -1,7 +1,8 @@
 # Offline report file: one self-contained HTML of chosen tabs, every kept filter choice precomputed.
 # Reads: reports/<name>.json, page-map.json, sections/<id>/ (settings.json, visual.js, data.py), controls/, nav and motion
-#   files, the masthead's files (page map "masthead"), theme and css files, commentary.json, lib/, data.export.js,
-#   data/app.duckdb (read-only, as server.py does); React from lib/react/ (or --react <node_modules folder>).
+#   files, the masthead's files (page map "masthead"), theme and css files, the commentary file of the copy exported, lib/,
+#   data.export.js, one saved copy of the data (read-only, as server.py does; never a load); React from lib/react/ (or
+#   --react <node_modules folder>).
 # Writes: exports/<name>.html (opens from a file path: no server, no internet).
 # Run (in the dashboard folder): python tools/export.py <report name> [--react <node_modules folder>]
 #   reports/<name>.json: {"title": "...", "tabs": ["overview"] or "sections": ["s1_summary"],
@@ -9,7 +10,9 @@
 #   No "filters": every dropdown filter stays selectable with all its values. A filter not listed: All, not shown.
 #   Only dropdowns stay selectable; their lists follow each other as on the page (from the combinations kept). Others:
 #   locked (period "m"/"q"/"y", range {"low", "high"}, date-range {"from", "to"}) or left out, said in a printed line.
-#   A slow filter ("reloads"): the file holds the data as loaded; never selectable.
+#   A slow filter ("slow": true): "filters": {"as_of": {"value": "2026-09"}} names the saved copy the file holds (not
+#   listed: the copy the page starts on, the newest); never selectable, one copy per file. The file shows that copy's
+#   version's commentary (commentary/<value>.json), its items narrowed to the other slow filters' values.
 import base64
 import itertools
 import json
@@ -119,16 +122,41 @@ def base_kind(f):
     return re.sub(r"-\d+$", "", str(f.get("kind") or "dropdown"))
 
 
-def open_db():
-    """data/app.duckdb, read-only, as the server opens it."""
+def open_db(path):
+    """The saved copy, read-only, as the server opens it."""
     import duckdb
-    path = HERE / "data" / "app.duckdb"
     if not path.is_file():
         fail("no data yet: run python load.py")
     try:
         return duckdb.connect(str(path), read_only=True)
     except Exception as e:  # noqa: BLE001 - e.g. load.py is writing the file
         fail(f"the data cannot be opened: {e}")
+
+
+def pick_copy(server, copies, report, name):
+    """The saved copy the file holds: {"set", "db", ...}, from the report's slow filter values (none: the default copy)."""
+    asked = {}
+    slow = {f["name"]: f for f in server.slow_specs()}
+    for fname, want in (report.get("filters") or {}).items():
+        if fname in slow:
+            if not isinstance(want, dict) or want.get("value") in (None, "", "All"):
+                fail(f'reports/{name}.json filters: {fname} is a slow filter: name its saved copy, "{fname}": {{"value": "<value>"}}'
+                     ", or leave it out for the copy the page starts on")
+            if want.get("options"):
+                fail(f'reports/{name}.json filters: {fname} is a slow filter; a file holds one saved copy: give one "value", no "options"')
+            asked[fname] = str(want["value"])
+    if not slow:
+        return {"set": {}, "db": HERE / "data" / "app.duckdb"}
+    found = copies.usable(copies.saved(HERE), list(slow.values()))
+    if not found:
+        fail("no saved copy of the data yet: python load.py " + " ".join(f"--set {n}=<value>" for n in slow))
+    hit = copies.resolve(list(slow.values()), found, asked)
+    missing = {k: v for k, v in asked.items() if hit["set"].get(k) != v}
+    if missing:
+        fail(f"reports/{name}.json filters: no saved copy for {copies.describe(asked)} (saved: "
+             + "; ".join(copies.describe(c["set"]) for c in found) + "); python load.py "
+             + " ".join(f"--set {k}={v}" for k, v in asked.items()) + " saves it")
+    return hit
 
 
 def list_choices(db, f):
@@ -151,6 +179,7 @@ def script_safe(text):
 def main():
     name, react_dir = args()
     import server   # the local server's own helpers: the same choices, meta, row conversion and module loading
+    from pylib import copies
     from pylib.dash import plain_error, reaches
 
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
@@ -159,6 +188,10 @@ def main():
     if report is None:
         fail(f"no reports/{name}.json")
     pmap = read_json("page-map.json") or {}
+    if copies.old_reloads(pmap):
+        fail(f"page-map.json: {copies.rename_line(copies.old_reloads(pmap))}")
+    copy = pick_copy(server, copies, report, name)
+    slow = copy["set"]   # the slow filters' values: the saved copy this file holds
     tabs = [t for t in pmap.get("tabs") or [] if isinstance(t, dict) and t.get("id")]
     every = [s for t in tabs for s in ids_of(t)]
 
@@ -186,20 +219,19 @@ def main():
     shown = lambda f: (f.get("place", "dashboard") == "dashboard" or f.get("place") in {f"tab:{t}" for t in tab_ids}
                        or f.get("place") in {f"section:{s}" for s in sections})
     specs = [f for f in server.page_filters() if shown(f)]
-    db = open_db()
+    db = open_db(copy["db"])
     try:
         choices = {f["name"]: {"choices": list_choices(db, f)} for f in server.page_filters() if base_kind(f) in ("dropdown", "multi-select")}
     finally:
         db.close()
     asked = report.get("filters")
     selectable, locked = {}, {}
-    slow = server.slow_values()   # a slow filter: the file holds the data as loaded, with this value
-    for f in specs:
-        if f.get("reloads"):
-            print(f"filter {f['name']}: a slow filter; the file holds the data loaded with {f['name']} = {slow.get(f['name'])}, not shown")
+    if slow:
+        print(f"saved copy: the file holds the copy for {copies.describe(slow)} (data/copies/{copy['folder'].name}); "
+              "its slow filters are not shown")
     if asked is None:
         for f in specs:
-            if f.get("reloads"):
+            if f.get("slow"):
                 continue
             if base_kind(f) == "dropdown":
                 selectable[f["name"]] = choices.get(f["name"], {}).get("choices", [])
@@ -212,11 +244,8 @@ def main():
                 fail(f'filters: no filter "{fname}" on the page map (filters: {", ".join(names) or "none"})')
             want = want if isinstance(want, dict) else {}
             have = choices.get(fname, {}).get("choices")
-            if names[fname].get("reloads"):
-                if want.get("locked") and str(want.get("value")) != str(slow.get(fname)):
-                    fail(f'filters: {fname} is a slow filter; the data is loaded with "{slow.get(fname)}". Reload it with '
-                         f'"{want.get("value")}" first (python load.py --set {fname}={want.get("value")}), or leave it out')
-                continue
+            if names[fname].get("slow"):
+                continue   # picked the saved copy above
             kind = base_kind(names[fname])
             if want.get("locked") and kind == "period" and str(want.get("value")) not in ("m", "q", "y"):
                 fail(f'filters: {fname} is a period filter; lock it on "m", "q" or "y"')
@@ -242,7 +271,7 @@ def main():
             if want.get("value") not in (None, "All") and str(want["value"]) not in opts:
                 fail(f'filters: {fname} starts on "{want["value"]}", which is not among its options')
         for f in specs:   # a filter the page shows that the report does not list: left out, said here
-            if f["name"] in asked or f.get("reloads"):
+            if f["name"] in asked or f.get("slow"):
                 continue
             kind = base_kind(f)
             keep = ('lock it: "%s": {"value": "q", "locked": true}' % f["name"] if kind == "period"
@@ -267,7 +296,7 @@ def main():
     sel = sorted(selectable)
     for values in itertools.product(*[[None, *selectable[k]] for k in sel]):
         chosen = {k: v for k, v in zip(sel, values) if v is not None}
-        query = [(k, v) for k, v in {**locked, **chosen}.items() if isinstance(v, str)]
+        query = [(k, v) for k, v in {**slow, **locked, **chosen}.items() if isinstance(v, str)]
         got = server.filter_choices(Request({"type": "http", "method": "GET", "path": "/", "headers": [],
                                              "query_string": urlencode(query).encode()}))
         if not isinstance(got, dict):
@@ -294,7 +323,7 @@ def main():
             box_sections.append(m.group(1))
 
     # ---- every section's answers for every kept combination
-    db = open_db()
+    db = open_db(copy["db"])
     answers, varies, errors, combos = {}, {}, 0, 0
     place_of, tab_of = {f["name"]: f.get("place") for f in server.page_filters()}, server.section_tabs()
     try:
@@ -324,7 +353,7 @@ def main():
                     print(f"section {sid} failed with filters {key}: {answers[sid][key]['error']}")
     finally:
         db.close()
-    meta = server.meta()
+    meta = server.meta_for(slow)
     meta = meta if isinstance(meta, dict) else {}
 
     # ---- the page map the file shows
@@ -335,6 +364,9 @@ def main():
         f.pop("order", None)
     if report.get("title"):
         out_map["title"] = report["title"]
+    version = copies.version_spec(pmap)
+    if version is not None:   # the file has no slow filter: the page map's "version" names the commentary file
+        out_map["version"] = slow.get(version["name"])
     out_map["logo"] = logo_inline(pmap.get("logo"))
     for key in ("motion", "card_frames"):
         if isinstance(pmap.get(key), dict):
@@ -356,8 +388,24 @@ def main():
             modules.append(rel)
 
     files["page-map.json"] = json.dumps(out_map, ensure_ascii=False)
-    commentary = read_json("commentary.json")
-    files["commentary.json"] = json.dumps(commentary if commentary is not None else [], ensure_ascii=False)
+    cname = copies.commentary_name(pmap, slow)   # this copy's version's words, narrowed to its other slow filters' values
+    cdata, cwhy = copies.read_commentary(HERE / cname) if cname else (None, None)
+    if cwhy:
+        fail(f"{cname}: {cwhy}")
+    if cdata is not None:
+        others = {k: v for k, v in slow.items() if not (version and k == version["name"])}
+        items = []
+        for it in cdata["items"]:
+            fs = it.get("filters") if isinstance(it, dict) and isinstance(it.get("filters"), dict) else None
+            if fs is None:
+                items.append(it)
+            elif all(str(fs.get(k)) == v for k, v in others.items()):
+                rest = {k: v for k, v in fs.items() if k not in others and not (version and k == version["name"])}
+                items.append({**{k: v for k, v in it.items() if k != "filters"}, **({"filters": rest} if rest else {})})
+        files[cname] = json.dumps({**cdata, "items": items}, ensure_ascii=False)
+        print(f"commentary: {cname}, {len(items)} item(s)")
+    elif cname:
+        print(f"commentary: none ({cname} is not there)")
     theme = str(pmap.get("theme") or "theme.css")
     add(theme, optional=True)
     add(re.sub(r"[^/]*$", "", theme) + "theme-fonts.css", optional=True)

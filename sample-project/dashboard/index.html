@@ -1,13 +1,29 @@
 <!doctype html>
+<!-- The dashboard page: plain files a browser runs as written (no build). Served from this folder by the local server.
+     Loads ECharts and the design library's runtime (lib/), the page's css, then app.js. React comes from lib/react/ (no internet).
+     The data source is the "dashboard-data" line of the import map: ./data.local.js (the local server) or ./data.hosted.js. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:," />
     <title>Dashboard</title>
+    <link rel="stylesheet" href="lib/host.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="lib/echarts.min.js"></script>
+    <script src="lib/host-runtime.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "./lib/react/react.js",
+          "react-dom/client": "./lib/react/client.js",
+          "dashboard-data": "./data.local.js"
+        }
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/Src/main.jsx"></script>
+    <div id="root"><div class="page loading">Loading...</div></div>
+    <script type="module" src="app.js"></script>
   </body>
 </html>

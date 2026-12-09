@@ -1,5 +1,6 @@
 # Shared code for tools/probe.py, wording.py and tables.py: the page map, sections, words, server and hidden browser.
-# Reads: page-map.json, sections/<id>/settings.json and data.py, commentary.json, data/app.duckdb (read only).
+# Reads: page-map.json, sections/<id>/settings.json and data.py, the commentary file of the saved copy in use, and that copy
+#   (data/app.duckdb, or with slow filters one of data/copies/: pylib/copies.py), read only.
 # Writes nothing. Not run by itself: the three tools import it. The browser and server parts are run.py shot's code.
 import datetime as dt
 import decimal
@@ -20,6 +21,7 @@ MAP_FILE = ROOT / "page-map.json"
 SECTIONS = ROOT / "sections"
 DB = ROOT / "data" / "app.duckdb"
 ALL = "All"
+COPY = {"set": {}}   # the saved copy open_db() opened: {"set": {slow filter: value}, ...}
 try:   # words with long dashes print as written on a Windows console
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except (AttributeError, ValueError):
@@ -84,13 +86,13 @@ def base_kind(kind) -> str:
 
 def filter_specs() -> dict:
     """{name: {name, label, kind, column, place, type}} from the page map's filters list. type: the kind without a copy's
-    number, or "slow" for a line with "reloads": true."""
+    number, or "slow" for a line with "slow": true (it picks the saved copy)."""
     found = read_map().get("filters") or []
     out = {}
     for f in found if isinstance(found, list) else []:
         if isinstance(f, dict) and f.get("name"):
             out[f["name"]] = {"kind": "dropdown", "label": f["name"], "column": f["name"], "place": "dashboard", **f}
-            out[f["name"]]["type"] = "slow" if f.get("reloads") else base_kind(out[f["name"]]["kind"])
+            out[f["name"]]["type"] = "slow" if f.get("slow") else base_kind(out[f["name"]]["kind"])
     return out
 
 
@@ -101,13 +103,15 @@ def period_default(f: dict) -> str:
 
 
 def left_at_default() -> list:
-    """Lines for the filters a tool does not vary: a range (both ends open) and a slow filter (the loaded value)."""
+    """Lines for the filters a tool does not vary: a range (both ends open) and a slow filter (the saved copy in use)."""
     out = []
     for n, f in filter_specs().items():
         if f["type"] == "range":
             out.append(f"{n} (range on {f['column']}) left at its default: both ends open")
         elif f["type"] == "slow":
-            out.append(f"{n} (slow filter) left at the value the data was loaded with (its default: {f.get('default')})")
+            on = COPY.get("set", {}).get(n)
+            out.append(f"{n} (slow filter) on the saved copy {n}={on} (one copy per run)" if on is not None
+                       else f"{n} (slow filter) on the saved copy the page starts on (the newest, or its line's default)")
     return out
 
 
@@ -128,23 +132,47 @@ def reaching(sid: str) -> list:
 
 
 def notes() -> dict:
-    """commentary.json's hand-written notes: {C2: words} (items with one string, no filters, no generated)."""
-    try:
-        data = read_json(ROOT / "commentary.json", [])
-    except ValueError:
-        return {}
-    items = data if isinstance(data, list) else data.get("items", []) if isinstance(data, dict) else []
+    """The hand-written notes of the commentary file the page reads on the copy in use: {C2: words} (items with one string,
+    no filters, no generated)."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from pylib import copies
+    items = copies.commentary_items(ROOT, copies.page_map(ROOT), COPY["set"])
     return {it["id"]: it["commentary"] for it in items if isinstance(it, dict) and isinstance(it.get("id"), str)
             and isinstance(it.get("commentary"), str) and not it.get("filters") and not it.get("generated")}
 
 
 # ------------------------------------------------------------------ the data: choices and section runs, in this process
 
-def open_db():
-    if not DB.is_file():
-        raise Stop("no data/app.duckdb yet: python load.py first")
+def open_db(asked=None):
+    """A read-only connection to the saved copy these slow values pick ({name: value}; none: the default copy, as the page
+    starts on). COPY says which."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from pylib import copies
+    pmap = copies.page_map(ROOT)
+    if copies.old_reloads(pmap):
+        raise Stop(copies.rename_line(copies.old_reloads(pmap)))
+    specs = copies.slow_specs(pmap)
+    COPY.clear()
+    if not specs:
+        if not DB.is_file():
+            raise Stop("no data/app.duckdb yet: python load.py first")
+        COPY.update({"set": {}, "db": DB})
+    else:
+        found = copies.usable(copies.saved(ROOT), specs)
+        if not found:
+            raise Stop("no saved copy of the data yet: python load.py " + " ".join(f"--set {f['name']}=<value>" for f in specs))
+        asked = {k: str(v) for k, v in (asked or {}).items()}
+        unknown = [k for k in asked if k not in {f["name"] for f in specs}]
+        if unknown:
+            raise Stop(f"--set {', '.join(unknown)}: not a slow filter (slow filters: {', '.join(f['name'] for f in specs)})")
+        if asked and not any(all(c["set"].get(k) == v for k, v in asked.items()) for c in found):
+            raise Stop(f"no saved copy for {copies.describe(asked)} (saved: " + "; ".join(copies.describe(c["set"]) for c in found)
+                       + "); python load.py " + " ".join(f"--set {k}={v}" for k, v in asked.items()) + " saves one")
+        COPY.update(copies.resolve(specs, found, asked))
     import duckdb
-    return duckdb.connect(str(DB), read_only=True)
+    return duckdb.connect(str(COPY["db"]), read_only=True)
 
 
 def choices(db) -> dict:
@@ -220,7 +248,7 @@ def run_section(db, sid: str, filters: dict) -> dict:
         sys.path.insert(0, str(ROOT))
     from pylib.dash import plain_error
     reach, specs = reaching(sid), filter_specs()
-    filters = {k: v for k, v in (filters or {}).items() if k in reach or k not in specs}
+    filters = {k: v for k, v in (filters or {}).items() if (k in reach or k not in specs) and specs.get(k, {}).get("type") != "slow"}
     try:
         if sid not in _modules:
             spec = importlib.util.spec_from_file_location(f"section_{sid}", SECTIONS / sid / "data.py")
@@ -404,7 +432,7 @@ def refs(template: str) -> list:
 
 def segments(template, figures: dict, note_words: dict) -> list:
     """Text -> [(text, ref or None)], as app.js segmentsOf: each {figure|format} filled or "[missing: ...]", each [[C2]]
-    the note's words (a [[C9]] commentary.json does not hold stays as written)."""
+    the note's words (a [[C9]] the commentary file in use does not hold stays as written, so wording flags it)."""
     t = str(template or "")
     out, last = [], 0
     for m in REF_RE.finditer(t):

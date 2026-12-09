@@ -1,12 +1,47 @@
 {
   "title": "Claims sample dashboard",
-  "description": "Paid claims by month and claim type, on made-up data", "prepared_by": "Toolkit sample project", "date": "", "logo": "",
-  "theme": "Src/theme.css",
-  "frame": "Src/Shell/frame.html",
-  "masthead": "Src/Shell/masthead.html",
-  "filters": { "claim_type": "dashboard" },
+  "description": "Paid claims by month and claim type, on made-up data",
+  "prepared_by": "Toolkit sample project",
+  "date": "",
+  "logo": "",
+  "theme": "theme.css",
+  "filters": [
+    {
+      "name": "as_of",
+      "label": "Data as of",
+      "kind": "dropdown",
+      "slow": true,
+      "version": true,
+      "keep": 3,
+      "place": "dashboard"
+    },
+    {
+      "name": "claim_type",
+      "label": "Claim type",
+      "kind": "dropdown",
+      "column": "claim_type",
+      "place": "dashboard"
+    }
+  ],
   "tabs": [
-    { "id": "overview", "label": "Overview", "sections": ["s1_summary", "s2_paid_by_month"] },
-    { "id": "detail", "label": "Detail", "sections": ["s6_detail_summary", ["s4_paid_by_type", "s5_lines_by_status"]] }
+    {
+      "id": "overview",
+      "label": "Overview",
+      "sections": [
+        "s1_summary",
+        "s2_paid_by_month"
+      ]
+    },
+    {
+      "id": "detail",
+      "label": "Detail",
+      "sections": [
+        "s6_detail_summary",
+        [
+          "s4_paid_by_type",
+          "s5_lines_by_status"
+        ]
+      ]
+    }
   ]
 }

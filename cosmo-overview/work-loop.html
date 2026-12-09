@@ -652,7 +652,7 @@ div.file, .file-frame, .textblock, .gallery-piece, .cw-side, .cw-ctrl, .bg-stage
   <li><code>plan.md</code>: what was asked, what was chosen and why.</li>
   <li><code>project-log.md</code>: what was learned about the data that will still be true next month.</li>
   <li><code>index.md</code>: every file in the project, one line each, built by a script.</li>
-  <li><code>workflow.md</code>: the steps that run the whole thing again.</li>
+  <li><code>rerun-steps.md</code>: the steps that run the whole thing again.</li>
 </ul>
 
 <figure class="ex">
@@ -682,7 +682,6 @@ div.file, .file-frame, .textblock, .gallery-piece, .cw-side, .cw-ctrl, .bg-stage
 <pre class="tree">sample-project/
 ├── analytics/
 ├── dashboard/
-├── dashboard-plain/
 ├── data/
 ├── decks/
 ├── inputs/
@@ -690,44 +689,36 @@ div.file, .file-frame, .textblock, .gallery-piece, .cw-side, .cw-ctrl, .bg-stage
 ├── CLAUDE.md
 ├── index.md
 ├── plan.md
-└── workflow.md</pre>
+└── rerun-steps.md</pre>
   </div>
   <figcaption class="fig-cap"><span class="fig-n">Figure 3.4</span>What a project folder looks like.</figcaption>
 </figure>
 
 <h2 class="sec" id="s3-4"><span class="sec-n">3.4</span> Running it again</h2>
 
-<p>Most of this work comes round every month. A finished project keeps its steps written down, each with the command that runs it and a check that it worked. "Run it for October" is then one worker going down the list and stopping at the first check that fails. No interview, no plan; nothing changed but the month.</p>
+<p>Most of this work comes round every month. A finished project keeps its rerun steps written down: what you supply, the settings, and the commands in order. Each report, deck and dashboard keeps its own. "Run it for October" is then one worker going down the list and stopping at the first step that fails. No interview, no plan; nothing changed but the month.</p>
 
 <figure class="ex">
   <div class="file">
-    <p class="file-name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 2-2h8l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M14 3v5h5"/></svg>sample-project/workflow.md<span class="kind">Markdown</span></p>
+    <p class="file-name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 2-2h8l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M14 3v5h5"/></svg>sample-project/rerun-steps.md<span class="kind">Markdown</span></p>
     <div class="md">
-      <h1>Workflow: claims sample refresh</h1>
-      <p>Rebuilds the sample project's table, report, deck and plain dashboard from <code>inputs/claims.csv</code>. Run when that file is replaced. The data is invented.</p>
-      <h2>Needs</h2>
+      <h1>Rerun steps: sample project scripts</h1>
       <ul>
-        <li>Nothing. The new <code>claims.csv</code> is already saved over <code>inputs/claims.csv</code>.</li>
+        <li>Supply: a new <code>inputs/claims.csv</code> (same name, same columns) replacing the old one.</li>
+        <li>Settings: <code>STATUS</code> in <code>analytics/paid_claims.py</code>, under "Choices": the claim status counted, now <code>paid</code>.</li>
+        <li>First: none</li>
       </ul>
-      <h2>Steps</h2>
-      <div class="scroll wide-table">
-        <table>
-          <thead><tr><th scope="col">#</th><th scope="col">Step</th><th scope="col">Run</th><th scope="col">Writes</th><th scope="col">Check</th></tr></thead>
-          <tbody>
-            <tr><td>1</td><td>Paid by month table</td><td><code>python analytics/paid_claims.py</code></td><td><code>data/paid_by_month.csv</code></td><td>Its results block prints, with <code>months</code> and <code>paid_total</code></td></tr>
-            <tr><td>2</td><td>Report</td><td>the reports skill, <code>rerun-with-new-data.md</code>, on <code>reports/claims-review/</code></td><td>The report page</td><td>Its check passes</td></tr>
-            <tr><td>3</td><td>Deck</td><td>the presentation skill, <code>refresh-the-data.md</code>, on <code>decks/claims-readout/</code></td><td>The deck page</td><td>Its check passes</td></tr>
-            <tr><td>4</td><td>Plain dashboard data</td><td>In <code>dashboard-plain/</code>: <code>python load.py</code>, then <code>python run.py check</code></td><td><code>dashboard-plain/data/app.duckdb</code></td><td>The check prints no errors</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <h2>Hand out</h2>
+      <p>Paid by month (<code>analytics/paid_claims.py</code>):</p>
+      <ol>
+        <li>Rebuild the paid-by-month table: <code>python analytics/paid_claims.py</code>, from <code>sample-project</code>. Writes <code>data/paid_by_month.csv</code> and prints the results block.</li>
+      </ol>
       <ul>
-        <li>Nothing: a sample.</li>
+        <li>Updates: <code>data/paid_by_month.csv</code>, all months in the new file.</li>
+        <li>Stays: the <code>STATUS</code> setting and the script.</li>
       </ul>
     </div>
   </div>
-  <figcaption class="fig-cap"><span class="fig-n">Figure 3.5</span>The sample project's workflow, in full. Sample data.</figcaption>
+  <figcaption class="fig-cap"><span class="fig-n">Figure 3.5</span>The sample project's rerun steps, in full. Sample data.</figcaption>
 </figure>
 
 <p>Small changes skip the loop. "Make that title shorter" goes straight to a worker.</p>
@@ -738,11 +729,10 @@ div.file, .file-frame, .textblock, .gallery-piece, .cw-side, .cw-ctrl, .bg-stage
   <thead><tr><th scope="col">File</th><th scope="col">What it does</th></tr></thead>
   <tbody>
     <tr><td><code>work</code></td><td>The skill behind the interview, the plan and the brief</td></tr>
-    <tr><td><code>workflow</code></td><td>The skill that writes a project's steps down, and runs them</td></tr>
-    <tr><td><code>plan.md</code></td><td>A project's plan: goals, what is in and out, each choice and its reason</td></tr>
+        <tr><td><code>plan.md</code></td><td>A project's plan: goals, what is in and out, each choice and its reason</td></tr>
     <tr><td><code>project-log.md</code></td><td>What was learned about the data that stays true</td></tr>
     <tr><td><code>index.md</code></td><td>Every file in the project, one line each</td></tr>
-    <tr><td><code>workflow.md</code></td><td>The steps that run the project again</td></tr>
+    <tr><td><code>rerun-steps.md</code></td><td>The steps that run the project again; one per report, deck and dashboard too</td></tr>
   </tbody>
 </table>
 

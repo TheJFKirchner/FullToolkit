@@ -27,7 +27,6 @@ A row matches, at the start or mid-interview: read it before the next question.
 | Kind of work | Read |
 | --- | --- |
 | A report, deck, dashboard or Excel hand-out: new, changed, or a new kind of content | That deliverable's skill, at once (below); then `references/interviews/deliverable.md` |
-| Work that will be run again ("every month", "each time the file comes", "a process") | the `workflow` skill; its "Interview" questions go in the next round |
 
 - The deliverable is known: load its skill (`reports`, `presentation`, `dashboard`, `excel-work`) before the next question. Never ask about a deliverable whose skill you have not read.
 - Its front page shapes the interview: ask what its "Settle with the user" lists. No reference pages.
@@ -65,6 +64,7 @@ A row matches, at the start or mid-interview: read it before the next question.
 - Data: sources by path; anything live or too large to copy.
 - The items, and how hard each is.
 - Rerun: `no`, `in place` or `yes`, with the window each run covers. Never assume monthly.
+- Run again: what the person supplies each run; a step done by hand today: left by hand, or a script first.
 - A version that is not a calendar period: the short name the user gives.
 - A relayed rule: who set it, and the date.
 - Nobody knows: `Open: <question>` in the plan.

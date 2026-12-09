@@ -1,6 +1,6 @@
 # Dashboard basics
 
-For every builder, whatever the job. The plain form: a dashboard with `app.js` and `sections/<id>/`.
+For every builder, whatever the job.
 `<skill>` = `.claude/skills/dashboard`. `<lib>` = `design-library`. Commands run in the dashboard folder.
 
 ## Data first, always
@@ -15,6 +15,7 @@ For every builder, whatever the job. The plain form: a dashboard with `app.js` a
 
 ```
 python load.py                          loads the input files into data/
+python load.py --set <name>=<value>     a slow filter: pulls that value and saves its copy
 python server.py                        serves the dashboard; prints the address
 python run.py status                    tabs, sections, each one's purpose, the filters that change it, its totals beside the table's
 python run.py check                     no server needed; each error and warning names the file and the fix
@@ -67,10 +68,28 @@ One line per filter in the map's `filters`, and one control file per kind.
 - A filter that reaches a section but cannot narrow it: the check warns. Add the column to the table, or list the filter under `ignores`.
 - A section that reads wrong or goes blank under a filter it should not follow (a share at 100%, a chart of zeros): `ignores`.
 - Choices come from the column's values. Two filters on one table narrow each other.
-- A filter that reloads the data: `"reloads": true`, `"choices": [...]`, `"default": "..."`, no `column`. A change runs `load.py --set <name>=<value>`.
+
+### Fast and slow
+
+- Every line above is a fast filter: it narrows the loaded tables on each click. Nothing is pulled.
+- A slow filter: each value needs its own pull. `"slow": true`, no `column`, no typed choices:
+  ```json
+  { "name": "as_of", "label": "Data as of", "kind": "dropdown", "slow": true, "version": true, "keep": 12, "place": "dashboard" }
+  ```
+- Its value reaches the pipeline as a setting: `settings["as_of"]` in a `prepare/` script, `{as_of}` in a `load.py` path.
+- `python load.py --set as_of=2026-09` pulls that value and saves it as its own copy, `data/copies/as_of=2026-09/`. Pulling a value again replaces only its copy.
+- The dropdown offers the saved values, newest first. A reader's pick is their own and never starts a pull.
+- The page opens on the newest saved value; `"default": "2026-08"` overrides.
+- `"version": true`: this filter names the dashboard's versions. One filter at most. Each value has its own commentary file (the `commentary` skill).
+- `"keep": 12`: after a load, data copies beyond the newest 12 are deleted. Their commentary files stay. No `keep`: nothing is deleted.
+- It reaches every section: always `"place": "dashboard"`, never under `ignores`.
+- Two slow filters: one copy per combination, one `--set` each.
+- `status` lists the saved copies and the newest.
+- Fast or slow is the brief's to say. Never make a filter slow unasked.
 
 ## The data
 
+- The pipeline: `load.py` and `prepare/`, everything that pulls and prepares the data. It runs when someone runs it (the dashboard's `rerun-steps.md`), never on a reader's click.
 - `load.py`: one line per input file in `TABLES` (`"claims": "../inputs/claims.csv"`; csv, tsv, parquet, xlsx; paths from the dashboard folder). Then `python load.py`.
 - A table that needs preparing: `prepare/<table>.py` with `def build(db, settings):` returning a SELECT, a DataFrame, or creating the table. Runs after the input files, in name order.
 - `python load.py --set name=value`: a setting for `build` and for `{name}` in a file path. Defaults: `SETTINGS` in `load.py`.
@@ -154,7 +173,8 @@ def run(db, filters):
 
 - A section's headline is its finding, a live sentence, true under every filter. `wording` checks it.
 - A chart has a note line adding what the headline does not.
-- Basis: one line: what data, what period, what was left out.
+- Basis: one line: what data, what period, what was left out. It takes `{name|format}` figures like a headline.
+- A dashboard with a slow filter or a date filter: a period is never typed, in a headline, a note or a basis. `data.py` returns the first and last period of its rows as figures: `"basis": "Comes from claims data, {first_month|month} to {last_month|month}; paid claims only"`.
 - No column names, codes, company names, log ids, script names or file paths where readers see them.
 - A label from the data shows as the data has it (`professional`). Capitals: fix in `data.py`, or word the headline so it sits mid-sentence.
 - A missing part never blocks: the section goes in with a `# MANUAL:` line saying what is missing; the check names it.
@@ -167,7 +187,7 @@ def run(db, filters):
 - No purpose for a section: say so in your reply; do not write one.
 - Pictures: `shot`, once after all sections are in; twice at most; one more with `--set <filter>=<value>` when a filter was added. Only when your "Pictures" rule allows one.
 
-## Not in the plain form
+## Not built
 
 - A text box with two visuals (LY-15): add the chart, then a text box, in one row.
 - Report-style show/hide controls: only filters are wired.

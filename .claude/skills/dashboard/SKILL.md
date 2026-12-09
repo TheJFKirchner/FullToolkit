@@ -1,16 +1,11 @@
 ---
 name: dashboard
-description: Make a new dashboard (tabs, filters and charts on live data) or change an existing one. Each section is a small folder - a visual copied from the design library or made for the dashboard, the Python that works out its rows, and its words. Also loading data, filters, themes, offline report files, and older npm-form dashboards (a folder with Src/ and package.json).
+description: Make a new dashboard (tabs, filters and charts on live data) or change an existing one. Each section is a small folder - a visual copied from the design library or made for the dashboard, the Python that works out its rows, and its words. Also loading data, filters, themes and offline report files.
 ---
 
 # Dashboard
 
 This page is for the main conversation. Builders work from `references/`.
-
-## Two forms
-
-- **Plain** (every new dashboard): Python only, no npm. It has `app.js` and `sections/<id>/` folders. This page and the pages in `references/`.
-- **npm** (older: it has `Src/` and `package.json`): `references/npm/npm-dashboard.md` and the pages beside it. Nothing below applies to it.
 
 ## A dashboard on disk
 
@@ -24,9 +19,10 @@ This page is for the main conversation. Builders work from `references/`.
     data.py                  works out its rows and figures, under the reader's filters
     settings.json            its headline, note and basis
   controls/, motion/, theme.css, fonts.css, card-frame.css, masthead.*, nav.js     the look, copied from the library
-  commentary.json          the commentary skill's
+  commentary/              the commentary skill's: what each piece is for, and the words of each version
+  rerun-steps.md           how to pull new data and run this dashboard again
   reports/, exports/       offline report files
-  data/                    the loaded tables; never edit
+  data/                    the loaded tables, one saved copy per slow-filter value; never edit
   app.js, index.html, styles.css, server.py, run.py, lib/, pylib/, tools/           the tool; never edit
 ```
 
@@ -57,10 +53,23 @@ Yours to write and keep: `"purpose"` in `page-map.json`.
 - Every chart, table and figure is worked out from the loaded tables by the section's `data.py`. Nothing is typed.
 - Each tab answers one question. Each table has a source and a grain (one row is what).
 - Each filter: its column, where it applies (the dashboard, one tab, one section), and any section that must ignore it.
+- Each filter is fast or slow ("Fast and slow filters").
 - Its units, for example: $ and $K/$M; trends in % to one decimal.
-- How often the data is reloaded: the user's choice.
+- How often the data is pulled again, and what the person supplies each time: the user's choice. It goes in the dashboard's `rerun-steps.md`.
 - Told "just do it": list what you assumed.
-- Written words that are not filled from the data: the `commentary` skill.
+- Written words that are not filled from the data: the `commentary` skill. Kept per version.
+
+## Fast and slow filters
+
+- The pipeline: everything that pulls and prepares the data (`load.py`, `prepare/`). It runs only from the rerun steps. A reader's click never starts it.
+- Fast filter: narrows the tables already loaded, on each click. The default.
+- Slow filter: each value needs its own pull (a "data as of" date, a population queried again). Each value is pulled ahead of time and kept as a saved copy; the reader switches between the copies.
+- Which it is: the loaded table can hold every value and stay small: fast. Holding every value would make the table too big or the pull too long: slow.
+- Ask for each slow filter:
+  - Is it the version? One at most. Its values name the dashboard's versions, and commentary is kept per value.
+  - How many values are kept. Never assume twelve, never assume monthly.
+  - Whether past values are pulled at the first build, and how far back.
+- Fewest slow filters: two make one copy per combination.
 
 ## Builder pages
 
@@ -72,8 +81,7 @@ A builder reads two pages of this skill, never more: `references/dashboard-basic
 | Add a section copied from the library | `dashboard-basics.md`, `add-a-section.md` |
 | Add a section of the dashboard's own design | `dashboard-basics.md`, `add-a-section.md` |
 | Reword a section, change or replace its visual, move or remove it; tabs and rows; a filter | `dashboard-basics.md`, `change-a-section.md` |
-| New data, a prepared table | `dashboard-basics.md`, `change-a-section.md` |
+| New data, a prepared table, a slow filter, a new version's data | `dashboard-basics.md`, `change-a-section.md` |
 | Theme, fonts, card frame, page top, the tabs' look, motion | `dashboard-basics.md`, `change-the-look.md` |
 | An offline report file | `dashboard-basics.md`, `offline-file.md` |
-| An npm-form dashboard into the plain form | `dashboard-basics.md`, `convert-from-npm.md` |
 | Save a section to the library | no builder: `save-a-visual-to-the-library.md` is yours |

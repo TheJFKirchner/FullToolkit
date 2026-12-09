@@ -1,0 +1,19 @@
+{
+  "written_for": {
+    "deliverable": "Claims readout deck",
+    "version": "",
+    "identified_by": "built once, no versions"
+  },
+  "items": [
+    {
+      "id": "C1",
+      "commentary": "The recent run of months looks steadier than the year before.",
+      "source": "Review with finance, November 2026"
+    },
+    {
+      "id": "C2",
+      "commentary": "Professional claims are the type to watch most closely.",
+      "source": "Claims team check-in, November 2026"
+    }
+  ]
+}

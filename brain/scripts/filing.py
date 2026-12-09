@@ -2,13 +2,13 @@
 #
 # Usage:
 #   python brain/scripts/filing.py prepare "<workspace root>"
-#       Reads: CLAUDE.local.md or CLAUDE.md (## Wikis), both wikis, session documents, raw/.
+#       Reads: CLAUDE.local.md or CLAUDE.md (## Wikis), both wikis, session documents, raw/ and raw/notes/.
 #       Writes: each wiki's brain-work/index.md, <personal wiki>/brain-work/filing-state.json.
-#       Prints the block to hand to the filer.
+#       Prints the block to hand to the filer, with each waiting file's size, route and batch.
 #   python brain/scripts/filing.py finish "<workspace root>" [--ingest] < filer-reply.txt
 #       Reads the filer's reply on standard input and filing-state.json.
 #       Session filing: marks documents filed, rewrites raw/sessions/unfiled.md, adds project lines.
-#       --ingest: moves raw documents to raw/processed/, appends not-filed lines to unfiled.md.
+#       --ingest: moves waiting documents and notes (not those that cannot be opened) to raw/processed/, appends not-filed lines to unfiled.md.
 # Standard library only.
 import json
 import os
@@ -23,6 +23,12 @@ import sessions  # noqa: E402
 
 STATE_NAME = "filing-state.json"
 SPLIT_LIMIT = 30
+WHOLE_MAX_WORDS = 10000  # a document in raw/ up to this many words is read whole
+WHOLE_MAX_PAGES = 20  # a PDF in raw/ up to this many pages is read whole
+BATCH_MAX_WORDS = 10000  # most words in one batch of whole files
+PAGE_WORDS = 500  # a PDF page counts as this many words when packing batches
+PICTURE_WORDS = 500  # a picture counts as this many words when packing batches
+PICTURE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 
 
 def fwd(path):
@@ -97,6 +103,81 @@ def section_bullets(path):
     return count
 
 
+def pdf_pages(path):
+    """Page count of a PDF using the standard library only, or None if it cannot be worked out."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return None
+    if not data.lstrip().startswith(b"%PDF"):
+        return None
+    pages = len(re.findall(rb"/Type\s*/Page(?![A-Za-z])", data))
+    if not pages:
+        counts = [int(c) for c in re.findall(rb"/Type\s*/Pages[^>]*?/Count\s+(\d+)", data)]
+        counts += [int(c) for c in re.findall(rb"/Count\s+(\d+)[^>]*?/Type\s*/Pages", data)]
+        pages = max(counts) if counts else 0
+    return pages or None
+
+
+def classify(path, in_notes):
+    """Return (size text, route, weight in words) for one waiting file."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext in PICTURE_EXT:
+        return "picture", "whole", PICTURE_WORDS
+    if ext == ".pdf":
+        pages = pdf_pages(path)
+        if pages is None:
+            return None, "cannot open", 0
+        route = "whole" if in_notes or pages <= WHOLE_MAX_PAGES else "extract"
+        return "%d pages" % pages, route, pages * PAGE_WORDS
+    try:
+        with open(path, "rb") as f:
+            text = f.read().decode("utf-8")
+    except (UnicodeDecodeError, OSError):
+        return None, "cannot open", 0
+    if "\x00" in text:
+        return None, "cannot open", 0
+    words = len(text.split())
+    route = "whole" if in_notes or words <= WHOLE_MAX_WORDS else "extract"
+    return "%d words" % words, route, words
+
+
+def waiting_files(personal):
+    """List waiting files in raw/ then raw/notes/, each with size, route and batch number."""
+    items = []
+    for sub, in_notes in (("raw", False), ("raw/notes", True)):
+        folder = os.path.join(personal, *sub.split("/"))
+        if not os.path.isdir(folder):
+            continue
+        for n in sorted(os.listdir(folder)):
+            path = os.path.join(folder, n)
+            if os.path.isfile(path):
+                size, route, weight = classify(path, in_notes)
+                items.append({"path": fwd(path), "size": size, "route": route, "weight": weight, "batch": None})
+    batch = 0
+    total = 0
+    for it in items:
+        if it["route"] != "whole":
+            continue
+        if batch == 0 or total + it["weight"] > BATCH_MAX_WORDS:
+            batch += 1
+            total = 0
+        total += it["weight"]
+        it["batch"] = batch
+    return items
+
+
+def waiting_line(it):
+    text = "- %s" % it["path"]
+    if it["size"]:
+        text += " (%s)" % it["size"]
+    text += " -> %s" % it["route"]
+    if it["batch"]:
+        text += ", batch %d" % it["batch"]
+    return text
+
+
 def build_index(wiki):
     result = subprocess.run([sys.executable, os.path.join(HERE, "wiki_index.py"), wiki],
                             capture_output=True, text=True)
@@ -150,11 +231,7 @@ def prepare(root):
         unfiled_path = fwd(unfiled)
         lines_to_file += len([l for l in read_text(unfiled).splitlines() if l.strip()])
 
-    raw_dir = os.path.join(personal, "raw")
-    raw_docs = []
-    if os.path.isdir(raw_dir):
-        raw_docs = [fwd(os.path.join(raw_dir, n)) for n in sorted(os.listdir(raw_dir))
-                    if os.path.isfile(os.path.join(raw_dir, n))]
+    raw_docs = waiting_files(personal)
 
     if not entries and not unfiled_path and not raw_docs:
         print("Nothing to file.")
@@ -179,15 +256,15 @@ def prepare(root):
     out.append("Lines to file: %d" % lines_to_file)
     if lines_to_file > SPLIT_LIMIT:
         out.append("SPLIT: more than 30 lines; split as the brain-file skill says.")
-    out += ["", "Documents waiting in raw/:"]
-    out += ["- %s" % d for d in raw_docs] or ["none"]
+    out += ["", "Documents and notes waiting:"]
+    out += [waiting_line(d) for d in raw_docs] or ["none"]
     out += warnings
     print("\n".join(out))
 
     state_path = os.path.join(personal, "brain-work", STATE_NAME)
     os.makedirs(os.path.dirname(state_path), exist_ok=True)
     with open(state_path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"sessions": entries, "raw": raw_docs}, f, indent=2)
+        json.dump({"sessions": entries, "raw": [d["path"] for d in raw_docs if d["route"] != "cannot open"]}, f, indent=2)
 
 
 NOT_FILED = re.compile(r"^\s*\d+\.\s*not filed\s*\(.*?\)\s*:\s*(.+?)\s*$")
@@ -223,6 +300,17 @@ def add_project_line(folder, project):
     return True
 
 
+def free_name(folder, name):
+    """Path in folder for name; adds -2, -3, ... before the extension if the name is taken."""
+    base, ext = os.path.splitext(name)
+    path = os.path.join(folder, name)
+    n = 2
+    while os.path.exists(path):
+        path = os.path.join(folder, "%s-%d%s" % (base, n, ext))
+        n += 1
+    return path
+
+
 def finish(root, ingest):
     reply = sys.stdin.read()
     if not reply.strip():
@@ -256,7 +344,7 @@ def finish(root, ingest):
         for d in state.get("raw", []):
             if os.path.isfile(d):
                 os.makedirs(dest, exist_ok=True)
-                shutil.move(d, os.path.join(dest, os.path.basename(d)))
+                shutil.move(d, free_name(dest, os.path.basename(d)))
                 moved += 1
     else:
         for e in state.get("sessions", []):

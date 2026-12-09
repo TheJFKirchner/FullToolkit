@@ -17,9 +17,10 @@ decks/<name>/
     <slide>.html             one slide: its words, and where its visual sits
     <slide>.visual.js        the slide's visual; reads a table in the project's data/ or a report table
     <slide>.css              the styles of a slide of the deck's own design
-    commentary.json, commentary-shell.json     the commentary skill's
+    commentary/              the commentary skill's: what each piece is for, and the words of each version
     dev-checked.json         the author's checked text; never edit
   support/                 the look and the drawing code               send it with the deck
+  rerun-steps.md           how to run this deck again
 ```
 
 - One slide is its `.html`, its `.visual.js` files and its `.css`. Slides share no file but the map.

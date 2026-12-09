@@ -124,7 +124,7 @@ def load_report():
 MAP_NAME = "page-map.json"
 OLD_NAMES = ("SECTIONS", "CONTROLS", "TEXTS")   # report.py names the map replaced
 MAP_WORDS = ("title", "description", "prepared_by", "date", "logo")
-MAP_ORDER = MAP_WORDS + ("theme", "fonts", "fonts_from", "card_frame", "card_frames", "text_kinds", "frame", "masthead", "nav", "nav_sits", "controls", "sections", "purpose", "no_title", "tabs", "inside", "motion")
+MAP_ORDER = MAP_WORDS + ("version", "theme", "fonts", "fonts_from", "card_frame", "card_frames", "text_kinds", "frame", "masthead", "nav", "nav_sits", "controls", "sections", "purpose", "no_title", "tabs", "inside", "motion")
 STARTER_WORD = re.compile(r"^\s*WORD:")   # the starter report's words still to write (its title, its question)
 MAP_SPOT = {"title": "title", "description": "description", "prepared_by": "prepared-by", "date": "date", "logo": "logo"}
 TEXT_ENTRY = re.compile(r"^text:\s*([a-z][a-z0-9_-]*)$")
@@ -201,6 +201,10 @@ def read_map():
                            '"options": {"East": ["s1_name"]}}')
     elif not isinstance(ctl, dict):
         raise Stop(f'{MAP_NAME}: "controls" is a list of lines {{"kind": "dropdown", "label": "...", "place": "masthead", ...}}')
+    if "version" in m and not (isinstance(m["version"], str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]*", m["version"])
+                               and m["version"] != "shell"):
+        raise Stop(f'{MAP_NAME}: "version" is the name of the words file in commentary/, in quotes: "2026-12" reads '
+                   'commentary/2026-12.json (letters, digits, - _ . and spaces; not "shell"). No version line: commentary/commentary.json')
     for k in ("fonts", "card_frame"):
         if k in m and not isinstance(m[k], str):
             raise Stop(f'{MAP_NAME}: "{k}" is a file name in quotes ("page/{"fonts" if k == "fonts" else "card-frame"}.css")')
@@ -967,30 +971,61 @@ class _NS:
         return self._values[key]
 
 
-# ---- notes: commentary.json, human-written words shown where a bullet or sentence holds [[C1]]
-NOTES_NAME = "commentary.json"
+# ---- notes: commentary/<version>.json (or commentary/commentary.json with no version), human-written words shown where a
+# bullet or sentence holds [[C1]]. The file is {"written_for": {...}, "items": [{"id": "C1", "commentary": "...", ...}]}.
+# The tool only reads it (and, in dev mode, saves one item's words); it never creates, fills or copies one.
+NOTES_DIR = "commentary"
+NOTES_NAME = f"{NOTES_DIR}/commentary.json"   # set at the start of each build from the map's "version"
+NOTES_FILE = False      # whether that file exists
 NOTE_TOKEN = re.compile(r"\[\[(C\d+)\]\]")
 NOTE_O, NOTE_C = "\ue005", "\ue006"   # marks a note's place in a filled bullet until rich() draws it
 NOTES: dict = {}        # id -> {"commentary", "source"}, read at the start of each build
 NOTES_USED: set = set()
+NOTES_SHAPE = ('{"written_for": {"deliverable": "...", "version": "...", "identified_by": "..."}, '
+               '"items": [{"id": "C1", "commentary": "...", "source": "..."}]}')
 
 
-def notes_load(warns: list):
-    """commentary.json -> NOTES (absent file: no notes). A {..} in a note's words is a warning: notes are words only."""
+def notes_load(warns: list, version: str = ""):
+    """The words file in use -> NOTES (absent file: no notes until a [[C1]] needs it). version: the map's "version", else
+    commentary/commentary.json. A {..} in a note's words is a warning: notes are words only. written_for is never used to
+    choose anything; it only gets a warning when its version differs from the file's name."""
+    global NOTES_NAME, NOTES_FILE
     NOTES.clear()
     NOTES_USED.clear()
+    NOTES_NAME = f"{NOTES_DIR}/{version or 'commentary'}.json"
+    NOTES_FILE = False
+    loose = [n for n in ("commentary.json", "commentary-shell.json") if (ROOT / n).exists()]
+    if loose:
+        moves = []
+        if "commentary-shell.json" in loose:
+            moves.append("move commentary-shell.json to commentary/shell.json")
+        if "commentary.json" in loose:
+            moves.append('move commentary.json to commentary/commentary.json (a report with no versions), or to '
+                         'commentary/<version>.json and add "version": "<version>" to ' + MAP_NAME)
+            moves.append(f'in that file, change the list into {NOTES_SHAPE}')
+        raise Stop(f"{' and '.join(loose)} {'sit' if len(loose) > 1 else 'sits'} loose in this report folder: that is the old layout, and the tool does not read it. "
+                   f"Move them by hand: make a folder named {NOTES_DIR} in this report folder; " + "; ".join(moves) +
+                   "; then build again")
     f = ROOT / NOTES_NAME
     if not f.is_file():
         return
+    NOTES_FILE = True
     try:
         data = json.loads(f.read_text(encoding="utf-8"))
     except ValueError as e:
-        raise Stop(f"{NOTES_NAME} is not valid JSON ({e})")
-    if not isinstance(data, list):
-        raise Stop(f'{NOTES_NAME} is a list of {{"id": "C1", "commentary": "...", "source": "..."}}')
-    for e in data:
+        raise Stop(f"{NOTES_NAME} is not valid JSON ({e}). A comma, bracket or quote is off")
+    if not (isinstance(data, dict) and isinstance(data.get("items"), list)):
+        raise Stop(f"{NOTES_NAME} is one object with a list of items: {NOTES_SHAPE}")
+    wf = data.get("written_for")
+    if version:
+        said = wf.get("version") if isinstance(wf, dict) else None
+        if said != version:
+            warns.append(f'{NOTES_NAME}: warning: written_for says version {said!r} but this file is the words for "{version}": '
+                         "if the label is wrong, correct written_for.version; if the file is, rename it (the map's version "
+                         "line picks the file by its name; the label is never used)")
+    for e in data["items"]:
         if not (isinstance(e, dict) and re.fullmatch(r"C\d+", str(e.get("id", ""))) and isinstance(e.get("commentary"), str)):
-            raise Stop(f'{NOTES_NAME}: each note is {{"id": "C1", "commentary": "...", "source": "..."}}')
+            raise Stop(f'{NOTES_NAME}: each item is {{"id": "C1", "commentary": "...", "source": "..."}}')
         if e["id"] in NOTES:
             raise Stop(f"{NOTES_NAME}: {e['id']} is given twice")
         NOTES[e["id"]] = {"commentary": e["commentary"], "source": str(e.get("source") or "")}
@@ -1000,8 +1035,12 @@ def notes_load(warns: list):
 
 
 def note_words(cid: str, where: str) -> str:
+    if not NOTES_FILE:
+        raise Stop(f"{where}: [[{cid}]] needs the words file {NOTES_NAME}, and it does not exist. Make it by hand or ask the "
+                   f"commentary agent (nothing here makes it). It looks like this: {NOTES_SHAPE}. To read another file, set \"version\" in {MAP_NAME}")
     if cid not in NOTES:
-        raise Stop(f"{where}: [[{cid}]] has no note in {NOTES_NAME}: add {{\"id\": \"{cid}\", \"commentary\": ..., \"source\": ...}}")
+        raise Stop(f"{where}: [[{cid}]] has no item in {NOTES_NAME}: add {{\"id\": \"{cid}\", \"commentary\": ..., \"source\": ...}} "
+                   "to its items")
     NOTES_USED.add(cid)
     return NOTES[cid]["commentary"]
 
@@ -2047,7 +2086,7 @@ def build(rep, runner: Runner, dev=None, write: bool = True):
     if STARTER_WORD.match(str(rep.QUESTION)):
         warns.append("report.py QUESTION still starts WORD:: write the question this report answers, in one sentence "
                      "(the brief; not shown on the page)")
-    notes_load(warns)
+    notes_load(warns, str(rep.MAP.get("version") or ""))
     if dev:
         dev.read(NOTES_NAME)
     filler = Filler(runner)
@@ -5274,7 +5313,7 @@ class Dev:
             file = self.piece_file.get(self._untok(l, toks))
             if file:
                 self.sent_set.setdefault(file, set()).add(f)
-        if self.note_fps:   # notes: one check per note wherever it is shown, kept under commentary.json
+        if self.note_fps:   # notes: one check per note wherever it is shown, kept under the words file in use
             self.piece_file[DEV_NOTE_PIECE] = NOTES_NAME
             self.sent_set.setdefault(NOTES_NAME, set()).update(self.note_fps)
         return page
@@ -5539,8 +5578,8 @@ def dev_apply_note(dev: "Dev", u: dict, new: str) -> tuple:
     cur = (ROOT / NOTES_NAME).read_bytes()
     if dev._hashlib.sha256(cur).hexdigest() != dev.hashes.get(NOTES_NAME):
         raise Stop(f"{NOTES_NAME} changed on disk since this page was built: reload it, then edit again. " + DEV_KEPT)
-    data = json.loads(cur.decode("utf-8"))
-    hit = [e for e in data if isinstance(e, dict) and e.get("id") == u["id"] and e.get("commentary") == u["orig"]]
+    data = json.loads(cur.decode("utf-8"))   # written_for and every other item stay as they are
+    hit = [e for e in data["items"] if isinstance(e, dict) and e.get("id") == u["id"] and e.get("commentary") == u["orig"]]
     if len(hit) != 1:
         raise Stop("the file no longer matches this page: reload it")
     hit[0]["commentary"] = new
@@ -5992,7 +6031,7 @@ DEV_JS = r"""
   // checked sentences: {piece label: [fingerprints]}, kept in dev-checked.json by the dev server
   var CHK = DV.checked || {};
   function pieceOf(e) {
-    if (e.hasAttribute('data-dv-piece')) return e.getAttribute('data-dv-piece');   // a note: kept under commentary.json
+    if (e.hasAttribute('data-dv-piece')) return e.getAttribute('data-dv-piece');   // a note: kept under the words file in use
     var h = e.closest('[data-dv-host]'), p = h && h.querySelector('.dv-pill');
     return p ? p.getAttribute('data-dv-label') : '';
   }

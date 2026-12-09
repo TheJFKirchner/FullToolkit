@@ -105,7 +105,7 @@ The plan is split into pieces and each piece goes to a worker with its own brief
 - `plan.md`: what was asked, what was chosen and why.
 - `project-log.md`: what was learned about the data that will still be true next month.
 - `index.md`: every file in the project, one line each, built by a script.
-- `workflow.md`: the steps that run the whole thing again.
+- `rerun-steps.md`: the steps that run the whole thing again.
 
 SAMPLE (use this text exactly; rendered as the markdown file `project-log.md` in a file frame). Caption: "The same project's log: what was learned about the data that stays true. Made-up project."
 
@@ -124,9 +124,9 @@ Under it, REAL: the folder listing of the toolkit's `sample-project/` (top-level
 
 ## Running it again
 
-Most of this work comes round every month. A finished project keeps its steps written down, each with the command that runs it and a check that it worked. "Run it for October" is then one worker going down the list and stopping at the first check that fails. No interview, no plan; nothing changed but the month.
+Most of this work comes round every month. A finished project keeps its rerun steps written down: what you supply, the settings, and the commands in order. Each report, deck and dashboard keeps its own. "Run it for October" is then one worker going down the list and stopping at the first step that fails. No interview, no plan; nothing changed but the month.
 
-REAL: the sample project's actual `sample-project/workflow.md`, rendered in a file frame.
+REAL: the sample project's actual `sample-project/rerun-steps.md`, rendered in a file frame.
 
 Closing line: Small changes skip the loop. "Make that title shorter" goes straight to a worker.
 
@@ -135,10 +135,9 @@ Closing line: Small changes skip the loop. "Make that title shorter" goes straig
 | File | What it does |
 | --- | --- |
 | `work` | The skill behind the interview, the plan and the brief |
-| `workflow` | The skill that writes a project's steps down, and runs them |
 | `plan.md` | A project's plan: goals, what is in and out, each choice and its reason |
 | `project-log.md` | What was learned about the data that stays true |
 | `index.md` | Every file in the project, one line each |
-| `workflow.md` | The steps that run the project again |
+| `rerun-steps.md` | The steps that run the project again; one per report, deck and dashboard too |
 
 Remove from the first build: the five-step loop graphic, the designed chat bubbles and plan card, the four cards, the mock workflow table, the question headings.

@@ -1,14 +1,19 @@
-# Loads the dashboard's input files, then its prepared tables, into data/app.duckdb.
-# Reads: the files listed in TABLES (paths relative to this folder; .csv .tsv .parquet .xlsx), then each prepare/<table>.py.
-# Writes: data/app.duckdb (replaced whole, only when every table loads); data/settings.json (the values it ran with).
-#   --out <file>: every table to that file instead; data/app.duckdb and data/settings.json are left alone (the server's
-#   reload swaps the file in itself).
-# Run: python load.py [--set name=value ...] [--out <file>]. Stop python server.py first: Windows will not replace a file in use.
+# Loads the dashboard's input files, then its prepared tables, into one saved copy of the data.
+# Reads: page-map.json (its slow filters), the files listed in TABLES (paths relative to this folder; .csv .tsv .parquet
+#   .xlsx), then each prepare/<table>.py.
+# Writes: no slow filter: data/app.duckdb and data/settings.json (the values it ran with). Slow filters ("slow": true in
+#   page-map.json): data/copies/<name>=<value>/app.duckdb and copy.json, the copy for that value only (others untouched);
+#   with "keep": N on the version filter, copies beyond the newest N versions are then deleted (data only).
+#   A copy is replaced only when every table loads.
+# Run: python load.py [--set name=value ...]. A slow filter's value: --set <name>=<value>, else its SETTINGS default.
 import argparse
+import datetime as dt
 import importlib.util
 import inspect
 import json
+import shutil
 import sys
+import time
 from pathlib import Path
 
 import duckdb
@@ -83,15 +88,75 @@ def report(con, name, how):
     print(f"  {name}: {rows} rows {how}")
 
 
+def replace(tmp, out, shown):
+    """The new file over the old; a moment's retry while the server has the old one open."""
+    for tries in range(20):
+        try:
+            tmp.replace(out)
+            return
+        except PermissionError:
+            if tries == 19:
+                tmp.unlink(missing_ok=True)
+                raise SystemExit(f"{shown} is in use by another program (stop python server.py), then run python load.py "
+                                 "again; nothing was replaced")
+            time.sleep(0.5)
+
+
+def target(copies, specs, settings):
+    """(folder, copy.json as it was or {}) of the copy these settings make; stops when a slow filter has no value."""
+    missing = [f["name"] for f in specs if settings.get(f["name"]) in (None, "")]
+    if missing:
+        raise SystemExit(f"{', '.join(missing)} {'are slow filters' if len(missing) > 1 else 'is a slow filter'} in page-map.json: "
+                         "name the copy to save: python load.py " + " ".join(f"--set {n}=<value>" for n in missing)
+                         + " (or give it a default in SETTINGS)")
+    values = {f["name"]: str(settings[f["name"]]) for f in specs}
+    have = next((c for c in copies.usable(copies.saved(HERE), specs) if c["set"] == values), None)
+    if have:
+        return have["folder"], json.loads((have["folder"] / "copy.json").read_text(encoding="utf-8")), values
+    folder = HERE / "data" / "copies" / copies.folder_name(values, specs)
+    info = folder / "copy.json"
+    if info.is_file():
+        try:
+            other = json.loads(info.read_text(encoding="utf-8")).get("set")
+        except (ValueError, AttributeError):
+            other = None
+        if other != values:
+            raise SystemExit(f"data/copies/{folder.name} already holds the copy for {copies.describe(other or {})}, whose name "
+                             f"reads the same once characters a file name cannot hold are replaced: choose a value without them")
+    return folder, {}, values
+
+
+def prune(copies, specs, keep):
+    """Deletes the copies whose version is not among the newest keep versions (by when each was first saved)."""
+    version = next((f for f in specs if f.get("version")), None)
+    if version is None or not isinstance(keep, int) or isinstance(keep, bool) or keep < 1:
+        return
+    found = copies.usable(copies.saved(HERE), specs)
+    kept = list(copies.value_ages(found, version["name"]))[:keep]
+    for c in found:
+        if c["set"].get(version["name"]) in kept:
+            continue
+        try:
+            shutil.rmtree(c["folder"])
+            print(f"  deleted the copy for {copies.describe(c['set'])} (keep {keep}: the newest {keep} {version['name']} values stay)")
+        except OSError as e:
+            print(f"  could not delete data/copies/{c['folder'].name} ({e}); stop python server.py and delete it by hand")
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Load the input files and prepared tables into data/app.duckdb.")
+    ap = argparse.ArgumentParser(description="Load the input files and prepared tables into one saved copy of the data.")
     ap.add_argument("--set", action="append", default=[], metavar="name=value", help="a setting for this load (repeatable)")
-    ap.add_argument("--out", help="write the tables to this file (from this folder) instead of data/app.duckdb")
     a = ap.parse_args()
     bad = [s for s in a.set if "=" not in s]
     if bad:
         raise SystemExit(f"--set wants name=value, got {', '.join(bad)}")
     settings = {**SETTINGS, **dict(s.split("=", 1) for s in a.set)}
+    sys.path.insert(0, str(HERE))   # pylib (and a prepare script may import it)
+    from pylib import copies
+    pmap = copies.page_map(HERE)
+    if copies.old_reloads(pmap):
+        raise SystemExit(f"page-map.json: {copies.rename_line(copies.old_reloads(pmap))}. Nothing was loaded.")
+    specs = copies.slow_specs(pmap)
     folder = HERE / "prepare"
     scripts = {p.stem: p for p in sorted(folder.glob("*.py")) if not p.name.startswith("_")} if folder.exists() else {}
     unknown = [n for n in ORDER if n not in scripts]
@@ -100,15 +165,20 @@ def main():
     scripts = [scripts[n] for n in ORDER] + [p for n, p in scripts.items() if n not in ORDER]
     if not TABLES and not scripts:
         raise SystemExit("No input files yet: add a line to TABLES in load.py")
+    if specs:
+        place, before, values = target(copies, specs, settings)
+        out = place / "app.duckdb"
+        shown = f"the copy for {copies.describe(values)} (data/copies/{place.name})"
+    else:
+        out, before, values = HERE / "data" / "app.duckdb", {}, {}
+        shown = "data/app.duckdb"
     if settings:
         print(f"Settings: {json.dumps(settings)}")
-    out = HERE / (a.out or "data/app.duckdb")
-    shown = a.out or "data/app.duckdb"
+    fresh = not out.parent.exists()
     tmp = out.with_suffix(".loading")
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp.unlink(missing_ok=True)
     con = duckdb.connect(str(tmp))
-    sys.path.insert(0, str(HERE))   # a prepare script may import pylib
     try:
         for name, path in TABLES.items():
             load(con, name, path, settings)
@@ -117,18 +187,23 @@ def main():
     except BaseException as e:
         con.close()
         tmp.unlink(missing_ok=True)
+        if fresh and specs:
+            shutil.rmtree(out.parent, ignore_errors=True)
         if isinstance(e, SystemExit):
             raise SystemExit(f"{e}\nNothing was replaced: {shown} is as it was.")
         raise
     con.close()
-    try:
-        tmp.replace(out)
-    except PermissionError:
-        tmp.unlink(missing_ok=True)
-        raise SystemExit(f"{shown} is in use (stop python server.py), then run python load.py again; nothing was replaced")
-    if not a.out:   # with --out the server records the values (data/loaded.json) once it swaps the file in
+    replace(tmp, out, shown)
+    now = dt.datetime.now().isoformat(timespec="microseconds")
+    if specs:   # first_saved stays as it was when this value is pulled again: a re-pull never makes it the newest
+        info = {"set": values, "settings": settings, "first_saved": before.get("first_saved") or now, "saved": now}
+        (out.parent / "copy.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    else:
         (HERE / "data" / "settings.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     print(f"OK: {len(TABLES) + len(scripts)} table(s) in {shown}")
+    version = copies.version_spec(pmap)
+    if specs and version is not None and "keep" in version:
+        prune(copies, specs, version.get("keep"))
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ You copy visuals into the design library by hand and make each copy fit the libr
 | a deck's visual | `<deck>/slides/<name>.visual.js` |
 | a deck slide | `<deck>/slides/<name>.html`, its `<name>.css`, its `.visual.js` files |
 | a report section | `<report>/sections/sN_<name>.visual.js` |
-| a dashboard section | `<dashboard>/sections/<id>/visual.js` (an npm-form one: `Src/Sections/<id>.visual.js`) |
+| a dashboard section | `<dashboard>/sections/<id>/visual.js` |
 | a theme | the project's `theme.css` |
 
 - A visual script is a chart, table or hero card by what it returns. A motion is not saved from a visual.

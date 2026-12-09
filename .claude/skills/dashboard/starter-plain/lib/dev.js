@@ -2,7 +2,8 @@
 // Loaded by app.js only when the address has ?dev=1 (with lib/dev.css); never otherwise.
 // Reads: what app.js hands it (page map, filters, notes, commentary units, masthead words) and the page as drawn;
 //   GET /__dev/ref and /__dev/checked (server.py --dev only; without it labels and marks show, editing is off).
-// Writes, through server.py --dev only: commentary.json (a note's words, a commentary unit's bullets),
+// Writes, through server.py --dev only: the commentary file in use (CTX.cfile, e.g. commentary/2026-09.json: a note's words,
+//   a commentary unit's bullets; its written_for is left alone),
 //   sections/<id>/settings.json (headline, a note line, basis), dev-checked.json (checked text).
 // Labels: S2 · paid-by-month (a section), its parts S2.title .note .chart/.table/.tiles .basis .data, F1 · claim-type
 //   (a filter), C1 (a commentary unit or a note). A click copies `S2 · paid-by-month, dashboard <name>, file <path>`.
@@ -11,7 +12,8 @@ import { createRoot } from 'react-dom/client';
 
 const h = React.createElement;
 const { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } = React;
-let CTX = { map: {}, specs: [], notes: {}, units: [], meta: {}, choices: {} };
+let CTX = { map: {}, specs: [], notes: {}, units: [], cfile: null, meta: {}, choices: {} };
+const cfile = () => CTX.cfile ?? 'commentary/commentary.json';   // checked marks are kept per file, so per version
 
 /* ---------- labels and reference lines ---------- */
 export const sectionLabel = (id) => {
@@ -165,7 +167,7 @@ function EditBox({ start, save, cancel, many = false, hint }) {
     msg ? h('span', { className: 'dv-edit-msg' }, msg) : null);
 }
 
-/** A hand-written note ([[C2]], from commentary.json): marked as written; hover C2: source; click to reword. */
+/** A hand-written note ([[C2]], from the commentary file in use): marked as written; hover C2: source; click to reword. */
 function NoteWords({ id, text }) {
   const [edit, setEdit] = useState(false);
   const on = useOn();
@@ -177,12 +179,12 @@ function NoteWords({ id, text }) {
         const words = t.replace(/\s*\n\s*/g, ' ').trim();
         if (!words) return { error: 'a note cannot be empty' };
         if (words === note.commentary) return { same: true };
-        return post('__dev/note', { id, commentary: words, was: note.commentary });
+        return post('__dev/note', { file: cfile(), id, commentary: words, was: note.commentary });
       },
     });
   }
   return h('span', {
-    className: 'dv-w dv-bullet dv-note', 'data-dv-note': id, 'data-dv-w': '', 'data-dv-key': `commentary.json#${id}`,
+    className: 'dv-w dv-bullet dv-note', 'data-dv-note': id, 'data-dv-w': '', 'data-dv-key': `${cfile()}#${id}`,
     'data-dv-s': fingerprint(String(text).replace(/\s+/g, ' ').trim()), title: `${id}: ${note.source ?? ''}`,
     onClick: (e) => { e.stopPropagation(); if (sw.on && canEdit) setEdit(true); },
   }, text);
@@ -234,7 +236,7 @@ export function markHtml(root, sid) {
   for (const sp of root.querySelectorAll('span[data-note]')) {
     const id = sp.getAttribute('data-note');
     sp.className = 'dv-w dv-bullet dv-note';
-    sp.setAttribute('data-dv-w', ''); sp.setAttribute('data-dv-note', id); sp.setAttribute('data-dv-key', `commentary.json#${id}`);
+    sp.setAttribute('data-dv-w', ''); sp.setAttribute('data-dv-note', id); sp.setAttribute('data-dv-key', `${cfile()}#${id}`);
     sp.setAttribute('data-dv-s', fingerprint(sp.textContent.replace(/\s+/g, ' ').trim()));
     sp.title = `${id}: ${CTX.notes[id]?.source ?? ''}`;
   }
@@ -413,11 +415,11 @@ export function Unit({ item }) {
   const lines = (item.commentary ?? []).filter((l) => typeof l === 'string' && l.trim());
   const [edit, setEdit] = useState(false);
   const on = useOn();
-  const key = `commentary.json#${item.id}`;
+  const key = `${cfile()}#${item.id}`;
   return h('div', { className: 'dv-unit' },
     h(Pill, {
-      label: item.id, file: 'commentary.json',
-      lines: () => [['File', 'commentary.json'], ['Filters', Object.entries(item.filters ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ') || 'none (all)'], ['Source', item.source ?? 'none']],
+      label: item.id, file: cfile(),
+      lines: () => [['File', cfile()], ['Filters', Object.entries(item.filters ?? {}).map(([k, v]) => `${k} = ${v}`).join(', ') || 'none (all)'], ['Source', item.source ?? 'none']],
     }),
     h('div', { className: 'commentary' },
       edit && on
@@ -426,7 +428,7 @@ export function Unit({ item }) {
           save: (t) => {
             const out = t.split('\n').map((l) => l.trim()).filter(Boolean);
             if (out.join('\n') === lines.join('\n')) return { same: true };
-            return post('__dev/commentary', { id: item.id, filters: item.filters ?? null, commentary: out, was: lines });
+            return post('__dev/commentary', { file: cfile(), id: item.id, filters: item.filters ?? null, commentary: out, was: lines });
           },
         })
         : h('ul', null, lines.map((l, i) => h('li', {

@@ -1,5 +1,7 @@
 // The dashboard frame: masthead, tabs, rows and section boxes, drawn from the page map.
-// Reads: page-map.json, sections/<id>/settings.json and visual.js, commentary.json (optional, hand-written [[C1]] notes),
+// Reads: page-map.json, sections/<id>/settings.json and visual.js, the commentary file in use (optional: [[C1]] notes and
+//   commentary units; commentary/<version filter's value>.json, else commentary/<page map "version">.json, else
+//   commentary/commentary.json; a version with no file shows none),
 //   the theme (and its theme-fonts.css beside it, when the theme names a font of its own), font set, card frame, nav
 //   (nav.js: its html and css only) and motion files (motion/<name>.js) the page map names (paths relative to this folder); each section's rows
 //   and figures from getSection(), the filters' choices from getFilterState() and the masthead's words from getMeta() of the
@@ -21,16 +23,17 @@
 //   Dependent filters: after each change the frame asks getFilterState() again: each list shows only the values found with
 //   the others, and a value left with no rows goes back to All (said in a line under the filter band). Kinds: dropdown,
 //   multi-select, date-range, search, toggle, period (a grain: m, q, y; narrows nothing), range ({ low, high }).
-//   Slow filter: a line with "reloads": true and "choices": [...]: a change asks the server to reload the data with that
-//   value (load.py); the page says "Loading data", then every section asks again. Not in the address: the server holds it.
+//   Slow filter: a line with "slow": true: its dropdown offers the values that have a saved copy (python load.py --set);
+//   the reader's pick travels with every request and the server answers from that copy (nothing is loaded, nothing changes
+//   for other readers). It reaches every section and is never ignored. In the address only when it is not the default.
+//   "version": true on one: it also picks the commentary file. Non-version slow filters take part in commentary matching.
 // Masthead: page map "masthead": "masthead.html" (a library masthead's copy, with masthead.css and masthead*.visual.js
 //   beside it; see LibMasthead below). No line: the frame's own page top.
-// Reload data: in dev mode (?dev=1) a button in the masthead (under a library masthead) loads the data again (server.py --dev only).
 // Dev mode: ?dev=1 in the address loads lib/dev.js and lib/dev.css (labels, marks, source cards; editing with
 //   python server.py --dev). Without it D stays null: none of that code runs and none of its css loads.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { getFilterState, getMeta, getSection, loadStatus, reloadData, setSlowFilter } from 'dashboard-data';
+import { getFilterState, getMeta, getSection } from 'dashboard-data';
 import { FORMATS, parseRefs } from './lib/format.js';
 import { categoryPatch, drawingFaults, faultLines, fitPatch, htmlFaults, partsOf } from './lib/fit.js';
 
@@ -43,17 +46,22 @@ let D = null;   // lib/dev.js once loaded (?dev=1 only)
 /* ---------- filters: one state object; refresh() re-asks every section on screen ---------- */
 export const filters = {};
 let version = 0;
-let dataVersion = 0;   // a new one after each data reload: every section asks again
 const listeners = new Set();
 export function refresh() {
   version += 1;
   listeners.forEach((fn) => fn(version));
 }
 export async function setFilter(name, value) {
+  const slow = SPECS.find((f) => f.name === name)?.slow;
+  if (slow && value === undefined) return;   // a slow filter always holds a saved copy's value
   if (value === undefined) delete filters[name];
   else filters[name] = value;
   NOTICE = '';
-  if (cascading()) await reconcile(name);   // other lists narrowed, a value left with no rows back to All
+  if (slow) {   // another saved copy: its lists, its commentary, its masthead words (nothing is loaded)
+    await reconcile(name);
+    keepValid();
+    await Promise.all([loadCommentary(), getMeta(slowParams()).then((m) => { META = m ?? {}; }, () => {})]);
+  } else if (cascading()) await reconcile(name);   // other lists narrowed, a value left with no rows back to All
   writeHash();
   refresh();
 }
@@ -77,6 +85,7 @@ function filterSpecs(map) {
   }
   return (map.filters ?? []).filter((f) => {
     if (!f || typeof f.name !== 'string' || !f.name) { console.warn('a page-map filter has no "name"; left out'); return false; }
+    if ('reloads' in f) { console.warn(`filter ${f.name}: "reloads" is an old word: rename it to "slow" in page-map.json; left out`); return false; }
     const type = String(f.kind ?? 'dropdown').replace(/-\d+$/, '');
     if (!KINDS.includes(type)) { console.warn(`filter ${f.name}: kind "${f.kind}" is not one of ${KINDS.join(', ')}; left out`); return false; }
     return true;
@@ -85,8 +94,9 @@ function filterSpecs(map) {
 const placed = (where) => SPECS.filter((f) => f.place === where);
 let SECTION_TAB = {};    // section id -> its tab in the page map (rows and ":N" shares included)
 /** Does filter f reach section id? "dashboard": every section; "tab:<id>": that tab's only; "section:<id>": that one only
- *  (as the npm form). A section's "ignores" is apart. The server drops the same filters. */
+ *  A section's "ignores" is apart. The server drops the same filters. A slow filter picks the data: it reaches every one. */
 function reaches(f, id) {
+  if (f.slow) return true;
   const p = String(f.place ?? 'dashboard');
   if (p.startsWith('section:')) return p.slice(8) === id;
   if (p.startsWith('tab:')) return SECTION_TAB[id] === p.slice(4);
@@ -101,15 +111,23 @@ function sectionTabs(map) {
   }
   return out;
 }
-const cascading = () => SPECS.filter((f) => CASCADE.includes(f.type) && !f.reloads).length > 1;
+const cascading = () => SPECS.filter((f) => CASCADE.includes(f.type) && !f.slow).length > 1;
+const slowNames = () => SPECS.filter((f) => f.slow).map((f) => f.name);
+let VERSION = null;      // the slow filter line with "version": true, or null
+/** The slow filters' values as address words: what picks the saved copy (getMeta). */
+function slowParams() {
+  const p = new URLSearchParams();
+  for (const n of slowNames()) if (filters[n] !== undefined) p.set(n, String(filters[n]));
+  return p;
+}
 
 // In the address: dropdown, search and period their text, multi-select the name once per value, date-range from..to,
-// range low..high (either side may be empty), toggle on. A slow filter is not in it.
+// range low..high (either side may be empty), toggle on. A slow filter its value (writeHash leaves out its default).
 function readHash() {
   const p = new URLSearchParams(window.location.hash.slice(1));
   for (const f of SPECS) {
     const all = p.getAll(f.name).filter((x) => x !== '');
-    if (!all.length || f.reloads) continue;
+    if (!all.length) continue;
     if (f.type === 'multi-select') filters[f.name] = all;
     else if (f.type === 'date-range') { const [from, to] = all[0].split('..'); if (from && to) filters[f.name] = { from, to }; }
     else if (f.type === 'range') {
@@ -124,7 +142,7 @@ function filterParams() {
   const p = new URLSearchParams();
   for (const f of SPECS) {
     const v = filters[f.name];
-    if (v === undefined || f.reloads) continue;
+    if (v === undefined) continue;
     if (Array.isArray(v)) v.forEach((x) => p.append(f.name, x));
     else if (f.type === 'date-range') p.set(f.name, `${v.from}..${v.to}`);
     else if (f.type === 'range') p.set(f.name, `${v.low ?? ''}..${v.high ?? ''}`);
@@ -137,7 +155,8 @@ function writeHash() {
   const p = new URLSearchParams();
   const tab = TAB ?? new URLSearchParams(window.location.hash.slice(1)).get('tab');
   if (tab) p.set('tab', tab);
-  for (const [k, v] of filterParams()) p.append(k, v);
+  const quiet = new Set(SPECS.filter((f) => f.slow && filters[f.name] === CHOICES[f.name]?.default).map((f) => f.name));
+  for (const [k, v] of filterParams()) if (!quiet.has(k)) p.append(k, v);
   const text = p.toString();
   window.history.replaceState(null, '', text ? `#${text}` : window.location.pathname + window.location.search);
 }
@@ -146,6 +165,10 @@ function keepValid() {
   for (const f of SPECS) {
     const list = CHOICES[f.name]?.choices;
     const v = filters[f.name];
+    if (f.slow) {   // a value with no saved copy: the copy the server answered from
+      if (v === undefined || !list?.includes(v)) { const now = CHOICES[f.name]?.value; if (now == null) delete filters[f.name]; else filters[f.name] = String(now); }
+      continue;
+    }
     if (!Array.isArray(list) || v === undefined) continue;
     if ((f.type === 'dropdown' || f.type === 'period') && !list.includes(v)) delete filters[f.name];
     if (f.type === 'multi-select') { const ok = v.filter((x) => list.includes(x)); if (ok.length) filters[f.name] = ok; else delete filters[f.name]; }
@@ -159,6 +182,11 @@ function applyChoices(next) {
 /** getFilterState() applied: the lists, and each value the server set back to All (said in NOTICE). */
 function applyState({ filters: next, changes }) {
   applyChoices(next);
+  for (const f of SPECS.filter((x) => x.slow)) {   // the copy the server answered from is the value in force
+    const v = next[f.name]?.value;
+    if (v == null) delete filters[f.name];
+    else if (filters[f.name] !== String(v)) { filters[f.name] = String(v); MOUNT[f.name] = (MOUNT[f.name] ?? 0) + 1; }
+  }
   const words = [];
   for (const c of changes) {
     if (filters[c.name] === undefined) continue;
@@ -174,41 +202,7 @@ async function reconcile(changed = '') {
   try { applyState(await getFilterState(filterParams(), changed)); } catch (e) { console.warn(`filter choices: ${e.message}`); }
 }
 
-/* ---------- reloading the data: a slow filter's change, or Reload data (dev mode) ---------- */
-let LOADING = null;   // { text, failed? } while the data reloads, or after it failed
-let META = {};        // getMeta(): the masthead's and footer's words
-const pause = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
-async function runLoad(start) {
-  if (LOADING && !LOADING.failed) return;
-  LOADING = { text: 'Loading data...' };
-  refresh();
-  try {
-    let st = await start();
-    while (st.state === 'running') {
-      await pause(1000);
-      st = await loadStatus();
-      LOADING = { text: `Loading data... ${Math.round(st.elapsed ?? 0)} s` };
-      refresh();
-    }
-    if (st.state === 'failed') throw new Error(st.error || 'the data did not load');
-    await reconcile('');
-    keepValid();
-    writeHash();
-    META = (await getMeta().catch(() => META)) ?? {};
-    LOADING = null;
-    dataVersion += 1;
-  } catch (e) {
-    LOADING = { text: `The data could not load: ${e.message}`, failed: true };
-    SPECS.filter((f) => f.reloads).forEach((f) => { MOUNT[f.name] = (MOUNT[f.name] ?? 0) + 1; });   // back to the loaded value
-  }
-  refresh();
-}
-function LoadBanner() {
-  if (!LOADING) return null;
-  return h('div', { className: `load-banner${LOADING.failed ? ' failed' : ''}`, role: 'status', 'aria-live': 'polite' },
-    h('span', null, LOADING.text),
-    LOADING.failed ? h('button', { type: 'button', onClick: () => { LOADING = null; refresh(); } }, 'Dismiss') : null);
-}
+let META = {};        // getMeta(): the masthead's and footer's words for the saved copy on screen
 
 /* ---------- a filter control: the library kind's own html, css and script (controls/<kind>.js), as they are ---------- */
 // The frame fills the markup ({{name}}, {{label}}), writes the choices and the starting value as the instance's
@@ -232,7 +226,7 @@ function rangeEnds(f, choice) {
 function settingsFor(f, choice) {
   const v = filters[f.name];
   const options = (list) => Object.fromEntries(list.map((x) => [x, []]));
-  if (f.reloads) return { options: options(choice.choices ?? []), start: choice.value };   // a slow filter: the loaded value
+  if (f.slow) return { options: options(choice.choices ?? []), start: v ?? choice.value };   // the saved copies' values; no All
   if (f.type === 'dropdown') return { options: options(['All', ...(choice.choices ?? [])]), start: v ?? 'All' };
   if (f.type === 'multi-select') return { options: options(choice.choices ?? []), start: v ?? [], all: 'All' };
   if (f.type === 'date-range') return { earliest: choice.min, latest: choice.max, start: String(monthsBetween(choice.min, choice.max)) };   // the whole span
@@ -244,7 +238,7 @@ function settingsFor(f, choice) {
 /** What a control sent, as the filter's value; undefined when it means no filter (All, none ticked, the whole span, empty,
  *  off, the period's default, both range ends at the column's own). */
 function fromControl(f, v, choice) {
-  if (f.reloads) return v == null ? undefined : String(v);
+  if (f.slow) return v == null || v === 'All' ? undefined : String(v);
   if (f.type === 'dropdown') return v == null || v === 'All' ? undefined : String(v);
   if (f.type === 'multi-select') return Array.isArray(v) && v.length ? v.map(String) : undefined;
   if (f.type === 'date-range') return v?.from && v?.to && !(v.from === choice.min && v.to === choice.max) ? { from: v.from, to: v.to } : undefined;
@@ -269,7 +263,8 @@ function Control({ spec, choice }) {
     const onChange = (e) => {
       e.stopPropagation();
       const value = fromControl(spec, e.detail?.value, choice);
-      if (spec.reloads) { if (value !== undefined && value !== choice.value) runLoad(() => setSlowFilter(spec.name, value)); } else setFilter(spec.name, value);
+      if (spec.slow && (value === undefined || value === filters[spec.name])) return;
+      setFilter(spec.name, value);
     };
     el.addEventListener('item:change', onChange);
     (async () => {
@@ -455,16 +450,36 @@ async function loadMotions(map) {
     .catch(() => console.warn(`motion "${k}": motion/${k}.js could not load; its sections are left as drawn (copy the library motion's motion.js here as motion/${k}.js: references/change-the-look.md)`))));
 }
 
-/* ---------- words: {name|format} filled from the section's figures, [[C1]] from commentary.json ---------- */
-// commentary.json holds two kinds of item. A note: { id, commentary: "one string", source }, no filters, no generated,
+/* ---------- words: {name|format} filled from the section's figures, [[C1]] from the commentary file in use ---------- */
+// The file is { written_for, items } (written_for is never read here); its items are of two kinds. A note: { id, commentary: "one string", source }, no filters, no generated,
 // shown where a section's note (or an HTML visual's sentences) says [[C2]]. A commentary unit: { id, commentary: [...],
 // filters?, source, generated? }, named by a section's settings.json "commentary": "C1" and shown under its visual
-// when its filters equal the filters set (other than All); no filters = shown only when none is set.
+// when its filters equal the filters set (other than All; the version filter is left out: it chose the file); no filters =
+// shown only when none is set.
 let NOTES = {};
 let UNITS = [];
+let MAP = {};
+let CFILE = null;   // the commentary file in use, as written in the folder: commentary/2026-09.json (null: none)
+/** Which commentary file the page reads now: the version filter's value, else the page map's "version", else commentary. */
+function commentaryName() {
+  if (VERSION) { const v = filters[VERSION.name]; return v === undefined ? null : `commentary/${v}.json`; }
+  return typeof MAP.version === 'string' && MAP.version.trim() ? `commentary/${MAP.version}.json` : 'commentary/commentary.json';
+}
+/** Reads the commentary file in use into NOTES and UNITS ({} and [] when there is none: never another version's words). */
+async function loadCommentary() {
+  CFILE = commentaryName();
+  const got = CFILE ? await getFile(CFILE.split('/').map(encodeURIComponent).join('/'), 'json', true).catch(() => null) : null;
+  const list = got && Array.isArray(got.items) ? got.items : [];
+  if (got && !Array.isArray(got.items)) console.warn(`${CFILE}: no "items" list; no commentary shown (python run.py check says how)`);
+  NOTES = Object.fromEntries(list
+    .filter((it) => it && typeof it.id === 'string' && typeof it.commentary === 'string' && !it.filters && !it.generated)
+    .map((it) => [it.id, it]));
+  UNITS = list.filter((it) => it && typeof it.id === 'string' && Array.isArray(it.commentary));
+  if (D) D.init({ notes: NOTES, units: UNITS, cfile: CFILE });
+}
 const NOTE_TOKEN = /\[\[(C\d+)\]\]/g;
 const setOnly = (f) => Object.fromEntries(Object.entries(f ?? {})
-  .filter(([, v]) => v !== undefined && v !== null && v !== '' && String(v) !== 'All').map(([k, v]) => [k, String(v)]));
+  .filter(([k, v]) => v !== undefined && v !== null && v !== '' && String(v) !== 'All' && k !== VERSION?.name).map(([k, v]) => [k, String(v)]));
 const sameSet = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
 /** The commentary unit for a section at the current filters: { item (or null), covered: [filter names it is written for] }. */
 function unitFor(id, current) {
@@ -493,14 +508,13 @@ function formatOne(value, format, arg) {
   if (H?.core?.specOk(format)) return H.format(value, format);
   throw new Error(`unknown format "${format}"`);
 }
-/** Wording -> [{ text }, { text: the note's words, note: "C2" }, ...] for each [[C2]] commentary.json holds. */
+/** Wording -> [{ text }, { text: the note's words, note: "C2" }, ...]; a [[C2]] the commentary file in use lacks: dropped. */
 function notePieces(text) {
   const out = [];
   let last = 0;
-  for (const m of text.matchAll(NOTE_TOKEN)) {
-    if (!NOTES[m[1]]) continue;
+  for (const m of text.matchAll(NOTE_TOKEN)) {   // a note the file in use lacks shows nothing (run.py check names it)
     if (m.index > last) out.push({ text: text.slice(last, m.index) });
-    out.push({ text: NOTES[m[1]].commentary, note: m[1] });
+    if (NOTES[m[1]]) out.push({ text: NOTES[m[1]].commentary, note: m[1] });
     last = m.index + m[0].length;
   }
   if (last < text.length) out.push({ text: text.slice(last) });
@@ -534,7 +548,7 @@ function Words({ text, figures, sid, field, index, marks = true }) {
   return segmentsOf(text, figures).map((s, i) => (s.missing ? h('mark', { key: i, className: 'missing' }, s.text) : s.text));
 }
 
-/* ---------- drawing a visual (as today's Src/Components/Item.jsx) ---------- */
+/* ---------- drawing a visual ---------- */
 /** A visual's own library (its header's // loads: urls), loaded once per page, in order. */
 const loading = {};
 function loadScripts(urls = []) {
@@ -563,7 +577,7 @@ function fillVisualNotes(root) {
         sp.setAttribute('data-note', m[1]);
         sp.textContent = NOTES[m[1]].commentary;
         frag.append(sp);
-      } else frag.append(m[0]);
+      }   // a note the commentary file in use lacks: nothing
       last = m.index + m[0].length;
     }
     frag.append(v.slice(last));
@@ -715,10 +729,10 @@ function Section({ id, hideTitle, frames }) {
   }, [id]);
   const settings = files?.settings ?? {};
   // filters this section does not follow: those it "ignores" and those placed on another tab or section (the server drops them too)
-  const ignores = [...new Set([...[].concat(settings.ignores ?? []), ...SPECS.filter((f) => !reaches(f, id)).map((f) => f.name)])];
+  const ignores = [...new Set([...[].concat(settings.ignores ?? []), ...SPECS.filter((f) => !reaches(f, id)).map((f) => f.name)])]
+    .filter((n) => !slowNames().includes(n));   // a slow filter picks the saved copy every section reads
   const used = Object.fromEntries(Object.entries(filters).filter(([k]) => !ignores.includes(k)));
-  const ask = JSON.stringify(used);   // asked again only when a filter it follows changes, or the data was reloaded
-  const loaded = dataVersion;
+  const ask = JSON.stringify(used);   // asked again only when a filter it follows changes (a slow one: another saved copy)
   useEffect(() => {
     let gone = false;
     setData((d) => ({ ...d, loading: true }));
@@ -727,7 +741,7 @@ function Section({ id, hideTitle, frames }) {
       (e) => { if (!gone) setData({ error: e.message || String(e), loading: false }); },
     );
     return () => { gone = true; };
-  }, [id, ask, loaded]);
+  }, [id, ask]);
 
   const result = data.error ? null : data.result;
   const figures = result?.figures ?? {};
@@ -809,29 +823,23 @@ function dayText(v) {
   return m ? `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : String(v ?? '');
 }
 const filled = (x) => x !== undefined && x !== null && String(x).trim() !== '';
-/** Dev mode only: load the data again (server.py --dev; without it the server answers 404). */
-const reloadButton = () => h('button', {
-  type: 'button', className: 'reload-data', disabled: !!LOADING && !LOADING.failed,
-  title: 'Runs load.py again and redraws every section', onClick: () => runLoad(reloadData),
-}, 'Reload data');
-/** The masthead: the page map's words, the period box (getMeta data_through), Updated (the page map's date, else the
- *  day the data was last loaded) and By. */
+/** The masthead: the page map's words, the period box (getMeta data_through of the copy on screen), Updated (the page
+ *  map's date, else the day the copy on screen was saved) and By. */
 function Masthead({ map, meta }) {
   const period = filled(meta.data_through) ? `Data through ${dayText(meta.data_through)}` : '';
   const updated = filled(map.date) ? map.date : filled(meta.updated) ? dayText(meta.updated) : '';
-  if (![map.title, map.description, map.prepared_by, updated, map.logo, period].some(filled) && !DEV) return null;
+  if (![map.title, map.description, map.prepared_by, updated, map.logo, period].some(filled)) return null;
   return h('header', { className: 'masthead' },
     h('div', { className: 'page-col masthead-in' },
       h('div', { className: 'masthead-id' },
         filled(map.logo) ? h('img', { src: map.logo, alt: '' }) : null,
         filled(map.title) ? h('h1', null, map.title) : null,
         filled(map.description) ? h('p', { className: 'description' }, map.description) : null),
-      period || updated || filled(map.prepared_by) || DEV
+      period || updated || filled(map.prepared_by)
         ? h('p', { className: 'meta-line' },
           period ? h('span', { className: 'period' }, period) : null,
           updated ? h('span', { className: 'meta-f' }, 'Updated ', h('b', null, updated)) : null,
-          filled(map.prepared_by) ? h('span', { className: 'meta-f' }, 'By ', h('b', null, map.prepared_by)) : null,
-          DEV ? reloadButton() : null)
+          filled(map.prepared_by) ? h('span', { className: 'meta-f' }, 'By ', h('b', null, map.prepared_by)) : null)
         : null));
 }
 
@@ -842,7 +850,7 @@ function Masthead({ map, meta }) {
 // day the data was last loaded) and {{logo}} come from the page map; an empty place's own element is removed.
 const MAST_WORDS = ['title', 'description', 'prepared_by', 'date', 'logo'];
 const placeNames = (html) => [...new Set([...String(html ?? '').matchAll(/\{\{([A-Za-z][\w-]*)\}\}/g)].map((m) => m[1]))];
-/** {{places}} filled: text (escaped), { html } as given, '' removes the element holding only that place (as the npm form). */
+/** {{places}} filled: text (escaped), { html } as given, '' removes the element holding only that place. */
 function fillPlaces(html, values) {
   let out = String(html ?? '');
   for (const name of placeNames(out)) {
@@ -920,7 +928,7 @@ function LibMasthead({ map, meta, mast }) {
       });
     }
     return () => { gone = true; };
-  }, [html, asked, dataVersion, meta]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [html, asked, meta]); // eslint-disable-line react-hooks/exhaustive-deps
   return h('div', { className: 'lib-masthead', 'data-masthead-file': mast.path, ref: box });
 }
 
@@ -965,7 +973,7 @@ function NavBar({ nav, tabs, tab, onPick }) {
 }
 
 function App({ map, frames, nav, mast }) {
-  useVersion();   // the loading line, the reset notice and the masthead follow every change
+  useVersion();   // the reset notice and the masthead follow every change
   const meta = META;
   const tabs = (Array.isArray(map.tabs) ? map.tabs : []).filter((t) => t && t.id);
   const pick = (id) => (tabs.some((t) => t.id === id) ? id : tabs[0]?.id);
@@ -1012,9 +1020,7 @@ function App({ map, frames, nav, mast }) {
           }, b.items.map((x) => box(x.id)))
           : box(b.id)))))));
   return h('div', { className: 'page' },
-    h(LoadBanner),
     mast ? h(LibMasthead, { map, meta, mast }) : h(Masthead, { map, meta }),
-    mast && DEV ? h('div', { className: 'page-col masthead-dev' }, reloadButton()) : null,
     top.length || OLD_FILTERS
       ? h('div', { className: 'filter-band' }, h('div', { className: 'page-col' }, OLD_FILTERS
         ? h('div', { className: 'filter-bar' }, h('p', { className: 'filter-form-note' }, 'No filters shown: page-map.json "filters" needs the list form, [{ "name", "label", "kind", "column", "place" }].'))
@@ -1032,31 +1038,31 @@ async function start() {
   try {
     const map = await getFile('page-map.json', 'json');
     if (map.title) document.title = map.title;
+    MAP = map;
     SPECS = filterSpecs(map);
+    VERSION = SPECS.find((f) => f.slow && f.version) ?? null;
     SECTION_TAB = sectionTabs(map);
     readHash();
-    const [frames, commentary, state, meta, nav, mast] = await Promise.all([
+    const [frames, state, nav, mast] = await Promise.all([
       loadPageFiles(map),
-      getFile('commentary.json', 'json', true).catch(() => null),
       SPECS.length ? getFilterState(filterParams()).catch((e) => { CHOICES_ERROR = e.message || String(e); return null; }) : null,
-      getMeta().catch((e) => { console.warn(`masthead and footer words: ${e.message}`); return {}; }),
       loadNav(map),
       loadMasthead(map),
       loadMotions(map),
     ]);
     if (state) applyState(state);   // a link's values checked as a change would be: one with no rows goes back to All
-    META = meta ?? {};
     keepValid();
     writeHash();
-    const list = Array.isArray(commentary) ? commentary : Array.isArray(commentary?.items) ? commentary.items : [];
-    NOTES = Object.fromEntries(list
-      .filter((it) => it && typeof it.id === 'string' && typeof it.commentary === 'string' && !it.filters && !it.generated)
-      .map((it) => [it.id, it]));
-    UNITS = list.filter((it) => it && typeof it.id === 'string' && Array.isArray(it.commentary));
+    // the saved copy is known now: its masthead words and its version's commentary
+    const [meta] = await Promise.all([
+      getMeta(slowParams()).catch((e) => { console.warn(`masthead and footer words: ${e.message}`); return {}; }),
+      loadCommentary(),
+    ]);
+    META = meta ?? {};
     if (DEV) {   // the author's view: its files load only now, only with ?dev=1
       try {
         const [mod] = await Promise.all([import('./lib/dev.js'), addCss('lib/dev.css')]);
-        mod.init({ map, specs: SPECS, notes: NOTES, units: UNITS, meta: meta ?? {}, choices: CHOICES });
+        mod.init({ map, specs: SPECS, notes: NOTES, units: UNITS, cfile: CFILE, meta: meta ?? {}, choices: CHOICES });
         D = mod;
       } catch (e) { console.warn(`dev mode did not load: ${e.message}`); }
     }

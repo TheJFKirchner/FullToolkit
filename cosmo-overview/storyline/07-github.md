@@ -27,9 +27,9 @@ One of the most annoying things about AI work is handing it to someone else. The
 
 A Cosmo project is just a folder, so it can live in the team's repo or in a repo of its own. Push it, and your progress is shared straight away.
 
-And because every Cosmo project is laid out the same way, a teammate using the same setup does not have to work it out. Their assistant knows how to pick the project up: the map says where things are, the plan says what was asked and what was chosen and why, the project log says what was learned about the data, the index lists every file, and the workflow says how to run it again. It reads your project the way yours does.
+And because every Cosmo project is laid out the same way, a teammate using the same setup does not have to work it out. Their assistant knows how to pick the project up: the map says where things are, the plan says what was asked and what was chosen and why, the project log says what was learned about the data, the index lists every file, and the rerun steps say how to run it again. It reads your project the way yours does.
 
-REAL: the folder listing of the toolkit's `sample-project/` (top-level folders and files, as a plain tree), with a short note beside each of the five files just named (`CLAUDE.md` map, `plan.md`, `project-log.md` if present, `index.md`, `workflow.md`) saying what a teammate's assistant gets from it. Caption: "What a shared project looks like to the next person's assistant."
+REAL: the folder listing of the toolkit's `sample-project/` (top-level folders and files, as a plain tree), with a short note beside each of the five files just named (`CLAUDE.md` map, `plan.md`, `project-log.md` if present, `index.md`, `rerun-steps.md`) saying what a teammate's assistant gets from it. Caption: "What a shared project looks like to the next person's assistant."
 
 ## MetaSync: the syncing is done for you
 
@@ -57,7 +57,7 @@ Note (a quiet, plain note): MetaSync is one of a few skills I use at work that a
 | The team brain | An optional shared repo that everyone's assistant reads |
 | `brain-promote` | The skill that moves a page from yours to the team's |
 | `brain-ingest` | The skill that pulls lasting facts out of documents you drop in |
-| A project | A folder with a map, a plan, a project log, an index and a workflow; it can be a repo of its own |
+| A project | A folder with a map, a plan, a project log, an index and rerun steps; it can be a repo of its own |
 | MetaSync | The syncing skill I use at work; not in this repo |
 
 Bottom links: Previous page: The brain. Home.

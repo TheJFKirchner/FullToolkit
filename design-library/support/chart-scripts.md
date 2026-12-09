@@ -29,7 +29,7 @@ Out of scope, unchanged unless named below: slides, mastheads, shell, navs, cont
 | --- | --- | --- |
 | Report | `reports/<r>/sections/sN_<name>.visual.js` | By name: the section file `sN_<name>.py` and its visual share a name. One per section |
 | Deck | `decks/<d>/slides/NN-<name>.visual.js`; a second visual on one slide `NN-<name>.visual-2.js` | `data-visual-file="NN-<name>.visual.js"` on the slide's spot element |
-| Dashboard | `dashboard/Src/Sections/sN_<name>.visual.js` | `import visual from './sN_<name>.visual.js?raw'` in the section's `.jsx`, then `<Item script={visual} ... />` |
+| Dashboard | `dashboard/sections/<id>/visual.js` | By folder: a section's folder holds its `visual.js`, `data.py` and `settings.json` |
 | Library | The item's `.visual.js` file (section 6) | |
 
 ### Its form
@@ -247,7 +247,7 @@ Only the header differs between the three outputs:
 | --- | --- | --- |
 | Report | `"by_claim_type"` (the section's calculation returns it; `"data/paid_by_type.csv"` works too) | By hand: copy the item's file to `sections/sN_<name>.visual.js` and set its top lines (the reports skill's `references/add-a-section.md`) |
 | Deck | `"data/paid_by_type.csv"` | By hand: copy the item's file into `slides/` and set its top lines (the presentation skill's `references/add-a-slide.md`) |
-| Dashboard | `"s4_paid_by_type"` | `npm run new-section -- paid_by_type --use CT-34 --page detail --tables claims_paid --slot label=claim_type --slot value=paid_amount` |
+| Dashboard | Not read: the rows are what the section's `data.py` returns | By hand: copy the item's file to `sections/<id>/visual.js` and set its top lines (the dashboard skill's `references/add-a-section.md`) |
 
 **Report.** `sections/s2_paid_by_type.py` keeps the calculation (returning `by_claim_type`), the words, `LAYOUT`,
 `BASIS`, `KEY`, `HEIGHT`, `EXPORT`. It loses `USE`, `DATA`, `SLOTS`, `NAMES`, `FORMAT`, `CHART`, `HTML`, `SCRIPT`
@@ -272,23 +272,9 @@ and `SCRIPTS`. `python run.py report` writes into the page:
 
 `deck.js build` reads the script and its files and writes the same box into `presentation.html`.
 
-**Dashboard.** `Src/Sections/s4_paid_by_type.jsx` keeps `meta` (with `tables`, `x`, `y`, `agg`: the Python's
-instructions), `headline`, `note`, `basis`. It loses `slots`, `names`, `format` and the `chart` object:
-
-```jsx
-import Item from '../Components/Item.jsx';
-import visual from './s4_paid_by_type.visual.js?raw';
-export const meta = { id: 's4_paid_by_type', title: 'Paid amount by claim type', tab: 'detail', use: 'CT-34',
-  tables: ['claims_paid'], x: 'claim_type', y: ['paid_amount'], agg: 'sum' };
-export const headline = '{largest_label|name} claims paid {largest|compact}, {largest_share|pct:0} of the total';
-export const basis = 'Comes from sample claims data, October 2024 to September 2026; paid claims only';
-export default function Section({ data }) {
-  return <Item use="CT-34" script={visual} rows={data.rows} basis={basis} />;
-}
-```
-
-`Item.jsx` draws `<div class="chart" data-visual>` and calls `ItemHost.run(visual, { s4_paid_by_type: data.rows })`
-on every rows change.
+**Dashboard.** `sections/s4_paid_by_type/` holds `visual.js`, `data.py` (it returns `rows` and `figures`) and
+`settings.json` (`headline`, `note`, `basis`). The page draws the box and runs the script on the rows again on
+every filter change.
 
 ## 5. Tables and hero cards
 
@@ -453,8 +439,7 @@ export default (rows, h) => ({ ... });
   and adds a check. A draw function gets a fresh empty element on every draw (load, theme, resize, data); an
   option visual is resized, not rerun, on a window resize.
 
-**One copy rule for all three outputs.** Every build (and the dashboard's `npm run dev`, `build`, `export` and
-`check`) copies the library's `support/host-runtime.js`, `host-motion.js` and `host.css` into the output when the
+**One copy rule for all three outputs.** Every build copies the library's `support/host-runtime.js`, `host-motion.js` and `host.css` into the output when the
 library is found; when it is not, the build uses the copy the output has and says so in one line. The copy is
 never edited by hand.
 
@@ -462,7 +447,7 @@ never edited by hand.
 | --- | --- | --- |
 | Report | `reports/<r>/host-runtime.js` (no longer inside `page.html`) | Inlined by `run.py report` |
 | Deck | `decks/<d>/support/engine/host-runtime.js` | As today |
-| Dashboard | `Src/Lib/host-runtime.js` (as today) | Imported by `App.jsx` (as today) |
+| Dashboard | `lib/host-runtime.js` | Loaded by the page |
 
 ## 8. How rows reach the script
 
@@ -470,7 +455,7 @@ never edited by hand.
 | --- | --- | --- | --- |
 | Report | Embedded in each box | The Python build: a bare name from the section's result, a path read with pandas (CSV as text, then the row-value rule), converted with `jsonable` | `python run.py report`. No Node |
 | Deck | Embedded in each box | `deck.js build`: CSV and JSON with `item.js` `loadRows(file, name)` (the row-value rule applied; over 10,000 rows it throws the STOP message below; `readRows` stays as it was, all text, for `fill`); a report table with `python run.py data <section> <table> --json` in that report folder | Every build |
-| Dashboard | Fetched live | The analysis server (or an export's precomputed results), as today; `Item.jsx` passes `data.rows` | Every filter change |
+| Dashboard | Fetched live | The server runs the section's `data.py` (an offline file: results worked out at export) | Every filter change |
 
 - Each box carries the rows of every source its script names, keyed as the header wrote them. Two visuals reading
   one file each carry a copy.
@@ -479,7 +464,7 @@ never edited by hand.
 - A report build needs no Node. When Node is on the path, `run.py report` also runs each script in Node to catch
   errors and the checks of section 9 early; without it, those come from `run.py shot` and dev mode.
 - A deck build needs Python only when a visual reads a report table (as `refill` does today).
-- A dashboard visual reads only its section's rows: a second source stops `npm run check`.
+- A dashboard visual reads only its section's rows.
 
 ## 9. Checks
 
@@ -530,7 +515,7 @@ box's `data-checks` attribute and the console, prefixed `check:`; `run.py shot`,
 | --- | --- | --- | --- |
 | Report | By hand: a file copy and its top lines; the calculation is written by hand (the reports skill's `references/add-a-section.md`) | `sN_<name>.py` and `sN_<name>.visual.js`, `file` set to the calculation's table | The build and check name each missed step |
 | Deck | By hand: a file copy and its top lines (the presentation skill's `references/add-a-slide.md`) | The slide file with an empty spot carrying `data-visual-file`, and `NN-<name>.visual.js` | The same |
-| Dashboard | `npm run new-section -- <name> --use <id> --page <tab> --tables ... --slot ...` | `meta` as today (the Python instructions), and `sN_<name>.visual.js` with `file` set to the section id; the columns checked against the section's rows | The same |
+| Dashboard | By hand: a folder with three files (the dashboard skill's `references/add-a-section.md`) | `sections/<id>/visual.js`, `data.py` and `settings.json` | The same |
 
 The deck's `--by`, `data-shape` and worked-out slots go: a deck reads a chart-ready file. A missing column is
 reported by `item.js script` (section 6) in every tool, with the source's columns listed.
@@ -541,7 +526,7 @@ reported by `item.js script` (section 6) in every tool, with the source's column
 | --- | --- |
 | Report | Rerun the script that writes any `data/` file it reads; `python run.py report` (sections recompute their tables, as today) |
 | Deck | Rerun the data scripts (and the report, for report tables); `node deck.js build <deck>`. `refill` goes: nothing in a slide holds data |
-| Dashboard | `npm run pipeline` (as today); the page reads the new rows. An offline copy: `npm run export` |
+| Dashboard | `python load.py`; the page reads the new rows. An offline copy: `python run.py export <name>` |
 
 ## 11. What else reads the old chart block
 
@@ -551,7 +536,7 @@ reported by `item.js script` (section 6) in every tool, with the source's column
 | Report dev mode (`S5.chart`) | The section file's `CHART` | Points at `sections/s5_<name>.visual.js`; the run checks show on the card |
 | Deck dev mode | `data-source`, chart JSON | The spot's `data-visual-file` and the script's header |
 | Dashboard dev mode | `slots`, filled HTML marks | The section's `.visual.js` header; figures in an HTML visual all come from rows, so only typed ones (static check) are marked |
-| `npm run tables` (commentary) | Section data and metrics from `check.py` | Unchanged |
+| A dashboard's `python run.py tables` (commentary) | Section rows and figures | Unchanged |
 | Report export to Excel (`run.py data`, `EXPORT`) | The calculation's tables | Unchanged |
 | Offline packing (offline-html skill) | The ECharts CDN url, freeform library urls | The new ECharts url (section 12); visual scripts and rows are already inline |
 | Gallery, thumbnails | The item drawn live | Unchanged; items draw through the runtime |
@@ -560,8 +545,7 @@ reported by `item.js script` (section 6) in every tool, with the source's column
 ## 12. ECharts version
 
 One version everywhere: ECharts **6.1.0**. `https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js` in every
-library item's head, the reports build (`run.py` `ECHARTS_CDN`) and decks (`deck.js`);
-`"echarts": "6.1.0"` (exact, no caret) in the dashboard starter. A report folder's own `echarts.min.js` (offline)
+library item's head, the reports build (`run.py` `ECHARTS_CDN`), decks (`deck.js`) and the dashboard starter. A report folder's own `echarts.min.js` (offline)
 must be that version. The library's pictures under 6.1.0 match those under 5.5.1.
 
 ## 13. Old-form copies
@@ -572,15 +556,14 @@ One answer: each tool gets a convert command, and the old form stops building.
 | --- | --- |
 | Report | `python run.py convert` (every section; needs Node) |
 | Deck | `node deck.js convert <deck>` |
-| Dashboard | `npm run convert` |
 
-Convert re-adds each old visual from the library by its recorded id (`USE`, `data-item`, `meta.use`) with its
-recorded wiring (`DATA`/`SLOTS`/`FORMAT`; `data-source`/`col`/`data-cols`/`data-format`; `slots`/`format`), so the
+Convert re-adds each old visual from the library by its recorded id (`USE`, `data-item`) with its
+recorded wiring (`DATA`/`SLOTS`/`FORMAT`; `data-source`/`col`/`data-cols`/`data-format`), so the
 new script is the library's readable one. The old block goes to `<name>.visual.old.txt` beside it, which no build
 reads; every build prints `check: <file>.visual.old.txt: the visual before conversion; redo any hand edits in
 <file>.visual.js, then delete it`. A visual with no library id (an own section, a `CHART` written as a Python
-function) gets a stub script with a `MANUAL` line and the same `.old.txt`. A build meeting an old-form section,
-slide or dashboard section stops and names the convert command.
+function) gets a stub script with a `MANUAL` line and the same `.old.txt`. A build meeting an old-form section
+or slide stops and names the convert command.
 
 ## 14. Addendum: the other item types follow the same idea
 
@@ -660,12 +643,12 @@ export default (rows, h) => h.html`
 
 LY-15 holds two boxes: the chart (`chart.visual.js`, any visual) and the note (`text.visual.js`). In a report the note is
 a text box `inside` that section. In a deck the two are `.visual.js` and `.visual-2.js`. In a dashboard they are
-`sN.visual.js` and `sN.visual-2.js`, and the note's figures are columns of the section's rows (the same on every row).
+two sections in one row: the chart, then a text box.
 
 - **Add.** In a report it is copied in by hand to `texts/<name>.visual.js` (the reports skill's `references/add-a-section.md`). Its usual
   file is `<s>::metrics`, the section it sits in or after. In a deck it is copied in by hand,
   into a slide's `text` spot or onto a plain text slide of its own (the presentation skill's `references/add-a-slide.md`).
-  `npm run new-section -- <name> --use LY-14 --page <tab> --slot ...` writes a stub analytic that returns one row.
+  In a dashboard it is a section: its `visual.js` holds the sentences and its `data.py` returns one row.
 - **Convert.** Each `{section.metric:fmt}` becomes a `figure_n` const with the right `file`/`*_file`. The written
   sentences go to `.visual.old.txt`, with a MANUAL line to rewrite them in the script.
 
@@ -690,14 +673,14 @@ first.
 **Swap**: one command per tool. Each replaces the visual in a section, slide spot or text box with another library
 visual item, through `item.js script <new> --from <old>`. It keeps `file` and every `*_file`, and carries each slot
 (and its `_format`) that the new item also has. It asks only for the new item's other slots: `--slot`, else a MANUAL
-line, and it prints them. Its `carried` info line lists only what the new header takes. It updates `data-item` / line 1 / `meta.use` and leaves the old script as
+line, and it prints them. Its `carried` info line lists only what the new header takes. It updates `data-item` / line 1 and leaves the old script as
 `<name>.visual.old.txt` (section 13's check).
 
 | Tool | Command |
 | --- | --- |
 | Report | By hand: the new item's file copied over the section's (the reports skill's `references/change-a-section.md`) |
 | Deck | By hand: the new item's file copied over the spot's file (the presentation skill's `references/change-a-slide.md`) |
-| Dashboard | `npm run swap -- <section id> <id> [--spot chart-2] [--slot ...]` |
+| Dashboard | By hand: the new item's file copied over `sections/<id>/visual.js` (the dashboard skill's `references/change-a-section.md`) |
 
 **Convert.** A copy whose spot holds a static chart or typed table gets the library item's current box, with
 `file = null` and a MANUAL line.
@@ -724,14 +707,13 @@ export default (rows, h) => h.html`Data through ${h.format(h.first(rows, value),
 | Output | Band lives in | Period box | Settings that go |
 | --- | --- | --- | --- |
 | Report | `page.html`'s masthead block, text typed in it; `<title>` is taken from the title spot | `<span data-visual-file="masthead.visual.js">` → `reports/<r>/masthead.visual.js` | `report.py` `TITLE`, `DESCRIPTION`, `PREPARED_BY`, `DATE`, `PERIOD`, `LOGO` |
-| Dashboard | `Src/Shell/frame.html` (14.4) | `Src/Shell/masthead.visual.js`, `file = "meta"`, `value = "as_of"` | config `title`, `description`, `preparedBy`, `date`, `period`, `logo`, `masthead`, `shell` |
+| Dashboard | Its `masthead.*` files; the words are lines in `page-map.json` | "Data through", from the table and date column `masthead.py` names | |
 | Deck | Not used | | |
 
 A logo is an `<img src="<file beside the page>">` or an `<svg>` typed in the logo spot. The report build inlines a
 local `img src`.
 
-- **Add.** By hand in a report and a plain dashboard (each skill's `references/change-the-look.md`); in an npm-form dashboard `npm run masthead -- MH-02 [--col
-  value=as_of]` swap the band, keeping the typed text of every spot the two bands share. With no source, the period
+- **Add.** By hand in a report and a dashboard (each skill's `references/change-the-look.md`). With no source, the period
   box becomes its sample words as plain text.
 - **Convert.** Writes the old settings' values into the spots and deletes the settings. A placeholder in
   `PERIOD`/`period` becomes the period box.
@@ -741,7 +723,7 @@ local `img src`.
 The library has one shell, SH-01: `frame.html` with the places `{{masthead}}`, `{{controls}}`, `{{nav}}`, `{{sections}}`, `{{footer}}` (root `data-shell`), and `frame.css`. It holds no nav. A nav is its own item (NV-01 tabs, NV-02 rail): `nav.js` builds its links from `window.__tabs`, rebuilds on `item:layout`, fires `item:tab` (`detail: { id }`) and hides sections with `data-tab-hidden`. Which nav and which tabs are lines in the project's `page-map.json`.
 
 - **Report.** `page.html`. The build gives each section's `<section>` `id="<section id>"` and each text box's root `id="<text name>"`.
-- **Dashboard.** `Src/Shell/frame.html` is one file holding the frame: `<style>`, the shell's block with the masthead's block in its masthead spot, and `<script>`. `Components/Shell.jsx` is a fixed mount: it puts `frame.html` in once, portals the dashboard-level filters just under the masthead and each tab's `<section id data-label>` into the sections spot, and fires `item:layout` after they render. Boxes with `data-visual-file` in the frame are drawn with `ItemHost.drawVisual`.
+- **Dashboard.** The frame, masthead and nav are files in the dashboard folder, copied from the library (the dashboard skill's `references/change-the-look.md`).
 
 ### 14.5 Controls
 
@@ -749,41 +731,18 @@ One file per kind, `control.js`: `export const html` (root `data-control="<kind>
 
 ### 14.6 Filters in a dashboard
 
-The filter's own file names its column at the top. The header uses section 2's grammar; the dashboard reads which
-filters exist from the files present.
-
-```jsx
-// CL-06 multi-select, copied from the design library. Edit freely.
-const column = "claim_type";
-const label  = "Claim type";
-const type   = "multi";        // choice, multi, dates, search, toggle, period
-const place  = "dashboard";    // "dashboard", "tab:<tab id>", "section:<section id>"
-
-export default function Filter({ value, options, onChange }) { /* the CL-06 markup */ }
-```
-
-`dashboard/Src/Filters/<name>.filter.jsx`, where the filter's name is the file's name. The page reads them with
-`import.meta.glob('./Filters/*.filter.jsx')`. The server reads the same headers (JSON after `=`) for its filter
-columns and cascades. The JSX ports in the dashboard tool (`Tools/controls/CL-xx.jsx`) gain this header. Config
-`filters` goes; `parameters` (slow filters) stays.
-
-- **Add.** `npm run new-filter -- <name> --column <col> [--use CL-06] [--type ..] [--place ..]` checks the column
-  against the loaded tables.
-- **Convert.** Writes one file per config `filters` entry, then deletes the entry.
+One line per filter in the dashboard's `page-map.json` (`filters`): its column, label, kind and place. One
+`controls/<kind>.js` per kind, copied from the library. The dashboard skill's `references/dashboard-basics.md`, "Filters".
 
 ### 14.7 Themes in a dashboard
 
 In the library a theme is one `theme.css`: line 1 the copied-from comment, then one `:root` block with every token and the
 chart series order as `--series-1: var(--navy)`, `--series-2: var(--blue)` ... (colours kept once; the runtime reads the series
-from these tokens). `dashboard/Src/theme.css` holds line 1 `/* TH-02 dark, copied from the design library. Edit freely. */`,
+from these tokens). A dashboard's `theme.css` holds line 1 `/* TH-02 dark, copied from the design library. Edit freely. */`,
 then the `:root { ... }` block exactly as `node support/item.js theme TH-02` prints it, the same block a report and a deck
-paste. `main.jsx` imports it. `Lib/theme.js` reads the tokens from the page's computed style, as the runtime does.
-`Themes/`, `tokens.json`, its `effects`, and config `theme` go. A `Reports/` file's `themeOverrides` are written as
-custom properties over the block.
+paste.
 
-- **Add.** `npm run theme -- TH-02` replaces the file.
-- **Convert.** Uses the library block of the config's theme id. With no library, it builds the block from
-  `tokens.json`'s colours and adds a MANUAL line.
+- **Add.** By hand: the theme's `theme.css` copied over the dashboard's (the dashboard skill's `references/change-the-look.md`).
 
 ### 14.8 Checks
 
@@ -801,4 +760,4 @@ custom properties over the block.
 | Motion | `motion.js` not wrapped in one function registering `window.__motions["<name>"]` |
 | Theme | A token of the default theme missing; a `--series-N` token that is not `var(--<colour token>)`; a colour repeated outside `theme.css`; a font file that is more than `@font-face` rules or has no licence `.txt` |
 
-**Each tool's build or check** stops, naming `convert`, on any old form: `texts/*.html`, the masthead settings in `report.py` or the config, `Src/Shell/*.jsx`, config `filters`, `Themes/*/tokens.json`, or a static chart in a slide. It prints a `check:` line for a filter column in no loaded table, and two filters on one column at one place.
+**Each tool's build or check** stops, naming `convert`, on any old form: `texts/*.html`, the masthead settings in `report.py`, or a static chart in a slide. It prints a `check:` line for a filter column in no loaded table, and two filters on one column at one place.

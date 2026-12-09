@@ -55,6 +55,7 @@ python run.py shot              pictures to a temporary folder, hidden; --no-pic
 - `tabs` (optional): `[ { "label": "Paid", "sections": ["s1_paid_by_month"] } ]`. Every tab section is also in `sections`, which sets the order. A section in no tab: above the tabs.
 - `title`, `description`, `prepared_by`, `date`, `logo`: the page top's words. Empty: closes up.
 - `purpose`: the storyline, kept by the main conversation. Name a new section's files by its `purpose` name.
+- `version` (optional): `"2026-11"`: the version this build is. It names the commentary words file read, `commentary/2026-11.json`. Set it only as the brief or the rerun steps say.
 - Move: move the name. Drop: delete the name (and from any control's options and any `inside` line), then the files.
 - The look, control and motion lines: `change-the-look.md`.
 

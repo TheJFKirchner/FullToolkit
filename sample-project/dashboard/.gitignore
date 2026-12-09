@@ -1,6 +1,2 @@
-node_modules/
-Dist/
-.export/
-Exports/*.html
-Data/
+data/
 __pycache__/

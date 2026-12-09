@@ -6,277 +6,114 @@ Not listed: `node_modules/`, `__pycache__/`, `shots/`, `archive/`, `runs/`, `dis
 
 ## (project folder)
 - `CLAUDE.md` | 3 KB | Plan: Claims sample project
-- `plan.md` | 574 B | Plan: Claims sample project
-- `workflow.md` | 947 B | Workflow: claims sample refresh
+- `plan.md` | 717 B | Plan: Claims sample project
+- `rerun-steps.md` | 760 B | Rerun steps: sample project scripts
 
 ## analytics/
 - `analytics/paid_claims.py` | 1 KB | Writes the paid-by-month table the deck's month slide is filled from. | run: python analytics/paid_claims.py
 
 ## dashboard/
-- `dashboard/.gitignore` | 69 B
-- `dashboard/PLAN.md` | 682 B | Plan: Claims sample dashboard
-- `dashboard/Start dashboard.cmd` | 247 B | Double-click to start the dashboard (the Python analysis server and the page) and open it ...
-- `dashboard/commentary.json` | 1 KB
-- `dashboard/dashboard.config.json` | 580 B
-- `dashboard/dev-checked.json` | 333 B
-- `dashboard/index.html` | 347 B | Dashboard
-- `dashboard/package-lock.json` | 28 KB
-- `dashboard/package.json` | 1 KB
-- `dashboard/page-map.json` | 559 B
-- `dashboard/vite.config.js` | 2 KB | Live dashboard config (npm run dev / build).
-- `dashboard/vite.export.config.js` | 1 KB | Export config: used only by Tools/export.mjs.
+- `dashboard/.gitignore` | 19 B
+- `dashboard/app.js` | 61 KB | The dashboard frame: masthead, tabs, rows and section boxes, drawn from the page map. | run: open the address the local server prints (it serves this folder). Plain JavaScript, no build:
+- `dashboard/dashboard.config.json` | 148 B
+- `dashboard/data.export.js` | 3 KB | Data source for a report file made by tools/export.py: answers from the results embedded in ...
+- `dashboard/data.hosted.js` | 800 B | Data source: a hosted data platform. NOT BUILT YET; needs access to that platform.
+- `dashboard/data.local.js` | 3 KB | Data source: the local server (server.py) that serves this folder.
+- `dashboard/index.html` | 1 KB | Dashboard
+- `dashboard/load.py` | 10 KB | Loads the dashboard's input files, then its prepared tables, into one saved copy of the ... | run: python load.py [--set name=value ...]. A slow filter's value: --set <name>=<value>, else its SETTINGS default.
+- `dashboard/masthead.py` | 547 B | Masthead figure: the last day the data covers, shown as "Data through ...". | run: called by server.py for GET /api/meta, and by python run.py check; run(db) -> {"data_through": a date}.
+- `dashboard/page-map.json` | 958 B
+- `dashboard/rerun-steps.md` | 1 KB | Rerun steps: Claims sample dashboard
+- `dashboard/run.py` | 132 KB | Commands that check, list and picture this dashboard; everything in it is put there by ...
+- `dashboard/server.py` | 32 KB | Local dashboard server: serves this folder's files and runs each section's data.py on the saved ... | run: python server.py, then open http://127.0.0.1:<port>/ (Ctrl+C stops it).
+- `dashboard/styles.css` | 14 KB | The frame's own layout: masthead, filter bars, tab row or nav, sections, rows, footer.
+- `dashboard/theme.css` | 951 B | TH-01 light, copied from the design library. Edit freely.
 
-## dashboard/Analysis/
-- `dashboard/Analysis/check.py` | 15 KB | Project check for the Analysis side (used by Tools/check.mjs; no server needed).
-- `dashboard/Analysis/detail.py` | 654 B | detail: the analytics for this tab's sections (one function per section).
-- `dashboard/Analysis/overview.py` | 783 B | overview: the analytics for this tab's sections (one function per section).
-- `dashboard/Analysis/precompute.py` | 16 KB | Precompute a report's section results for a standalone export (used by Tools/export.mjs).
-- `dashboard/Analysis/server.py` | 8 KB | Analysis server: the dashboard's only data source.
+## dashboard/commentary/
+- `dashboard/commentary/2026-09.json` | 2 KB
+- `dashboard/commentary/shell.json` | 790 B
 
-## dashboard/Analysis/Shared/
-- `dashboard/Analysis/Shared/__init__.py` | 110 B | Shared code for the Analysis/ tab modules: analytics registry, table access, period and stats helpers.
-- `dashboard/Analysis/Shared/cascade.py` | 15 KB | Dependent ("cascading") filters: each filter's option list follows the other filters in force, worked out ...
-- `dashboard/Analysis/Shared/engine.py` | 3 KB | Runs analytics (one function per section): picks the section's filters, loads its tables, caches the ...
-- `dashboard/Analysis/Shared/periods.py` | 3 KB | Period and arithmetic helpers for analytics (pandas). Return None (not 0) when a value can't ...
-- `dashboard/Analysis/Shared/pipeline.py` | 2 KB | Background pipeline runs started from the app (a slow parameter changed): Pipeline/run_all.py into a staging
-- `dashboard/Analysis/Shared/registry.py` | 7 KB | Analytics registry. Each Analysis/<tab>.py module registers one analytic (function) per dashboard section:
-- `dashboard/Analysis/Shared/reuse.py` | 5 KB | Run a report section's analytic (the reports skill's shape) live inside a dashboard section.
-- `dashboard/Analysis/Shared/scenarios.py` | 5 KB | Filter choices to test a dashboard's words under (npm run wording, through python Analysis/check.py --scenarios).
-- `dashboard/Analysis/Shared/shapes.py` | 19 KB | Sections whose numbers are declared in their .jsx meta: no Python to write.
-- `dashboard/Analysis/Shared/stats.py` | 2 KB | Statistics helpers for analytics: regression and day adjustment.
-- `dashboard/Analysis/Shared/tables.py` | 24 KB | Table access: Data/Current/*.parquet and *.csv via DuckDB, with fast filters pushed into the query.
+## dashboard/controls/
+- `dashboard/controls/dropdown.js` | 12 KB | CL-05 dropdown, copied from the design library. Edit freely.
 
-## dashboard/Data/
-- `dashboard/Data/.status-notes.json` | 355 B
+## dashboard/data/copies/as_of=2026-07/
+- `dashboard/data/copies/as_of=2026-07/app.duckdb` | 524 KB
+- `dashboard/data/copies/as_of=2026-07/copy.json` | 184 B
 
-## dashboard/Data/Current/
-- `dashboard/Data/Current/claims.parquet` | 145 KB | columns: claim_id, version, member_id, claim_type, status, paid_date, paid_amount
-- `dashboard/Data/Current/claims_paid.parquet` | 133 KB | columns: claim_id, version, member_id, claim_type, status, paid_date, paid_amount
-- `dashboard/Data/Current/manifest.json` | 1018 B
+## dashboard/data/copies/as_of=2026-08/
+- `dashboard/data/copies/as_of=2026-08/app.duckdb` | 524 KB
+- `dashboard/data/copies/as_of=2026-08/copy.json` | 184 B
 
-## dashboard/Exports/
-- `dashboard/Exports/.gitkeep` | 0 B
+## dashboard/data/copies/as_of=2026-09/
+- `dashboard/data/copies/as_of=2026-09/app.duckdb` | 524 KB
+- `dashboard/data/copies/as_of=2026-09/copy.json` | 184 B
 
-## dashboard/Pipeline/
-- `dashboard/Pipeline/README.md` | 1 KB | Pipeline/ (optional)
-- `dashboard/Pipeline/_dataset_io.py` | 11 KB | Shared writer for pipeline scripts. The only code that writes Data/.
-- `dashboard/Pipeline/claims_paid.py` | 515 B | Paid claim lines only: the table the paid-amount sections read (one row per paid claim ...
-- `dashboard/Pipeline/run_all.py` | 9 KB | Pull every table into a staging folder, then swap it in as Data/Current (only if ...
-- `dashboard/Pipeline/sources.py` | 464 B | Input files loaded as they are: one write_source line per file (table name = what ...
+## dashboard/lib/
+- `dashboard/lib/dev.css` | 5 KB | Dev mode (the author's ?dev=1 page only). Loaded by app.js with lib/dev.js; never part of ...
+- `dashboard/lib/dev.js` | 33 KB | Dev mode, the author's view: labels, marked text, source cards, checked text and click-to-edit words.
+- `dashboard/lib/echarts.min.js` | 1.1 MB | Licensed to the Apache Software Foundation (ASF) under one
+- `dashboard/lib/fit.js` | 14 KB | Chart fitting: category labels shown in full, room made for
+- `dashboard/lib/format.js` | 8 KB | Number formats (FORMATS, also used by sections when drawing) and section notes: text with {metric|format} ...
+- `dashboard/lib/host-runtime.js` | 84 KB | host-runtime.js: the design library's one shared runtime (support/chart-scripts.md, sections 3, 7 and 9). Copied verbatim ...
+- `dashboard/lib/host.css` | 15 KB | host.css: the styles a page needs for copied design-library items. Written by build-index.js; do not ...
 
-## dashboard/Reports/
-- `dashboard/Reports/_report.py` | 3 KB | Shared helper for report scripts. Mechanical only: load the report's JSON, let the script fill ...
+## dashboard/lib/react/
+- `dashboard/lib/react/LICENSE` | 1 KB
+- `dashboard/lib/react/client.js` | 305 B | "react-dom/client" for the live page: React DOM from lib/react/ (loaded by react.js beside this file), ...
+- `dashboard/lib/react/react-dom-client.production.js` | 611 KB | @license React
+- `dashboard/lib/react/react-dom.production.js` | 7 KB | @license React
+- `dashboard/lib/react/react.js` | 2 KB | React 19 for the live page from the production files beside this one: no internet. ...
+- `dashboard/lib/react/react.production.js` | 18 KB | @license React
+- `dashboard/lib/react/scheduler.production.js` | 10 KB | @license React
 
-## dashboard/Src/
-- `dashboard/Src/App.jsx` | 18 KB | Shared page for both outputs:
-- `dashboard/Src/custom.css` | 699 B | Page settings and looks-only overrides, hand-written. Wins over styles.css (which sits in @layer base).
-- `dashboard/Src/frame.css` | 7 KB | How the frame (Src/Shell/frame.html), the filters and the sections sit together on a dashboard page. ...
-- `dashboard/Src/host.css` | 11 KB | host.css: the styles a page needs for copied design-library items. Written by build-index.js; do not ...
-- `dashboard/Src/main.jsx` | 1 KB | Live dashboard entry: every section page-map.json lists (Sections/index.js), and its tabs.
-- `dashboard/Src/styles.css` | 11 KB | Layout and the plain readout look. Colors and fonts come from the theme, Src/theme.css (the ...
-- `dashboard/Src/theme.css` | 951 B | TH-01 light, copied from the design library. Edit freely.
+## dashboard/prepare/
+- `dashboard/prepare/claims.py` | 476 B | Keeps only the claim lines paid up to the end of the "Data as of" ... | run: by python load.py --set as_of=2026-09 (never by hand).
 
-## dashboard/Src/Components/
-- `dashboard/Src/Components/Commentary.jsx` | 947 B | A section's commentary (a commentary.json item): bullets across the section, the source behind a toggle.
-- `dashboard/Src/Components/DataOrigin.jsx` | 2 KB | Read-only "About this data" panel: which datasets feed a section, their source and as-of date,
-- `dashboard/Src/Components/Item.jsx` | 22 KB | A section's visual: its visual script (Src/Sections/sN_<name>.visual.js, imported with ?raw) run on the section's rows
-- `dashboard/Src/Components/Note.jsx` | 1 KB
-- `dashboard/Src/Components/SectionContext.js` | 338 B | What a section's frame tells the items inside it: its title as the reader sees ...
-- `dashboard/Src/Components/SectionFrame.jsx` | 7 KB
-- `dashboard/Src/Components/Shell.jsx` | 13 KB | The fixed mount for the page frame, Src/Shell/frame.html (the dashboard's own copy of a library ...
+## dashboard/pylib/
+- `dashboard/pylib/copies.py` | 9 KB | Saved copies of the data, one per value of a slow filter, and the commentary ...
+- `dashboard/pylib/dash.py` | 12 KB | Helpers a section's data.py may use: safe filters, grouped sums and counts, largest and smallest.
 
-## dashboard/Src/Controls/
-- `dashboard/Src/Controls/FilterBar.jsx` | 4 KB
-- `dashboard/Src/Controls/FilterControl.jsx` | 4 KB | One filter, drawn by its own file, Src/Filters/<name>.filter.jsx (a library control copied by npm run ...
-- `dashboard/Src/Controls/Segmented.jsx` | 569 B | Small toggle for section-only choices (e.g. revenue vs units). State lives in the section.
-- `dashboard/Src/Controls/Select.jsx` | 585 B | options: strings, or { value, label } objects.
+## dashboard/reports/
+- `dashboard/reports/claims-overview.json` | 137 B
 
-## dashboard/Src/Controls/Library/
-- `dashboard/Src/Controls/Library/CL-01.jsx` | 2 KB | CL-01 filter chips, copied from the design library: one removable chip per filter in force. ...
-- `dashboard/Src/Controls/Library/CL-05.jsx` | 8 KB | CL-05 dropdown, copied from the design library: one choice from a list. The markup, classes, ...
+## dashboard/sections/s1_summary/
+- `dashboard/sections/s1_summary/data.py` | 694 B | Summary band: paid total, paid lines, paid per line, the peak month, months with paid ...
+- `dashboard/sections/s1_summary/settings.json` | 138 B
+- `dashboard/sections/s1_summary/visual.js` | 2 KB | LY-12 summary-band-figures, copied from the design library. Edit freely.
 
-## dashboard/Src/Dev/
-- `dashboard/Src/Dev/dev.css` | 6 KB | Dev mode (the author's ?dev=1 page only). Loaded by Src/Dev/kit.jsx; never part of the served ...
-- `dashboard/Src/Dev/kit.jsx` | 42 KB | Dev mode for the author's own page: npm run dev, address ending ?dev=1 (Src/main.jsx loads ...
-- `dashboard/Src/Dev/marks.js` | 7 KB | Dev page only. Decides, per sentence, what is calculated, written or typed, from segments that ...
+## dashboard/sections/s2_paid_by_month/
+- `dashboard/sections/s2_paid_by_month/data.py` | 545 B | Paid amount by paid month, paid claim lines only.
+- `dashboard/sections/s2_paid_by_month/settings.json` | 326 B
+- `dashboard/sections/s2_paid_by_month/visual.js` | 776 B | CT-35 plain-line, copied from the design library. Edit freely.
 
-## dashboard/Src/Filters/
-- `dashboard/Src/Filters/FilterContext.jsx` | 4 KB | Shared fast filter state. Any filter can be fast or slow, set in dashboard.config.json:
-- `dashboard/Src/Filters/cascade.js` | 5 KB | Dependent ("cascading") filters on the page. The rules live in Analysis/Shared/cascade.py (the live dashboard asks
-- `dashboard/Src/Filters/claim_type.filter.jsx` | 8 KB | CL-05 dropdown, copied from the design library. Edit freely.
-- `dashboard/Src/Filters/kinds.js` | 8 KB | Filter types and the design-library control each is drawn with. Pure functions: the page, the ...
+## dashboard/sections/s4_paid_by_type/
+- `dashboard/sections/s4_paid_by_type/data.py` | 363 B | Paid amount by claim type, paid claim lines only; shows every type (settings.json ignores claim_type).
+- `dashboard/sections/s4_paid_by_type/settings.json` | 427 B
+- `dashboard/sections/s4_paid_by_type/visual.js` | 745 B | CT-34 plain-bars, copied from the design library. Edit freely.
 
-## dashboard/Src/Lib/
-- `dashboard/Src/Lib/commentary.js` | 3 KB | Commentary: the optional commentary.json in the dashboard folder (written by the dashboard-commentary skill).
-- `dashboard/Src/Lib/dates.js` | 2 KB | ISO date helpers (dates are "YYYY-MM-DD" strings everywhere).
-- `dashboard/Src/Lib/devkit.js` | 222 B | The place the author's dev page (npm run dev, address ending ?dev=1) plugs its layer ...
-- `dashboard/Src/Lib/fill.js` | 3 KB | What is left of filling: a text item's block (LY-10 to LY-15) gets its {metric|format} ...
-- `dashboard/Src/Lib/format.js` | 8 KB | Number formats (FORMATS, also used by sections when drawing) and section notes: text with {metric|format} ...
-- `dashboard/Src/Lib/hash.js` | 1 KB | The view in the URL hash: #tab=costs&region=East&channel=Online
-- `dashboard/Src/Lib/host-runtime.js` | 77 KB | host-runtime.js: the design library's one shared runtime (support/chart-scripts.md, sections 3, 7 and 9). Copied verbatim ...
-- `dashboard/Src/Lib/labels.js` | 829 B | Dev labels: S5 · paid-by-lob for a section, F1 · region for a filter. Read ...
-- `dashboard/Src/Lib/no-precomputed.js` | 220 B | Live dashboard: no precomputed results; every section asks the Analysis server (/api).
-- `dashboard/Src/Lib/origin.js` | 1 KB | "Where does this come from?" for one section, in business terms.
-- `dashboard/Src/Lib/places.js` | 2 KB | Fills the {{places}} of a piece of the page (the masthead, the frame) with words ...
-- `dashboard/Src/Lib/rows.js` | 1 KB | Reads a page-map tab's "sections" list: plain ids and rows (a nested list of "id" ...
-- `dashboard/Src/Lib/source.js` | 3 KB | The ONLY place the dashboard gets data from.
-- `dashboard/Src/Lib/theme.js` | 1 KB | The theme is the dashboard's own theme file (page-map.json "theme", Src/theme.css), copied from the library's ...
-- `dashboard/Src/Lib/useSection.js` | 1 KB | One section's result for its current filter values. Keeps the last result on screen while ...
-- `dashboard/Src/Lib/words.js` | 7 KB | Words that switch with the numbers, for a section's headline (its title sentence), its note ...
+## dashboard/sections/s5_lines_by_status/
+- `dashboard/sections/s5_lines_by_status/data.py` | 253 B | Claim lines by status, every status.
+- `dashboard/sections/s5_lines_by_status/settings.json` | 368 B
+- `dashboard/sections/s5_lines_by_status/visual.js` | 725 B | CT-34 plain-bars, copied from the design library. Edit freely.
 
-## dashboard/Src/Sections/
-- `dashboard/Src/Sections/index.js` | 1 KB | Section list (machinery, never edited): reads page-map.json (the tabs and their sections in order) and ...
-- `dashboard/Src/Sections/s1_summary.jsx` | 2 KB | Summary: LY-12 summary-band-figures, copied from the design library.
-- `dashboard/Src/Sections/s1_summary.visual.js` | 1 KB | LY-12 summary-band-figures, copied from the design library. Edit freely.
-- `dashboard/Src/Sections/s2_paid_by_month.jsx` | 2 KB | Paid amount by month: CT-35 plain-line.
-- `dashboard/Src/Sections/s2_paid_by_month.visual.js` | 776 B | CT-35 plain-line, copied from the design library. Edit freely.
-- `dashboard/Src/Sections/s4_paid_by_type.jsx` | 2 KB | Paid amount by claim type: CT-34 plain-bars.
-- `dashboard/Src/Sections/s4_paid_by_type.visual.js` | 745 B | CT-34 plain-bars, copied from the design library. Edit freely.
-- `dashboard/Src/Sections/s5_lines_by_status.jsx` | 2 KB | Claims by status: CT-34 plain-bars.
-- `dashboard/Src/Sections/s5_lines_by_status.visual.js` | 725 B | CT-34 plain-bars, copied from the design library. Edit freely.
-- `dashboard/Src/Sections/s6_detail_summary.jsx` | 2 KB | Detail summary: LY-12 summary-band-figures, copied from the design library.
-- `dashboard/Src/Sections/s6_detail_summary.visual.js` | 1 KB | LY-12 summary-band-figures, copied from the design library. Edit freely.
+## dashboard/sections/s6_detail_summary/
+- `dashboard/sections/s6_detail_summary/data.py` | 526 B | Detail band: paid total, paid lines, average, largest and smallest paid line.
+- `dashboard/sections/s6_detail_summary/settings.json` | 147 B
+- `dashboard/sections/s6_detail_summary/visual.js` | 2 KB | LY-12 summary-band-figures, copied from the design library. Edit freely.
 
-## dashboard/Src/Shell/
-- `dashboard/Src/Shell/frame.css` | 2 KB | SH-03 tabs, split from the old frame.html by npm run convert. Edit freely.
-- `dashboard/Src/Shell/frame.html` | 437 B
-- `dashboard/Src/Shell/frame.js` | 3 KB | SH-03 tabs, split from the old frame.html by npm run convert. Edit freely.
-- `dashboard/Src/Shell/masthead.css` | 2 KB | MH-04, split from the old frame.html by npm run convert. Edit freely.
-- `dashboard/Src/Shell/masthead.html` | 589 B | {{title}}
-- `dashboard/Src/Shell/masthead.visual.js` | 272 B | MH-04 compact-bar, copied from the design library. Edit freely.
-- `dashboard/Src/Shell/updated.visual.js` | 287 B | The date spot's box: the day the data was pulled (MH-04 compact-bar's date). Edit freely.
-
-## dashboard/Tools/
-- `dashboard/Tools/cardframe.mjs` | 2 KB | npm run card-frame -- CF-04 [--in <section id>] [--library <folder>]
-- `dashboard/Tools/cdp.mjs` | 9 KB | A headless Chrome or Edge driven over the DevTools protocol, shared by npm run shot ...
-- `dashboard/Tools/check.mjs` | 3 KB | npm run check (also runs first in npm run build). No server needed.
-- `dashboard/Tools/convert.mjs` | 43 KB | npm run convert [-- --library <folder>]: turns an old-form dashboard into the new form (chart-scripts.md ...
-- `dashboard/Tools/dev.mjs` | 4 KB | npm run dev [-- --open] [-- --port 5173] [-- --host] npm run stop stops it
-- `dashboard/Tools/devcard.mjs` | 3 KB | Dev page only: answers /__dev/card?id=<section id> with what the source card shows that the page ...
-- `dashboard/Tools/devedit.mjs` | 13 KB | Dev page only: endpoints for checked marks (dev-checked.json), commentary edits (commentary.json) and copied references.
-- `dashboard/Tools/export.mjs` | 16 KB | The build step of a report. A report normally runs as python Reports/<name>.py, which fills ...
-- `dashboard/Tools/fonts.mjs` | 930 B | npm run fonts -- FS-03 [--library <folder>]
-- `dashboard/Tools/frame.mjs` | 11 KB | The page frame, copied from the design library's piece folders. The dashboard owns the files ...
-- `dashboard/Tools/headers.mjs` | 8 KB | The dashboard's own pasted copies, read the way the page and the analysis server read ...
-- `dashboard/Tools/library.mjs` | 13 KB | The design library, for npm run new-section -- --use and npm run theme. Found, in ...
-- `dashboard/Tools/motion.mjs` | 2 KB | Copies a library motion (MO-nn) into the dashboard as Src/Motion/<name>.js, once per motion.
-- `dashboard/Tools/nav.mjs` | 2 KB | Copies a nav piece (tabs across the top, or a rail down the side) into ... | run: npm run nav -- NV-01 [--library <folder>]   (no id: lists the library's navs). nav.js is not copied: the page draws the links itself.
-- `dashboard/Tools/new-filter.mjs` | 6 KB | npm run new-filter -- <name> --column <col> [--use CL-06] [--type multi] [--place dashboard|tab:<id>|section:<id>]
-- `dashboard/Tools/new-section.mjs` | 51 KB | npm run new-section: writes one section from a design library item: Src/Sections/sN_<name>.jsx (its meta, words
-- `dashboard/Tools/pagefiles.mjs` | 6 KB | Vite plugin: the page's own files, found through page-map.json. `import ... from 'virtual:page-files'` gives
-- `dashboard/Tools/pagemap.mjs` | 8 KB | The page map (page-map.json): read, write and edit it; shared by every tool that needs ...
-- `dashboard/Tools/pieces.mjs` | 3 KB | The library's piece folders (theme, shell, masthead, control, text box): what a tool copies from ...
-- `dashboard/Tools/probe.mjs` | 22 KB | npm run probe -- <steps.json> [--url <page>] npm run probe -- --hover-all
-- `dashboard/Tools/project.mjs` | 59 KB | Shared by check.mjs, status.mjs and export.mjs: load the project and validate it.
-- `dashboard/Tools/py.mjs` | 2 KB | The Python command for this dashboard: "python" in dashboard.config.json (default: python, or python3 off Windows).
-- `dashboard/Tools/registry.mjs` | 3 KB | Prints the section registry (Src/Sections/index.js, which reads page-map.json) as one JSON line: { sections: [{ ...
-- `dashboard/Tools/reword.mjs` | 18 KB | npm run reword: sets a section's words and units in one call: title, description, note, ...
-- `dashboard/Tools/shot.mjs` | 6 KB | npm run shot -- [tab or section id] [out.png] [filter=value ...] [--dev]
-- `dashboard/Tools/show.mjs` | 7 KB | npm run show -- <ID> [--library <folder>]
-- `dashboard/Tools/splitframe.mjs` | 6 KB | An older frame.html holds the masthead inside it (its words typed in the spots, its ...
-- `dashboard/Tools/status.mjs` | 9 KB | npm run status [-- --json]
-- `dashboard/Tools/stop.mjs` | 1 KB | npm run stop: stops this dashboard's npm run dev (the page and the Python server), ...
-- `dashboard/Tools/swap.mjs` | 7 KB | npm run swap -- <section id> <library id> [--spot chart-2] [--slot <slot>=<column>[,<column>]] ... [--library <folder>]
-- `dashboard/Tools/tables.mjs` | 3 KB | npm run tables -- --sections <id,id> [--by <filter column,column>] [--out <file>]
-- `dashboard/Tools/theme.mjs` | 2 KB | npm run theme -- TH-02 [--no-fonts] [--library <folder>]
-- `dashboard/Tools/wording.json` | 965 B
-- `dashboard/Tools/wording.mjs` | 9 KB | npm run wording (also run by npm run check). No server needed.
-
-## dashboard/Tools/controls/
-- `dashboard/Tools/controls/CL-01.jsx` | 2 KB | CL-01 filter chips, copied from the design library: one removable chip per filter in force. ...
-- `dashboard/Tools/controls/CL-02.jsx` | 3 KB | CL-02 period switch, copied from the design library. Edit freely.
-- `dashboard/Tools/controls/CL-03.jsx` | 6 KB | CL-03 range gate, copied from the design library. Edit freely.
-- `dashboard/Tools/controls/CL-05.jsx` | 5 KB | CL-05 dropdown, copied from the design library. Edit freely.
-- `dashboard/Tools/controls/CL-06.jsx` | 5 KB | CL-06 multi-select, copied from the design library. Edit freely.
-- `dashboard/Tools/controls/CL-07.jsx` | 5 KB | CL-07 date range, copied from the design library. Edit freely.
-- `dashboard/Tools/controls/CL-08.jsx` | 2 KB | CL-08 toggle, copied from the design library. Edit freely.
-- `dashboard/Tools/controls/CL-09.jsx` | 3 KB | CL-09 search box, copied from the design library. Edit freely.
-
-## dashboard-plain/
-- `dashboard-plain/.gitignore` | 19 B
-- `dashboard-plain/app.js` | 57 KB | The dashboard frame: masthead, tabs, rows and section boxes, drawn from the page map. | run: open the address the local server prints (it serves this folder). Plain JavaScript, no build:
-- `dashboard-plain/commentary.json` | 1 KB
-- `dashboard-plain/dashboard.config.json` | 148 B
-- `dashboard-plain/data.export.js` | 3 KB | Data source for a report file made by tools/export.py: answers from the results embedded in ...
-- `dashboard-plain/data.hosted.js` | 985 B | Data source: a hosted data platform. NOT BUILT YET; needs access to that platform.
-- `dashboard-plain/data.local.js` | 3 KB | Data source: the local server (server.py) that serves this folder.
-- `dashboard-plain/index.html` | 1 KB | Dashboard
-- `dashboard-plain/load.py` | 6 KB | Loads the dashboard's input files, then its prepared tables, into data/app.duckdb. | run: python load.py [--set name=value ...] [--out <file>]. Stop python server.py first: Windows will not replace a file in use.
-- `dashboard-plain/masthead.py` | 366 B | Masthead figure: the last paid date in the data, shown as "Data through ...". | run: called by server.py for GET /api/meta; run(db) -> {"data_through": a date}.
-- `dashboard-plain/page-map.json` | 585 B
-- `dashboard-plain/run.py` | 172 KB | Commands that add to, change, check and picture this dashboard: sections, filters, theme, frames.
-- `dashboard-plain/server.py` | 35 KB | Local dashboard server: serves this folder's files, runs each section's data.py, reloads the data on ...
-- `dashboard-plain/styles.css` | 15 KB | The frame's own layout: masthead, filter bars, tab row or nav, sections, rows, footer. Ported ...
-- `dashboard-plain/theme.css` | 951 B | TH-01 light, copied from the design library. Edit freely.
-
-## dashboard-plain/controls/
-- `dashboard-plain/controls/dropdown.js` | 12 KB | CL-05 dropdown, copied from the design library. Edit freely.
-
-## dashboard-plain/data/
-- `dashboard-plain/data/app.duckdb` | 524 KB
-
-## dashboard-plain/lib/
-- `dashboard-plain/lib/dev.css` | 6 KB | Dev mode (the author's ?dev=1 page only). Loaded by app.js with lib/dev.js; never part of ...
-- `dashboard-plain/lib/dev.js` | 32 KB | Dev mode, the author's view: labels, marked text, source cards, checked text and click-to-edit words.
-- `dashboard-plain/lib/echarts.min.js` | 1.1 MB | Licensed to the Apache Software Foundation (ASF) under one
-- `dashboard-plain/lib/fit.js` | 14 KB | Chart fitting, moved from today's Src/Components/Item.jsx (fix texts reworded for this layout): category labels shown ...
-- `dashboard-plain/lib/format.js` | 8 KB | Number formats (FORMATS, also used by sections when drawing) and section notes: text with {metric|format} ...
-- `dashboard-plain/lib/host-runtime.js` | 84 KB | host-runtime.js: the design library's one shared runtime (support/chart-scripts.md, sections 3, 7 and 9). Copied verbatim ...
-- `dashboard-plain/lib/host.css` | 15 KB | host.css: the styles a page needs for copied design-library items. Written by build-index.js; do not ...
-
-## dashboard-plain/lib/react/
-- `dashboard-plain/lib/react/LICENSE` | 1 KB
-- `dashboard-plain/lib/react/client.js` | 305 B | "react-dom/client" for the live page: React DOM from lib/react/ (loaded by react.js beside this file), ...
-- `dashboard-plain/lib/react/react-dom-client.production.js` | 611 KB | @license React
-- `dashboard-plain/lib/react/react-dom.production.js` | 7 KB | @license React
-- `dashboard-plain/lib/react/react.js` | 2 KB | React 19 for the live page from the production files beside this one: no internet. ...
-- `dashboard-plain/lib/react/react.production.js` | 18 KB | @license React
-- `dashboard-plain/lib/react/scheduler.production.js` | 10 KB | @license React
-
-## dashboard-plain/pylib/
-- `dashboard-plain/pylib/dash.py` | 11 KB | Helpers a section's data.py may use: safe filters, grouped sums and counts, largest and smallest.
-
-## dashboard-plain/reports/
-- `dashboard-plain/reports/claims-overview.json` | 137 B
-
-## dashboard-plain/sections/s1_summary/
-- `dashboard-plain/sections/s1_summary/data.py` | 694 B | Summary band: paid total, paid lines, paid per line, the peak month, months with paid ...
-- `dashboard-plain/sections/s1_summary/settings.json` | 138 B
-- `dashboard-plain/sections/s1_summary/visual.js` | 2 KB | LY-12 summary-band-figures, copied from the design library. Edit freely.
-
-## dashboard-plain/sections/s2_paid_by_month/
-- `dashboard-plain/sections/s2_paid_by_month/data.py` | 545 B | Paid amount by paid month, paid claim lines only.
-- `dashboard-plain/sections/s2_paid_by_month/settings.json` | 326 B
-- `dashboard-plain/sections/s2_paid_by_month/visual.js` | 776 B | CT-35 plain-line, copied from the design library. Edit freely.
-
-## dashboard-plain/sections/s4_paid_by_type/
-- `dashboard-plain/sections/s4_paid_by_type/data.py` | 363 B | Paid amount by claim type, paid claim lines only; shows every type (settings.json ignores claim_type).
-- `dashboard-plain/sections/s4_paid_by_type/settings.json` | 427 B
-- `dashboard-plain/sections/s4_paid_by_type/visual.js` | 745 B | CT-34 plain-bars, copied from the design library. Edit freely.
-
-## dashboard-plain/sections/s5_lines_by_status/
-- `dashboard-plain/sections/s5_lines_by_status/data.py` | 253 B | Claim lines by status, every status.
-- `dashboard-plain/sections/s5_lines_by_status/settings.json` | 368 B
-- `dashboard-plain/sections/s5_lines_by_status/visual.js` | 725 B | CT-34 plain-bars, copied from the design library. Edit freely.
-
-## dashboard-plain/sections/s6_detail_summary/
-- `dashboard-plain/sections/s6_detail_summary/data.py` | 526 B | Detail band: paid total, paid lines, average, largest and smallest paid line.
-- `dashboard-plain/sections/s6_detail_summary/settings.json` | 147 B
-- `dashboard-plain/sections/s6_detail_summary/visual.js` | 2 KB | LY-12 summary-band-figures, copied from the design library. Edit freely.
-
-## dashboard-plain/tools/
-- `dashboard-plain/tools/_common.py` | 30 KB | Shared code for tools/probe.py, wording.py and tables.py: the page map, sections, words, server and hidden ...
-- `dashboard-plain/tools/convert.py` | 28 KB | Converts an npm-form dashboard into a new plain dashboard folder; the old folder is only ... | run: python tools/convert.py <npm dashboard folder> <new folder> [--library <design-library folder>]
-- `dashboard-plain/tools/export.py` | 26 KB | Offline report file: one self-contained HTML of chosen tabs, every kept filter choice precomputed.
-- `dashboard-plain/tools/probe.py` | 23 KB | Drives the dashboard in hidden Chrome or Edge as a reader would, to test hover ...
-- `dashboard-plain/tools/tables.py` | 7 KB | Scenario tables for the dashboard-commentary skill: each section's rows and figures per filter scenario.
-- `dashboard-plain/tools/wording.py` | 13 KB | Wording check: every section's words under many filter choices, flagging those that read wrong.
+## dashboard/tools/
+- `dashboard/tools/_common.py` | 32 KB | Shared code for tools/probe.py, wording.py and tables.py: the page map, sections, words, server and hidden ...
+- `dashboard/tools/export.py` | 30 KB | Offline report file: one self-contained HTML of chosen tabs, every kept filter choice precomputed.
+- `dashboard/tools/probe.py` | 23 KB | Drives the dashboard in hidden Chrome or Edge as a reader would, to test hover ...
+- `dashboard/tools/tables.py` | 8 KB | Scenario tables for the dashboard-commentary skill: each section's rows and figures per filter scenario.
+- `dashboard/tools/wording.py` | 13 KB | Wording check: every section's words under many filter choices, flagging those that read wrong.
 
 ## data/
 - `data/paid_by_month.csv` | 472 B | columns: month, paid_amount
 
 ## decks/claims-readout/
-- `decks/claims-readout/presentation.html` | 99 KB | Claims readout
+- `decks/claims-readout/presentation.html` | 104 KB | Claims readout
+- `decks/claims-readout/rerun-steps.md` | 1013 B | Rerun steps: Claims readout deck
 
 ## decks/claims-readout/slides/
 - `decks/claims-readout/slides/01-title.html` | 334 B | Paid claims, by month and claim type
@@ -287,9 +124,12 @@ Not listed: `node_modules/`, `__pycache__/`, `shots/`, `archive/`, `runs/`, `dis
 - `decks/claims-readout/slides/04-hero-total.html` | 1 KB | Paid claims by claim type, in total
 - `decks/claims-readout/slides/04-hero-total.visual.js` | 945 B | HC-15 figure-tiles, copied from the design library. Edit freely.
 - `decks/claims-readout/slides/05-next-steps.html` | 359 B
-- `decks/claims-readout/slides/commentary.json` | 316 B
 - `decks/claims-readout/slides/dev-checked.json` | 257 B
-- `decks/claims-readout/slides/page-map.json` | 187 B
+- `decks/claims-readout/slides/page-map.json` | 345 B
+
+## decks/claims-readout/slides/commentary/
+- `decks/claims-readout/slides/commentary/commentary.json` | 502 B
+- `decks/claims-readout/slides/commentary/shell.json` | 347 B
 
 ## decks/claims-readout/support/
 - `decks/claims-readout/support/styles.css` | 32 KB | Deck look. Change the settings below for spacing and sizes, then open presentation.html again.
@@ -304,19 +144,27 @@ Not listed: `node_modules/`, `__pycache__/`, `shots/`, `archive/`, `runs/`, `dis
 - `decks/claims-readout/support/engine/pieces.js` | 20 KB | Folder items: themes, shells, mastheads, controls, slides, layouts and text boxes (one folder per item). ...
 - `decks/claims-readout/support/engine/wording.json` | 1 KB
 
+## decks/claims-readout/support/motion/
+- `decks/claims-readout/support/motion/fade-in.css` | 1011 B | FX-02 fade-in, copied from the design library. Edit freely.
+- `decks/claims-readout/support/motion/rise.css` | 993 B | FX-01 rise, copied from the design library. Edit freely.
+
 ## inputs/
 - `inputs/claims.csv` | 454 KB | columns: claim_id, version, member_id, claim_type, status, paid_date, paid_amount
 
 ## reports/claims-review/
 - `reports/claims-review/claims-review.html` | 156 KB | Paid claims by month and claim type
-- `reports/claims-review/commentary.json` | 399 B
 - `reports/claims-review/dev-checked.json` | 85 B
 - `reports/claims-review/host-motion.js` | 6 KB | host-motion.js: plays copied design-library animations (support/using-items.md, "Adding an animation"). Copy verbatim once,
 - `reports/claims-review/host-runtime.js` | 84 KB | host-runtime.js: the design library's one shared runtime (support/chart-scripts.md, sections 3, 7 and 9). Copied verbatim ...
 - `reports/claims-review/host.css` | 14 KB | host.css: the styles a page needs for copied design-library items. Written by build-index.js; do not ...
 - `reports/claims-review/page-map.json` | 704 B
 - `reports/claims-review/report.py` | 1 KB | Paid claims by month and claim type (created 2026-11-30)
-- `reports/claims-review/run.py` | 450 KB | Run and build this report. Do not edit. Do not read unless a command ended ...
+- `reports/claims-review/rerun-steps.md` | 664 B | Rerun steps: Claims review report
+- `reports/claims-review/run.py` | 360 KB | Run and build this report. Do not edit. Do not read unless a command ended ...
+
+## reports/claims-review/commentary/
+- `reports/claims-review/commentary/commentary.json` | 586 B
+- `reports/claims-review/commentary/shell.json` | 400 B
 
 ## reports/claims-review/controls/
 - `reports/claims-review/controls/dropdown.js` | 12 KB | CL-05 dropdown, copied from the design library. Edit freely.

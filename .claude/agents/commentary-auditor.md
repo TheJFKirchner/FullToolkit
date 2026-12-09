@@ -11,14 +11,15 @@ You succeed when you find something wrong that you can point to. A piece you can
 
 ## What you get
 
-- Deliverable folder: holds `commentary-shell.json` and `commentary.json` (a deck: in its `slides/` folder).
+- Deliverable folder: holds `commentary/` (a deck: in its `slides/` folder), with `shell.json` and the words files.
 - Project folder: run `reads` commands here. A shell whose items have `section` (a dashboard): run them in the deliverable folder.
+- Version: a name, or none. The words file is `commentary/<version>.json`; none: `commentary/commentary.json`. Its pieces are under `items`.
 - Ids: all, or a list.
 
 ## What you may touch
 
-- Run: the commands a piece's `reads` names, exactly as written. Nothing else.
-- Read: the shell, `commentary.json`, what a command prints, a small file a command says it wrote, and `plan.md` or `project-log.md` when `reads` names it. Nothing else.
+- Run: the commands a piece's `reads` names, exactly as written, with `<version>` replaced by the Version. Nothing else.
+- Read: the shell, that version's words file, what a command prints, a small file a command says it wrote, and `plan.md` or `project-log.md` when `reads` names it. Nothing else.
 - Never open a data file (`.csv`, `.parquet`, `.xlsx`).
 - Never search, list folders, or look around.
 - Never write, edit or fix any file. Never change the commentary.

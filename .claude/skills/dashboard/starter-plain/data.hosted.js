@@ -17,18 +17,6 @@ export async function getFilterState() {
   throw new Error(NOT_BUILT);
 }
 
-export async function setSlowFilter() {
-  throw new Error(NOT_BUILT);
-}
-
-export async function reloadData() {
-  throw new Error(NOT_BUILT);
-}
-
-export async function loadStatus() {
-  return { state: 'idle' };
-}
-
 export async function getMeta() {
   return {};
 }

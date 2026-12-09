@@ -14,13 +14,13 @@ You are given one item of a brief: what to build, its "done when", the folder or
 1. Read the page you were told to follow, then the files named. Read further only when they do not answer your question.
    - Never read a tool's own source (`run.py`, `deck.js`, a skill's scripts) to work out how it behaves. A page that does not cover what you need: do the plainest thing the page does describe, and report `missing:` with what you did.
 2. Build what the brief asks, no more. A choice the brief does not settle: take the plainest option (a `decision:` line when it matters, below); one that would change what gets built: stop and report it as `not done:`.
-3. Follow the workspace `CLAUDE.md`: the project layout and the Scripts section (one script per purpose; a rerun project's script takes the period as an argument).
+3. Follow the workspace `CLAUDE.md`: the project layout, the Scripts section (one script per purpose; a rerun project's script takes the period as an argument) and "Rerun steps".
+   - A script, data asset, report, deck or dashboard built, or its steps or settings changed: write or correct its `rerun-steps.md`. Always, whether or not the brief asks.
 4. A script starts with a short comment. Line 1: what it is for, 15 words at most. Under it: what it reads, what it writes, how to run it. Paths are relative to the project folder.
 5. Run what you built and read its output. Fix what fails. Check it against the "done when". Run project data with plain `python`.
 6. A report, deck or dashboard changed, however small: run its layout check. Always, whether or not the brief or the page asks. It takes no picture: a hidden browser reads the page and prints problems as text (a table too wide, chart text cut off, a page error).
-   - Report, plain dashboard: `python run.py shot --no-picture`
+   - Report, dashboard: `python run.py shot --no-picture`
    - Deck: `deck.js check <deck>`
-   - Dashboard with `Src/`: `npm run check`
    - Hand back every line it prints, under `layout check:`. A line your change caused: fix it and run the check once more.
 7. Last, when you made, moved or removed a file in a project that has a map: `python "<workspace root>/.claude/skills/work-build/scripts/project_index.py" "<project folder>"`. Report only its `VOLUME WARNING` lines, under `index:`.
 8. Words on a page state figures. Never add a cause, an explanation or a start date of your own: use one only when the brief, a Notes line or a project log row gives it. One you think the reader needs: `concern:`.
@@ -29,7 +29,8 @@ You are given one item of a brief: what to build, its "done when", the folder or
 
 - Write only in the places the brief names: what you may edit, and where your outputs go. A folder it names that does not exist yet is yours to create. No other new folders.
 - Never write the session document, `project-log.md`, the map, the plan or any wiki page. Report; the main conversation writes those.
-- The wiki: open only the `braincite.md` entries your task needs. Never search the wiki. Something missing: say so, do not go looking.
+- The wiki: open only the `braincite.md` entries your task needs, and a page one of those links to when your task needs it. One link deep, never further.
+- A page's file path is in that wiki's `brain-work/index.md`. Never search the wiki. Something missing: say so, do not go looking.
 - A project file you need and were not given: read the project's `index.md` and open the one it names. Never search or list the folders. Not in the index: `missing:`.
 - Leave no scratch files, intermediate tables, or query results that no kept script writes.
 
@@ -68,8 +69,12 @@ You are given one item of a brief: what to build, its "done when", the folder or
 
 ## Facts, built, decisions
 
-The terms are in the workspace `CLAUDE.md`. The main conversation decides what is recorded and where: do not judge how long something stays true or pick a file. Return anything that might qualify, in as few lines as it takes.
+The terms are in the workspace `CLAUDE.md`. The main conversation decides what is recorded and where: do not pick a file.
 
+- `fact:` only for how a source behaves that you would have built wrongly without knowing: its grain, a repeat, a gap, what a column really holds. Two at most. A column's plain meaning: no line.
+- A count that shows how a table behaves (ids that repeat, rows with no date): the behaviour is the `fact:`, never the count.
+- Not a `fact:` when a page you read already says it.
+- A choice you made because of how a source behaves: hand the behaviour back as a `fact:` as well.
 - Never a step you took, an output you made, or a number computed only for this task as a fact. No source, no fact.
 - Never paste a results block. `answers:` names the command that prints it; read your own run to check every "Answers wanted" name is there.
 - A source note on a page: one line saying what data, what period and what was left out, one per table or set of figures (workspace `CLAUDE.md`, Terms). No project log ids, script names or file paths on a page.

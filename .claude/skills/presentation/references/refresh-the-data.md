@@ -6,7 +6,7 @@ Nothing in a slide holds data: each build reads every visual's and every words' 
 
 ## Steps
 
-1. Rerun the scripts that write the deck's tables (the project map's refresh order), and the report for report tables.
+1. Rerun the scripts that write the deck's tables (the First line of the deck's `rerun-steps.md`), and the report for report tables.
 2. Build:
    ```
    node <skill>/scripts/deck.js build <deck>
@@ -26,3 +26,4 @@ Nothing in a slide holds data: each build reads every visual's and every words' 
 
 - `Rerun: yes`: the new period is a new version. The delivered deck is copied to `versions/<period>/<name>-<period>.html`. A rerun of the same version overwrites those copies; an earlier version's files are never touched.
 - `Rerun: in place`: nothing is copied.
+- A deck with commentary and versions: set `"version"` in `slides/page-map.json` to the new version before the build (`deck-basics.md`, "The map"). The build stops when that version has no commentary words file yet: say so in your reply; the main conversation starts it.

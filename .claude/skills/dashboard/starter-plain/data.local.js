@@ -2,8 +2,9 @@
 // getSection(id, filters) -> { rows: [...], figures: {...} }; a failure throws an Error with the server's plain words.
 // getFilters() -> { <filter name>: { choices: [...] } or { min, max } or {} }: each page-map filter's choices.
 // getFilterState(query, changed) -> { filters, changes }: the same, given the values in force (dependent filters).
-// setSlowFilter(name, value), reloadData(), loadStatus(): reload the data (load.py) and follow the run.
-// getMeta() -> { source, data_through, updated }: the masthead's and footer's words (each may be null).
+// getMeta(query) -> { source, data_through, updated }: the masthead's and footer's words (each may be null) for the saved
+//   copy the query's slow filter values pick (URLSearchParams; none: the default copy). Nothing here starts a load.
+// The slow filters' values travel with each request like the other filters: the server answers from that saved copy.
 // health() -> true when the server answers GET /api/health with { ok: true }.
 
 async function readJson(res) {
@@ -48,22 +49,9 @@ export async function getFilters() {
   return (await getFilterState()).filters;
 }
 
-const postJson = (path, body) => ask(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-/** A slow filter's new value: the server reloads the data with it (load.py). -> the load status. */
-export async function setSlowFilter(name, value) {
-  return postJson('api/slow-filter', { name, value });
-}
-/** The same data loaded again (server.py --dev only). -> the load status. */
-export async function reloadData() {
-  return postJson('api/load', {});
-}
-/** { state: idle | running | failed, elapsed, error, log, set }. */
-export async function loadStatus() {
-  return ask('api/load/status');
-}
-
-export async function getMeta() {
-  return ask('api/meta');
+export async function getMeta(query = new URLSearchParams()) {
+  const text = new URLSearchParams(query).toString();
+  return ask(`api/meta${text ? `?${text}` : ''}`);
 }
 
 export async function health() {

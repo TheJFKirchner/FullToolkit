@@ -1,0 +1,19 @@
+<!-- plain slide, copied from the presentation skill. Edit freely; keep data-item="" on the visual's box: the deck's styles size the chart by it. -->
+<section id="by-type" data-section="Results">
+  <p class="kicker" data-spot="kicker">Which claim type drives paid</p>
+  <h2 data-spot="headline">Paid is driven by {largest_label} claims: {largest:$short} against {smallest:$short} for {smallest_label}</h2>
+  <div class="content">
+    <div data-place="left" style="flex: 1; display: grid; grid-template-columns: 3fr 2fr; gap: var(--split-gap); min-height: 0; min-width: 0;">
+      <div data-spot="chart" data-item="" data-visual-file="by-type.visual.js"></div>
+      <div class="commentary">
+        <h3 data-spot="text">Paid amount by claim type</h3>
+        <ul data-spot="bullets">
+          <li>Together the two types paid {total:$short}.</li>
+          <li>{largest_label} paid {diff[professional,facility]:$short} more than {smallest_label}.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footnote" data-spot="footnote">Comes from sample claims data, {paid_amount_words.first_label:month_long} to {paid_amount_words.latest_label:month_long}; paid claims only</div>
+  <div data-words data-file="data/paid_by_month.csv" hidden></div>
+</section>

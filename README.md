@@ -56,6 +56,7 @@ Each is one file in `.claude/agents/`.
 | [test-wiki](test-wiki) | A made-up sample team wiki and personal wiki (pages, templates, rules, raw documents, a session document and a sample project) for trying the brain skills |
 | [sample-project](sample-project) | A made-up claims project with one report, one deck and one dashboard, kept in git; new toolkit features, dev mode first, are tried here (its `CLAUDE.md`, "Try it") |
 | [plans](plans) | Build plans, and the orchestration test (to run in a new conversation, with its made-up data and checks), and `export-tests/`: four unattended test scenarios, a driver that runs them as headless sessions with a stand-in user, and scripts that analyse their cost |
+| [trial-decks](trial-decks) | A side-by-side trial of two versions of the sample deck, one built with the deck guidance (`with-guidance`) and one without (`without-guidance`), so the two can be compared; open each `presentation.html` in a browser |
 
 ## Set up (once per machine)
 

@@ -1,0 +1,22 @@
+{
+  "title": "Claims story",
+  "theme": "support/theme.css",
+  "fonts": "support/fonts.css",
+  "fonts_from": "theme",
+  "slides": [
+    "opening",
+    "total-paid",
+    "trend",
+    "by-type",
+    "review-steps",
+    "the-ask"
+  ],
+  "purpose": {
+    "opening": "Opens: what the readout covers and its one message.",
+    "total-paid": "The size of it: total paid over the period.",
+    "trend": "When paid peaked and when it dipped.",
+    "by-type": "Which claim type drives paid.",
+    "review-steps": "How a claim is reviewed, so the ask makes sense.",
+    "the-ask": "What the room is asked to decide."
+  }
+}

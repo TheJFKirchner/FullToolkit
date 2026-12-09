@@ -1,0 +1,13 @@
+<!-- note: Own design, one large figure. Says the total paid over the period. Its words read the monthly paid table, data/paid_by_month.csv, written by the analytics script. -->
+<section id="total-paid" data-section="Results">
+  <p class="kicker" data-spot="kicker">The size of it</p>
+  <h2 data-spot="headline">Claims paid {total:$short} over the period</h2>
+  <div class="content middle">
+    <div class="stat">
+      <p class="stat-value" style="font-size: 104pt;" data-spot="figure">{total:$short}</p>
+      <p class="stat-label text-lg" data-spot="text">Paid, {first_label:month_long} to {latest_label:month_long}</p>
+    </div>
+  </div>
+  <div class="footnote" data-spot="footnote">Comes from sample claims data, {first_label:month_long} to {latest_label:month_long}; paid claims only</div>
+  <div data-words data-file="data/paid_by_month.csv" hidden></div>
+</section>

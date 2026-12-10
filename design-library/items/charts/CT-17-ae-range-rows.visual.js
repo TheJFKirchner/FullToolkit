@@ -2,7 +2,6 @@
 // Use for showing actual against expected by segment over time, fairly across segments of different size; draws one row per segment with its expected range as a grey bar around 100%, the earlier periods as hollow dots, the current period as a dashed estimate marker, and any value outside the range as a labelled diamond in the favourable or unfavourable colour.
 // data: label (text, one); low (number, one); range (number, one); earlier (number, one); estimate (number, optional); above (number, optional); below (number, optional)
 // recipe: First one row per segment (label, low, range: the expected range, indexed to 100); then one row per point, giving its label and its value in earlier (a past period), estimate (the current period), above or below, other cells empty
-// from: james-themes
 const file     = "sample";
 const label    = "group";
 const low      = "low";
@@ -43,12 +42,6 @@ export const sample = [
 
 export const basisLine = "Incurred claims against the pricing expected for each segment, paid through Oct 2026; Q3 26 is mostly IBNR, so it is an estimate. The range is wider where a segment has fewer member months. Sample values.";
 
-export const notesText = `
-- Each row is indexed to its own expected (100%), so small and large segments compare fairly; the range bar shows how much noise to expect at that size.
-- The current period takes the estimate style (\`var(--tint)\` fill, dashed \`var(--blue)\` border) because it is mostly IBNR; its label says "est." too.
-- Values outside the range are one series, each point coloured for its direction and labelled in words, so they read without colour.
-`;
-
 export default (rows, h) => {
   const segs = rows.filter(r => r[low] != null);                       // one row per segment: its expected range
   const pts = c => c ? rows.filter(r => r[c] != null) : [];            // one row per point
@@ -60,7 +53,7 @@ export default (rows, h) => {
   return {
     legend: { top: 0, left: 0, itemGap: 16, data: [{ name: h.title(range), icon: "rect" }, { name: h.title(earlier), icon: "circle" },
       estimate && { name: h.title(estimate), icon: "circle" }, above && { name: "Outside, unfavourable", icon: "diamond" }, below && { name: "Outside, favourable", icon: "diamond" }].filter(Boolean) },
-    grid:  { left: 8, right: 150, top: 44, bottom: 34, containLabel: true },
+    grid:  { left: 8, right: 150, top: 44, bottom: 52, containLabel: true },
     xAxis: { type: "value", scale: true, axisLabel: { formatter: h.fmt(format) },
       name: "Actual claims as % of expected (A/E)", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
     yAxis: { type: "category", inverse: true, axisLabel: { fontSize: 14, lineHeight: 18 }, data: segs.map(r => r[label]) },

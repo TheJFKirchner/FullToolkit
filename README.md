@@ -3,13 +3,13 @@
 A Claude Code workspace with the analysis toolbox and the brain installed. Open a session in this folder and the skills and agents below load by themselves.
 
 - `.claude/` holds the skills and agents. They are the working copies: edit them here.
-- `CLAUDE.md` tells every session and subagent what is installed, what it needs, where project files go, and the form of a `rerun-steps.md`: the small file every report, deck, dashboard and project keeps saying how to run it again.
+- `CLAUDE.md` tells every session and subagent what is installed, what it needs, the default folder layout for a project (a project's own map in its `CLAUDE.md` decides where things go there), and the form of a `rerun-steps.md`: the small file every report, deck, dashboard and project keeps saying how to run it again.
 - `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation keeps the session document and the project log, uses `braincite.md`, and plans work and assigns it to sub-agents. It does not read scripts or write code itself. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
 - `design-library/` and `brain/` sit beside `.claude/`, where the skills look for them.
 
 ## Skills
 
-Each is a folder in `.claude/skills/`. The reports, presentation and dashboard skills hold a front page for the main conversation and reference pages for builders.
+Each is a folder in `.claude/skills/`. The reports, presentation and dashboard skills are read by builders: a front page that says which reference page goes with which job. What the main conversation asks before one is built is in the work-grill skill's interview pages, one per kind of deliverable.
 
 | Skill | What it does |
 | --- | --- |
@@ -23,7 +23,7 @@ Each is a folder in `.claude/skills/`. The reports, presentation and dashboard s
 | [cosmo-setup](.claude/skills/cosmo-setup) | First-time setup by interview: who you are, what you work on and where your wikis live; also changes an existing setup. You start it yourself with `/cosmo-setup` |
 | [dashboard](.claude/skills/dashboard) | Starts or changes a dashboard: Python only, no build, no internet; a section is a folder of `visual.js`, `settings.json` and `data.py`, filters are lines in `page-map.json`, and one `run.py` builds, checks, runs dev mode and exports one offline HTML file. Pieces are copied from the design library and edited by hand. `page-map.json` keeps a one-line purpose per section, and the list shows which filters change each chart. A fast filter narrows the loaded data on each click; a slow filter (such as "data as of") switches between saved copies of the data, pulled ahead of time, so a click never starts a pull. Every figure comes from data. Start from `dashboard/starter-plain`, copied whole |
 | [presentation](.claude/skills/presentation) | Builds a reveal.js deck from data. A deck folder holds `presentation.html`, `slides/` and `support/`. A builder copies a slide or chart from the design library and edits it by hand, or writes its own. `page-map.json` holds the title, the order of slides and a one-line purpose per slide (the storyline). Slide effects and click-by-click builds exist but are used only when asked. Every figure comes from data. Start from `presentation/starter-deck`, copied whole; `convert` brings an older deck over |
-| [design-library-maintenance](.claude/skills/design-library-maintenance) | Upkeep of the design library: write an item by hand, add a theme, rename or retire an item, rebuild the gallery and indexes. The rebuild fails anything oversized, anything holding real-looking data or project words, and any reused id. Not needed to use the library |
+| [design-plus](.claude/skills/design-plus) | The design library's one skill: put a library item into a report, deck or dashboard, save a visual the user likes, write an item by hand, add a theme, rename or retire an item, rebuild the gallery and indexes. The rebuild fails anything oversized, anything holding real-looking data or project words, and any reused id |
 | [dev-mode](.claude/skills/dev-mode) | The only way into dev mode for a report, deck or dashboard: labels on every piece, marked and checked text, source cards. Its three reference pages live here. Not for building or changing content |
 | [offline-html](.claude/skills/offline-html) | Checks whether a report or deck opens as one file with no internet; if not, packs it into a single-file copy and tests it with the network cut off |
 | [brain-cite](.claude/skills/brain-cite) | Lists the wiki pages worth reading for an ask, in `braincite.md` |
@@ -42,7 +42,7 @@ Each is one file in `.claude/agents/`.
 | [reader](.claude/agents/reader.md) | Answers one question about a script or a project's files in a few bullets; read-only |
 | [commentary-generator](.claude/agents/commentary-generator.md) | Fills one version's commentary words file from the commentary shell, for the commentary skill |
 | [commentary-auditor](.claude/agents/commentary-auditor.md) | Optional: retraces generated commentary and reports what it believes is wrong; changes nothing |
-| [design-librarian](.claude/agents/design-librarian.md) | Saves visuals the user likes into the design library by hand, following `.claude/skills/design-library-maintenance/references/item-shape.md` |
+| [design-librarian](.claude/agents/design-librarian.md) | Saves visuals the user likes into the design library by hand, following the `design-plus` skill's four steps for adding an item |
 | [design-advisor](.claude/agents/design-advisor.md) | Advises on the visuals for a planned report, deck or dashboard: the library item for each point, other ways to show it, controls that could link the visuals, and a starting point for anything the library lacks, summary and note items, and fit limits (reads the index only; the user decides) |
 | [brain-context-analyst](.claude/agents/brain-context-analyst.md), [brain-extractor](.claude/agents/brain-extractor.md), [brain-filer](.claude/agents/brain-filer.md), [brain-promoter](.claude/agents/brain-promoter.md) | Do the reading and writing for the brain skills |
 
@@ -50,13 +50,13 @@ Each is one file in `.claude/agents/`.
 
 | Folder | What it is |
 | --- | --- |
-| [design-library](design-library) | Shared pieces to copy from (183 items): slides; two slide effects; charts, tables, hero cards and six animated charts; motions added to a visual a project already has; text boxes; mastheads; one frame; controls and nav (tabs or rail); themes with a paired font set; card frames. A finished project holds no link back to the library: a piece is copied once and edited in the project. Open `gallery.html` to see everything, with search, filters and sorting; `support/` holds the scripts and text indexes; rules and upkeep are in the `design-library-maintenance` skill |
+| [design-library](design-library) | Shared pieces to copy from (183 items): slides; two slide effects; charts, tables, hero cards and six animated charts; motions added to a visual a project already has; text boxes; mastheads; one frame; controls and nav (tabs or rail); themes with a paired font set; card frames. A finished project holds no link back to the library: a piece is copied once and edited in the project. An item is one file wherever possible, with its sample rows inside it. Open `gallery.html` to see everything, with search, filters and sorting; `previews/` holds the pictures, `support/` holds the shared code and one list per type; how to use it and how to add to it are in the `design-plus` skill |
 | [brain](brain) | Four scripts in `scripts/`: `filing.py`, which prepares and finishes a filing run (it sizes and routes each waiting file and never overwrites a file in `processed/`); `sessions.py`, which finds session documents not yet filed and marks them filed; `wiki_index.py`, which lists every page of one wiki for the brain agents; `wiki_move.py`, which moves wiki pages into folders from an approved list |
 | [cosmo-overview](cosmo-overview) | A small static website introducing Cosmo; open `index.html` in a browser |
 | [test-wiki](test-wiki) | A made-up sample team wiki and personal wiki (pages, templates, rules, raw documents, a session document and a sample project) for trying the brain skills |
-| [sample-project](sample-project) | A made-up claims project with one report, one deck and one dashboard, kept in git; new toolkit features, dev mode first, are tried here (its `CLAUDE.md`, "Try it") |
 | [plans](plans) | Build plans, and the orchestration test (to run in a new conversation, with its made-up data and checks), and `export-tests/`: four unattended test scenarios, a driver that runs them as headless sessions with a stand-in user, and scripts that analyse their cost |
-| [trial-decks](trial-decks) | A side-by-side trial of two versions of the sample deck, one built with the deck guidance (`with-guidance`) and one without (`without-guidance`), so the two can be compared; open each `presentation.html` in a browser |
+
+The sample projects (a made-up claims project with a report, a deck and a dashboard, and the trial decks) are not in this repo: they are kept on the author's own computer only, in a folder beside it.
 
 ## Set up (once per machine)
 
@@ -100,5 +100,5 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 ## Changing the toolkit
 
 - Skills and agents: edit them in `.claude/`.
-- Design library: edit items in `design-library/items/` (a `.visual.js` file, a single `control.js` or `nav.js`, or a folder for a theme, masthead, motion, slide or text box), then run `node .claude/skills/design-library-maintenance/scripts/build-index.js` from the repo root. Never edit what the build writes (`gallery.html`, `support/index.md`, `support/index/`, `support/host.css`).
+- Design library: edit items in `design-library/items/` (one file per item wherever possible, a folder only where an item needs several files), then run `node .claude/skills/design-plus/scripts/build-index.js` from the repo root. Never edit what the build writes (`gallery.html`, `support/index.md`, `support/index/`, `support/host.css`).
 - Cosmo site: edit the pages in `cosmo-overview/`, then run `node build-single.mjs` there to rebuild `cosmo.html`.

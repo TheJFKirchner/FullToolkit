@@ -3,7 +3,6 @@
 // data: label (figure, one); value (figure, one); gap (figure, one); status (figure, one); said (figure, optional); actual-bar (figure, one); target-bar (figure, one); last-bar (figure, optional); scale-low (figure, one); scale-high (figure, one); verdict (figure, optional); ticks (figure, optional); basis (figure, optional)
 // recipe: One row, the lead measure: actual-bar, target-bar, last-bar as % of the scale from scale-low to scale-high; status: good or bad against target; gap and verdict in words
 // frames: any
-// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

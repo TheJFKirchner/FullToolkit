@@ -2,7 +2,6 @@
 // Use for showing a pattern across two dimensions or pointing at one part of a grid of figures, such as the latest diagonal of a claims development triangle; draws a small grid of figures on light grey cells, the cells that matter in blue with paper-coloured text.
 // data: column (text, one); row (text, one); value (number, one); flag (number, one)
 // recipe: One row per cell; flag 1 marks the cells that stand out (one diagonal, row or cell), 0 the rest
-// from: presentation
 const file   = "sample";
 const column = "group_a";
 const row    = "group_b";
@@ -25,13 +24,8 @@ export const sample = [
 
 export const basisLine = "Paid claims by incurred month, paid through Oct 2026. The blue diagonal is the latest payment month: each of its factors is above the one above it, so October paid faster than usual. Sample values.";
 
-export const notesText = `
-- One row per cell; the piecewise \`visualMap\` colours by the flag column, so only the chosen cells stand out.
-- Keep it to one highlighted diagonal, row or cell; a full triangle is a table, not this item.
-`;
-
 export default (rows, h) => ({
-  grid:  { left: 40, right: 8, top: 60, bottom: 8, containLabel: true },
+  grid:  { left: 48, right: 64, top: 60, bottom: 8, containLabel: true },
   xAxis: { type: "category", position: "top", axisLine: { show: false }, data: h.unique(rows, column),
     name: "Age-to-age paid development factor, by months since incurral", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
   yAxis: { type: "category", inverse: true, axisLine: { show: false }, data: h.unique(rows, row),

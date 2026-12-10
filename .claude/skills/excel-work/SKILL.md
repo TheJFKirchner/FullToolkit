@@ -11,7 +11,7 @@ description: Understand an Excel workbook, or make one. Understand - map what a 
 | Make a workbook | The `.xlsx`, and a script when it will be made again | `references/make-a-workbook.md` |
 
 - **Always delegated.** Excel files are large. Understanding one and making one are both done by a separate worker, never in the main conversation: you never open a workbook, run the scan or build the file yourself.
-- You ask first (understand: the questions below; make: the work interview), then hand over: the page's path, never its text. What comes back is the map's path or the file's path, and a few lines.
+- You ask first (understand: the questions below; make: `work-grill`'s `references/interviews/excel.md`, and this skill is not loaded), then hand over. The builder opens its own page. What comes back is the map's path or the file's path, and a few lines.
 - Nobody reads a data tab into context, ever. Its shape comes from `scripts/excel_scan.py`.
 - Once a workbook has a map, read the map. Open the workbook again only for what the map lacks, then add it to the map.
 
@@ -40,7 +40,7 @@ Ask these after the first scan, not before: the scan answers most of them, and t
 
 ## A made workbook
 
-What is asked before one is made or changed: `work-grill`'s `references/interviews/deliverable.md`. No question list here; these are what can be chosen.
+For the builder: what a made workbook can hold. What is asked first is `work-grill`'s `references/interviews/excel.md`; a change here: review that page in the same change.
 
 - It is read, or filled in (Input tabs).
 - Made once, or again each period. Again: it is built by a script.
@@ -53,7 +53,7 @@ What is asked before one is made or changed: `work-grill`'s `references/intervie
 
 | Work | Who | Told |
 | --- | --- | --- |
-| Scan and map a workbook | `builder-sonnet` | The workbook's path, `references/understand-a-workbook.md`, what the user said about it |
-| A one-off workbook from tables that exist | `builder-haiku` | The tables' paths, `references/make-a-workbook.md`, the answers above |
+| Scan and map a workbook | `builder-sonnet` | The workbook's path, what the user said about it |
+| A one-off workbook from tables that exist | `builder-haiku` | The tables' paths, what the interview settled |
 | A workbook made by a script, or one with formulas | `builder-sonnet` | The same |
 | One question about a mapped workbook | `reader` | The map's path |

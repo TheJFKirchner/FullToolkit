@@ -2,7 +2,6 @@
 // Use for comparing several groups over time without a tangle of lines, such as PMPM actual against expected by product and quarter; draws one small panel per group on a shared scale, actual against expected in each, with the A/E ratio in the panel title and the line coloured by whether it is over, under or within tolerance.
 // data: period (text, one); expected-1 (number, one); actual-1 (number, one); latest-1 (number, one); expected-2 (number, optional); actual-2 (number, optional); latest-2 (number, optional); expected-3 (number, optional); actual-3 (number, optional); latest-3 (number, optional); panel-name (text, optional); panel-ratio (number, optional); panel-tone (text, optional); panel-note (text, optional)
 // recipe: One row per period; one panel per group (1 to 3): actual empty for the latest period; latest empty except the last complete period and the latest one; panel_file: a second small table, one row a panel in panel order, with the group's name, its A/E ratio over the last four periods (1.05), its tone against tolerance (over, under, within) and the words after the ratio (over by 5%)
-// from: james-themes
 const file        = "sample";
 const panel_file  = "panels";        // one row a panel, in panel order: its name, A/E and state; null: no panel titles
 const period      = "period";
@@ -45,13 +44,6 @@ export const keyHtml = `
 `;
 
 export const basisLine = "Incurred PMPM by quarter, paid through Oct 2026 with IBNR; A/E over the last four quarters, tolerance 2%. Same $350 to $650 scale in every panel. Sample values.";
-
-export const notesText = `
-- One grid, axis pair and title per panel (\`gridIndex\`, \`xAxisIndex\`, \`yAxisIndex\`); every value axis has the same \`min\` and \`max\`, or the panels mislead.
-- Three states, each with its own line colour and its own words in the title (over, under, within): the words carry it in print. Set \`names\` and \`states\` by hand.
-- Expected and the latest period are \`silent\` (no hover, no table column) so the chart stays within the run check's four-series reading limit across panels.
-- Four to six panels fit across; more than six, use two rows (\`top\` and \`height\` per grid).
-`;
 
 export default (rows, h, files) => {
   const panels = [[expected_1, actual_1, latest_1], [expected_2, actual_2, latest_2], [expected_3, actual_3, latest_3]].filter(p => p[1]);

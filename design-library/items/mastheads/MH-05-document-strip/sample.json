@@ -5,10 +5,5 @@
     "description": "Monthly results for the six regions, against plan and last year.",
     "prepared_by": "Planning and Analysis",
     "date": "Month year"
-  },
-  "rows": {
-    "period": { "sample": [
-      {"through":"June"}
-    ] }
   }
 }

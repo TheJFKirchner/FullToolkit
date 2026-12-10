@@ -63,7 +63,7 @@ Deliverables
 - `offline-html`: pack a page into one file that opens with no internet.
 
 The design library
-- `design-library-maintenance`: add, change or retire what is on the shelf.
+- `design-plus`: use what is on the shelf, and add, change or retire it.
 
 The brain
 - `cosmo-setup`: one interview that sets you and your brain up.

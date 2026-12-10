@@ -1,27 +1,40 @@
-# Local dashboard server: serves this folder's files and runs each section's data.py on the saved copy of the data asked for.
-# Reads: dashboard.config.json (port, dataSource), page-map.json (filters, tabs), sections/<id>/data.py and settings.json
-#   ("ignores"), masthead.py (optional: run(db) -> {"data_through": ...}), the data: data/app.duckdb, or with slow filters
-#   ("slow": true in page-map.json) the copies in data/copies/ (pylib/copies.py), all written by python load.py.
+# Local dashboard server: serves this folder's files and works out each section's table on the saved copy of the data asked for.
+# Reads: dashboard.config.json (port, dataSource), page-map.json (filters, tabs, "draws", "ignores"), calculations/<topic>.py
+#   (each section's table: pylib/layout.py finds it), masthead.py (optional: run(db) -> {"data_through": ...}), the data:
+#   data/app.duckdb, or with slow filters ("slow": true in page-map.json) the copies in data/copies/ (pylib/copies.py), all
+#   written by python load.py. The page reads words/<topic>.json as a plain file, and each section's picture through
+#   GET /api/picture/<id>: the server cuts its block out of visuals/<topic>.visual.js (pylib/layout.py, pylib/blocks.py).
 # Writes nothing but, in dev mode, the files below. Never starts a load: a slow filter's value picks a saved copy, per request.
 # Run: python server.py, then open http://127.0.0.1:<port>/ (Ctrl+C stops it).
 # Dev mode editing: python server.py --dev adds the /__dev/ routes the ?dev=1 page saves through (this machine only):
 #   GET /__dev/ref, GET /__dev/checked; POST /__dev/note, /__dev/commentary, /__dev/section, /__dev/save-checked.
-#   They write only the commentary file in use (commentary/<name>.json, named by the page, never shell.json),
-#   sections/<id>/settings.json and dev-checked.json in this folder, named by a section or note id that must exist.
-#   Without --dev they answer 404.
-# Routes: GET /api/health; GET /api/meta?<slow filter>=<value> -> {"source", "data_through", "updated"} of that copy;
+#   They write only one value of the commentary file in use (commentary/<name>.json, named by the page, never shell.json),
+#   one value of a section's entry in words/<topic>.json (in both, the rest of the file byte for byte as it was, line ends
+#   included) and dev-checked.json in this folder, named by a section or note id that must exist. Without --dev they
+#   answer 404.
+#   dev-checked.json keys: words/<topic>.json#<section id>, visuals/<topic>.visual.js#<section id> (a text section's
+#   picture; an older key sections/<id>.visual.js is still read, and moved to the new key on the next tick there),
+#   commentary/<name>.json#C1.
+# Routes: GET /api/health; GET /api/picture/<id> -> {"ref": "visuals/<file>.visual.js#<id>", "text": the picture it draws
+#     (a same-as block's put together; null when there is none), "same_as", "drawn_by": [ids], "error": why there is none};
+#   GET /api/meta?<slow filter>=<value> -> {"source", "data_through", "updated"} of that copy;
 #   GET /api/filters?<name>=<value>&_changed=<name> -> {"filters": {name: {"choices"} | {"min", "max"} | {"choices", "value",
 #     "default"} | {}}, "values": {name: value or null}, "changes": [{name, from, to: null, because}]}: dependent filters, on
 #     the copy the slow filters' values pick. Each dropdown and multi-select lists the values found with the other filters'
 #     values; a value left with no rows goes back to All (the filter just changed, _changed, always stands). A slow filter:
 #     the values that have a saved copy (newest first), the value in force and the default (the newest by first saved,
 #     else its line's "default"). Values as in the address: multi-select the name once per value.
-#   POST /api/section/<id> {"filters": {...}} -> {"rows", "figures"}: the slow filters' values pick the copy (and are not
-#     passed on); dropped: the filters its settings.json "ignores", and those placed on another tab or section.
-# Never served: data/, pylib/, any .py file, dashboard.config.json. A commentary/<name>.json that is not there: null (none).
+#   POST /api/section/<id> {"filters": {...}} -> {"rows", "figures"}: the table the section draws (page-map.json "draws"),
+#     worked out on the copy the slow filters' values pick (they are not passed on); dropped: the filters its table
+#     "ignores", and those placed on another tab or section. Two sections drawing the same table under the same filters on
+#     the same copy: worked out once (kept CACHE_SECONDS; any change to calculations/, pylib/, page-map.json or the copy
+#     starts afresh).
+# Never served: data/, pylib/, calculations/, any .py file, dashboard.config.json. A commentary/<name>.json that is not there:
+#   null (none).
 # Old layout: commentary.json or commentary-shell.json loose here is not read; a page-map "reloads" line is not read;
-#   each is said once at start (pylib/copies.py words).
-# A data.py that fails: the browser gets one plain line (pylib/dash.py plain_error), the console the full traceback.
+#   each is said once at start (pylib/copies.py words). A folder per section (sections/<id>/data.py) or a picture file per
+#   section (sections/<id>.visual.js): the server does not start, and every section answers the one message.
+# A table that fails: the browser gets one plain line naming the file (pylib/dash.py plain_error), the console the traceback.
 import datetime as dt
 import decimal
 import importlib.util
@@ -29,6 +42,7 @@ import json
 import math
 import re
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -42,9 +56,9 @@ DB = HERE / "data" / "app.duckdb"
 CONFIG = HERE / "dashboard.config.json"
 PAGE_MAP = HERE / "page-map.json"
 MASTHEAD = HERE / "masthead.py"
-HIDDEN_DIRS = {"data", "pylib", "__pycache__"}
-sys.path.insert(0, str(HERE))   # so a data.py can say: from pylib.dash import ...
-from pylib import copies  # noqa: E402
+HIDDEN_DIRS = {"data", "pylib", "calculations", "__pycache__"}
+sys.path.insert(0, str(HERE))   # so a calculations file can say: from pylib.dash import ...
+from pylib import copies, layout  # noqa: E402
 from pylib.dash import columns, plain_error, reaches, where  # noqa: E402
 
 app = FastAPI(title="Dashboard")
@@ -384,10 +398,40 @@ def meta(request: Request):
     return meta_for(slow_asked(request.query_params))
 
 
+CACHE = {}           # (table, filters, copy, file times) -> (when, answer): a table two sections draw, worked out once
+CACHE_SECONDS = 10   # an answer is reused this long at most (one click's requests), and only while nothing it reads changed
+CACHE_MAX = 64
+
+
+def stamp(*paths):
+    """The newest modified time among these files and the .py files in these folders (0 when none)."""
+    out = 0
+    for p in paths:
+        for f in (p.glob("*.py") if p.is_dir() else [p] if p.is_file() else []):
+            out = max(out, f.stat().st_mtime_ns)
+    return out
+
+
+@app.get("/api/picture/{sid}")
+def picture(sid: str):
+    """A section's picture, its block cut out of visuals/<topic>.visual.js; a block that is broken fails alone."""
+    old = layout.old_form()
+    if old:
+        return fail(409, old)
+    pmap = layout.page_map()
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", sid) or sid not in layout.section_ids(pmap):
+        return fail(404, f'no section "{sid}": no tab lists it and page-map.json "draws" has no line for it')
+    return layout.picture_answer(pmap, sid)
+
+
 @app.post("/api/section/{sid}")
 async def section(sid: str, request: Request):
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", sid) or not (HERE / "sections" / sid / "data.py").is_file():
-        return fail(404, f'no section "{sid}"')
+    old = layout.old_form()
+    if old:
+        return fail(409, old)
+    pmap = layout.page_map()
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", sid) or not layout.drawn(pmap, sid):
+        return fail(404, f'no section "{sid}": page-map.json "draws" has no line for it')
     try:
         body = await request.json()
     except ValueError:
@@ -395,29 +439,47 @@ async def section(sid: str, request: Request):
     filters = body.get("filters") if isinstance(body, dict) else None
     if not isinstance(filters, dict):
         filters = {}
-    try:
-        ignores = read_json(HERE / "sections" / sid / "settings.json").get("ignores") or []
-    except ValueError as e:
-        return fail(500, f"sections/{sid}/settings.json is not valid JSON: {e}")
-    asked = slow_asked(filters)   # the slow filters pick the copy; data.py never sees them
+    ref = layout.drawn(pmap, sid)
+    ignores = layout.ignores(pmap, sid)
+    asked = slow_asked(filters)   # the slow filters pick the copy; the table never sees them
     slow = {f["name"] for f in slow_specs()}
     places, tab = {f["name"]: f.get("place") for f in page_filters()}, section_tabs().get(sid)
     filters = {k: v for k, v in filters.items() if k not in ignores and k not in slow and reaches(places.get(k), sid, tab)}
+    copy, failed = pick(asked)
+    if failed:
+        return failed
+    topic = (layout.split(ref) or ("",))[0]
+    key = (ref, json.dumps(filters, sort_keys=True, default=str), str(copy["db"]),
+           stamp(layout.CALCULATIONS, HERE / "pylib", PAGE_MAP, copy["db"]))
+    now = time.monotonic()
+    hit = CACHE.get(key)
+    if hit and now - hit[0] <= CACHE_SECONDS:
+        return hit[1]
     db, failed, _ = open_db(asked)
     if failed:
         return failed
     try:
-        out = load_module(f"section_{sid}", HERE / "sections" / sid / "data.py").run(db, filters) or {}
+        fn, _ = layout.table(pmap, sid)
+        out = fn(db, filters) or {}
         if not isinstance(out, dict):
-            raise ValueError('run must return {"rows": [...], "figures": {...}}')
-        return {"rows": as_rows(out.get("rows")),
-                "figures": {str(k): plain(v) for k, v in (out.get("figures") or {}).items()}}
+            raise ValueError(f'{ref} must return {{"rows": [...], "figures": {{...}}}}')
+        answer = {"rows": as_rows(out.get("rows")),
+                  "figures": {str(k): plain(v) for k, v in (out.get("figures") or {}).items()}}
+    except layout.Problem as e:   # the topic file cannot be read, or has no such table: one plain line naming the file
+        print(f"[section {sid}] {e}", file=sys.stderr)
+        return fail(500, str(e))
     except Exception as e:  # noqa: BLE001 - the browser gets the message, the console the traceback
-        print(f"[section {sid}] failed with filters {json.dumps(filters)}", file=sys.stderr)
+        print(f"[section {sid}] {ref} failed with filters {json.dumps(filters)}", file=sys.stderr)
         traceback.print_exc()
-        return fail(500, plain_error(e, f"sections/{sid}/data.py"))
+        return fail(500, plain_error(e, layout.calc_rel(topic)))
     finally:
         release(db)
+    for k in [k for k, (t, _) in CACHE.items() if now - t > CACHE_SECONDS]:
+        CACHE.pop(k, None)
+    if len(CACHE) >= CACHE_MAX:
+        CACHE.clear()
+    CACHE[key] = (now, answer)
+    return answer
 
 
 # ------------------------------------------------------------------ dev mode editing (python server.py --dev only)
@@ -454,23 +516,23 @@ def dev_refused(request: Request, post: bool):
     return None
 
 
-def write_json(path, old_text, data, old_value=None, new_value=None):
-    """Write data back. When the old string value appears once in the file as written, only it is replaced (the rest of
-    the file stays as it was); otherwise the whole file is written with two-space indents."""
-    if isinstance(old_value, str) and isinstance(new_value, str):
-        token = json.dumps(old_value, ensure_ascii=False)
-        if old_text.count(token) == 1:
-            path.write_text(old_text.replace(token, json.dumps(new_value, ensure_ascii=False)), encoding="utf-8")
-            return
-    end = "\n" if old_text.endswith("\n") else ""
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + end, encoding="utf-8")
+def write_value(path, old_text, at, new_value):
+    """Write one value back into a JSON file: the value at `at` (keys and list indexes), a string or a list of strings.
+    Only its characters change (pylib/layout.py edit_value, edit_list); every other byte of the file, each line's own
+    ending included, stays. -> None when written, else the failure."""
+    out = (layout.edit_list(old_text, at, new_value) if isinstance(new_value, list)
+           else layout.edit_value(old_text, at, new_value))
+    if out is None:
+        return fail(409, f"{path.name} changed on disk since the page read it; reload the page")
+    path.write_bytes(out.encode("utf-8"))
+    return None
 
 
 def read_for_edit(path):
     """(text, data) of a JSON file to change, or (None, the failure)."""
     if not path.is_file():
         return None, fail(404, f"{path.name} not found")
-    text = path.read_text(encoding="utf-8")
+    text = path.read_bytes().decode("utf-8")   # as written: CRLF stays CRLF when one value is replaced
     try:
         return text, json.loads(text.lstrip("﻿"))
     except ValueError as e:
@@ -522,15 +584,13 @@ async def dev_note(request: Request):
     if text is None:
         return data
     items = data.get("items") if isinstance(data, dict) else None
-    item = next((it for it in items or [] if isinstance(it, dict) and it.get("id") == nid and isinstance(it.get("commentary"), str)
-                 and not it.get("filters") and not it.get("generated")), None)
-    if item is None:
+    k = next((k for k, it in enumerate(items or []) if isinstance(it, dict) and it.get("id") == nid
+              and isinstance(it.get("commentary"), str) and not it.get("filters") and not it.get("generated")), None)
+    if k is None:
         return fail(404, f"no note {nid} in {body.get('file')}")
-    if item["commentary"] != body.get("was"):
+    if items[k]["commentary"] != body.get("was"):
         return fail(409, f"{body.get('file')} changed on disk since the page read it; reload the page")
-    old, item["commentary"] = item["commentary"], words
-    write_json(path, text, data, old, words)
-    return {"ok": True}
+    return write_value(path, text, ("items", k, "commentary"), words) or {"ok": True}
 
 
 @app.post("/__dev/commentary")
@@ -553,20 +613,19 @@ async def dev_commentary(request: Request):
         return data
     items = data.get("items") if isinstance(data, dict) else None
     want = body.get("filters") or {}
-    item = next((it for it in items or [] if isinstance(it, dict) and it.get("id") == nid and isinstance(it.get("commentary"), list)
-                 and (it.get("filters") or {}) == want), None)
-    if item is None:
+    k = next((k for k, it in enumerate(items or []) if isinstance(it, dict) and it.get("id") == nid
+              and isinstance(it.get("commentary"), list) and (it.get("filters") or {}) == want), None)
+    if k is None:
         return fail(404, f"no commentary unit {nid} for those filters in {body.get('file')}")
-    if [x for x in item["commentary"] if isinstance(x, str) and x.strip()] != body.get("was"):
+    if [x for x in items[k]["commentary"] if isinstance(x, str) and x.strip()] != body.get("was"):
         return fail(409, f"{body.get('file')} changed on disk since the page read it; reload the page")
-    item["commentary"] = lines
-    write_json(path, text, data)
-    return {"ok": True}
+    return write_value(path, text, ("items", k, "commentary"), lines) or {"ok": True}
 
 
 @app.post("/__dev/section")
 async def dev_section(request: Request):
-    """A section's words: {id, field: headline | basis | note, index (note), text, was} -> its settings.json."""
+    """A section's words: {id, field: headline | basis | note, index (note), text, was} -> that one value in the section's
+    entry of words/<topic>.json (the topic it draws); every other byte of the file stays as it was."""
     refused = dev_refused(request, True)
     if refused:
         return refused
@@ -574,32 +633,10 @@ async def dev_section(request: Request):
     sid, field, words = body.get("id"), body.get("field"), clean(body.get("text"))
     if not isinstance(sid, str) or not SID.fullmatch(sid) or field not in ("headline", "basis", "note") or words is None:
         return fail(400, "bad request: id, field (headline, basis or note) and text are needed")
-    path = HERE / "sections" / sid / "settings.json"
     if not words and field != "basis":
         return fail(400, f"the {field} cannot be empty")
-    text, data = read_for_edit(path)
-    if text is None:
-        return data
-    if not isinstance(data, dict):
-        return fail(409, f"sections/{sid}/settings.json is not an object; not changed")
-    if field == "note":
-        notes = data.get("note")
-        notes = [notes] if isinstance(notes, str) else notes
-        i = body.get("index")
-        if not isinstance(notes, list) or not isinstance(i, int) or not 0 <= i < len(notes):
-            return fail(404, f"no note line {i} in sections/{sid}/settings.json")
-        old = notes[i]
-        if old != body.get("was"):
-            return fail(409, "settings.json changed on disk since the page read it; reload the page")
-        notes[i] = words
-        data["note"] = notes
-    else:
-        old = data.get(field)
-        if (old or "") != (body.get("was") or ""):
-            return fail(409, "settings.json changed on disk since the page read it; reload the page")
-        data[field] = words
-    write_json(path, text, data, old if old else None, words)
-    return {"ok": True}
+    status, why = layout.set_words(layout.page_map(), sid, field, body.get("index"), words, body.get("was"))
+    return fail(status, why) if status else {"ok": True}
 
 
 @app.get("/__dev/checked")
@@ -615,11 +652,19 @@ def dev_checked(request: Request):
     return {"checked": found if isinstance(found, dict) else {}}
 
 
+OLD_PICTURE_KEY = "sections/{}.visual.js"   # a text section's ticks as the earlier form kept them
+
+
 def checked_key_ok(key):
-    """sections/<id>/settings.json or visual.js of a section that exists, or commentary/<name>.json#C1 (marks per version)."""
-    m = re.fullmatch(r"sections/([A-Za-z0-9_-]+)/(settings\.json|visual\.js)", key)
+    """words/<topic>.json#<section id> of a section whose words sit there, visuals/<file>.visual.js#<section id> of a block
+    that is there, or commentary/<name>.json#C1 (marks per version)."""
+    m = re.fullmatch(r"words/([A-Za-z0-9_]+)\.json#([A-Za-z0-9_-]+)", key)
     if m:
-        return (HERE / "sections" / m.group(1) / m.group(2)).is_file()
+        return layout.topic_of(layout.page_map(), m.group(2)) == m.group(1) and layout.words_path(m.group(1)).is_file()
+    m = re.fullmatch(r"(visuals/[A-Za-z0-9_.-]+\.visual\.js)#([A-Za-z0-9_-]+)", key)
+    if m:
+        b = layout.pictures().find(m.group(2))
+        return b is not None and b.ref == key
     m = re.fullmatch(r"(commentary/[^/\\#]+\.json)#C\d+", key)
     return bool(m) and commentary_file(m.group(1))[0] is not None
 
@@ -633,14 +678,19 @@ async def dev_save_checked(request: Request):
     body = await dev_body(request)
     key, fp, on = body.get("key"), body.get("fp"), body.get("on")
     if not isinstance(key, str) or not checked_key_ok(key) or not isinstance(fp, str) or not re.fullmatch(r"[0-9a-f]{8}", fp):
-        return fail(400, "bad request: key (a section file or commentary/<name>.json#C1) and fp are needed")
+        return fail(400, "bad request: key (words/<topic>.json#<section id>, visuals/<topic>.visual.js#<section id> or "
+                    "commentary/<name>.json#C1) "
+                    "and fp are needed")
     try:
         found = read_json(CHECKED)
     except ValueError:
         return fail(409, "dev-checked.json is not valid JSON; not changed")
     if not isinstance(found, dict):
         return fail(409, "dev-checked.json is not an object; not changed")
+    m = re.fullmatch(r"visuals/[^#]+#([A-Za-z0-9_-]+)", key)
+    older = found.pop(OLD_PICTURE_KEY.format(m.group(1)), None) if m else None   # the earlier form's key: moved here
     keep = [f for f in (found.get(key) or {}).get("checked") or [] if f != fp]
+    keep += [f for f in (older or {}).get("checked") or [] if f != fp and f not in keep]
     if on:
         keep.append(fp)
     if keep:
@@ -667,6 +717,10 @@ def main():
     global DEV
     DEV = "--dev" in sys.argv[1:]
     port = int((json.loads(CONFIG.read_text(encoding="utf-8")).get("server") or {}).get("port", 8766))
+    old = layout.old_form()
+    if old:
+        print(f"[dashboard] STOP: {old}", flush=True)
+        sys.exit(1)
     pmap = copies.page_map(HERE)
     for words in [copies.old_layout(HERE), copies.rename_line(copies.old_reloads(pmap)) if copies.old_reloads(pmap) else None]:
         if words:

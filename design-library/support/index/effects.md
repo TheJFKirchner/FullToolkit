@@ -1,6 +1,6 @@
 # Design library: effects
 
-Each is a folder `items/effects/<id>-<name>/` in the library folder; list its files with `node support/item.js files <id>`.
+Each is `items/effects/<id>-<name>.css`, from the library folder.
 
 id | type | name | purpose | library
 

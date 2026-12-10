@@ -4,7 +4,6 @@
 // recipe: One row per incurral month; lag: one column per month since incurred, cumulative paid, empty after the latest diagonal (empty cells become gaps)
 // attaches: table
 // fits: deck, report
-// from: design-library
 const file     = "sample";
 const title    = "title";    // a figure: the heading; null: none
 const caption  = "caption";  // a figure: the line under it; null: none

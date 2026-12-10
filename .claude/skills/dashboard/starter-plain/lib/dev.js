@@ -4,15 +4,23 @@
 //   GET /__dev/ref and /__dev/checked (server.py --dev only; without it labels and marks show, editing is off).
 // Writes, through server.py --dev only: the commentary file in use (CTX.cfile, e.g. commentary/2026-09.json: a note's words,
 //   a commentary unit's bullets; its written_for is left alone),
-//   sections/<id>/settings.json (headline, a note line, basis), dev-checked.json (checked text).
+//   a section's entry in words/<topic>.json (headline, a note line, basis), dev-checked.json (checked text). Where a
+//   section's parts are (words, picture, table) comes from app.js whereIs(), handed over in init: no path is built here.
 // Labels: S2 · paid-by-month (a section), its parts S2.title .note .chart/.table/.tiles .basis .data, F1 · claim-type
-//   (a filter), C1 (a commentary unit or a note). A click copies `S2 · paid-by-month, dashboard <name>, file <path>`.
+//   (a filter), C1 (a commentary unit or a note). A click copies `S2 · paid-by-month, dashboard <name>, file <path>`; a
+//   picture part names its block, `file <folder>/visuals/<topic>.visual.js#<id>`, and so does a text section's tick key.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 
 const h = React.createElement;
 const { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } = React;
-let CTX = { map: {}, specs: [], notes: {}, units: [], cfile: null, meta: {}, choices: {} };
+let CTX = { map: {}, specs: [], notes: {}, units: [], cfile: null, meta: {}, choices: {}, whereIs: null };
+/** app.js whereIs(id): { words, wordsKey, visual, calc, table, ... } (all null before init). */
+const where = (id) => CTX.whereIs?.(id) ?? { words: null, wordsKey: null, visual: null, calc: null, table: null };
+/** A section's words entry as a reference: words/<topic>.json, entry <id> (page-map.json when it draws no table). */
+const wordsRef = (id) => { const w = where(id); return w.words ? `${w.words}, entry ${id}` : 'page-map.json (no "draws" line)'; };
+/** A section's table as a reference: calculations/<topic>.py, table <name>. */
+const tableRef = (id) => { const w = where(id); return w.calc ? `${w.calc}, table ${w.table}` : 'page-map.json (no "draws" line)'; };
 const cfile = () => CTX.cfile ?? 'commentary/commentary.json';   // checked marks are kept per file, so per version
 
 /* ---------- labels and reference lines ---------- */
@@ -191,7 +199,7 @@ function NoteWords({ id, text }) {
 }
 
 /** A section's headline, note line or basis in dev mode: its words marked (not the basis), a click edits the template in
- *  settings.json. segs: app.js segmentsOf() ({ text, calc?, note?, missing? }). field: headline | note | basis. */
+ *  its words entry (words/<topic>.json). segs: app.js segmentsOf() ({ text, calc?, note?, missing? }). field: headline | note | basis. */
 export function Text({ sid, field, index, template, segs, marks = true }) {
   const [edit, setEdit] = useState(false);
   const on = useOn();
@@ -223,8 +231,8 @@ export function Text({ sid, field, index, template, segs, marks = true }) {
   });
   const words = field === 'headline' ? 'headline' : field === 'basis' ? 'source line' : 'note line';
   return h('span', {
-    className: 'dv-text', 'data-dv-key': `sections/${sid}/settings.json`,
-    title: canEdit ? `Click to edit this ${words} (settings.json)` : undefined,
+    className: 'dv-text', 'data-dv-key': where(sid).wordsKey ?? undefined,
+    title: canEdit ? `Click to edit this ${words} (${where(sid).words ?? 'no words file'})` : undefined,
     onClick: () => { if (sw.on && canEdit) setEdit(true); },
   }, kids);
 }
@@ -232,7 +240,7 @@ export function Text({ sid, field, index, template, segs, marks = true }) {
 /** An HTML visual's words (a summary band's headline, its text spots, bullets): marked as written or calculated
  *  (figure spots); [[C2]] notes (app.js put them in data-note spans) marked as notes. Not editable here. */
 export function markHtml(root, sid) {
-  root.setAttribute('data-dv-key', `sections/${sid}/visual.js`);
+  root.setAttribute('data-dv-key', where(sid).visual);
   for (const sp of root.querySelectorAll('span[data-note]')) {
     const id = sp.getAttribute('data-note');
     sp.className = 'dv-w dv-bullet dv-note';
@@ -355,17 +363,17 @@ const visualKind = (el) => (!el ? null : el.classList.contains('chart') ? 'chart
 /** live: { id, settings, script, result, filters (all set), ignores, figuresUsed } */
 function sectionLines(live) {
   const { id, settings, script, result, filters, ignores } = live;
-  const base = `sections/${id}/`;
   const rows = result?.rows ?? [];
   const figs = result?.figures ?? {};
   const set = Object.entries(filters ?? {}).filter(([, v]) => v !== undefined);
   const label = (k) => CTX.specs.find((f) => f.name === k)?.label ?? k;
   const applied = set.filter(([k]) => !ignores.includes(k)).map(([k, v]) => `${label(k)} = ${valueText(v)}`);
   const ignored = set.filter(([k]) => ignores.includes(k)).map(([k]) => `${label(k)} is set but does not apply here`);
-  const lines = [['Data', `${base}data.py, ${rows.length} row${rows.length === 1 ? '' : 's'}; filters applied: ${applied.join(', ') || 'none'}${ignores.length ? `; ignored: ${ignores.map(label).join(', ')}` : ''}`]];
-  const details = [['File', `${base}settings.json`], ['Place', placeOf(id)]];
-  const hd = script && window.ItemHost ? window.ItemHost.header(script) : null;
-  if (hd?.from) details.push(['Library item', hd.from]);
+  const lines = [['Data', `${tableRef(id)}, ${rows.length} row${rows.length === 1 ? '' : 's'}; filters applied: ${applied.join(', ') || 'none'}${ignores.length ? `; ignored: ${ignores.map(label).join(', ')}` : ''}`]];
+  const details = [['Words', wordsRef(id)], ['Place', placeOf(id)]];
+  const hd = script && window.ItemHost ? window.ItemHost.header(script) : null;   // the block's line 1 (a same-as: the reused block's)
+  const pic = where(id).picture;
+  if (hd?.from) details.push(['Library item', `${hd.from}${pic?.same_as ? `, same as ${pic.same_as}` : ''}`]);
   const period = [CTX.meta.data_through ? `data through ${CTX.meta.data_through}` : null, [...applied, ...ignored].length ? `filters now: ${[...applied, ...ignored].join(', ')}` : 'filters now: none'].filter(Boolean).join('; ');
   details.push(['Period', period]);
   const basis = document.getElementById(id)?.querySelector('.basis')?.textContent;
@@ -376,7 +384,8 @@ function sectionLines(live) {
   if (CTX.meta.updated) details.push(['Built', CTX.meta.updated]);
   if (script) {
     const cols = /^\/\/\s*data:\s*(.+)$/m.exec(script)?.[1];
-    details.push(['Visual', `${base}visual.js${cols ? ` (columns: ${cols})` : ''}`]);
+    const shares = pic?.same_as ? ` (same picture as ${pic.same_as})` : pic?.drawn_by?.length ? ` (also drawn by ${pic.drawn_by.join(', ')})` : '';
+    details.push(['Visual', `${where(id).visual}${shares}${cols ? ` (columns: ${cols})` : ''}`]);
   }
   const checks = document.getElementById(id)?.querySelector('[data-visual]')?.dataset.checks;
   if (checks) details.push(['Checks', checks.split('\n').join('; ')]);
@@ -385,12 +394,12 @@ function sectionLines(live) {
 export function SectionPill({ live }) {
   const id = live.id;
   return h(Pill, {
-    label: sectionLabel(id), file: `sections/${id}/settings.json`, lines: () => sectionLines(live),
+    label: sectionLabel(id), file: wordsRef(id), lines: () => sectionLines(live),
     parts: () => {
       const sec = document.getElementById(id);
       const found = [...(sec?.querySelectorAll('[data-dev-part]') ?? [])].map((e) => e.getAttribute('data-dev-part').split('.').slice(1).join('.'));
-      const fileOf = (p) => (['chart', 'table', 'tiles'].includes(p) ? `sections/${id}/visual.js` : `sections/${id}/settings.json`);
-      return [...new Set(found)].map((p) => [p, fileOf(p)]).concat([['data', `sections/${id}/data.py`]]);
+      const fileOf = (p) => (['chart', 'table', 'tiles'].includes(p) ? where(id).visual : wordsRef(id));
+      return [...new Set(found)].map((p) => [p, fileOf(p)]).concat([['data', tableRef(id)]]);
     },
   });
 }
@@ -441,7 +450,9 @@ export function Unit({ item }) {
 /* ---------- checked text: dev-checked.json through server.py --dev ---------- */
 let checked = {};
 const takeChecked = (o) => { checked = o?.checked && typeof o.checked === 'object' ? o.checked : {}; };
-const isChecked = (key, fp) => !!checked[key]?.checked?.includes(fp);
+/** A text section's picture key as the earlier form kept it (visuals/paid.visual.js#s1_x was sections/s1_x.visual.js): still read. */
+const olderKey = (key) => { const m = /^visuals\/[^#]+#([A-Za-z0-9_-]+)$/.exec(String(key)); return m ? `sections/${m[1]}.visual.js` : null; };
+const isChecked = (key, fp) => !!checked[key]?.checked?.includes(fp) || !!checked[olderKey(key)]?.checked?.includes(fp);
 const loadChecked = ready.then(() => (canEdit ? fetch('__dev/checked').then((r) => r.json()).then(takeChecked) : null)).catch(() => {});
 const keyOf = (el) => el.closest('[data-dv-key]')?.getAttribute('data-dv-key') ?? null;
 function applyChecks() {

@@ -3,7 +3,6 @@
 // data: label (text, one); value (text, one); change (text, one); status (text, one); compare (text, one); direction (text, optional); basis (figure, optional)
 // recipe: One card per measure (four fit a row); status: good, bad or neutral (volume); direction: which way is better, in words
 // frames: any
-// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

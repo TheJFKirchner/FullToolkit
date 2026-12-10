@@ -1,6 +1,6 @@
 # Design library: animations
 
-Each is `items/animations/<id>-<name>.visual.js` in the library folder; print one with `node support/item.js <id>`.
+Each is `items/animations/<id>-<name>.visual.js`, from the library folder.
 
 id | type | name | purpose | library | data it needs, if any
 

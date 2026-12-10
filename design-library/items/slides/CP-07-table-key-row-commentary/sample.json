@@ -1,6 +1,19 @@
 {
-  "rows": {
+  "spots": {
     "table": {
+      "consts": {
+        "label": "line",
+        "value": [
+          "plan",
+          "actual",
+          "difference"
+        ],
+        "format": {
+          "plan": ",.1",
+          "actual": ",.1",
+          "difference": "+,.1"
+        }
+      },
       "sample": [
         {
           "line": "Premium earned",

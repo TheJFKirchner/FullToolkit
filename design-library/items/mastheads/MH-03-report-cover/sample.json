@@ -5,10 +5,5 @@
     "description": "Three regions are ahead of plan and one is behind; the gap comes from fewer new accounts, not from lower spend per account.",
     "prepared_by": "Planning and Analysis",
     "date": "Month year"
-  },
-  "rows": {
-    "period": { "sample": [
-      {"through":"June"}
-    ] }
   }
 }

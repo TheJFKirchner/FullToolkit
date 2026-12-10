@@ -1,8 +1,8 @@
 # Design library: charts
 
-Each is `items/charts/<id>-<name>.visual.js` in the library folder; print one with `node support/item.js <id>`.
+Each is `items/charts/<id>-<name>.visual.js`, from the library folder.
 
-id | type | name | purpose | library | data it needs (support/using-items.md, "Adding an item to a project")
+id | type | name | purpose | library | data it needs
 
 - CT-02 | chart | bars-ranked | Use for ranking items on one measure when the labels are long, or showing which item drives a result, such as PMPM trend by service category; draws horizontal bars sorted largest first, the leader in blue, values at the bar ends and the overall figure as a reference line. | library: ECharts | data: label (text, one); value (number, one); reference (figure, optional)
 - CT-04 | chart | line-fit | Use for showing a steady rate of change, or how closely actuals follow a fitted or expected path, such as quarterly PMPM against a fitted annual trend; draws the actual line in blue, the latest period dashed as an estimate, and a dashed grey fitted line, both ends labelled. | library: ECharts | data: period (text, one); actual (number, one); fitted (number, optional); estimate (number, optional); rate (figure, optional)

@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- CP-05 dumbbell-callout: written by build-index.js from items/slides/CP-05-dumbbell-callout/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CP-05 dumbbell-callout</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="dumbbell-callout" data-component="CP-05">
+        <p class="kicker" data-spot="kicker">Side by side</p>
+        <h2 data-spot="headline">Commercial auto moved furthest, from a 112% combined ratio to 99%</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-rows: 1fr auto; gap: 14px; min-height: 0; min-width: 0;">
+            <div class="chart" data-spot="chart" data-item="CT-08" data-visual>
+<script type="text/x-visual">
+// CT-08 dumbbell, copied from the design library. Edit freely.
+// data: label (text, one); start (number, one); end (number, one); low (number, one); gap (number, one)
+// recipe: low: the smaller of start and end; gap: the difference between them (the joining bar)
+const file   = "sample";
+const label  = "group";
+const start  = "2024";
+const end    = "2025";
+const low    = "low";      // the smaller of start and end: the invisible base of the joining bar
+const gap    = "gap";      // the difference between them: the joining bar
+const format = ".0%";
+
+export default (rows, h) => {
+  const top = Math.max(...rows.map(r => r[gap]));   // the pair that moved most is blue
+  const dot = (c, color, labelColor, z, bold) => ({ type: "scatter", name: h.title(c), symbolSize: 17, z, itemStyle: { color, opacity: 1 },
+    data: rows.map((r, i) => {
+      const hot = r[gap] === top && c === end, up = r[end] >= r[start], side = (c === end) === up ? "right" : "left";   // each label sits outside its pair
+      return { value: [r[c], r[label]], itemStyle: { color: hot ? "var(--blue)" : color, opacity: 1 },
+        label: { show: true, position: side, distance: 8, color: hot ? "var(--blue)" : labelColor, fontWeight: bold ? 600 : 400,
+          formatter: (i === 0 ? h.title(c) + ": " : "") + h.format(r[c], format) } };
+    }) });
+  return {
+    grid:  { left: 8, right: 100, top: 30, bottom: 52, containLabel: true },
+    xAxis: { type: "value", scale: true, axisLabel: { formatter: h.fmt(format) },
+      name: "Incurred loss ratio (%)", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
+    yAxis: { type: "category", inverse: true, data: rows.map(r => r[label]) },
+    series: [
+      { type: "bar", stack: "range", barWidth: 6, silent: true, itemStyle: { opacity: 0 }, data: rows.map(r => r[low]) },
+      { type: "bar", stack: "range", barWidth: 6, itemStyle: { color: "var(--chart-muted)" },
+        data: rows.map(r => ({ value: r[gap], itemStyle: { color: r[gap] === top ? "var(--blue)" : "var(--chart-muted)" } })) },
+      dot(start, "var(--chart-muted)", "var(--muted)", 4, false),
+      dot(end, "var(--muted)", "var(--navy)", 5, true),
+    ],
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"2024":1.12,"2025":0.99,"group":"Commercial auto","low":0.99,"gap":0.13},{"2024":1.04,"2025":0.98,"group":"Personal auto","low":0.98,"gap":0.06},{"2024":0.92,"2025":0.9,"group":"Commercial property","low":0.9,"gap":0.02},{"2024":0.88,"2025":0.87,"group":"Workers compensation","low":0.87,"gap":0.01},{"2024":0.97,"2025":1.01,"group":"Homeowners","low":0.97,"gap":0.04},{"2024":0.99,"2025":1.03,"group":"General liability","low":0.99,"gap":0.04}]}</script>
+</div>
+            <div class="callout" style="padding: 12px 24px;">
+              <p data-spot="text">Four of six lines improved; homeowners and general liability each worsened by 4 points and are now above 100%.</p>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Combined ratio: claims and expenses as a share of premium earned; above 100% means an underwriting loss. Calendar years 2024 and 2025. Finance ledger.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

@@ -1,9 +1,20 @@
 {
-  "rows": {
-    "chart": { "sample": [
-      {"group":"General liability","measure_a":25},
-      {"group":"Property","measure_a":4},
-      {"group":"All other lines","measure_a":2}
-    ] }
+  "spots": {
+    "chart": {
+      "sample": [
+        {
+          "group": "General liability",
+          "measure_a": 25
+        },
+        {
+          "group": "Property",
+          "measure_a": 4
+        },
+        {
+          "group": "All other lines",
+          "measure_a": 2
+        }
+      ]
+    }
   }
 }

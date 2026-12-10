@@ -2,7 +2,6 @@
 // Use for one or more lines over periods with the line that matters in blue and the rest grey, each named at its end; an optional dashed marker where something happened. One line gets a label on every point.
 // data: label (text, one); value (number, one or more); event (figure, optional)
 // recipe: value: the line that matters first; event: the period label where the marker stands, the same on every row
-// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = ["guided_setup", "old_checklist"];   // the first line in blue, the rest grey; one line gets a label on every point
@@ -17,11 +16,6 @@ export const sample = [
  {"group": "Period 5", "guided_setup": 0.03, "old_checklist": 0.05, "launch": "Period 3"},
  {"group": "Period 6", "guided_setup": 0.03, "old_checklist": 0.05, "launch": "Period 3"},
 ];
-
-export const notesText = `
-- Each value column is one series of bars, coloured in the theme's series order; the legend names them by column.
-- Labels and the axis use the format const: "$short", ".1%" ... (support/chart-scripts.md, section 3).
-`;
 
 export default (rows, h) => {
   const at = h.first(rows, event), solo = value.length === 1;

@@ -6,6 +6,15 @@ const value  = "trend";
 const plan   = "plan";
 const format = ".1%";
 
+export const sample = [
+ {"group": "Jan", "trend": 0.045, "plan": 0.035},
+ {"group": "Feb", "trend": 0.05, "plan": 0.035},
+ {"group": "Mar", "trend": 0.065, "plan": 0.035},
+ {"group": "Apr", "trend": 0.07, "plan": 0.035},
+ {"group": "May", "trend": 0.075, "plan": 0.035},
+ {"group": "Jun", "trend": 0.065, "plan": 0.035},
+];
+
 export default (rows, h) => ({
   legend: { top: 0, right: 0 },
   grid:   { left: 8, right: 16, top: 40, bottom: 8, containLabel: true },

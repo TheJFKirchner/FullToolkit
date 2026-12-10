@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- CP-07 table-key-row-commentary: written by build-index.js from items/slides/CP-07-table-key-row-commentary/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CP-07 table-key-row-commentary</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="table-key-row-commentary" data-component="CP-07">
+        <p class="kicker" data-spot="kicker">Against plan</p>
+        <h2 data-spot="headline">Claims ran $20.5m over plan and cut the underwriting result to $16.5m</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 3fr 2fr; gap: 40px; min-height: 0; min-width: 0; align-items: center;">
+            <div data-spot="table" data-item="TB-09" data-visual>
+<script type="text/x-visual">
+// TB-09 plain-table, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one or more)
+const file   = "sample";
+const label  = "line";
+const value  = ["plan","actual","difference"];
+const format = {"plan":",.1","actual":",.1","difference":"+,.1"};
+
+export default (rows, h) => h.html`
+<div class="lib-panel lib-card lib-card--table">
+<h2 class="lib-card-label"><span>Heading: what the table shows</span><button type="button" class="lib-mini" data-csv>CSV</button></h2>
+<p class="cap">Caption: the measure and the period</p>
+<table class="lib-table">
+<thead><tr><th class="left">${h.title(label)}</th>${value.map(c => h.html`<th>${h.title(c)}</th>`)}</tr></thead>
+<tbody>${rows.map(r => h.html`<tr><td class="left">${r[label]}</td>${value.map(c => h.html`<td>${h.format(r[c], format, c)}</td>`)}</tr>`)}</tbody>
+</table>
+</div>`;
+</script>
+<script type="application/json" data-rows>{"sample":[{"line":"Premium earned","plan":412,"actual":418.6,"difference":6.6},{"line":"Claims incurred","plan":263.7,"actual":284.2,"difference":20.5},{"line":"Expenses","plan":119.5,"actual":117.9,"difference":-1.6},{"line":"Underwriting result","plan":28.8,"actual":16.5,"difference":-12.3}]}</script>
+</div>
+            <div class="commentary">
+              <h3 data-spot="text">Claims against plan, 2025</h3>
+              <ul data-spot="bullets">
+                <li>Two commercial property fires in the third quarter account for $11.8m of the $20.5m.</li>
+                <li>About $4.2m came with the extra premium: more business written, more claims.</li>
+                <li>Premium and expenses together helped the result by $8.2m.</li>
+              </ul>
+              <p class="so-what" data-spot="text-2">Without the two fires the result would have been within $0.5m of plan.</p>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Underwriting result: premium earned less claims incurred and expenses. Calendar year 2025 against the approved 2025 plan. Finance ledger.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

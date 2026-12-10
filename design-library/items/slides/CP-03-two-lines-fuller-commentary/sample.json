@@ -1,12 +1,45 @@
 {
-  "rows": {
-    "chart": { "sample": [
-      {"group":"2020","industry":0.053,"our_plans":0.051},
-      {"group":"2021","industry":0.055,"our_plans":0.054},
-      {"group":"2022","industry":0.058,"our_plans":0.057},
-      {"group":"2023","industry":0.063,"our_plans":0.072},
-      {"group":"2024","industry":0.066,"our_plans":0.079},
-      {"group":"2025","industry":0.069,"our_plans":0.084}
-    ] }
+  "spots": {
+    "chart": {
+      "consts": {
+        "value": [
+          "industry",
+          "our_plans"
+        ],
+        "format": ".1%"
+      },
+      "sample": [
+        {
+          "group": "2020",
+          "industry": 0.053,
+          "our_plans": 0.051
+        },
+        {
+          "group": "2021",
+          "industry": 0.055,
+          "our_plans": 0.054
+        },
+        {
+          "group": "2022",
+          "industry": 0.058,
+          "our_plans": 0.057
+        },
+        {
+          "group": "2023",
+          "industry": 0.063,
+          "our_plans": 0.072
+        },
+        {
+          "group": "2024",
+          "industry": 0.066,
+          "our_plans": 0.079
+        },
+        {
+          "group": "2025",
+          "industry": 0.069,
+          "our_plans": 0.084
+        }
+      ]
+    }
   }
 }

@@ -4,12 +4,12 @@ Goes with `deck-basics.md`. Each is a file copied from `<lib>/items/` and one ma
 
 | Piece | Copy | Map line |
 | --- | --- | --- |
-| Theme (TH) | `themes/<id>-<name>/theme.css` to `support/theme.css`; with it any `theme-fonts.css` and licence `.txt` | `"theme": "support/theme.css"` |
-| Font set (FS) | `font-sets/<id>-<name>/fonts.css` and its licence `.txt` to `support/` | `"fonts": "support/fonts.css"` |
-| Card frame (CF) | `card-frames/<id>-<name>/frame.css` to `support/card-frame.css` | `"card_frame": "support/card-frame.css"` |
-| Chart motion (MO) | `motion/<id>-<name>/motion.js` to `support/motion/<name>.js` | `"motion": { "<slide>": "<name>" }` |
-| Effect between slides (FX) | `effects/<id>-<name>/effect.css` to `support/motion/<name>.css` | `"transition": "<name>"` for the deck, or `"transitions": { "<slide>": "<name>" }` |
-| Parts appearing on a click | `effects/FX-02-fade-in/effect.css` to `support/motion/fade-in.css` | `"builds": { "<slide>": ["chart", "bullets"] }` |
+| Theme (TH) | `themes/<id>-<name>.css` to `support/theme.css`. A theme with its own font is a folder: its `theme.css`, with its `theme-fonts.css` and licence `.txt` | `"theme": "support/theme.css"` |
+| Font set (FS) | `font-sets/<id>-<name>.css` to `support/fonts.css`. One with its own font is a folder: its `fonts.css` and licence `.txt` | `"fonts": "support/fonts.css"` |
+| Card frame (CF) | `card-frames/<id>-<name>.css` to `support/card-frame.css` | `"card_frame": "support/card-frame.css"` |
+| Chart motion (MO) | `motion/<id>-<name>.js` to `support/motion/<name>.js` | `"motion": { "<slide>": "<name>" }` |
+| Effect between slides (FX) | `effects/<id>-<name>.css` to `support/motion/<name>.css` | `"transition": "<name>"` for the deck, or `"transitions": { "<slide>": "<name>" }` |
+| Parts appearing on a click | `effects/FX-02-fade-in.css` to `support/motion/fade-in.css` | `"builds": { "<slide>": ["chart", "bullets"] }` |
 
 ## Look
 

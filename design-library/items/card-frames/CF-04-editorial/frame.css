@@ -1,4 +1,0 @@
-/* CF-04 editorial, copied from the design library. Edit freely. */
-[data-card-frame="editorial"] { --card-pad: 14px 0 0; --card-gap: 12px; --card-label-size: 12px; --card-figure-size: 60px; --card-delta-size: 15px; --card-note-size: 16px; background: transparent; border: 0; border-top: 3px solid var(--ink); border-radius: 0; }
-[data-card-frame="editorial"]:hover { box-shadow: none; }
-[data-card-frame="editorial"] .lib-card-note { font-style: italic; color: var(--ink); line-height: 1.4; }

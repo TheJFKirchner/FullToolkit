@@ -11,6 +11,10 @@ const last_bar   = null;   // null: no last-year tick
 const verdict    = "verdict";
 const plan       = "plan";
 
+export const sample = [
+ {"measure": "Measure A", "figure": "84%", "status": "good", "actual_bar": 84, "plan_bar": 80, "verdict": "4 points better than plan.", "plan": "Plan 80%"},
+];
+
 export default (rows, h) => h.html`${rows.map(r => h.html`
 <div class="lib-card lead ${r[status]}">
 <div class="lib-lab">${r[label]}</div>

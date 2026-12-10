@@ -4,7 +4,6 @@
 // recipe: group-total, second-group-total: its column's total under each grouping
 // attaches: blocks
 // fits: deck, report
-// from: design-library
 const file = "sample";
 const title = "title";
 const caption = "caption";

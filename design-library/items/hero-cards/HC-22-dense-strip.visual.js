@@ -3,7 +3,6 @@
 // data: label (text, one); value (number, one); change (text, one); status (text, optional); unit (text, optional)
 // recipe: One row per cell of the bar; status: good, bad or neutral from the change against plan
 // frames: any
-// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

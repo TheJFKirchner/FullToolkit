@@ -25,6 +25,7 @@ Five parts, in this order:
 4. The outputs. Each table handed out is a table in the script first. An Excel file is put together from those tables by the `excel-work` skill's `make-a-workbook.md`.
 5. The results block: the last thing printed. Printed only, never saved.
 
+- Where a script, a query or a table goes: the folder the project's map gives that kind of thing. No row for it: the workspace default (`CLAUDE.md`, "Project layout").
 - Everything that reads, writes or prints runs under `if __name__ == "__main__":`, so its functions can be imported without rewriting its outputs.
 - A rerun project's period: `python analytics/monthly.py --period 2026-09`.
 - The project's top-level `rerun-steps.md` (workspace `CLAUDE.md`, "Rerun steps"): add or correct this script's steps. Each named choice goes under Settings, with where it is set.
@@ -50,7 +51,7 @@ hcc_count_all_current = 2
 
 The item is a deck, report or dashboard, and it needs a table in a shape the script does not write (a chart's own columns, a CSV where there is only Excel):
 
-- Add one function to the script that writes the table to `data/`, built only from numbers the script already works out.
+- Add one function to the script that writes the table to the project's tables folder (the map's row; `data/` by default), built only from numbers the script already works out.
 - Add only. Never change a calculation, a named choice, an existing output or the results block.
 - Run the script before and after; the results block must read the same. Say `ran: diff of results before and after -> identical`, or what changed.
 - A number the script does not work out (a new cut, a new measure): new analysis. Stop: `not done:`.

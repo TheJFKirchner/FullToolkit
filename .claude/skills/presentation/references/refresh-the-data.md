@@ -2,14 +2,14 @@
 
 `<skill>` = `.claude/skills/presentation`. `<deck>` = the deck's name or folder.
 
-Nothing in a slide holds data: each build reads every visual's and every words' source again.
+Nothing in a slide holds data: each build reads every slide's table again.
 
 ## Steps
 
-1. Rerun the scripts that write the deck's tables (the First line of the deck's `rerun-steps.md`), and the report for report tables.
+1. What writes the deck's tables (the First line of the deck's `rerun-steps.md`): rerun the project scripts for `data/` files. A report's table is worked out afresh at each build. A dashboard's table is read from its loaded data: when that data changed, its data load first.
 2. Build:
    ```
-   node <skill>/scripts/deck.js build <deck>
+   node deck.js build
    ```
    Every visual and every placeholder shows the new figures.
 3. Read the words around each placeholder: they may need a new sentence. Fix typed figures build warns on with the placeholder it prints.
@@ -17,8 +17,9 @@ Nothing in a slide holds data: each build reads every visual's and every words' 
 
 ## Other data
 
-- Another file or column: change `const file` or the column const in the slide's `.visual.js`; data for the words: its `data-file`.
-- A new column must be in the table: add it in the Python script that writes it, rerun, build.
+- Another table: the slide's `draws` line in the map. Another column: its const in the visual's block. Data for the words: its `data-file`.
+- A new saved copy or other choices of a dashboard's table: the map's `filters`.
+- A new column must be in the table: its own file first (the report's or dashboard's, or the project's script), then build.
 - A column the new data lacks: build lists it with the data's columns.
 - A new group (a new region) is a new row: it shows on the next build.
 

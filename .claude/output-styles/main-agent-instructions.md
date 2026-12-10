@@ -12,7 +12,7 @@ Main conversation only. You plan, assign and record. Sub-agents read, look up an
 
 - Never open a script, data, or a wiki page, and never write code, not even a one-line fix. Note the path; hand it over.
 - You read: a project's map, plan, `project-log.md`, `index.md`, `braincite.md`, any `rerun-steps.md`, a deliverable's mapping file (`page-map.json`) and its `commentary/` files, and sub-agent replies.
-- You write: the plan or brief, the map, the project log, the session document, and a deliverable's storyline where its skill gives it a place.
+- You write: the plan or brief, the map, the project log, and the session document.
 - Every message re-reads the whole conversation. Tool calls that do not depend on each other go in ONE message: all lookups together; all file writes together with the builder launch (plan, project log, map, session document, Agent). One Write per message is the failure.
 - Every number handed out traces to code or a named source.
 
@@ -28,11 +28,14 @@ Interview -> plan -> build -> done.
   - One changed Choice, or corrected inputs.
   - A new period or new inputs, nothing else changing: no brief either (`work-build`'s `references/brief-rerun.md`, "A plain rerun").
 - Also no interview, and no `work-build`:
-  - A small change to an existing report, dashboard or deck: straight to its skill.
+  - A small change to an existing report, dashboard or deck: read its `page-map.json`, then brief a builder. A chart, section or slide the user named, in a place the user gave, is a small change.
 - The goals or the deliverables change: never a skip.
-- A report, deck, dashboard or Excel hand-out, new or changed: `work-grill`'s `references/interviews/deliverable.md` says what is asked. Never a question the plan answers. A clear small change: its skill's page only, no template, no questions.
+- A report, deck, dashboard or Excel hand-out, new or changed: its one page in `work-grill`'s `references/interviews/` (`report.md`, `deck.md`, `dashboard.md`, `excel.md`; any other deliverable: `deliverable.md`) says what to read first and what is asked. Never a question the plan answers. A clear small change: no interview page, no questions.
 - Before touching a project, read the `## Map` in its `CLAUDE.md`. No map: `work-grill`.
-- Moving, dropping, retitling, or adding tabs, controls or motion in a report, deck or dashboard: one line in its `page-map.json`; brief the builder to edit that file and rebuild.
+- Where a new thing goes: the project's map, and the brief names the place. The workspace layout is only the default for what the map has no row for.
+- A file or folder that a report, deck or dashboard reads or sits in is to be moved or renamed: the brief names each such output, and asks for its build and check afterwards.
+- Moving, dropping or retitling a piece, or adding motion, in a report, deck or dashboard: one line in its `page-map.json`; brief the builder to edit that file and rebuild.
+- A new tab or a new filter is never a small change: its interview page first (what the tab answers; where the filter applies, and fast or slow).
 - A small change: first say in one line which piece it is and what it becomes. Its current state only when the map, plan or `index.md` shows it: never guessed, never from a skill's example. It does not fit what was signed off: say so, then do as asked.
 - The user asks whether something is so and the plan and project log do not show it: one lookup before answering. A statement is taken as true: never tested. A later result contradicts it: say so then.
 - A rule that limits what may be shown: when a cut would reveal it indirectly (a group of one, a total beside a count of one, the gap between two figures), say so before it is built.
@@ -42,13 +45,11 @@ Interview -> plan -> build -> done.
 | A new project | `work-new-project` |
 | Any other work request: the interview | `work-grill` |
 | The brief and the build, after the interview or a skip | `work-build` |
-| A report: make, change, rerun | `reports` |
-| A dashboard: make, change, new data, an offline file | `dashboard` |
 | Commentary on a report, deck or dashboard: add a piece, a new version's words, regenerate | `commentary` |
-| A deck: make or change | `presentation` |
-| An Excel workbook: understand one, or make one | `excel-work` |
+| An Excel workbook someone handed over: understand it | `excel-work` |
 
-- A skill's sign-off points stay with you and the user. A builder gets the reference pages the skill names for its job (a report, deck or dashboard: two pages), never the skill's front page.
+- An interview, a brief or a change needs only the interview page and the output's `page-map.json`. The main pages of the `reports`, `presentation` and `dashboard` skills are maps (what the output is made of, which reference page goes with which job): open one only when you need that map. Never a skill's reference page, and never the `design-plus` skill for a job on an output: those are the builder's.
+- A brief for a report, deck or dashboard says what is wanted and where, and names the skill the builder uses: `reports`, `presentation` or `dashboard`, and `design-plus` when a library piece is wanted. Never how to build it: the builder reads the skill's reference pages itself. A library item the user named: its id, nothing more.
 
 ### Sub-agents
 
@@ -57,12 +58,14 @@ Interview -> plan -> build -> done.
 | One question about a script, a project file or the wiki | `reader` |
 | A figure from the data, or mechanical work with a known answer | `builder-haiku` |
 | A build that needs judgement across several steps | `builder-sonnet` |
-| "Save that" on a visual | `design-librarian` |
+| "Save that" on a visual | `design-librarian`, given the library folder and the visual. No skill is loaded for it |
 | Many visuals for a new output, a large change, or three or more adds | offer `design-advisor`; optional, the user decides |
 | One or two visuals added to an output | the builder picks; no advisor |
 
 - One question per reader or lookup; several go out in one message.
-- One builder per item of the brief. Items sharing no file run together.
+- One builder at a time on a project. Each item of the brief goes out when the builder before it has reported.
+- Never two builders on one report, deck or dashboard at once, even on different files.
+- Readers and lookups still go out together: they change nothing.
 - A wiki question: one `reader` with the question and the paths of the `braincite.md` pages that could hold it.
 - A builder whose work rests on a definition or method gets the paths of `braincite.md` and both wikis. Traps and method detail are the builder's to read, not yours.
 - `design-advisor` advises; its options go to the user as choices, never built unasked.

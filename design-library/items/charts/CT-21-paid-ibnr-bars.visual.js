@@ -2,7 +2,6 @@
 // Use for a monthly measure whose recent months are not yet complete, such as incurred PMPM with IBNR; draws bars by incurred month with the paid amount solid and the estimated unreported amount as a dashed, lighter cap, the total above each bar and last year as a dashed line.
 // data: period (text, one); paid (number, one); ibnr (number, one); prior (number, optional)
 // recipe: One row per period (months); ibnr: empty for complete periods; prior: the same periods a year earlier
-// from: james-themes
 const file   = "sample";
 const period = "period";
 const paid   = "paid";
@@ -27,15 +26,9 @@ export const sample = [
 
 export const basisLine = "Incurred PMPM by month, paid through Oct 2026; IBNR from completion factors. Totals over a dashed cap include an estimate. Sample values.";
 
-export const notesText = `
-- Paid and IBNR are one stack; the IBNR series carries the kit's estimate style (\`var(--tint)\` fill, dashed \`var(--blue)\` border). Months with no IBNR are empty, so no cap is drawn.
-- The total label sits on the paid bar for complete months and on the cap for incomplete ones (paid plus IBNR, worked out in the label: a \`total\` column would be better); the label colour says which.
-- Bars start at zero. Twelve months is the useful span; for longer, use quarters.
-`;
-
 export default (rows, h) => ({
   legend: { top: 0, right: 120, data: ["Paid to date", "IBNR estimate"] },
-  grid:   { left: 8, right: 120, top: 44, bottom: 34, containLabel: true },
+  grid:   { left: 8, right: 120, top: 44, bottom: 52, containLabel: true },
   xAxis:  { type: "category", data: rows.map(r => r[period]), axisLabel: { interval: 0, fontSize: 13 },
     name: "Incurred month", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
   yAxis:  { type: "value", min: 0, axisLabel: { formatter: h.fmt(format) },

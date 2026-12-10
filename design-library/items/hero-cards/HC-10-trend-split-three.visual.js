@@ -3,7 +3,6 @@
 // data: label (text, one); value (text, one); compare (text, one); status (text, one); check (text, optional); basis (text, optional); part (text, one); part-delta (text, one); part-tone (text, one); part-bar (number, one)
 // recipe: One card per group, its rows repeating the card's columns; part, part-delta, part-tone, part-bar: one row per part; the bar is signed, on one shared scale
 // frames: any
-// from: design-library
 const file = "sample";
 const label = "measure";
 const value = "figure";

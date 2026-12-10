@@ -2,7 +2,6 @@
 // Use for a plain table: a label column and one or more value columns, numbers right-aligned, with a CSV button that downloads the rows as shown (the shared runtime runs the button wherever the table is drawn).
 // data: label (text, one); value (number, one or more)
 // frames: any
-// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = ["measure_a", "measure_b"];

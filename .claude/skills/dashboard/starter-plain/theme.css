@@ -1,4 +1,6 @@
 /* TH-01 light, copied from the design library. Edit freely. */
+/* Use for the default look: white page, navy headings, one blue highlight against grey context, sharp corners. */
+/* fonts: FS-05 */
 :root {
   --blue: #0170BC;
   --navy: #002D72;

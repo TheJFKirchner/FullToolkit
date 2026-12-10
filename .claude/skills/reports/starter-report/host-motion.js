@@ -1,4 +1,4 @@
-/* host-motion.js: plays copied design-library animations (support/using-items.md, "Adding an animation"). Copy verbatim once,
+/* host-motion.js: plays copied design-library animations (the design-plus skill's references/use-an-item.md). Copy verbatim once,
    before the first animation's script; host-runtime.js still comes last. Each copy (<div data-item="AN-..">) stays in its
    end state until it plays: when it scrolls into view, or, with data-trigger="manual", when the host calls
    ItemMotion.play(el) (a deck, when its slide shows). A Replay button replays it. Reduced motion: no autoplay, Replay

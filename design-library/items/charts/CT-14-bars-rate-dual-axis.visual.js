@@ -1,7 +1,6 @@
 // CT-14 bars-rate-dual-axis, copied from the design library. Edit freely.
 // Use for showing two measures of different units for the same groups, such as PMPM and trend by product against the pricing trend; draws two side-by-side panels on one shared group axis, each with its own titled value axis, and puts every group past the reference in blue in both panels.
 // data: label (text, one); level (number, one); change (number, one); reference (figure, optional)
-// from: design-library
 const file          = "sample";
 const label         = "group";
 const level         = "level";
@@ -20,12 +19,6 @@ export const sample = [
 ];
 
 export const basisLine = "Allowed PMPM Jan to Sep 2026 and its change on the same months of 2025, paid through Oct 2026 with IBNR. Blue: products trending above the 7.0% pricing trend (Products B and D). Sample values.";
-
-export const notesText = `
-- Two measures get two panels, never two axes on one plot: each panel has its own titled value axis, and the reference line lives only in the panel whose unit it shares.
-- The panels share the category axis (same \`data\`, both \`inverse\`); the right panel hides its labels.
-- Every group past the reference is blue in both panels, so the reader can carry a product across.
-`;
 
 export default (rows, h) => {
   const ref = h.first(rows, reference);

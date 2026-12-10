@@ -2,7 +2,6 @@
 // Use for bridging from a starting figure to an ending figure by cause when the step names are long; draws a horizontal bridge with the totals dark grey, the step that matters in blue and the other steps light grey, signed labels at the bar ends.
 // data: step (text, one); base (number, one); total (number, optional); rise (number, optional); fall (number, optional); key (number, optional)
 // recipe: One row per bar, top to bottom; total: the opening and closing figures, empty on steps; each step size goes in rise or fall (always positive; the label adds + or -), or in key for the one step to stand out (a rise); base: 0 on totals, the running total before a rise, after a fall
-// from: design-library
 const file   = "sample";
 const step   = "step";
 const base   = "base";     // the invisible lift under each bar
@@ -22,11 +21,6 @@ export const sample = [
 ];
 
 export const basisLine = "What is bridged, the period and the basis. Sample values.";
-
-export const notesText = `
-- Each value column is one series of bars, coloured in the theme's series order; the legend names them by column.
-- Labels and the axis use the format const: "$short", ".1%" ... (support/chart-scripts.md, section 3).
-`;
 
 export default (rows, h) => {
   const bar = (c, color, text, labelColor) => c && ({ type: "bar", name: h.title(c), stack: "w", barWidth: "58%",

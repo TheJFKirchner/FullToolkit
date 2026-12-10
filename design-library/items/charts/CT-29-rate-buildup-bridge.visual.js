@@ -2,7 +2,6 @@
 // Use for walking a renewal from experience to the required premium and setting it against the current premium and the proposed rate action; draws a PMPM bridge through trend, plan changes, the credibility blend with manual, administration and margin, with the current and proposed premiums as reference lines.
 // data: step (text, one); base (number, one); total (number, one); rise (number, optional); fall (number, optional); key (number, optional); current (figure, optional); required (figure, optional); proposed (figure, optional); proposed-change (figure, optional); required-change (figure, optional); axis-start (figure, optional)
 // recipe: As a waterfall, one row per bar; total: the figures that start from the floor (experience, projected claims), empty on steps; each step's size in rise or fall (always positive), key the closing required premium (blue); base: 0 on totals and key, the running total before a rise, after a fall; proposed-change and required-change: each premium over the current one minus 1 (0.055); axis-start: where the value axis starts, else worked out
-// from: design-library
 const file            = "sample";
 const step            = "step";
 const base            = "base";              // the invisible lift under each bar
@@ -31,12 +30,6 @@ export const sample = [
 ];
 
 export const basisLine = "2025 incurred claims, paid through Oct 2026, projected 18 months at 8.0% a year; 70% credibility on the group's own experience, 30% on the manual rate ($450). Proposed action +5.5% leaves a shortfall of $7 PMPM against required. Sample values.";
-
-export const notesText = `
-- A bridge: an invisible base lifts each step; totals (experience, projected claims) start from the axis floor in grey, the closing required premium in blue.
-- The credibility step is the move from the group's projected experience to the blend with manual; state the weights in its row label and the manual rate in the basis.
-- Current and required premiums are \`markLine\`s, labelled at the right, so the gap to required reads at once. The axis starts above zero; its title says so.
-`;
 
 export default (rows, h) => {
   const one = c => h.first(rows, c), cur = one(current), req = one(required), pro = one(proposed);

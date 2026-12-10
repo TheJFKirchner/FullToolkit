@@ -2,7 +2,6 @@
 // Use for showing a rate against its target or assumption over time, such as loss ratio by product against target, or the effect of a change against a group that did not change; draws several lines against a shaded target range and a thin target line, the line that matters in blue, an event marked, the latest period dashed as an estimate and each line labelled at its end.
 // data: period (text, one); group (number, one or more); estimate (number, any); target (figure, optional); band-low (figure, optional); band-high (figure, optional); event (text, optional)
 // recipe: group: one column per group, empty for incomplete periods; estimate: one column per group in the same order, empty except the last complete period and the incomplete ones; band-low and band-high: the target range shaded around the target; event: the words for an event (a rate change) on the row of the period it happened in, empty elsewhere
-// from: james-themes
 const file      = "sample";
 const period    = "period";
 const group     = ["Product B", "Product A", "Product C"];                              // the first one is the line that matters (blue)
@@ -26,12 +25,6 @@ export const sample = [
 
 export const basisLine = "Incurred claims with IBNR over earned premium, paid through Oct 2026; target 84% within a range of 82% to 86% (shaded). Q3 26 is mostly IBNR and dashed. Products differ by marker as well as shade. Sample values.";
 
-export const notesText = `
-- Each line is two series (reported, then a dashed estimate from the last reported point); the end label sits on the estimate series. The estimate lines are \`silent\` so the chart stays within the run check's four-series reading limit.
-- The target is a thin dashed \`markLine\` on the first series; a target range is a \`markArea\` between two \`yAxis\` values, added by hand.
-- The same item serves rolling 3, 6 and 12 month trend against the pricing assumption: one line per window, the 12-month line in blue.
-`;
-
 export default (rows, h) => {
   const tgt = h.first(rows, target), lo = h.first(rows, band_low), hi = h.first(rows, band_high);
   const events = event ? rows.filter(r => r[event] != null) : [];
@@ -44,7 +37,7 @@ export default (rows, h) => {
     ...events.map(r => ({ xAxis: r[period], lineStyle: { color: "var(--ink)", type: "solid", width: 1.5 }, label: { position: "end", formatter: r[event], fontWeight: 600 } })),
   ].filter(Boolean);
   return {
-    grid:  { left: 60, right: 140, top: 44, bottom: 34, containLabel: true },
+    grid:  { left: 60, right: 140, top: 44, bottom: 52, containLabel: true },
     xAxis: { type: "category", boundaryGap: false,
       data: rows.map(r => (group.every(c => r[c] == null) ? { value: r[period], textStyle: { color: "var(--muted)" } } : r[period])),   // estimate-only periods muted
       name: "Incurred quarter", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },

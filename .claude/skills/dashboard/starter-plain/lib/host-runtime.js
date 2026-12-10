@@ -1,4 +1,4 @@
-/* host-runtime.js: the design library's one shared runtime (support/chart-scripts.md, sections 3, 7 and 9). Copied verbatim into
+/* host-runtime.js: the design library's one shared runtime (the design-plus skill's references/writing-a-picture.md). Copied verbatim into
    every output, after ECharts, the theme tokens and host.css; never edited by hand. Two parts in one file:
    - The core, no DOM (module.exports in Node): header(text), helpers(tokens) gives h, run(text, files, tokens, opts) gives
      { out, header, checks, error }, checks(out, rows, header), lint(text, files, opts), format(value, spec), fmt(spec),
@@ -15,7 +15,7 @@
   /* the row-value rule for a CSV cell: a number is a number, an empty cell null, any other text a string */
   function cellValue(s) { if (s == null) return null; var t = String(s); if (!t.trim()) return null; return NUMBER.test(t.trim()) ? Number(t.trim()) : t; }
   function escHtml(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  /* ---------- number formats (chart-scripts.md, section 3) ---------- */
+  /* ---------- number formats ---------- */
   /* a spec: ",", "$,", "short", "$short" (each may end in .0 to .3: that many decimals, always shown), "$cents", ".0%" to ".3%",
      "month", "text", a pattern holding {v}; "+" before any. A format const may also be a map { "<column>": "<spec>" }: specFor
      picks the column's spec (a column not in the map: ","). */
@@ -113,9 +113,11 @@
       chart: function (o, cls) { subs.push(o); return new Html('<div class="chart' + (cls ? ' ' + escHtml(cls) : '') + '" data-sub-chart="' + (subs.length - 1) + '"></div>'); },
       _charts: subs };
   }
-  /* ---------- the header (chart-scripts.md, section 2) ---------- */
+  /* ---------- the header ---------- */
   /* a header const: its value starts like JSON (", ', [, a digit, -, null); any other const (const f = (v) => ...) is code and ends the header */
   var CONST = /^const\s+([A-Za-z_$][\w$]*)\s*=\s*(?=["'[{\d-]|null\b)/;
+  /* a const whose name ends in _text holds words, never a column: its value is a "string" or null */
+  function textBad(name) { return 'const ' + name + ': words shown on the picture are a "string" or null (a name ending in _text is never a column)'; }
   function jsonEnd(s) {
     if (s.charAt(0) === '"' || s.charAt(0) === '[' || s.charAt(0) === '{') {
       var depth = 0, q = false;
@@ -133,7 +135,7 @@
   }
   function header(text) {
     var lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
-    var out = { file: null, from: null, data: null, recipe: null, loads: [], maps: [], manual: [], consts: {}, files: [], columns: {}, formats: {}, lines: lines.length, problems: [] };
+    var out = { file: null, from: null, data: null, recipe: null, loads: [], maps: [], manual: [], consts: {}, files: [], columns: {}, formats: {}, texts: {}, textLines: {}, lines: lines.length, problems: [] };
     var comment = function (c, i) {
       var m;
       if (i === 0 && (m = /^(\S+ \S+), copied from the design library\b/.exec(c))) out.from = m[1];
@@ -164,6 +166,9 @@
         if (typeof v !== 'string' && !(isMap(v) && Object.keys(v).every(function (k) { return typeof v[k] === 'string'; })))
           out.problems.push('const ' + name + ': a number format is a "spec", or a {"column": "spec"} map');
         out.formats[name] = v;
+      } else if (/_text$/.test(name)) {   /* words shown on the picture (a series name, an axis name, a caption), never a column */
+        if (v !== null && typeof v !== 'string') out.problems.push(textBad(name));
+        out.texts[name] = v; out.textLines[name] = i + 1;
       } else {
         var ok = v === null || typeof v === 'string' || (Array.isArray(v) && v.every(function (x) { return typeof x === 'string'; }));
         if (!ok) out.problems.push('const ' + name + ': a column is a "name", a ["list", "of names"] or null');
@@ -175,7 +180,7 @@
     return out;
   }
   /* ---------- the data note ---------- */
-  /* count "figure": one value, a column's first (chart-scripts.md 14.1: "figure (number, figure); figure_2 (text, figure)") */
+  /* count "figure": one value, a column's first ("figure (number, figure); figure_2 (text, figure)") */
   var SLOT = /^([a-z][a-z0-9_-]*) \((text|number|figure), (one|one or more|optional|any|figure)\)$/;
   function parseNote(line) {
     if (!line) return [];
@@ -358,7 +363,9 @@
         });
       });
     }
-    var body = lines.slice(hd.lines).join('\n'), strs = stringsOf(body, hd.lines + 1), said = {};
+    var body = lines.slice(hd.lines).join('\n'), strs = stringsOf(body, hd.lines + 1), said = {}, texts = hd.texts || {};
+    /* a *_text const's words are shown on the picture: checked like the body's strings */
+    strs = Object.keys(texts).filter(function (k) { return typeof texts[k] === 'string'; }).map(function (k) { return { text: texts[k], line: (hd.textLines || {})[k] || 0 }; }).concat(strs);
     strs.forEach(function (s) { var f = typedFigure(s.text); if (f && !said[f]) { said[f] = 1; c.push('typed figure "' + f + '" in the script (line ' + s.line + '): take it from a column'); } });
     if (src !== 'sample') {
       var words = (opts.words || []).concat(opts.samples || []).filter(function (w) { return w && String(w).trim().length >= 4; });
@@ -677,7 +684,22 @@
       }
     });
   }
+  /* Words a script leaves empty (a *_text const set to null): never drawn, never a failure. An empty name (null, undefined or "")
+     leaves a legend's list of names (ECharts fails on a null there); a series named null gets "" (ECharts would print
+     "series 0" for it); an axis name, a title or subtitle that is null is left off. A word that is there is never touched. */
+  function emptyWord(v) { return v == null || v === ''; }
+  function emptyWords(o) {
+    [].concat(o.legend || []).forEach(function (l) {
+      if (l && Array.isArray(l.data)) l.data = l.data.filter(function (d) { return !(emptyWord(d) || (typeof d === 'object' && !Array.isArray(d) && emptyWord(d.name))); });
+    });
+    [].concat(o.series || []).forEach(function (s) { if (s && typeof s === 'object' && 'name' in s && s.name == null) s.name = ''; });
+    ['xAxis', 'yAxis', 'radiusAxis', 'angleAxis', 'singleAxis', 'parallelAxis'].forEach(function (k) {
+      [].concat(o[k] || []).forEach(function (a) { if (a && typeof a === 'object' && 'name' in a && a.name == null) delete a.name; });
+    });
+    [].concat(o.title || []).forEach(function (t) { if (t && typeof t === 'object') ['text', 'subtext'].forEach(function (k) { if (k in t && t[k] == null) delete t[k]; }); });
+  }
   function prepare(o, box) {
+    emptyWords(o);
     resolve(o);
     var y = o.yAxis && !Array.isArray(o.yAxis) && o.yAxis.name && o.yAxis.show !== false;
     if (!o.grid && !(o.series && [].concat(o.series).some(function (s) { return s && s.type === 'map'; }))) o.grid = { left: y ? 46 : 8, right: 28, top: 30, bottom: o.legend ? 44 : 8, containLabel: true };

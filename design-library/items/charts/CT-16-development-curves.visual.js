@@ -2,7 +2,6 @@
 // Use for showing how fast claims complete and whether recent months are paying slower or faster than a complete month; draws one cumulative curve per incurral month against months of run-out, a complete month as the grey reference, recent months stopping where their data ends and the latest projected to ultimate as a dashed line.
 // data: age (text, one); reference (number, one); projected (number, optional); recent (number, any); latest (number, one)
 // recipe: One column per incurral month, cumulative % paid by months since incurral, empty after its data ends; reference: a complete older month; projected: the latest month carried to 100%
-// from: design-library
 const file      = "sample";
 const age       = "age";
 const reference = "Sep 25";                        // a complete older month
@@ -33,12 +32,6 @@ export const keyHtml = `
 
 export const basisLine = "Incurred claims paid through Oct 2026. At month 1 the latest month is 61% paid against 70% for the reference: recent months are paying slower, so completion factors from older months would understate IBNR. Sample values.";
 
-export const notesText = `
-- Each curve stops where its data ends; only the latest month is projected (dashed), or the tails pile up.
-- The labels for the recent months are moved into the empty lower right with \`labelLayout\` (\`x\`, \`y\` as % of the chart) and joined to their last point by a \`labelLine\`, so no curve or projection runs through them.
-- Keep the curves within the run check's four-series limit: the projection is \`silent\`, and two recent months are shown; use incurral quarters and run-out quarters for a longer view.
-`;
-
 export default (rows, h) => {
   const end = c => { let k = -1; rows.forEach((r, i) => { if (r[c] != null) k = i; }); return k; };   // where a curve's data ends
   const tag = (c, text) => rows.map((r, i) => i === end(c) ? { value: r[c], label: { show: true, ...text(r) } } : r[c]);
@@ -49,7 +42,7 @@ export default (rows, h) => {
     labelLine: { show: true, length2: 0, lineStyle: { color, width: 1 } },
     lineStyle: { width, color }, itemStyle: { color } });
   return {
-    grid:  { left: 8, right: 30, top: 40, bottom: 34, containLabel: true },
+    grid:  { left: 8, right: 30, top: 40, bottom: 52, containLabel: true },
     xAxis: { type: "category", boundaryGap: false, data: rows.map(r => r[age]),
       name: "Months of run-out after the incurral month", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
     yAxis: { type: "value", scale: true, max: v => Math.max(1, v.max), axisLabel: { formatter: h.fmt(format) },

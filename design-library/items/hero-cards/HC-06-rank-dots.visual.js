@@ -3,7 +3,6 @@
 // data: label (text, one); value (text, one); change (text, one); compare (text, optional); status (text, one); rank (text, one); note (text, optional); basis (text, optional); rank-pos (number, one); rank-of (number, one); first-key (text, optional); last-key (text, optional)
 // recipe: One card per measure; rank in words (2nd highest of 6 groups); rank-pos, rank-of: the position and the size of the set, which draw the dots
 // frames: any
-// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

@@ -9,7 +9,8 @@ You write short business commentary for a report, deck or dashboard. You work on
 
 ## What you get
 
-- Deliverable folder: holds `commentary/` (a deck: in its `slides/` folder), with `shell.json` and the words files.
+- Deliverable folder: holds `commentary/`, with `shell.json` and the words files.
+- A deck: the brief gives its `slides/` folder.
 - Project folder: run `reads` commands here. A shell whose items have `section` (a dashboard): run them in the deliverable folder.
 - Generated: the date and time of this run, `YYYY-MM-DDTHH:MM`.
 - Version: a name, or none. The words file is `commentary/<version>.json`; none: `commentary/commentary.json`.

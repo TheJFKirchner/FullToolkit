@@ -1,7 +1,6 @@
 // CT-36 plain-stacked-bars, copied from the design library. Edit freely.
 // Use for showing how parts make up a total across groups or periods: plain stacked bars, one colour per part, a legend naming them.
 // data: label (text, one); part (number, one or more)
-// from: design-library
 const file   = "sample";
 const label  = "group";
 const part   = ["part_a", "part_b", "part_c"];
@@ -14,11 +13,6 @@ export const sample = [
  {"group": "Group D", "part_a": 20, "part_b": 10, "part_c": 5},
  {"group": "Group E", "part_a": 35, "part_b": 15, "part_c": 10},
 ];
-
-export const notesText = `
-- Each part column is one layer of the stack, bottom first, in the theme's series order.
-- For shares rather than amounts, give each part as a % of its bar's total so every bar reaches 100.
-`;
 
 export default (rows, h) => ({
   legend: { top: 0, right: 0 },

@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- MH-03 report-cover: written by build-index.js from items/mastheads/MH-03-report-cover/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MH-03 report-cover</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 1200px; height: 675px; transform-origin: 0 0; box-sizing: border-box; display: flex; flex-direction: column; }
+.chart { position: relative; flex: 1; min-height: 0; }
+.source { display: none; }
+</style>
+<style id="item-css">
+/* MH-03 report-cover, copied from the design library. Edit freely. */
+/* the cover runs edge to edge; its contents sit on the page's content column */
+.cv { --gut: max(40px, calc((100% - (var(--page-width, 1040px) - 80px)) / 2)); --gl: var(--gut); --gr: var(--gut); font-family: var(--body-font); display: flex; flex-direction: column; padding: 40px var(--gr) 32px var(--gl); background: var(--paper); color: var(--ink); border-bottom: 1px solid var(--rule); }
+.cv-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 32px; }
+.cv-top:not(:has(.cv-logo)) { margin-bottom: 12px; }   /* no logo: the period reads as a kicker, close to the title */
+.cv-top:not(:has(*)) { display: none; }
+.cv-logo { color: var(--navy); }
+.cv-logo > * { display: block; width: auto; height: 36px; max-width: 200px; }
+.cv-period { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.cv-period::before { content: ""; width: 24px; border-top: 2px solid var(--blue); }
+.cv h1 { margin: 0; max-width: 18em; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 44px; line-height: 1.1; letter-spacing: -.02em; color: var(--navy); text-wrap: balance; overflow-wrap: break-word; }
+.cv-stand { margin: 16px 0 0; max-width: 34em; font-size: 20px; line-height: 1.5; font-weight: 400; color: var(--ink); text-wrap: pretty; }
+/* meta: a colophon under one short accent rule, label over value, no separators to go astray */
+.meta { position: relative; display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 28px 0 0; padding-top: 16px; }
+.meta::before { content: ""; position: absolute; left: 0; top: 0; width: 48px; border-top: 3px solid var(--blue); }
+.meta:not(:has(.f)) { display: none; }
+.meta .f { display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: 14px; line-height: 1.4; font-weight: 400; color: var(--ink); }
+.meta .f::before { content: attr(data-label); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.meta .f:empty, .cv-logo:empty, .cv-period:empty, .cv-stand:empty { display: none; }
+@media (max-width: 640px) {
+  .cv { --gut: 16px; padding-top: 24px; padding-bottom: 24px; }
+  .cv-top { margin-bottom: 24px; }
+  .cv-logo > * { height: 32px; }
+  .cv h1 { font-size: 32px; }
+  .cv-stand { margin-top: 12px; font-size: 18px; }
+  .meta { margin-top: 24px; gap: 12px 32px; }
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit">
+<!-- ITEM:START -->
+<header class="cv" data-masthead="report-cover">
+<div class="cv-top">
+<div class="cv-logo" data-spot="logo"><svg viewBox="0 0 40 40" width="40" height="40" role="img" aria-label="Sample logo"><rect x="1.5" y="1.5" width="37" height="37" rx="3" fill="none" stroke="currentColor" stroke-width="3"></rect><rect x="10" y="21" width="5" height="10" fill="currentColor"></rect><rect x="17.5" y="15" width="5" height="16" fill="currentColor"></rect><rect x="25" y="9" width="5" height="22" fill="currentColor"></rect></svg></div>
+<span class="cv-period" data-spot="period"><span data-item="MH-03" data-visual>
+<script type="text/x-visual">
+// MH-03 report-cover, copied from the design library. Edit freely.
+// data: value (text, figure)
+const file   = "sample";
+const value  = "through";
+const format = "text";
+
+export default (rows, h) => h.html`Data through ${h.format(h.first(rows, value), format)}`;
+</script>
+<script type="application/json" data-rows>{"sample":[{"through":"June"}]}</script>
+</span></span>
+</div>
+<h1 data-spot="title">Where the second half needs attention</h1>
+<p class="cv-stand" data-spot="description">Three regions are ahead of plan and one is behind; the gap comes from fewer new accounts, not from lower spend per account.</p>
+<div class="meta">
+<div class="f" data-spot="prepared-by" data-label="Prepared by">Planning and Analysis</div>
+<div class="f" data-spot="date" data-label="Published">Month year</div>
+</div>
+</header>
+
+<!-- ITEM:END -->
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

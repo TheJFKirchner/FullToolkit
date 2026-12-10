@@ -1,10 +1,31 @@
 {
-  "rows": {
-    "chart": { "sample": [
-      {"group":"North","measure_a":0.81,"flag":0},
-      {"group":"South","measure_a":0.79,"flag":0},
-      {"group":"East","measure_a":0.84,"flag":0},
-      {"group":"West","measure_a":0.91,"flag":1}
-    ] }
+  "spots": {
+    "chart": {
+      "consts": {
+        "format": ".0%"
+      },
+      "sample": [
+        {
+          "group": "North",
+          "measure_a": 0.81,
+          "flag": 0
+        },
+        {
+          "group": "South",
+          "measure_a": 0.79,
+          "flag": 0
+        },
+        {
+          "group": "East",
+          "measure_a": 0.84,
+          "flag": 0
+        },
+        {
+          "group": "West",
+          "measure_a": 0.91,
+          "flag": 1
+        }
+      ]
+    }
   }
 }

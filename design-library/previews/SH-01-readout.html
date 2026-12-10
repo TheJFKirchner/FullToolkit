@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- SH-01 readout: written by build-index.js from items/shells/SH-01-readout/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SH-01 readout</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; box-sizing: border-box; display: flex; flex-direction: column; }
+.fit > [data-shell] { flex: 1; min-height: 0; overflow: auto; }
+.chart { position: relative; flex: 1; min-height: 0; }
+.source { display: none; }
+</style>
+<style id="item-css">
+/* SH-01 readout, copied from the design library. Edit freely. */
+.sh { background: var(--wash); color: var(--ink); font-family: var(--body-font); }
+.sh-col { width: min(960px, calc(100% - 80px)); margin-left: auto; margin-right: auto; }
+.mh { padding: 44px 0 36px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.mh-kick { margin: 0 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.mh h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 40px; line-height: 1.08; letter-spacing: -.015em; color: var(--navy); }
+.mh-desc { margin: 14px 0 0; max-width: 40em; font-size: 18px; line-height: 1.5; color: var(--muted); }
+.mh-meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 22px 0 0; font-size: 13px; color: var(--muted); }
+.mh-meta span + span { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--rule); }
+.sh-main { padding-top: 48px; counter-reset: sec; }
+.sh-main > section { counter-increment: sec; }
+.sh-main > section + section { margin-top: 56px; }
+.sh-main > section > h2::before { content: counter(sec, decimal-leading-zero); display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--blue); }
+
+.sec h2 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-size: 22px; line-height: 1.25; color: var(--navy); }
+.sec .cap { margin: 4px 0 18px; font-size: 15px; line-height: 1.45; color: var(--muted); }
+
+.ph { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); padding: 22px 24px; }
+.ph-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; padding: 0; background: transparent; border: 0; }
+.ph-tiles i { display: flex; flex-direction: column; justify-content: center; gap: 14px; height: 112px; padding: 0 22px; box-sizing: border-box; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius); }
+.ph-tiles i::before { content: ""; width: 40%; height: 8px; background: var(--track); }
+.ph-tiles i::after { content: ""; width: 56%; height: 26px; background: color-mix(in srgb, var(--chart-muted) 55%, transparent); }
+.ph-bars { display: flex; align-items: flex-end; gap: 14px; height: 180px; padding: 0 4px; border-bottom: 1px solid var(--rule); }
+.ph-bars span { flex: 1; background: var(--track); }
+.ph-bars span.on { background: color-mix(in srgb, var(--chart-muted) 70%, transparent); }
+.ph-key { display: flex; gap: 18px; margin-bottom: 18px; }
+.ph-key i { width: 72px; height: 8px; background: var(--track); }
+.ph-rows i { display: flex; justify-content: space-between; align-items: center; height: 42px; border-bottom: 1px solid var(--rule); }
+.ph-rows i::before { content: ""; width: 30%; height: 8px; background: var(--track); }
+.ph-rows i::after { content: ""; width: 12%; height: 8px; background: var(--track); }
+.ph-rows i:first-child { border-bottom: 2px solid var(--chart-muted); }
+.ph-rows i:first-child::before { width: 16%; } .ph-rows i:last-child { border-bottom: 0; }
+.ph-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ph-pair .ph-bars { height: 140px; }
+@media (max-width: 640px) { .ph-pair { grid-template-columns: 1fr; } .ph-tiles i { height: 88px; padding: 0 16px; } }
+
+.sh-foot { display: flex; flex-wrap: wrap; row-gap: 4px; margin-top: 56px; padding: 16px 0 28px; border-top: 1px solid var(--rule); font-size: 12px; line-height: 1.5; color: var(--muted); }
+.sh-foot > * { padding-right: 14px; }
+.sh-foot > :not(:empty) ~ :not(:empty) { padding-left: 14px; border-left: 1px solid var(--rule); }
+.sh-foot > :empty, .sh-foot:empty { display: none; }
+@media (max-width: 640px) {
+  .sh-col { width: calc(100% - 32px); }
+  .mh { padding: 28px 0 24px; }
+  .mh h1 { font-size: 28px; }
+  .mh-desc { font-size: 16px; }
+  .sh-main { padding-top: 32px; }
+  .sh-main > section + section { margin-top: 40px; }
+}
+@media print { .sh { background: transparent; } .sh-main > section { break-inside: avoid; } }
+/* the controls band under the masthead (plain; to colour it, a project sets --controls-bg and --controls-ink on .sh-controls in page/settings.css, and the controls follow): full width, one rule below, controls centred on one line */
+.sh-controls { background: var(--controls-bg, transparent); display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.sh-controls:empty { display: none; }
+/* band background runs edge to edge; contents line up with the content column (page width from --page-width when a report sets it) */
+.sh .sh-controls.sh-col { width: auto; margin-left: 0; margin-right: 0; padding-left: max(40px, calc((100% - (var(--page-width, 1040px) - 80px)) / 2)); padding-right: max(40px, calc((100% - (var(--page-width, 1040px) - 80px)) / 2)); }
+@media (max-width: 640px) { .sh .sh-controls.sh-col { padding-left: 16px; padding-right: 16px; } }
+.sh-controls > * { align-self: center; }
+/* the nav place (NV items): empty, nothing shows and the page is the one column above. Tabs (sits: top) fill the width above the sections. A rail (sits: side): the host sets data-nav-sits="side" on the frame root and the page becomes a nav column on the left and the sections beside it; the masthead, controls and footer keep their full width */
+.sh-navspot:empty { display: none; }
+.sh[data-nav-sits="side"] { display: grid; grid-template-columns: minmax(0, 1fr) 220px minmax(0, 740px) minmax(0, 1fr); align-items: start; }
+.sh[data-nav-sits="side"] > .sh-mast, .sh[data-nav-sits="side"] > .sh-controls, .sh[data-nav-sits="side"] > .sh-foot { grid-column: 1 / -1; }
+.sh[data-nav-sits="side"] > .sh-mast { grid-row: 1; }
+.sh[data-nav-sits="side"] > .sh-controls { grid-row: 2; }
+.sh[data-nav-sits="side"] > .sh-foot { grid-row: 4; }
+.sh[data-nav-sits="side"] > .sh-navspot { grid-column: 2; grid-row: 3; align-self: stretch; }
+.sh[data-nav-sits="side"] > .sh-main { grid-column: 3; grid-row: 3; width: auto; margin-left: 32px; margin-right: 0; min-width: 0; }
+@media (max-width: 760px) {
+  .sh[data-nav-sits="side"] { display: block; }
+  .sh[data-nav-sits="side"] > .sh-main { width: calc(100% - 32px); margin-left: auto; margin-right: auto; }
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit">
+<!-- ITEM:START -->
+<div class="sh" data-shell="readout">
+<div class="sh-mast" data-spot="masthead"><header class="mh"><div class="sh-col">
+<p class="mh-kick">Data through June</p>
+<h1>Report title goes here</h1>
+<p class="mh-desc">One or two lines saying what the report answers and for whom.</p>
+<p class="mh-meta"><span>Prepared by Planning and Analysis</span><span>Published in July</span></p>
+</div></header></div>
+<div class="sh-controls sh-col" data-spot="controls"></div>
+<div class="sh-navspot" data-spot="nav"></div>
+<main class="sh-main sh-col" data-spot="sections"><section class="sec" id="overview"><h2>Overview</h2><p class="cap">One line saying what this section shows.</p><div class="ph-tiles" aria-hidden="true"><i></i><i></i><i></i></div></section>
+<section class="sec" id="trend"><h2>Trend</h2><p class="cap">One line saying what this section shows.</p><div class="ph" aria-hidden="true"><div class="ph-key"><i></i><i></i></div><div class="ph-bars"><span style="height: 40%;"></span><span style="height: 48%;"></span><span style="height: 44%;"></span><span style="height: 56%;"></span><span style="height: 60%;"></span><span style="height: 66%;"></span><span style="height: 62%;"></span><span class="on" style="height: 74%;"></span></div></div></section>
+<section class="sec" id="breakdown"><h2>Breakdown</h2><p class="cap">One line saying what this section shows.</p><div class="ph-pair" aria-hidden="true"><div class="ph"><div class="ph-bars"><span class="on" style="height: 70%;"></span><span style="height: 55%;"></span><span style="height: 40%;"></span><span style="height: 30%;"></span><span style="height: 22%;"></span></div></div><div class="ph"><div class="ph-bars"><span style="height: 35%;"></span><span style="height: 60%;"></span><span style="height: 45%;"></span><span class="on" style="height: 80%;"></span><span style="height: 50%;"></span></div></div></div></section>
+<section class="sec" id="detail"><h2>Detail</h2><p class="cap">One line saying what this section shows.</p><div class="ph ph-rows" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></section></main>
+<footer class="sh-foot sh-col" data-spot="footer"><span>Source: sample data, January to June</span><span>For internal use</span><span>Updated in July</span></footer>
+</div>
+
+<!-- ITEM:END -->
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

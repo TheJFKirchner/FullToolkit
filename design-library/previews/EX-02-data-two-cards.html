@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- EX-02 data-two-cards: written by build-index.js from items/slides/EX-02-data-two-cards/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EX-02 data-two-cards</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="data-two-cards" data-component="EX-02">
+        <p class="kicker" data-spot="kicker">Data and validation</p>
+        <h2 data-spot="headline">Two sources cover every customer who joined from April to October</h2>
+        <div class="content">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 26px; flex: 1; min-height: 0;">
+            <div class="card">
+              <h3 data-spot="text">What we used</h3>
+              <div class="rows" style="--rows-cols: 150px 1fr; margin-top: 14px;">
+                <div><p class="row-key small" data-spot="figure">Accounts</p><p data-spot="text-2">18,420 new customers, with join and cancel dates</p></div>
+                <div><p class="row-key small" data-spot="figure-2">Exit survey</p><p data-spot="text-3">1,112 answers from customers who cancelled</p></div>
+              </div>
+            </div>
+            <div class="card">
+              <h3 data-spot="text-4">How we checked it</h3>
+              <ul style="margin-top: 16px;" data-spot="bullets">
+                <li>Customer counts match the finance report to within 0.2%</li>
+                <li>312 duplicate accounts removed</li>
+                <li>Trial accounts left out, because they cannot cancel</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Sources: customer accounts data and exit survey, April to October 2026.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

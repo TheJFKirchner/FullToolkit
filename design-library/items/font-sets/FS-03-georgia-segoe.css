@@ -1,0 +1,7 @@
+/* FS-03 georgia-segoe, copied from the design library. Edit freely. */
+/* Use for a more editorial look: Georgia for headings and big figures, Segoe UI for labels, text and charts. */
+:root {
+  --heading-font: Georgia, "Times New Roman", Times, serif;
+  --body-font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+}

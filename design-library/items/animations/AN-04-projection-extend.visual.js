@@ -4,7 +4,6 @@
 // recipe: One row per period (months); actual: empty after the latest period; projection, range-low and range-width: empty before the latest period, projection starting at the latest actual; range-width: the likely range's high minus its low; readout: the full-year line as text, **bold** and [the change] marked (**Full year:** projected $452 · plan $448 · [+$4 (0.9%)] · range $446 to $458); tone: good or bad, the change's colour
 // attaches: chart
 // fits: deck, report
-// from: james-themes
 const file         = "sample";
 const title        = "title";       // a figure: the heading; null: none
 const caption      = "caption";     // a figure: the line under it; null: none

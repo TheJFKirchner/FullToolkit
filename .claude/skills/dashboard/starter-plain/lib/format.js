@@ -14,6 +14,23 @@ const abbreviate = (v) => {
   return `${(a / div).toFixed(unit ? 1 : 0).replace(/\.0$/, '')}${unit}`;
 };
 
+/** Python's f"{x:.Nf}" for x >= 0: the exact value rounded, a tie going to the even digit (toFixed sends a tie up) */
+const pyFixed = (x, d) => {
+  const s = x.toFixed(d), n = Math.min(100, d + 70), full = x.toFixed(n), rest = full.slice(full.length - (n - d));
+  if (!/^50*$/.test(rest)) return s;
+  const cut = full.slice(0, full.length - rest.length).replace(/\.$/, '');
+  return Number(cut.slice(-1)) % 2 === 0 ? cut : s;
+};
+/** older reports' short form: one decimal under ten (4.2M, 9K), else whole (412K, 12M, 1,250); cur: "$"; plus: "+" when positive */
+const brief = (v, cur, plus) => {
+  if (!isNum(v)) return NA;
+  let a = Math.abs(v), unit = '';
+  for (const [size, u] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) if (a >= size) { a /= size; unit = u; break; }
+  const s = (a < 10 ? pyFixed(a, 1).replace(/\.0$/, '') : pyFixed(a, 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')) + unit;
+  const shown = /[1-9]/.test(s);
+  return (v < 0 && shown ? '-' : plus && v > 0 && shown ? '+' : '') + (cur ? '$' : '') + s;
+};
+
 export const FORMATS = {
   // percent of a fraction (0.052 -> "5.2%"); shows magnitude only, pair with {x|direction} for the sign
   pct: (v, arg = '1') => {
@@ -39,6 +56,11 @@ export const FORMATS = {
   compact: (v) => (isNum(v) ? `${v < 0 ? '-' : ''}$${abbreviate(v)}` : NA),
   // short plain number (no currency): 913.2M, 1.4B, 45.3K
   short: (v) => (isNum(v) ? `${v < 0 ? '-' : ''}${abbreviate(v)}` : NA),
+  // older reports' short form (a report's old {x:short}): 4.2M, 412K, 12M; $brief with a dollar; +brief, +$brief with a sign
+  brief: (v) => brief(v, false, false),
+  '$brief': (v) => brief(v, true, false),
+  '+brief': (v) => brief(v, false, true),
+  '+$brief': (v) => brief(v, true, true),
   // "2026-06" or "2026-06-01" -> "Jun 2026" (the year in full: "Jun 26" reads like a day of the month)
   month: (v) => {
     const m = /^(\d{4})-(\d{2})/.exec(String(v ?? ''));
@@ -73,6 +95,45 @@ export const FORMATS = {
     return isNum(v) ? `${v < 0 ? '-' : '+'}${(Math.abs(v) * 100).toFixed(d)}%` : NA;
   },
   name: (v) => (v === null || v === undefined || v === '' ? NA : String(v)),
+};
+
+/* The slide-deck tool's older formats that no existing format prints character for character (its {x:$short} is {x|$abbr};
+   its "," "0" "$0" ",.2" "$,.2" are the library's own "," ",.0" "$," ",.2" "$,.2"): $abbr / abbr 4.2M, 41M, 412K, 45.67 (one
+   decimal under ten units, else whole; under 1,000: whole from 100, else up to two decimals); $amount $1,209.46 (up to two
+   decimals); percent 5.2% (a fraction, up to one decimal, its minus kept, commas from 1,000%). :N gives exactly N decimals
+   (0-3). "+" before one shows the sign, "abs-" drops it (abs-amount: the size as "," prints it); a figure that rounds to zero
+   has no sign. month_long "March 2026"; year "2026". */
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const deckFigure = (v, kind, arg, sign) => {
+  let dec;
+  if (arg !== undefined) {
+    dec = Number(arg);
+    if (!Number.isInteger(dec) || dec < 0 || dec > 3 || String(dec) !== String(arg).trim()) throw new Error(`${kind} decimals must be 0-3, got "${arg}"`);
+  }
+  if (!isNum(v)) return NA;
+  if (kind === 'percent') v *= 100;
+  if (sign === 'abs') v = Math.abs(v);
+  const loc = (x, lo, hi) => x.toLocaleString('en-US', { minimumFractionDigits: lo, maximumFractionDigits: hi });
+  const neg = v < 0 ? '-' : '', a = Math.abs(v), cur = kind[0] === '$' ? '$' : '';
+  const [unit, size] = a >= 1e9 ? ['B', 1e9] : a >= 1e6 ? ['M', 1e6] : a >= 1e3 ? ['K', 1e3] : ['', 1];
+  let s;
+  if (/abbr$/.test(kind)) s = neg + cur + (dec === undefined ? loc(a / size, 0, size === 1 ? (a >= 100 ? 0 : 2) : a / size < 10 ? 1 : 0) : loc(a / size, dec, dec)) + unit;
+  else if (kind === 'percent') s = neg + (dec === undefined ? loc(Math.round(a * 10) / 10, 0, 2) : loc(a, dec, dec)) + '%';
+  else s = neg + cur + (dec === undefined ? loc(a, 0, 2) : loc(a, dec, dec));
+  if (!/[1-9]/.test(s)) s = s.replace('-', '');
+  return sign === '+' && v > 0 && /[1-9]/.test(s) ? `+${s}` : s;
+};
+for (const kind of ['$abbr', 'abbr', '$amount', 'amount', 'percent']) {
+  for (const sign of kind === 'amount' ? ['abs-'] : ['', '+', 'abs-']) FORMATS[sign + kind] = (v, arg) => deckFigure(v, kind, arg, sign.replace('-', ''));
+}
+FORMATS.month_long = (v) => {
+  const m = /^(\d{4})-(\d{2})/.exec(String(v ?? ''));
+  if (m && MONTHS_LONG[Number(m[2]) - 1]) return `${MONTHS_LONG[Number(m[2]) - 1]} ${m[1]}`;
+  return v === null || v === undefined ? NA : String(v);
+};
+FORMATS.year = (v) => {
+  const m = /^(\d{4})(?!\d)/.exec(String(v ?? ''));
+  return m ? m[1] : v === null || v === undefined ? NA : String(v);
 };
 
 const REF = /\{([^{}]*)\}/g;

@@ -1,10 +1,13 @@
-# Helpers a section's data.py may use: safe filters, grouped sums and counts, largest and smallest.
-# Reads: the DuckDB connection the server passes to run(db, filters). Writes nothing.
+# Helpers a calculations/<topic>.py table may use: safe filters, grouped sums and counts, largest and smallest.
+# Reads: the DuckDB connection the server passes to a table function (db, filters). Writes nothing.
 # Filters: where() reads each filter's column and kind from page-map.json in the dashboard folder.
-# Use: from pylib.dash import where, sum_by, count_by, one, extremes, grain
-# plain_error(e, file): a data.py failure in plain words (server.py and run.py check use it).
+# Use: from pylib.dash import where, sum_by, count_by, one, extremes, grain, frame
+# frame(db, table, filters, only): the loaded table as a pandas DataFrame, narrowed as where() narrows a query.
+# only= (where, sum_by, count_by): a value, a list, (operator, value), None; only_words(only) says it in plain words.
+# plain_error(e, file): a table's failure in plain words (server.py and run.py check use it).
 # reaches(place, section, tab): does a filter at this page-map place reach the section (server, run.py, tools use it).
-# TRACE: run.py status and check set it to a list while a data.py runs; columns() and where() add what it read to it.
+# TRACE: run.py and tools/ set it to a list while a table runs; columns(), where() and grain() add what it read to it
+#   (a "grain" entry: the table follows a period filter).
 import json
 import re
 import traceback
@@ -69,6 +72,7 @@ PERIOD_SQL = {"m": "strftime({c}, '%Y-%m')", "q": "strftime({c}, '%Y') || '-Q' |
 
 def grain(filters):
     """The time grain a period filter sets: "m", "q" or "y" (its value, else its line's "default"; no period filter: "m")."""
+    _note("grain")
     for name, spec in _page_filters().items():
         if _kind(spec) == "period":
             v = (filters or {}).get(name) or spec.get("default")
@@ -83,7 +87,10 @@ def where(filters, table_columns, only=None):
     text appears in the column (any case), toggle true = the column is true, range {"low", "high"} = the number lies
     between them (both included; either may be null). A period filter (a grain) and a line with "slow" (it picks
     the saved copy of the data the section reads) narrow nothing here.
-    only: fixed conditions the section always applies, e.g. {"status": "paid"}. Values are never pasted into SQL."""
+    only: fixed conditions the section always applies, per column: a value (equals: {"status": "paid"}), a list (any
+    of them: ["paid", "open"]), a pair (operator, value) with operator =, !=, >, >=, <, <=, "in" or "not in" (a list),
+    "between" (a pair low, high, both included), None (empty) or ("!=", None) (not empty). A filter on a column in
+    only narrows nothing. A column not in the table, or an unknown operator, raises. Values are never pasted into SQL."""
     _note("where", tuple(table_columns or ()), dict(only or {}))
     parts, params = [], []
     specs = _page_filters()
@@ -114,10 +121,74 @@ def where(filters, table_columns, only=None):
             parts.append(f'"{col}" = ?')
             params.append(value)
     for col, value in (only or {}).items():
-        if col in table_columns and _chosen(value):
-            parts.append(f'"{col}" = ?')
-            params.append(value)
+        if col not in table_columns:
+            raise ValueError(f'only: no column "{col}" in the table (its columns: {", ".join(table_columns)})')
+        sql, values = _only_part(col, value)
+        if sql:
+            parts.append(sql)
+            params.extend(values)
     return ("WHERE " + " AND ".join(parts) if parts else ""), params
+
+
+ONLY_OPS = ("=", "!=", ">", ">=", "<", "<=", "in", "not in", "between")
+
+
+def _only_form(col, value):
+    """One only= entry as (operator, value): a plain value "=", a list "in", a pair (operator, value) as written.
+    An unknown operator, or a value of the wrong shape for its operator, raises one plain line."""
+    if isinstance(value, list):
+        return "in", value
+    if isinstance(value, tuple):
+        if len(value) != 2 or not isinstance(value[0], str):
+            raise ValueError(f"only: {col} = {value!r} is not a form only= takes (a value, a list of values, "
+                             f"or a pair (operator, value))")
+        op, v = value[0].strip().lower(), value[1]
+        if op not in ONLY_OPS:
+            raise ValueError(f'only: "{value[0]}" for {col} is not an operator; use one of '
+                             f'{", ".join(ONLY_OPS)} (a list, not a pair, means any of several values)')
+        if op in ("in", "not in") and not isinstance(v, (list, tuple)):
+            raise ValueError(f'only: ("{op}", ...) for {col} takes a list of values')
+        if op == "between" and (not isinstance(v, (list, tuple)) or len(v) != 2):
+            raise ValueError(f'only: ("between", ...) for {col} takes a pair (low, high)')
+        if v is None and op not in ("=", "!="):
+            raise ValueError(f'only: ("{op}", None) for {col}: empty can only be tested with "=" or "!="')
+        return op, v
+    return "=", value
+
+
+def _only_part(col, value):
+    """The SQL and parameters of one only= entry ("" when a plain value means no filter: "", "All", false)."""
+    op, v = _only_form(col, value)
+    c = f'"{col}"'
+    if op == "=" and v is None:
+        return f"{c} IS NULL", []
+    if op == "!=" and v is None:
+        return f"{c} IS NOT NULL", []
+    if op == "=" and not isinstance(value, tuple) and not _chosen(v):   # a plain value as before
+        return "", []
+    if op in ("in", "not in"):
+        if not v:
+            return ("FALSE", []) if op == "in" else ("", [])
+        return f'{c} {op.upper()} ({", ".join("?" for _ in v)})', list(v)
+    if op == "between":
+        return f"{c} BETWEEN ? AND ?", list(v)
+    return f"{c} {'<>' if op == '!=' else op} ?", [v]
+
+
+def only_words(only):
+    """only= in plain words: {"status": "paid", "paid_amount": (">=", 50)} -> "status = paid and paid_amount >= 50"."""
+    out = []
+    for col, value in (only or {}).items():
+        op, v = _only_form(col, value)
+        if v is None:
+            out.append(f"{col} is {'empty' if op == '=' else 'not empty'}")
+        elif op in ("in", "not in"):
+            out.append(f"{col} {'is' if op == 'in' else 'is not'} one of {', '.join(map(str, v))}")
+        elif op == "between":
+            out.append(f"{col} between {v[0]} and {v[1]}")
+        else:
+            out.append(f"{col} {op} {v}")
+    return " and ".join(out)
 
 
 def rows(db, sql, params=()):
@@ -131,6 +202,14 @@ def one(db, sql, params=()):
     """The first row of a query, as a dict ({} when there is none)."""
     found = rows(db, sql, params)
     return found[0] if found else {}
+
+
+def frame(db, table, filters=None, only=None):
+    """The loaded table as a pandas DataFrame, in the order its rows were loaded, narrowed by the filters and only= exactly
+    as where() narrows a query (so pandas code can move into a calculations file unchanged)."""
+    cols = columns(db, table)
+    w, params = where(filters, cols, only)
+    return db.execute(f'SELECT * FROM "{table}" {w} ORDER BY rowid', list(params)).df()
 
 
 def _group(db, table, by, measure, name, filters, only, month):
@@ -199,8 +278,8 @@ def reaches(place, sid, tab):
 
 
 def plain_error(e, where=None):
-    """A data.py failure as one line: the common DuckDB type errors in plain words, anything else the exception's own
-    first line (and its line in data.py when known). where: the file, put first ("sections/s3/data.py: ...")."""
+    """A table's failure as one line: the common DuckDB type errors in plain words, anything else the exception's own
+    first line (and its line in the file when known). where: the file, put first ("calculations/paid.py: ...")."""
     msg = str(e)
     head = next((x.strip() for x in msg.split("\n") if x.strip()), "")
     words = None

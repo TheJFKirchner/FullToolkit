@@ -6,5 +6,6 @@
   "tabs": [
     {"id": "main", "label": "Overview", "sections": []}
   ],
-  "purpose": {}
+  "purpose": {},
+  "draws": {}
 }

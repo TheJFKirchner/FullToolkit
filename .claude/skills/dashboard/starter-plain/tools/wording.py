@@ -1,6 +1,7 @@
 # Wording check: every section's words under many filter choices, flagging those that read wrong.
-# Reads: page-map.json, sections/<id>/settings.json and data.py (run in this process), the saved copy of the data the page
-#   starts on and its commentary file, and the stylesheets (theme.css, fonts.css, card-frame*.css, styles.css, lib/host.css, each visual's and control's css).
+# Reads: page-map.json, each section's table and words (calculations/<topic>.py run in this process, words/<topic>.json),
+#   the saved copy of the data the page starts on and its commentary file, and the stylesheets (theme.css, fonts.css,
+#   card-frame*.css, styles.css, lib/host.css, each picture's (a block of visuals/<topic>.visual.js) and control's css).
 # Writes nothing. No server needed. Run from the dashboard folder: python tools/wording.py   (or python run.py wording)
 # Prints one warning per offence, then a last line:
 #   wording <section> [<filter choice>] <part>: <what is wrong> in "<the words>"
@@ -12,7 +13,7 @@
 #   A range stays at its default; a slow filter on the copy the page starts on (a note line says so).
 # Offences: a long dash; a listed phrase or pattern; a word that needs evidence; unfilled text ({figure|format},
 #   [missing: ...], undefined, NaN, n/a, a [[C9]] the commentary file in use lacks); an empty figure; a share at 100%; a largest that
-#   is also the smallest; "1" before a plural; a section whose data.py fails. Floors: mixed-case text under 11px;
+#   is also the smallest; "1" before a plural; a section whose table fails. Floors: mixed-case text under 11px;
 #   transition: all. All are warnings: the exit code is 0 unless the check itself could not run.
 import json
 import re
@@ -150,11 +151,14 @@ def floor_lines() -> tuple:
     sources = [f for f in ["styles.css", "lib/host.css", "theme.css", "fonts.css"] if (c.ROOT / f).is_file()]
     sources += sorted(p.relative_to(c.ROOT).as_posix() for p in c.ROOT.glob("card-frame*.css"))
     found = [(f, (c.ROOT / f).read_text(encoding="utf-8")) for f in sources]
-    for js in sorted(c.SECTIONS.glob("*/visual.js")) + sorted((c.ROOT / "controls").glob("*.js")) + \
-            ([c.ROOT / "nav.js"] if (c.ROOT / "nav.js").is_file() else []):
-        css = "\n".join(re.findall(r"(?:const|export const) css = `([\s\S]*?)`", js.read_text(encoding="utf-8")))
+    pics = c.layout.pictures()   # each picture block on its own, named visuals/<file>.visual.js#<id>
+    pieces = [(b.ref, b.text) for b in pics.blocks if pics.index.get(b.id) is b]
+    pieces += [(js.relative_to(c.ROOT).as_posix(), js.read_text(encoding="utf-8")) for js in sorted((c.ROOT / "controls").glob("*.js"))
+               + ([c.ROOT / "nav.js"] if (c.ROOT / "nav.js").is_file() else [])]
+    for name, text in pieces:
+        css = "\n".join(re.findall(r"(?:const|export const) css = `([\s\S]*?)`", text))
         if css:
-            found.append((js.relative_to(c.ROOT).as_posix(), css))
+            found.append((name, css))
     lines = []
     for file, css in found:
         for block in re.sub(r"/\*[\s\S]*?\*/", "", css).split("}"):
@@ -196,24 +200,27 @@ def main() -> int:
                 shown = text if len(text) <= 120 else text[:120] + "..."
                 fix = ""
                 if "one group" in o:   # one group left under a filter choice: the section follows a filter it may not need
-                    fix = ((f'; if this section should not follow {" or ".join(by)}, add {json.dumps(list(by))} to "ignores" in '
-                            f"sections/{sid}/settings.json; else reword so the line reads right with one group") if by
-                           else f"; reword sections/{sid}/settings.json so the line reads right with one group")
+                    ref = c.layout.drawn(c.read_map(), sid)
+                    fix = ((f'; if this section should not follow {" or ".join(by)}, add "{ref}": {json.dumps(list(by))} to '
+                            f'"ignores" in page-map.json (every section drawing {ref} then ignores it); else reword {sid} in '
+                            f"{c.words_file(sid)} so the line reads right with one group") if by
+                           else f"; reword {sid} in {c.words_file(sid)} so the line reads right with one group")
                 seen[key] = {"more": set(), "line": f'wording {sid} [{lab}] {part}: {o} in "{shown}"', "fix": fix}
                 lines.append(seen[key])
 
         for sid in ids:
-            s = c.settings(sid)
+            s = c.words(sid)
+            hero = c.kind(sid) == "hero"
             reach = c.reaching(sid)
-            parts = [("headline", s.get("headline"))] if s.get("headline") and s.get("kind") != "hero" else []
-            if s.get("kind") == "hero" and s.get("headline"):
+            parts = [("headline", s.get("headline"))] if s.get("headline") and not hero else []
+            if hero and s.get("headline"):
                 parts.append(("headline (screen readers)", s.get("headline")))
             parts += [(f"note {i + 1}", n) for i, n in enumerate(c.note_lines(sid))]
             if s.get("basis"):
                 parts.append(("basis", s.get("basis")))
             used = {m for _, t in parts for _, _, m, _, _ in c.refs(t)}
             done = set()
-            grain = c.follows_grain(sid)
+            grain = c.follows_grain(db, sid)
             for choice in choices:
                 mine = {k: v for k, v in choice.items() if k in reach and (grain or specs[k]["type"] != "period")}
                 lab = label(choice)

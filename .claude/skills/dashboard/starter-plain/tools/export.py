@@ -1,5 +1,7 @@
 # Offline report file: one self-contained HTML of chosen tabs, every kept filter choice precomputed.
-# Reads: reports/<name>.json, page-map.json, sections/<id>/ (settings.json, visual.js, data.py), controls/, nav and motion
+# Reads: reports/<name>.json, page-map.json, each section's table, words and picture (calculations/<topic>.py,
+#   words/<topic>.json, the block <id> of visuals/<topic>.visual.js: found by pylib/layout.py, embedded as the page asks
+#   for it, api/picture/<id>), controls/, nav and motion
 #   files, the masthead's files (page map "masthead"), theme and css files, the commentary file of the copy exported, lib/,
 #   data.export.js, one saved copy of the data (read-only, as server.py does; never a load); React from lib/react/ (or
 #   --react <node_modules folder>).
@@ -179,7 +181,7 @@ def script_safe(text):
 def main():
     name, react_dir = args()
     import server   # the local server's own helpers: the same choices, meta, row conversion and module loading
-    from pylib import copies
+    from pylib import copies, layout
     from pylib.dash import plain_error, reaches
 
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
@@ -187,6 +189,8 @@ def main():
     report = read_json(f"reports/{name}.json")
     if report is None:
         fail(f"no reports/{name}.json")
+    if layout.old_form():
+        fail(layout.old_form())
     pmap = read_json("page-map.json") or {}
     if copies.old_reloads(pmap):
         fail(f"page-map.json: {copies.rename_line(copies.old_reloads(pmap))}")
@@ -211,8 +215,8 @@ def main():
     kept_tabs = [k for k in (keep_tab(t, set(wanted)) for t in tabs) if k]
     sections = list(dict.fromkeys(s for t in kept_tabs for s in ids_of(t)))
     for sid in sections:
-        if not (HERE / "sections" / sid / "data.py").is_file():
-            fail(f"sections/{sid}/data.py is missing")
+        if not layout.drawn(pmap, sid):
+            fail(f'page-map.json: "draws" has no line for {sid}, so it has no table (python run.py check names the fix)')
 
     # ---- which filters stay selectable, which are locked, which are left at All
     tab_ids = {t["id"] for t in kept_tabs}
@@ -318,38 +322,47 @@ def main():
     for rel in mast_files:
         m = re.search(r"""^\s*const\s+file\s*=\s*["']([^"']+)["']""", read_text(rel), re.M) if rel.endswith(".visual.js") and (HERE / rel).is_file() else None
         if m and m.group(1) != "meta" and m.group(1) not in sections and not rel.endswith("masthead.visual.js"):   # the period box: the meta
-            if not (HERE / "sections" / m.group(1) / "data.py").is_file():
-                fail(f"{rel} reads section {m.group(1)}, which has no sections/{m.group(1)}/data.py")
+            if not layout.drawn(pmap, m.group(1)):
+                fail(f'{rel} reads section {m.group(1)}, which has no "draws" line in page-map.json')
             box_sections.append(m.group(1))
 
     # ---- every section's answers for every kept combination
     db = open_db(copy["db"])
     answers, varies, errors, combos = {}, {}, 0, 0
     place_of, tab_of = {f["name"]: f.get("place") for f in server.page_filters()}, server.section_tabs()
+    loaded, done = {}, {}   # topic -> module; (table, filters) -> answer: a table two sections draw is worked out once
     try:
         for sid in sections + box_sections:
-            settings = read_json(f"sections/{sid}/settings.json") or {}
-            ignores = settings.get("ignores") or []
-            ignores = [str(x) for x in (ignores if isinstance(ignores, list) else [ignores])]
+            ignores = layout.ignores(pmap, sid)
             here = lambda k: k not in ignores and reaches(place_of.get(k), sid, tab_of.get(sid))  # noqa: E731 - as the server
             keys = sorted(k for k in selectable if here(k))
             varies[sid] = keys
             fixed = {k: v for k, v in locked.items() if here(k)}
-            mod = server.load_module(f"section_{sid}", HERE / "sections" / sid / "data.py")
+            try:
+                fn, ref = layout.table(pmap, sid, loaded)
+                problem = None
+            except layout.Problem as e:
+                fn, ref, problem = None, layout.drawn(pmap, sid), str(e)
             answers[sid] = {}
             for values in itertools.product(*[[None, *selectable[k]] for k in keys]):
                 chosen = {k: v for k, v in zip(keys, values) if v is not None}
                 key = json.dumps(dict(sorted(chosen.items())), separators=(",", ":"), ensure_ascii=False)
                 combos += 1
+                same = (ref, json.dumps({**fixed, **chosen}, sort_keys=True, default=str))
                 try:
-                    out = mod.run(db, {**fixed, **chosen}) or {}
-                    if not isinstance(out, dict):
-                        raise ValueError('run must return {"rows": [...], "figures": {...}}')
-                    answers[sid][key] = {"rows": server.as_rows(out.get("rows")),
-                                         "figures": {str(k): server.plain(v) for k, v in (out.get("figures") or {}).items()}}
+                    if problem:
+                        raise layout.Problem(problem)
+                    if same not in done:
+                        out = fn(db, {**fixed, **chosen}) or {}
+                        if not isinstance(out, dict):
+                            raise ValueError(f'{ref} must return {{"rows": [...], "figures": {{...}}}}')
+                        done[same] = {"rows": server.as_rows(out.get("rows")),
+                                      "figures": {str(k): server.plain(v) for k, v in (out.get("figures") or {}).items()}}
+                    answers[sid][key] = done[same]
                 except Exception as e:  # noqa: BLE001 - said on the page, as the server does
                     errors += 1
-                    answers[sid][key] = {"error": plain_error(e, f"sections/{sid}/data.py")}
+                    answers[sid][key] = {"error": str(e) if isinstance(e, layout.Problem)
+                                         else plain_error(e, layout.calc_rel((layout.split(ref) or ("?",))[0]))}
                     print(f"section {sid} failed with filters {key}: {answers[sid][key]['error']}")
     finally:
         db.close()
@@ -368,9 +381,12 @@ def main():
     if version is not None:   # the file has no slow filter: the page map's "version" names the commentary file
         out_map["version"] = slow.get(version["name"])
     out_map["logo"] = logo_inline(pmap.get("logo"))
-    for key in ("motion", "card_frames"):
+    for key in ("motion", "card_frames", "draws", "commentary", "kind", "purpose"):
         if isinstance(pmap.get(key), dict):
-            out_map[key] = {s: v for s, v in pmap[key].items() if s in sections}
+            out_map[key] = {s: v for s, v in pmap[key].items() if s in sections + box_sections}
+    if isinstance(pmap.get("ignores"), dict):   # keyed by table: those the kept sections draw
+        drawn_refs = {layout.drawn(pmap, s) for s in sections + box_sections}
+        out_map["ignores"] = {t: v for t, v in pmap["ignores"].items() if t in drawn_refs}
     if isinstance(pmap.get("no_title"), list):
         out_map["no_title"] = [s for s in pmap["no_title"] if s in sections]
 
@@ -412,10 +428,15 @@ def main():
     for rel in [pmap.get("fonts"), pmap.get("card_frame"), *((pmap.get("card_frames") or {}).values())]:
         if isinstance(rel, str) and rel and rel != "standard":
             add(rel)
+    pics, texts = layout.pictures(), {}
     for sid in sections:
-        add(f"sections/{sid}/settings.json")
-        add(f"sections/{sid}/visual.js", optional=True)
-        for line in re.findall(r"^//\s*maps:\s*(.+)$", files.get(f"sections/{sid}/visual.js", ""), re.M):   # a map it draws
+        topic = layout.topic_of(pmap, sid)
+        if topic and layout.words_rel(topic) not in files:
+            add(layout.words_rel(topic), optional=True)   # its words (run.py check says when they are missing)
+        pic = layout.picture_answer(pmap, sid, pics)   # its block, cut out as the server does (a same-as put together)
+        files[f"api/picture/{sid}"] = json.dumps(pic, ensure_ascii=False)
+        texts[sid] = pic.get("text") or ""
+        for line in re.findall(r"^//\s*maps:\s*(.+)$", texts[sid], re.M):   # a map it draws
             for mp in line.split():
                 add(f"lib/maps/{mp}.js")
     for kind in sorted({f.get("kind", "dropdown") for f in out_map["filters"]}):
@@ -446,9 +467,9 @@ def main():
 
     online = []
     for sid in sections:
-        m = re.search(r"^//\s*loads:\s*(.+)$", files.get(f"sections/{sid}/visual.js", ""), re.M)
+        m = re.search(r"^//\s*loads:\s*(.+)$", texts.get(sid, ""), re.M)
         if m:
-            online.append(f"sections/{sid} ({m.group(1).strip()})")
+            online.append(f"{json.loads(files[f'api/picture/{sid}'])['ref']} ({m.group(1).strip()})")
     if any(re.search(r"https?://", t) for p, t in files.items() if p.endswith(".css")):
         online.append("fonts named in the css (system fonts without internet)")
 

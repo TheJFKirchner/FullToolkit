@@ -1,3 +1,0 @@
-/* CF-02 hairline, copied from the design library. Edit freely. */
-[data-card-frame="hairline"] { --card-pad: 16px 20px 20px; --card-gap: 12px; --card-label-size: 12px; --card-figure-size: 46px; --card-delta-size: 14px; --card-note-size: 14px; background: transparent; border: 0; border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--rule); border-radius: 0; }
-[data-card-frame="hairline"]:hover { box-shadow: none; }

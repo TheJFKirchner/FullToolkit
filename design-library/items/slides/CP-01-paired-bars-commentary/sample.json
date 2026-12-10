@@ -1,11 +1,41 @@
 {
-  "rows": {
-    "chart": { "sample": [
-      {"line":"Commercial auto","expected":62,"actual":81},
-      {"line":"General liability","expected":48,"actual":55},
-      {"line":"Workers compensation","expected":40,"actual":31},
-      {"line":"Property","expected":35,"actual":30},
-      {"line":"Professional liability","expected":20,"actual":21}
-    ] }
+  "spots": {
+    "chart": {
+      "consts": {
+        "label": "line",
+        "value": [
+          "expected",
+          "actual"
+        ],
+        "format": "${v}m"
+      },
+      "sample": [
+        {
+          "line": "Commercial auto",
+          "expected": 62,
+          "actual": 81
+        },
+        {
+          "line": "General liability",
+          "expected": 48,
+          "actual": 55
+        },
+        {
+          "line": "Workers compensation",
+          "expected": 40,
+          "actual": 31
+        },
+        {
+          "line": "Property",
+          "expected": 35,
+          "actual": 30
+        },
+        {
+          "line": "Professional liability",
+          "expected": 20,
+          "actual": 21
+        }
+      ]
+    }
   }
 }

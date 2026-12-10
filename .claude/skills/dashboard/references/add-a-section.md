@@ -1,12 +1,16 @@
 # Add a section
 
-Goes with `dashboard-basics.md`.
+Goes with `dashboard-basics.md` and `<lib>/support/topics.md`.
 
 ## A new dashboard
 
-1. Copy the folder `<skill>/starter-plain/` to the project's dashboard folder.
-2. `page-map.json`: the title, the tabs, the filters, and the `purpose` lines from your brief, word for word.
-3. The data: `dashboard-basics.md`, "The data". Then `python run.py status` lists the tables and their columns.
+1. Copy the folder `<skill>/starter-plain/` to the project's dashboard folder. It is the tool with empty settings: no data, no sections.
+2. The data: fill `TABLES` in `load.py`, and `TABLE` and `DATE_COLUMN` in `masthead.py`; then load (`dashboard-basics.md`, "The data"). `python run.py status` lists the loaded tables and their columns.
+3. `page-map.json`: the title, the tabs, the filters, and the `purpose` lines from your brief, word for word. `dashboard.config.json`: `dataSource`, the source named under the page top.
+4. Each filter kind's control (`dashboard-basics.md`, "Filters").
+5. The topics, tables and section ids: yours to name, unless your brief names them.
+
+- Folders the starter does not have, made when first needed: `calculations/`, `words/`, `visuals/`, `controls/`, `prepare/`.
 
 ## Design the section
 
@@ -14,7 +18,7 @@ Start from the section's purpose line. Its job decides its form.
 
 | The section's job | Form |
 | --- | --- |
-| Open a tab | A summary band: three or four figures in one row (figure tiles, HC-15), with `"kind": "hero"` |
+| Open a tab | A summary band: three or four figures in one row (figure tiles, HC-15; with a sentence, LY-12), with `"hero"` under the map's `kind` |
 | One number matters | A hero card |
 | A trend over time | A line by month; the headline says the turn |
 | A ranking or a split | Bars, largest first |
@@ -23,89 +27,39 @@ Start from the section's purpose line. Its job decides its form.
 | A caveat on the data | A callout text box |
 
 - Each tab opens with a summary, then goes from the widest view to the detail.
-- A headline that holds under every filter. A section that cannot: it ignores that filter.
+- A headline that holds under every filter. A section that cannot: its table ignores that filter.
 - Figures and small charts side by side in a row; one wide chart alone.
 - Vary the form down a tab. Never the same form three sections running.
 - No movement unless the brief asks for it.
 - Never: a chart with more than 20 bars or 8 lines, a decorative line or bar, a figure with no label.
 
-## Pick
+## A library piece
 
-- Named in the brief: use it.
-- Not named: pick from the library's lists, `<lib>/support/index/` (`charts.md`, `tables.md`, `hero-cards.md`, `layout.md`). Report the pick and the runner-up.
+- Finding it and copying its code: the `design-plus` skill.
+- A chart, table, hero card or text box lands as the section's block ("Its picture"), with `const file = "rows";` and your `// note:` lines in place of its `// Use for` line.
+- Then: its entry in `words/<topic>.json` (headline, note, basis); the map: the id in its tab's `sections`, `"<id>": "<topic>.<table>"` under `draws`; `python run.py check`, then `status`.
+- A text box: its table returns one row of figures. Rewrite its sentences; figures stay `h.format(h.first(rows, figure), format)`.
+- A chart with a `// loads:` line needs internet. A map chart: also copy `<lib>/support/maps/<map>.js` and its licence to `lib/maps/`.
 - Nothing fits, or the brief asks for the dashboard's own: "Your own visual", below.
 
-## A library chart, table or hero card
+## Its table
 
-1. Make the folder `sections/<id>/`.
-2. Copy the piece, `<lib>/items/<type>/<id>-<name>.visual.js`, there as `visual.js`, and fill it in (`dashboard-basics.md`, "A section: three files").
-3. Write `data.py`: the rows the visual's header names, and the figures the words use. Examples below.
-4. Write `settings.json`: headline, note, basis.
-5. Add `"<id>"` to its tab's `sections` in the map, in its place.
-6. `python run.py check`, then `status`: its totals agree with the table's.
+- Named `<topic>.<table>`. Your brief names one: that one. Otherwise yours: a table the topic already has before a new one.
+- In the topic's `TABLES` already: draw it. A column or figure it lacks: add it there. Never a second table for the same rows.
+- Not there: add its function to `calculations/<topic>.py` and its name to `TABLES` (`<lib>/support/topics.md`, "Tables").
+- No file for the topic yet: make `calculations/<topic>.py`, `words/<topic>.json` and `visuals/<topic>.visual.js`.
 
-- A chart that loads an outside library (its `// loads:` line): it needs internet. A map chart: also copy `<lib>/support/maps/<map>.js` and its licence to `lib/maps/`.
+## Its picture
 
-## A text box (LY-10 to LY-14)
-
-1. Copy `<lib>/items/layout/<id>-<name>/text.visual.js` to `sections/<id>/visual.js`.
-2. `data.py` returns one row of figures. Set the `figure`, `figure_2` consts to its columns.
-3. Rewrite its sentences in the script. Figures stay `h.format(h.first(rows, figure), format)`.
-4. `settings.json`, the map line, check.
+- A block under the section's id in `visuals/<topic>.visual.js`, at the end of the file. Never a file for one section.
+- Your brief names a library piece: copy that piece, always.
+- It names none, and the file already holds the picture wanted on other columns: a `same as` block (`<lib>/support/topics.md`, "The same picture on other columns").
 
 ## Your own visual
 
-- `sections/<id>/visual.js`, line 1 `// own`, then `// note:` lines.
+- Its block in `visuals/<topic>.visual.js`: the marker line, line 1 `// own`, then `// note:` lines.
 - It needs a `const file = "rows";` line, one const per column the body reads, `const format`, and one `export default (rows, h) => ...`.
 - The body returns one of: an ECharts option (echarts.apache.org/en/option.html); a draw function `(el) => { ... }` with a `// loads: <url>` line for its library; HTML from `` h.html`...` `` with the kit classes (`lib-panel`, `lib-cards`, `lib-card`, `lib-lab`, `lib-big`, `lib-table`).
-- Helpers: `h.fmt(format)`, `h.format(v, spec)`, `h.title(column)`, `h.first(rows, column)`, `h.unique(rows, column)`, `h.theme`. More only when these are not enough: `<lib>/support/chart-scripts.md`.
-- A reference line, an average, a share: a column `data.py` returns. The visual never works it out.
+- Helpers: `h.fmt(format)`, `h.format(v, spec)`, `h.title(column)`, `h.first(rows, column)`, `h.unique(rows, column)`, `h.theme`. More, and the number formats and style classes: the `design-plus` skill's `references/writing-a-picture.md`.
+- A reference line, an average, a share: a column its table returns. The visual never works it out.
 - No tooltip (the runtime adds it). No figure typed in the script's text.
-
-## data.py, three shapes
-
-A sum by one column, largest first, following every filter:
-
-```python
-# Paid amount by claim type, paid claim lines only.
-# note: Sums paid_amount per claim type from the claims table. Follows every filter.
-from pylib.dash import extremes, sum_by
-
-def run(db, filters):
-    rows = sum_by(db, "claims", by="claim_type", value="paid_amount", filters=filters, only={"status": "paid"})
-    return {"rows": rows, "figures": extremes(rows, "claim_type", "paid_amount")}
-```
-
-A sum by month:
-
-```python
-# Paid amount by paid month, paid claim lines only.
-# note: Sums paid_amount per paid month from the claims table. Follows every filter.
-from pylib.dash import extremes, sum_by
-
-def run(db, filters):
-    rows = sum_by(db, "claims", by="paid_date", value="paid_amount", month=True, filters=filters, only={"status": "paid"})
-    top = extremes(rows, "paid_date", "paid_amount")
-    last = rows[-1] if rows else {}
-    return {"rows": rows, "figures": {**top, "latest": last.get("paid_amount"), "latest_label": last.get("paid_date")}}
-```
-
-Headline for it: `"Paid peaked at {largest|compact} in {largest_label|month}"`.
-
-One row of figures, for a summary band or a hero card:
-
-```python
-# Summary: paid total, paid lines and paid per line.
-# note: One row from the claims table, paid lines only. Follows every filter.
-from pylib.dash import columns, one, where
-
-def run(db, filters):
-    w, params = where(filters, columns(db, "claims"), only={"status": "paid"})
-    f = one(db, "SELECT coalesce(sum(paid_amount), 0) AS paid_total, count(*) AS paid_lines, "
-                f"coalesce(avg(paid_amount), 0) AS paid_per_line FROM claims {w}", params)
-    return {"rows": [f], "figures": f}
-```
-
-Headline for it: `"Paid claims totalled {paid_total|compact} over {paid_lines|int} claim lines"`.
-
-- Any other calculation: plain Python or SQL on `db`, in the same shape.

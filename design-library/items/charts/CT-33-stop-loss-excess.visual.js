@@ -2,7 +2,6 @@
 // Use for showing how often and how far large claimants pierce the specific stop-loss attachment, year by year, against the expected excess; draws bars of excess dollars above the attachment with the claimant count under each year and the expected excess as a dashed line, the latest year dashed as an estimate.
 // data: label (text, one); excess (number, one); expected (number, optional); attachment (figure, optional)
 // recipe: excess: the claims above the attachment point only; label can carry the claimant count on a second line
-// from: design-library
 const file     = "sample";
 const label    = "group";
 const excess   = "excess";
@@ -21,12 +20,6 @@ export const sample = [
 ];
 
 export const basisLine = "Incurred claims per claimant above a $250K specific attachment, the same in every year; 2026 is Jan to Sep, paid through Oct 2026 with IBNR, so it is an estimate. Expected excess is the pooling charge collected for the year. Sample values.";
-
-export const notesText = `
-- Bars are the excess only (what stop-loss pays), not the claimants' whole cost (that is CT-24); the axis title says so.
-- The claimant count goes in the row label, so frequency and severity read together; the expected excess is a dashed line labelled at the right. The last row is the estimate year, drawn dashed.
-- If the attachment changed over the years, restate earlier years at today's attachment or mark the change with a \`markLine\`.
-`;
 
 export default (rows, h) => {
   const last = rows.length - 1, att = h.first(rows, attachment);   // the latest year is an estimate

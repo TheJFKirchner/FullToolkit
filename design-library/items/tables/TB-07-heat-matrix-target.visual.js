@@ -3,7 +3,6 @@
 // data: label (text, one); premium (number, one); period (number, one or more); overall (number, one); against (text, one); status (text, one); total-premium (figure, optional); total-overall (figure, optional); total-against (figure, optional); total-period (number, any); target (figure, optional)
 // recipe: period: one column per period, as a fraction; overall: the premium-weighted figure; against: overall minus target in points with its arrow; status: bad above target, good below; total-period: the total row, one column per period
 // frames: any
-// from: design-library
 const file = "sample";
 const label = "group";
 const premium = "premium";

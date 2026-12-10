@@ -3,7 +3,6 @@
 // data: label (text, one); value (text, one); change (text, one); compare (text, optional); status (text, one); said (text, optional); range-left (number, one); range-width (number, one); now (number, one); scale-low (text, one); scale-high (text, one); range-key (text, optional); now-key (text, optional); basis (text, optional)
 // recipe: One card per measure; range-left, range-width: the recent range as % of the scale; now: the current value's position on it; status: good or bad
 // frames: any
-// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

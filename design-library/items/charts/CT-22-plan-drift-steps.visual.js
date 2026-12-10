@@ -2,7 +2,6 @@
 // Use for showing when a gap to budget started to open and how large it has grown; draws bars for each period's amount over or under budget, shaded by direction, with the running total as a dark step line, dashed where it includes an estimate, and its year-to-date figure and percent of budget labelled at the end.
 // data: period (text, one); variance (number, one); running (number, one); estimate (number, optional); share (figure, optional)
 // recipe: One row per period (months), amounts in $K; variance: each period against budget; running: its cumulative sum, empty for the estimated period; estimate: empty except the last complete period and the estimated one; share: the year to date over the year-to-date budget, a fraction (0.031)
-// from: james-themes
 const file         = "sample";
 const period       = "period";
 const variance     = "variance";
@@ -27,17 +26,11 @@ export const sample = [
 
 export const basisLine = "Incurred claims against a budget of $3,800K a month, paid through Oct 2026; September is an estimate, so its bar and the last step are dashed. Over budget in the warning shade, under in the favourable shade. Sample values.";
 
-export const notesText = `
-- The running total is a column (the sum of the monthly bars); \`step: "middle"\` makes each month a flat tread. The step into an estimated month is a second, dashed series starting at the last complete month.
-- Monthly bars are muted (\`opacity\` 0.45) so the dark running line leads; their signed labels sit on a separate invisible scatter, because a bar's opacity fades its own label.
-- For a measure where over is good, swap \`var(--bad)\` and \`var(--good)\`.
-`;
-
 export default (rows, h) => {
   const est = r => r[running] == null;   // the estimated period has no running total of its own
   const sh = h.first(rows, share), last = rows[rows.length - 1], when = String(last[period]).replace(/\s*est\.?$/, "");
   return {
-    grid:  { left: 8, right: 150, top: 40, bottom: 34, containLabel: true },
+    grid:  { left: 8, right: 150, top: 40, bottom: 52, containLabel: true },
     xAxis: { type: "category", data: rows.map(r => (est(r) ? { value: r[period], textStyle: { color: "var(--muted)" } } : r[period])), axisLabel: { interval: 0 },
       name: "Incurred month, 2026", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
     yAxis: { type: "value", axisLabel: { formatter: h.fmt(axis_format) },

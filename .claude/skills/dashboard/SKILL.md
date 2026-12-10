@@ -1,23 +1,25 @@
 ---
 name: dashboard
-description: Make a new dashboard (tabs, filters and charts on live data) or change an existing one. Each section is a small folder - a visual copied from the design library or made for the dashboard, the Python that works out its rows, and its words. Also loading data, filters, themes and offline report files.
+description: Make a new dashboard (tabs, filters and charts on live data) or change an existing one. Calculations, words and pictures are grouped by topic, three files a topic; a picture is copied from the design library or made for the dashboard. Also loading data, filters, themes, offline report files, and converting an older dashboard.
 ---
 
 # Dashboard
 
-This page is for the main conversation. Builders work from `references/`.
+Tabs, filters and charts on live data, served from its own folder. Calculations, words and pictures are grouped by topic, three files a topic: the same form as a report.
+
+- What is asked before one is made or changed: `work-grill`'s `references/interviews/dashboard.md`. A change to this skill: review that page in the same change.
+- Building is a builder's. This page is the map: what is on disk, and which reference page goes with which job. The rules are in those pages.
 
 ## A dashboard on disk
 
 ```
 <dashboard>/
-  page-map.json            the storyline, the tabs, their sections in order, the filters, the look lines
+  page-map.json            the storyline, the tabs, their sections in order, the table each section draws, the filters, the look lines
   load.py                  one line per input file
   prepare/<table>.py       a table that needs preparing
-  sections/<id>/           one section
-    visual.js                the picture; draws the rows data.py returns
-    data.py                  works out its rows and figures, under the reader's filters
-    settings.json            its headline, note and basis
+  calculations/<topic>.py  a topic's tables, each worked out under the reader's filters
+  words/<topic>.json       the headline, note and basis of each section drawing that topic
+  visuals/<topic>.visual.js   the pictures of the sections drawing that topic, one block per section
   controls/, motion/, theme.css, fonts.css, card-frame.css, masthead.*, nav.js     the look, copied from the library
   commentary/              the commentary skill's: what each piece is for, and the words of each version
   rerun-steps.md           how to pull new data and run this dashboard again
@@ -26,62 +28,23 @@ This page is for the main conversation. Builders work from `references/`.
   app.js, index.html, styles.css, server.py, run.py, lib/, pylib/, tools/           the tool; never edit
 ```
 
-- One section is its folder. Sections share no file but the map.
-- Several builders at once: each makes its own sections' folders only. One last item lists them in the map and checks.
+- It runs from its own folder: the tool is a copy, and nothing in it reads `.claude` or the design library.
 - Shared: run on this machine (`python server.py`), or as an offline report file.
+- A picture file per section (`sections/<id>.visual.js`): the earlier form. The tool refuses it and says so. A folder per section, older still: `references/older-dashboards.md`.
 
-## The storyline
+## Reference pages
 
-Yours to write and keep: `"purpose"` in `page-map.json`.
-
-```json
-"purpose": {
-  "s1_summary": "The three figures the tab is about.",
-  "s2_paid_by_month": "When paid peaked; opens the cost question."
-}
-```
-
-- One line per section: the section's folder name, then why it is there. Two sentences at most; fewest words.
-- Agree it with the user before anything is built: the question each tab answers, the sections and their purposes, the filters and where each applies.
-- A section added, dropped or given a new job: change its line first.
-- No dashboard yet: the storyline goes in the brief; the builder writes it into the map as given.
-- `python run.py status` prints it back, with the filters that change each section.
-
-## Settle with the user
-
-- What is asked: `work-grill`'s `references/interviews/deliverable.md`.
-- Every chart, table and figure is worked out from the loaded tables by the section's `data.py`. Nothing is typed.
-- Each tab answers one question. Each table has a source and a grain (one row is what).
-- Each filter: its column, where it applies (the dashboard, one tab, one section), and any section that must ignore it.
-- Each filter is fast or slow ("Fast and slow filters").
-- Its units, for example: $ and $K/$M; trends in % to one decimal.
-- How often the data is pulled again, and what the person supplies each time: the user's choice. It goes in the dashboard's `rerun-steps.md`.
-- Told "just do it": list what you assumed.
-- Written words that are not filled from the data: the `commentary` skill. Kept per version.
-
-## Fast and slow filters
-
-- The pipeline: everything that pulls and prepares the data (`load.py`, `prepare/`). It runs only from the rerun steps. A reader's click never starts it.
-- Fast filter: narrows the tables already loaded, on each click. The default.
-- Slow filter: each value needs its own pull (a "data as of" date, a population queried again). Each value is pulled ahead of time and kept as a saved copy; the reader switches between the copies.
-- Which it is: the loaded table can hold every value and stay small: fast. Holding every value would make the table too big or the pull too long: slow.
-- Ask for each slow filter:
-  - Is it the version? One at most. Its values name the dashboard's versions, and commentary is kept per value.
-  - How many values are kept. Never assume twelve, never assume monthly.
-  - Whether past values are pulled at the first build, and how far back.
-- Fewest slow filters: two make one copy per combination.
-
-## Builder pages
-
-A builder reads two pages of this skill, never more: `references/dashboard-basics.md` and the one page for its job. Name both in its brief.
+A builder reads `references/dashboard-basics.md` and the one page for its job. A job that touches a calculation, the words or a picture: also `design-library/support/topics.md`. Never more.
 
 | Job | Pages, in `references/` |
 | --- | --- |
 | A new dashboard | `dashboard-basics.md`, `add-a-section.md` |
-| Add a section copied from the library | `dashboard-basics.md`, `add-a-section.md` |
-| Add a section of the dashboard's own design | `dashboard-basics.md`, `add-a-section.md` |
-| Reword a section, change or replace its visual, move or remove it; tabs and rows; a filter | `dashboard-basics.md`, `change-a-section.md` |
+| Add a section or a tab | `dashboard-basics.md`, `add-a-section.md` |
+| Reword a section, change its table or its visual, move or remove it; tabs and rows; a filter | `dashboard-basics.md`, `change-a-section.md` |
 | New data, a prepared table, a slow filter, a new version's data | `dashboard-basics.md`, `change-a-section.md` |
 | Theme, fonts, card frame, page top, the tabs' look, motion | `dashboard-basics.md`, `change-the-look.md` |
 | An offline report file | `dashboard-basics.md`, `offline-file.md` |
-| Save a section to the library | no builder: `save-a-visual-to-the-library.md` is yours |
+| Convert an older dashboard | `older-dashboards.md` alone |
+
+- A visual for a section: the `design-plus` skill's main page (`.claude/skills/design-plus/SKILL.md`), "Which visual".
+- Written words that are not filled from the data: the `commentary` skill.

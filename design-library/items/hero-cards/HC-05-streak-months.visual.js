@@ -3,7 +3,6 @@
 // data: label (text, one); value (text, one); count (text, one); compare (text, optional); status (text, one); basis (text, optional); flag (text, one or more); over-key (text, optional); under-key (text, optional)
 // recipe: One card per measure; flag: one column per period, over or under, each square showing its column name's first letter; count: how many of the periods (7 of the last 12 months); compare: the words after it; the current run is the matching periods at the end
 // frames: any
-// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

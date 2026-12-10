@@ -2,49 +2,43 @@
 """Run and build this report. Do not edit. Do not read unless a command ended in a Python
 traceback (not a STOP: line) whose last lines are in this file.
 
-  python run.py list             the registry: sections in order (file, visual, title, description),
-                                 then sources with their columns; section, text and control files page-map.json does
-                                 not list are named
-  python run.py                  run every section's analytic; print question, metrics, table columns
-  python run.py NAME [NAME ...]  run only those (a section name or file id) [--rows N]
-  python run.py report           build <folder>.html: each section's sections/sN_NAME.visual.js and the rows it names go
-                                 into the page, drawn by host-runtime.js (the report's own copy)
-  python run.py check            the build's checks, nothing written: "N to fix" (exit 1) or "nothing to fix", then the warnings
-                                 (never counted). Every piece is put in by hand: copy the library file, edit it, list it in
-                                 page-map.json; check names each hand step left undone. "purpose": { section: sentence } in the
-                                 map, "# note:" / "// note:" lines under line 1 of a section's .py or .visual.js
-  python run.py convert          old-form pieces into the new form: sections (CHART, HTML, SLOTS) into .visual.js files,
-                                 texts/NAME.html into texts/NAME.visual.js, WHEN marks into the controls' lists,
-                                 an older report's page.html, controls and FRAMEs into the map's pieces; replaced parts kept in *.old.txt;
-                                 then page-map.json written from report.py's SECTIONS, CONTROLS, TEXTS and the masthead's
-                                 typed words (those three names leave report.py). A report with no page-map.json stops
-                                 every other command and names this one
-  python run.py convert-controls an older-form report's controls (one set of files each) into map lines, when each came from a
-                                 library control (line 1); the older files kept as *.old.txt; otherwise nothing changes
-  python run.py shot [OUT.png]   screenshot the built report with Chrome (Edge if Chrome writes none); prints
-                                 the page's script errors and failed requests; --dev: the dev page instead
-                                 also prints layout faults: a table or tiles wider than their column, chart text cut off
-                                 or overlapping; --no-picture: the same lines, no picture written
-  python run.py dev              dev mode: serves the report on 127.0.0.1 with a label on every piece, marked words and
-                                 click-to-edit text (a save writes only that text into its file); writes nothing here
-  python run.py data NAME [TABLE] [--json] [--out FILE]
-                                 one table of an analytic (or TABLE=metrics) as CSV or JSON;
-                                 --out FILE.xlsx: a workbook, one sheet per table when TABLE is left out
-  --refresh                      pull sources listed in KEEP again
-  --library FOLDER               with convert and convert-controls: the design library, when it is not found by itself
+The report's form, as a dashboard's: load.py (TABLES, SETTINGS; prepare/<table>.py) names the data; calculations/<topic>.py
+holds the tables (TABLES = {"<table>": function (db, filters)} returning {"rows", "figures"}); words/<topic>.json holds each
+section's headline, note lines and basis; visuals/<topic>.visual.js holds each section's picture as a block starting at a line
+// ==== <section id> ==== (pylib/blocks.py cuts it); page-map.json "draws" says which table each section draws (pylib/layout.py is the one place that knows where a section's parts are). Every command that needs data loads
+the tables itself, into memory, each time it runs: nothing is saved between runs.
 
-Sources and tables are held in memory for one run. Nothing is written except the report, CSV files a section exports, sources listed in KEEP (saved in
-data/), and a --out file.
-Pieces (sections, texts, the look, reader inputs, motion) are put in by hand, by ordinary file copies and edits: the reports
-skill's references/ pages say how. Building needs no Node.js (with Node on the path, a build also runs each visual script in
-Node for its run checks); convert uses it to rewrite old visuals from the library when it can.
+  python run.py status           (or list) each section's purpose, the table it draws and its figures beside the loaded
+                                 table's totals; each topic's tables and the sections drawing each; files the map does not list
+  python run.py                  run every section's table; print its figures and columns
+  python run.py NAME [NAME ...]  run only those (a section id or its bare name) [--rows N]
+  python run.py report           build <folder>.html; exit 1 when it lists anything to fix (check: lines; the page is still
+                                 written), else 0
+  python run.py check            the wiring checks (draws, tables, columns, figures, words, a section with no picture block:
+                                 page-map.json "kind" {"<id>": "text"} marks one of words only), then the build's checks,
+                                 nothing written: "N to fix" (exit 1) or "nothing to fix", then the warnings (never counted)
+  python run.py convert-controls an older-form report's controls (one set of files each) into map lines
+  python run.py shot [OUT.png]   screenshot the built report with Chrome (Edge if Chrome writes none); prints
+                                 the page's script errors, failed requests and layout faults; --dev: the dev page;
+                                 --no-picture: the same lines, no picture written. First a warning line when a file
+                                 the page is made from changed after the last build (build again)
+  python run.py dev              dev mode: serves the report on 127.0.0.1 with a label on every piece, marked words and
+                                 click-to-edit text (a save writes only that text into its file)
+  python run.py inputs [--json]  the input files the load reads (load.py TABLES, its settings and any --set filled in), each
+                                 with its modified time; reads and writes nothing else (a deck reads it to tell a stale page)
+  python run.py data NAME [TABLE] [--json] [--out FILE]
+                                 a section's table (or TABLE: another table of the topic it draws; TABLE=metrics: its
+                                 figures) as CSV or JSON; --out FILE.xlsx: a workbook
+  --set name=value               a setting for the load (load.py SETTINGS), with any command; repeatable
+  --library FOLDER               with convert-controls: the design library, when it is not found by itself
+
+Nothing is written except the report, the CSV files of the sections page-map.json "export" lists, and a --out file.
 """
 from __future__ import annotations
 
 import argparse
 import copy
 import datetime as dt
-import difflib
 import html
 import importlib.util
 import json
@@ -92,28 +86,18 @@ def load_report():
             raise Stop(f"report.py: {f} is missing or empty")
         if "TODO" in str(getattr(r, f)):
             raise Stop(f"report.py: {f} still says TODO")
-    # the masthead's words are in page-map.json; these report.py settings are the old form (convert)
+    # the masthead's words are in page-map.json; these report.py settings are the oldest form (refused)
     r.OLD_MASTHEAD = [k for k in MASTHEAD_SETTINGS if hasattr(r, k)]
     r.OLD_VALUES = {k: getattr(r, k) for k in r.OLD_MASTHEAD}
-    r.OLD_NAMES = [k for k in OLD_NAMES if hasattr(r, k)]   # SECTIONS, CONTROLS, TEXTS: now in page-map.json (convert)
+    r.OLD_NAMES = [k for k in OLD_NAMES if hasattr(r, k)]   # SECTIONS, CONTROLS, TEXTS: now in page-map.json (refused)
     r.MAP = read_map()
-    r.SOURCES = getattr(r, "SOURCES", None) or {}
-    r.PARAMS = getattr(r, "PARAMS", None) or {}
-    r.KEEP = list(getattr(r, "KEEP", None) or [])
+    r.OLD_DATA = [k for k in ("SOURCES", "PARAMS", "KEEP", "run_query") if hasattr(r, k)]   # the older form's names: load.py, constants now
     r.ANSWER = getattr(r, "ANSWER", None) or {}
-    if r.MAP is None:   # no page-map.json: only convert runs, reading the old names
+    if r.MAP is None:   # no page-map.json: the oldest form; need_map stops every command on it
         r.TITLE = page_title(str(getattr(r, "TITLE", "") or "").strip() or r.QUESTION)
         r.SECTION_IDS = [str(s) for s in (getattr(r, "SECTIONS", None) or [])]
     else:
         apply_map(r, r.MAP)
-    if not isinstance(r.SOURCES, dict):
-        raise Stop("report.py: SOURCES must be a dict of name -> file or function")
-    for name in list(r.SOURCES) + r.KEEP:
-        if not NAME_RE.match(str(name)):
-            raise Stop(f"report.py: source name '{name}' must be lower_snake_case")
-    for name in r.KEEP:
-        if name not in r.SOURCES:
-            raise Stop(f"report.py: KEEP names '{name}', which is not in SOURCES")
     return r
 
 
@@ -124,9 +108,8 @@ def load_report():
 MAP_NAME = "page-map.json"
 OLD_NAMES = ("SECTIONS", "CONTROLS", "TEXTS")   # report.py names the map replaced
 MAP_WORDS = ("title", "description", "prepared_by", "date", "logo")
-MAP_ORDER = MAP_WORDS + ("version", "theme", "fonts", "fonts_from", "card_frame", "card_frames", "text_kinds", "frame", "masthead", "nav", "nav_sits", "controls", "sections", "purpose", "no_title", "tabs", "inside", "motion")
+MAP_ORDER = MAP_WORDS + ("version", "theme", "fonts", "fonts_from", "card_frame", "card_frames", "text_kinds", "frame", "masthead", "nav", "nav_sits", "controls", "sections", "purpose", "draws", "kind", "layout", "height", "export", "no_title", "tabs", "inside", "motion")
 STARTER_WORD = re.compile(r"^\s*WORD:")   # the starter report's words still to write (its title, its question)
-MAP_SPOT = {"title": "title", "description": "description", "prepared_by": "prepared-by", "date": "date", "logo": "logo"}
 TEXT_ENTRY = re.compile(r"^text:\s*([a-z][a-z0-9_-]*)$")
 TEXT_PREFIX = re.compile(r"^text:\s*")
 
@@ -287,27 +270,13 @@ def apply_map(r, m: dict):
         if not (ROOT / "texts" / f"{n}.visual.js").is_file():
             near = sorted(p.name for p in (ROOT / "texts").glob("*.js")) if (ROOT / "texts").is_dir() else []
             raise Stop(f"{MAP_NAME} lists text {n}, but texts/{n}.visual.js is missing. Copy a text box there (the design "
-                       f"library's items/layout/LY-..-<name>/text.visual.js, saved as texts/{n}.visual.js), or take {n} out of "
+                       f"library's items/layout/LY-..-<name>.visual.js, or LY-15's folder's text.visual.js, saved as texts/{n}.visual.js), or take {n} out of "
                        f"the map" + (f". texts/ has: {', '.join(near)}" if near else ""))
-    have = {p.stem for p in SECTIONS_DIR.glob("s*.py") if SECTION_FILE_RE.match(p.stem)}
-    for where, entries in [("sections", m["sections"])] + [(f'tab "{t["label"]}"', t["sections"]) for t in m.get("tabs") or []]:
-        for e in flatten_sections(entries, where):
-            sid_ = str(e).strip()
-            if entry_text(e) is None and sid_ not in have:
-                if (SECTIONS_DIR / f"{sid_}.visual.js").is_file():
-                    raise Stop(f'{MAP_NAME} {where}: "{sid_}" has its visual (sections/{sid_}.visual.js) but no calculation: '
-                               f"write sections/{sid_}.py (the function {sid_.split('_', 1)[-1]}(src, params) that returns its "
-                               "table, then TITLE and BULLETS)")
-                if not SECTION_FILE_RE.match(sid_):
-                    raise Stop(f'{MAP_NAME} {where}: "{sid_}" is not a section id: a section is named s<number>_<name> after its '
-                               f"file sections/s<number>_<name>.py (e.g. s1_paid_by_month); a text box is \"text: <name>\"")
-                raise Stop(f'{MAP_NAME} {where}: "{sid_}" is not a section: no sections/{sid_}.py exists. '
-                           f"Check the spelling against the files in sections/ ({', '.join(sorted(have)) or 'none yet'})")
     old = m["controls"] if isinstance(m["controls"], dict) else {}
     for n, where in old.items():   # older form: one controls/<name>.html, .css, .js per control
         if not (ROOT / "controls" / f"{n}.html").is_file():
             raise Stop(f"{MAP_NAME} lists control {n}, but controls/{n}.html is missing. Take it out of the map, or put "
-                       f"the control in again by hand: copy the design library's items/controls/CL-..-<kind>/control.js to "
+                       f"the control in again by hand: copy the design library's items/controls/CL-..-<kind>.js to "
                        f"controls/<kind>.js and give it a line in `controls`")
         if where != "masthead" and where not in ids:
             raise Stop(f"{MAP_NAME} controls: \"{n}\" goes in \"{where}\", which is not a section. Use \"masthead\" or "
@@ -320,10 +289,10 @@ def apply_map(r, m: dict):
         if sid not in ids:
             raise Stop(f"{MAP_NAME} motion: \"{key}\" is not a section of `sections` ({', '.join(ids) or 'none'})")
         name, st = (v, {}) if isinstance(v, str) else (v["kind"], {k: x for k, x in v.items() if k != "kind"})
-        if not (ROOT / "motion" / f"{name}.js").is_file():
+        if name != "count-up" and not (ROOT / "motion" / f"{name}.js").is_file():   # count-up: built into host-motion.js
             have_m = sorted(p.name for p in (ROOT / "motion").glob("*.js")) if (ROOT / "motion").is_dir() else []
             raise Stop(f"{MAP_NAME} motion: \"{key}\" uses {name}, but motion/{name}.js is missing. Copy it from the design "
-                       f"library: items/motion/MO-..-{name}/motion.js, saved as motion/{name}.js"
+                       f"library: items/motion/MO-..-{name}.js, saved as motion/{name}.js"
                        + (f" (motion/ has: {', '.join(have_m)})" if have_m else ""))
         r.MOTIONS[key] = (name, json.dumps(st, ensure_ascii=False) if st else "")
     r.NO_TITLE = {str(x).strip() for x in m.get("no_title") or []}
@@ -383,7 +352,7 @@ def control_lines(m: dict, ids: list, texts: dict) -> list:
             [e for e in ("html",) if not (ROOT / "controls" / f"{kind}.{e}").is_file()]
         if miss:
             raise Stop(f'{MAP_NAME} controls {where}: no files for the kind "{kind}" (controls/{kind}.{miss[0]} is missing). '
-                       f"Copy it from the design library: items/controls/CL-..-{kind}/control.js, saved as controls/{kind}.js")
+                       f"Copy it from the design library: items/controls/CL-..-{kind}.js, saved as controls/{kind}.js")
         place = ln.get("place") or "masthead"
         if place != "masthead" and place not in ids:
             raise Stop(f'{MAP_NAME} controls {where}: place "{place}" is not a section. Use "masthead" or one of: '
@@ -399,18 +368,13 @@ def control_lines(m: dict, ids: list, texts: dict) -> list:
     return out
 
 
+OLDEST = ("no tool in the toolkit converts that form any more (the earlier report tool that did is no longer kept): build the "
+          "report again in today's form. Nothing was changed")
+
+
 def need_map(rep):
     if rep.MAP is None:
-        raise Stop(f"this report has no {MAP_NAME} (its sections, controls and texts are named in report.py). "
-                   "Copy the reports skill's starter-report/run.py over this run.py, then: python run.py convert")
-
-
-def text_run_end(entries: list, i: int) -> int:
-    """The index just after entries[i] and the texts that follow it (they close that section)."""
-    j = i + 1
-    while j < len(entries) and isinstance(entries[j], str) and entry_text(entries[j]) is not None:
-        j += 1
-    return j
+        raise Stop(f"this report has no {MAP_NAME} (its sections, controls and texts are named in report.py): {OLDEST}")
 
 
 def unlisted_by_controls(rep, sids: list) -> list:
@@ -428,106 +392,141 @@ def unlisted_by_controls(rep, sids: list) -> list:
     return out
 
 
-SECTIONS_DIR = ROOT / "sections"
-SECTION_FILE_RE = re.compile(r"^s(\d+)_([a-z][a-z0-9_]*)$")
-SECTION_ATTRS = {"TITLE": "title", "BULLETS": "bullets", "CHART": "chart", "HTML": "html", "KEY": "key",
-                 "BASIS": "basis", "KPIS": "kpis", "LAYOUT": "layout", "EXPORT": "export", "HEIGHT": "height",
-                 "DESCRIPTION": "description", "USE": "use", "DATA": "data", "SLOTS": "slots", "NAMES": "names",
-                 "FORMAT": "format", "CSS": "css", "SCRIPT": "script",
-                 "MOTION": "motion", "SCRIPTS": "scripts", "LABEL": "label", "WHEN": "when", "FRAME": "frame_old"}
+SECTIONS_DIR = ROOT / "sections"   # the earlier forms' folder: a picture file per section is refused (layout.old_form)
+VISUALS_DIR = ROOT / "visuals"
+SECTION_FILE_RE = re.compile(r"^s(\d+)_([a-z][a-z0-9_]*)$")   # a section id that keeps an older file's sN_<name> stem
 VISUAL_N_RE = re.compile(r"\.visual-(\d+)\.js$")
 
 
+def layout_mod():
+    """pylib/layout.py: the one place that knows where a section's parts are."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from pylib import layout
+    return layout
+
+
 def load_sections(rep) -> dict:
-    """Each sections/sN_<name>.py is one block: DESCRIPTION, <name>(src, params), TITLE, BULLETS, CHART ...
-    sections/_shared.py holds DEFAULTS and helpers. Returns name -> (function, file, DEFAULTS) and sets
-    rep.SECTIONS (dicts, in report order) and rep.UNUSED (section files not in the order)."""
-    if str(SECTIONS_DIR) not in sys.path:
-        sys.path.insert(0, str(SECTIONS_DIR))  # so a section can `from _shared import ...`
-    shared = SECTIONS_DIR / "_shared.py"
-    defaults = (getattr(_load(shared, "_shared"), "DEFAULTS", None) or {}) if shared.exists() else {}
-    if not isinstance(defaults, dict):
-        raise Stop("sections/_shared.py: DEFAULTS must be a dict")
-    found, secs = {}, {}
-    for p in sorted(SECTIONS_DIR.glob("s*.py"), key=lambda p: (len(p.stem), p.stem)):
-        m = SECTION_FILE_RE.match(p.stem)
-        if not m:
-            continue
-        name = m.group(2)
+    """Each section the map lists, its parts found through pylib/layout.py: its words entry (words/<topic>.json), its
+    picture (the block <id> in visuals/<topic>.visual.js, further boxes the blocks <id>.2 ...), a library layout round it
+    (visuals/<id>.frame.html), and its layout, height and export (page-map.json). Sets rep.SECTIONS (dicts, in page order),
+    rep.ALL_SECTIONS, rep.PICTURES (every block) and rep.PICTURE_FAULTS (the blocks' faults, each named once)."""
+    L = layout_mod()
+    pm, secs = rep.MAP, {}
+    pics = L.pictures()
+    rep.PICTURES, faults = pics, list(pics.faults)
+
+    def picture(b, spot, n=None):
+        text, fs = blocks_mod().resolve(b, pics)
+        faults.extend(f for f in fs if f not in faults)
+        if text is None:
+            return None
+        v = {"file": b.ref, "text": text, "header": vis_header(text), "spot": spot, "block": b, "same_as": b.same_as,
+             "drawn_by": pics.users(b.id), "line0": b.first if b.same_as is None else 0}
+        if n is not None:
+            v["n"] = n
+        return v
+
+    for sid in rep.SECTION_IDS:
+        topic = L.topic_of(pm, sid)
         try:
-            mod = _load(p, p.stem)
-        except NameError as e:
-            if re.search(r"'(true|false|null)'", str(e)):
-                raise Stop(f"sections/{p.name}: write True, False and None (Python), not true, false, null")
-            raise
-        except SyntaxError as e:
-            raise Stop(f"sections/{p.name} line {e.lineno}: {e.msg} (a bracket, comma or quote is off)")
-        fn = getattr(mod, name, None)
-        if not callable(fn):
-            raise Stop(f"sections/{p.name} must define its analytic, named after the file: def {name}(src, params), returning "
-                       '{"question": "...", "tables": {"<name>": <DataFrame>}, "metrics": {...}, "notes": ""}')
-        if name in found:
-            raise Stop(f"two section files are named '{name}' ({found[name][1]} and sections/{p.name})")
-        found[name] = (fn, f"sections/{p.name}", defaults)
-        sec = {"analytic": name, "file": p.name}
-        sec.update({k: getattr(mod, a) for a, k in SECTION_ATTRS.items() if hasattr(mod, a)})
-        fr = SECTIONS_DIR / f"{p.stem}.frame.html"   # a library layout round the visual: its markup, with {{chart}} places
+            w = L.words(pm, sid)
+        except L.Problem as e:
+            raise Stop(str(e))
+        note = w.get("note")
+        sec = {"sid": sid, "analytic": sid, "topic": topic, "words_file": L.words_rel(topic) if topic else "words/<topic>.json",
+               "title": w.get("headline") or "", "bullets": note if isinstance(note, (list, str)) else [],
+               "basis": w.get("basis") or "", "label": w.get("label") or "", "question": str(w.get("question") or "").strip(),
+               "question_note": str(w.get("question_note") or "").strip(), "layout": L.layout(pm, sid),
+               "height": L.height(pm, sid), "export": sid in L.exported(pm)}
+        for k in ("kpis", "key"):   # words the reader sees: figure tiles above the section, a key under its picture
+            if w.get(k):
+                sec[k] = w[k]
+        for k, f in (("css", L.css_rel(sid)), ("script", L.script_rel(sid))):   # page-wide style and script of the section
+            if (ROOT / f).is_file():
+                sec[k] = (ROOT / f).read_text(encoding="utf-8")
+        fr = ROOT / L.frame_rel(sid)
         if fr.is_file():
             sec["frame"] = fr.read_text(encoding="utf-8")
-        vis = SECTIONS_DIR / f"{p.stem}.visual.js"   # the section's visual: same name, .visual.js
-        if vis.is_file():
-            text = vis.read_text(encoding="utf-8")
-            sec["visual"] = {"file": f"sections/{vis.name}", "text": text, "header": vis_header(text), "spot": "chart"}
-        more = []   # a second box (a layout's chart-2 spot, or one more visual): sN_<name>.visual-2.js, -3 ...
-        for v2 in SECTIONS_DIR.glob(f"{p.stem}.visual-*.js"):
-            m2 = VISUAL_N_RE.search(v2.name)
-            if m2 and int(m2.group(1)) >= 2:
-                t2 = v2.read_text(encoding="utf-8")
-                more.append({"file": f"sections/{v2.name}", "text": t2, "header": vis_header(t2), "spot": f"chart-{m2.group(1)}",
-                             "n": int(m2.group(1))})
-        sec["visuals_more"] = sorted(more, key=lambda x: x["n"])
-        secs[p.stem] = sec
-    missing = [s for s in rep.SECTION_IDS if s not in secs]
-    if missing:
-        raise Stop(f"{MAP_NAME} lists section {', '.join(missing)}, but sections/ has: {', '.join(secs) or 'nothing'}")
+        b = pics.find(L.block_id(sid))
+        v = picture(b, "chart") if b is not None else None
+        if v:
+            sec["visual"] = v
+        more = []
+        for n, b2 in L.more_blocks(pics, sid):
+            v2 = picture(b2, f"chart-{n}", n)
+            if v2:
+                more.append(v2)
+        sec["visuals_more"] = more
+        secs[sid] = sec
     rep.SECTIONS = [secs[s] for s in rep.SECTION_IDS]
-    rep.UNUSED = [s for s in secs if s not in rep.SECTION_IDS]
+    rep.UNUSED = [b for b in pics.blocks if pics.index.get(b.id) is b and L.section_of_block(b.id, secs) is None]
     rep.ALL_SECTIONS = secs
-    return found
+    for b in pics.blocks:   # a block that is not drawn still has its faults named (a broken reuse of an unused block)
+        if pics.index.get(b.id) is b and L.section_of_block(b.id, secs) is None and b.same_as is not None:
+            _, fs = blocks_mod().resolve(b, pics)
+            faults.extend(f for f in fs if f not in faults)
+    rep.PICTURE_FAULTS = faults
+    return secs
+
+
+def blocks_mod():
+    """pylib/blocks.py: cuts a pictures file into its marked blocks (shared, byte for byte, with the dashboard starter)."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from pylib import blocks
+    return blocks
+
+
+def picture_line(v: dict) -> str:
+    """A picture as status and the source card name it: visuals/<topic>.visual.js#<id>, with what it shares."""
+    if v.get("same_as"):
+        return f'{v["file"]} (same picture as {v["same_as"]})'
+    if v.get("drawn_by"):
+        return f'{v["file"]} (also drawn by {", ".join(v["drawn_by"])})'
+    return v["file"]
+
+
+def twice_id(fault: str) -> str:
+    """The block id an "is written twice" fault names (its line starts visuals/<topic>.visual.js#<id>: ...)."""
+    return fault.split(": ", 1)[0].split("#", 1)[-1]
+
+
+def broken_picture(rep, sid: str) -> str:
+    """status beside a section with no picture drawn: no block at all, or the block and why it cannot be drawn."""
+    b = rep.PICTURES.find(sid) if getattr(rep, "PICTURES", None) else None
+    if b is None:
+        return f"none (no block {sid} in visuals/)"
+    why = [f[len(b.ref) + 2:] for f in getattr(rep, "PICTURE_FAULTS", []) if f.startswith(b.ref + ": ")]
+    return f"{b.ref}: not drawn: {why[0] if why else 'its block cannot be read (python run.py check names why)'}"
+
+
+def no_block_line(rep, sid: str) -> str:
+    """The fault for a section with no block of its id in visuals/ ('' when it has one, or when page-map.json "kind" names it
+    "text": words only by design, the dashboard's rule). A block there that cannot be drawn is named by its own fault."""
+    L = layout_mod()
+    if getattr(rep, "PICTURES", None) is None or rep.PICTURES.find(L.block_id(sid)) is not None:
+        return ""
+    kinds = rep.MAP.get("kind") if isinstance(rep.MAP.get("kind"), dict) else {}
+    if kinds.get(sid) == "text":
+        return ""
+    home = L.visuals_rel(L.topic_of(rep.MAP, sid) or "<topic>")
+    return (f"{home}: no block {sid}, so the section has no picture: put its picture there under a line // ==== {sid} ==== "
+            f"(a copy of a library chart, table or hero card, or your own); a section of words only by design: "
+            f"\"kind\": {{\"{sid}\": \"text\"}} in {MAP_NAME}")
+
+
+def at_file_lines(v: dict, line: str) -> str:
+    """A check on a block, its "line N" turned into the line of the pictures file; a line a same-as block takes from the
+    block it reuses is said as "in <reused id>, line N of <file>" (blocks.say_lines)."""
+    return blocks_mod().say_lines(v["block"], line) if v.get("block") is not None else line
 
 
 # ------------------------------------------------------------------ pieces put in by hand: notes, purposes, what a copy left behind
 # A piece is copied in with an ordinary file copy and edited by hand (or written in the same shape). These read what the build
 # needs from the files themselves, and name every hand step left undone: one line each, saying the file and what to do.
 
-NOTE_PY = re.compile(r"^#\s*note:\s?(.*)$")
 NOTE_JS = re.compile(r"^//\s*note:\s?(.*)$")
-
-
-def py_note(path: Path) -> str:
-    """A section file's note: its `# note:` lines among the comments at its top (under line 1, a comment or a docstring),
-    joined; '' when none. Never report words, never checked for figures."""
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return ""
-    out, doc = [], None
-    for i, ln in enumerate(lines):
-        t = ln.strip()
-        if doc:   # inside the docstring that opened on line 1
-            doc = None if doc in t else doc
-            continue
-        if i == 0 and t[:3] in ('"""', "'''"):
-            doc = None if (len(t) >= 6 and t.endswith(t[:3])) else t[:3]
-            continue
-        if not t:
-            continue
-        if not t.startswith("#"):
-            break
-        m = NOTE_PY.match(t)
-        if m and m.group(1).strip():
-            out.append(m.group(1).strip())
-    return " ".join(out)
 
 
 def vis_note(text: str) -> str:
@@ -543,7 +542,7 @@ def vis_note(text: str) -> str:
 
 def section_note(sec: dict) -> str:
     """The note of a section: its .py's, else its visuals'."""
-    n = py_note(SECTIONS_DIR / sec["file"])
+    n = ""
     for v in ([sec["visual"]] if sec.get("visual") else []) + list(sec.get("visuals_more") or []):
         n = n or vis_note(v["text"])
     return n
@@ -553,7 +552,6 @@ def section_note(sec: dict) -> str:
 # in is a problem naming the lines to delete; the checks read the script with them blanked (same lines), so each is named once.
 LIB_ONLY = {
     "sample": "the library's made-up sample rows, not this report's data",
-    "notesText": "the library page's notes on the item",
     "basisLine": "the library page's basis line (the section's BASIS says what the data is)",
     "keyHtml": "the key the library page shows under the chart (say what the marks mean in the section's BULLETS)",
     "wrapHtml": "the library page's heading and frame round the chart (the section has its own title)",
@@ -597,8 +595,8 @@ def lib_only_problems(text: str) -> list:
             + f" (export const {b['name']} ...)" for b in lib_only_blocks(text)]
 
 
-SAMPLE_FILE = ('const file is "sample", the library\'s own made-up rows: name this report\'s rows there (a table the section\'s '
-               'calculation returns, "<section id>::<table>", "<section id>::metrics" or a data file such as data/<file>.csv), '
+SAMPLE_FILE = ('const file is "sample", the library\'s own made-up rows: name this report\'s rows there ("rows", the table the '
+               'section draws; "<topic>.<table>", "<topic>.<table>::figures" or a data file such as data/<file>.csv), '
                "then the columns and format under it")
 
 
@@ -614,32 +612,39 @@ def frames_of(text: str):
 
 
 def stray_files(rep) -> list:
-    """Files in sections/, texts/ and motion/ the build cannot read where they are, or reads nothing from: each a line saying
-    what to do. Unlisted section files are a warning (a dropped section keeps its files); the rest are problems."""
+    """Files in sections/, visuals/, texts/ and motion/ the build cannot read where they are, or reads nothing from, and
+    picture blocks no section uses: each a line saying what to do. Unlisted section pictures and files are a warning (a
+    dropped section keeps them); the rest are problems."""
     out = []
     if SECTIONS_DIR.is_dir():
         for p in sorted(SECTIONS_DIR.iterdir()):
             n = p.name
-            if not p.is_file() or n == "_shared.py":
+            if not p.is_file() or n.endswith(".old.txt"):
                 continue
-            if n.endswith(".py"):
-                stem = n[:-3]
-                if not SECTION_FILE_RE.match(stem):
-                    out.append(f"sections/{n} is not read: a section's calculation is named s<number>_<name>.py (e.g. "
-                               f"sections/s{len(rep.SECTION_IDS) + 1}_{re.sub(r'[^a-z0-9]+', '_', stem.lower()).strip('_') or 'name'}.py); "
-                               "a helper two sections share goes in sections/_shared.py")
-                elif stem in getattr(rep, "UNUSED", []):
-                    out.append(f"sections/{n}: warning: not on the page: add \"{stem}\" to sections in {MAP_NAME} (and a purpose), "
-                               "or delete the file if the section was dropped")
-            elif n.endswith(".js"):
-                m = re.match(r"^(s\d+_[a-z][a-z0-9_]*)\.visual(-\d+)?\.js$", n)
-                if not m:
-                    out.append(f"sections/{n} is not read: a section's visual is named after its calculation, "
-                               "sections/<section id>.visual.js (beside sections/<section id>.py; a second box .visual-2.js)")
-                elif not (SECTIONS_DIR / f"{m.group(1)}.py").is_file():
-                    out.append(f"sections/{n} has no calculation: write sections/{m.group(1)}.py (the function "
-                               f"{m.group(1).split('_', 1)[1]}(src, params) that returns the table it reads, then TITLE and "
-                               f"BULLETS) and list \"{m.group(1)}\" in {MAP_NAME} sections")
+            if n == "_shared.py":
+                out.append("sections/_shared.py is the older form: each of its DEFAULTS becomes a named constant in the topic file "
+                           "that uses it (calculations/<topic>.py), returned as a figure when words show it; a helper two topics "
+                           "share goes in calculations/_<name>.py (from calculations._<name> import ...); then delete it")
+            else:
+                out.append(f"sections/{n} is not read: this tool reads visuals/ (each section's picture a block in "
+                           "visuals/<topic>.visual.js; its .css, .script.js and .frame.html beside them in visuals/); move it "
+                           "there, or delete it")
+    if VISUALS_DIR.is_dir():
+        for p in sorted(VISUALS_DIR.iterdir()):
+            n = p.name
+            if not p.is_file() or n.endswith(".visual.js"):
+                continue
+            m = re.match(r"^([A-Za-z0-9][A-Za-z0-9_-]*)\.(frame\.html|css|script\.js)$", n)
+            if not m:
+                out.append(f"visuals/{n} is not read: visuals/ holds the pictures files, visuals/<topic>.visual.js (a block "
+                           "per section), and a section's visuals/<section id>.css, .script.js and .frame.html; calculations go "
+                           "in calculations/<topic>.py")
+            elif m.group(1) not in rep.SECTION_IDS:
+                out.append(f"visuals/{n}: warning: not on the page: add \"{m.group(1)}\" to sections in {MAP_NAME} with its "
+                           f"\"draws\" line (and a purpose), or delete the file if the section was dropped")
+    for b in getattr(rep, "UNUSED", None) or []:
+        out.append(f"{b.ref}: warning: not on the page: add \"{b.id}\" to sections in {MAP_NAME} with its \"draws\" line "
+                   "(and a purpose), or delete the block if the section was dropped")
     if TEXTS_DIR.is_dir():
         out += [f"texts/{p.name} is not read: a text box is named texts/<name>.visual.js, and placed by \"text: <name>\" in "
                 f"{MAP_NAME} sections" for p in sorted(TEXTS_DIR.glob("*.js")) if not p.name.endswith(".visual.js")]
@@ -735,117 +740,58 @@ def _subset_match(sdf, measure, tot: float) -> str:
 
 
 def figures_lines(runner, res) -> list:
-    """A section's figures beside its source: per table its rows and the total of each number column; beside each total, the
-    same column's total taken straight from the source the calculation read (all rows, or the rows of one value of a column,
-    such as status is paid), or the source's row count for a count. Shown by list."""
+    """Goal: a section's figures agree with the loaded table under the table's own standing condition (its only=, through
+    where, sum_by, count_by or frame), or the line says plainly what differs. Per table: its rows, and each number column's
+    total beside the same total taken straight from the loaded table it read under that condition (no only=: all rows, or
+    the rows of one value of a column, such as status is paid). Shown by status."""
     import pandas as pd
-    srcs = [(n, runner.src.cache[n]) for n in res.get("reads") or [] if n in runner.src.cache]
+    from pylib.dash import only_words, where
+    db = runner.db
+    sources = list({(t, repr(sorted(o.items()))): (t, o) for t, o in res.get("wheres") or []}.values())         or [(n, {}) for n in res.get("reads") or []]
+    found = []   # (table, only, its rows under that condition)
+    for t, only in sources:
+        try:
+            cols = [r[0] for r in db.execute("SELECT column_name FROM information_schema.columns WHERE table_name = ? "
+                                             "ORDER BY ordinal_position", [t]).fetchall()]
+            w, p = where({}, cols, only)
+            found.append((t, only, db.execute(f'SELECT * FROM "{t}" {w}', list(p)).df()))
+        except Exception:   # noqa: BLE001 - a table it read that is gone: nothing to compare
+            continue
+    num = lambda s: pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s)  # noqa: E731
+    say = lambda t, only: t + (" where " + only_words(only) if only else "")  # noqa: E731
     out = []
-    for t, df in res["tables"].items():
+    for name, df in res["tables"].items():
         parts = []
         for c in df.columns:
-            s = df[c]
-            if pd.api.types.is_bool_dtype(s) or not pd.api.types.is_numeric_dtype(s):
+            if not num(df[c]):
                 continue
-            tot, said = float(s.sum()), ""
-            for n, sdf in srcs:
-                if c in sdf.columns and pd.api.types.is_numeric_dtype(sdf[c]) and not pd.api.types.is_bool_dtype(sdf[c]):
-                    full = float(sdf[c].sum())
-                    if _close(tot, full):
-                        said = f" = {n} (all {len(sdf):,} rows)"
-                    else:
-                        hit = _subset_match(sdf, lambda d, c=c: float(d[c].sum()), tot)
-                        said = (f" = {n} where {hit} (all rows: {_num(full)})" if hit
-                                else f" (source {n}: {_num(full)}, differs by {_num(tot - full)})")
-                    break
-            if not said and float(tot).is_integer():   # a count: the rows of a source, or of one value of a column
-                for n, sdf in srcs:
-                    if _close(tot, len(sdf)):
-                        said = f" = rows of {n}"
-                    else:
-                        hit = _subset_match(sdf, len, tot)
-                        said = f" = rows of {n} where {hit}" if hit else ""
-                    if said:
-                        break
-            parts.append(f"{c} {_num(tot)}{said}")
-        out.append(f"{t}: {len(df):,} rows" + ("; " + "; ".join(parts) if parts else ""))
+            tot = float(df[c].sum())
+            hit = next(((t, o, c2) for t, o, sdf in found
+                        for c2, x in [*([(c, sdf[c].sum())] if c in sdf.columns and num(sdf[c]) else []),
+                                      *[(k, sdf[k].sum()) for k in sdf.columns if num(sdf[k])], ("rows", len(sdf))]
+                        if _close(tot, float(x))), None)
+            same = [(t, o, sdf) for t, o, sdf in found if c in sdf.columns and num(sdf[c])]
+            if hit:
+                t, o, c2 = hit
+                parts.append(f"{c} {_num(tot)} = {'row count' if c2 == 'rows' else 'sum of ' + c2} in {say(t, o)}")
+            elif same and not same[0][1] and (sub := _subset_match(same[0][2], lambda d, c=c: float(d[c].sum()), tot)):
+                t, o, sdf = same[0]   # no only=: the rows of one value of a column give it
+                parts.append(f"{c} {_num(tot)} = {t} where {sub} (all rows: {_num(float(sdf[c].sum()))})")
+            elif same:
+                t, o, sdf = same[0]
+                x = float(sdf[c].sum())
+                parts.append(f"{c} {_num(tot)}, but the sum of {c} in {say(t, o)} is {_num(x)} (off by {_num(tot - x)}; a "
+                             "condition the table adds by hand is not seen here: put it in only= and this compares like with like)")
+            else:
+                parts.append(f"{c} {_num(tot)} (matches no table total: fine for an average, a share or a peak)")
+        out.append(f"{name}: {len(df):,} rows" + ("; " + "; ".join(parts) if parts else ""))
     return out
 
 
-# ------------------------------------------------------------------ sources
+# ------------------------------------------------------------------ the data and the tables
 
-class Sources:
-    """Analytics call src("name"). Each source is read once per run and held in memory."""
+SET_VALUES: list = []   # --set name=value: settings for the load
 
-    def __init__(self, rep, refresh: bool):
-        self.rep, self.refresh = rep, refresh
-        self.cache: dict = {}
-        self.used: dict = {}
-        self.calls: list = []
-
-    def __call__(self, name: str):
-        import pandas as pd
-        self.calls.append(name)
-        if name in self.cache:
-            return self.cache[name].copy()
-        if name not in self.rep.SOURCES:
-            raise Stop(f"an analytic asked for source '{name}', but report.py SOURCES only has: "
-                       f"{', '.join(self.rep.SOURCES) or 'nothing'}. Add it there: SOURCES = {{\"{name}\": \"<its file, "
-                       "as seen from this report folder, e.g. ../../inputs/claims.csv>\"}")
-        spec = self.rep.SOURCES[name]
-        kept = KEEP_DIR / f"{name}.parquet"
-        note = ""
-        if name in self.rep.KEEP and kept.exists() and not self.refresh:
-            df = pd.read_parquet(kept)
-            note = "kept copy from " + dt.datetime.fromtimestamp(kept.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
-            print(f"  {name}: using the {note} (--refresh to pull again)", file=sys.stderr, flush=True)
-        else:
-            df = self._read(name, spec)
-            if name in self.rep.KEEP:
-                KEEP_DIR.mkdir(exist_ok=True)
-                df.to_parquet(kept, index=False)
-                note = "kept copy from " + now()
-        label = getattr(spec, "__name__", "function") + "()" if callable(spec) else Path(str(spec)).name
-        self.cache[name] = df
-        self.used[name] = {"from": label, "rows": int(len(df)), "note": note}
-        return df.copy()
-
-    def _read(self, name, spec):
-        import pandas as pd
-        if callable(spec):
-            df = spec()
-        else:
-            path = Path(str(spec))
-            path = Path(os.path.normpath(path if path.is_absolute() else ROOT / path))
-            if not path.exists():
-                raise Stop(f"source '{name}': file not found: {spec} (looked for {path}). Repoint it in report.py "
-                           "SOURCES, relative to this report folder")
-            ext = path.suffix.lower()
-            if ext == ".sql":
-                run_query = getattr(self.rep, "run_query", None)
-                if run_query is None:
-                    raise Stop(f"source '{name}' is a .sql file, but report.py has no run_query(sql) function")
-                sql = path.read_text(encoding="utf-8")
-                for k, v in self.rep.PARAMS.items():
-                    sql = sql.replace("{" + str(k) + "}", str(v))
-                print(f"  pulling {name} ...", file=sys.stderr, flush=True)
-                df = run_query(sql)
-            elif ext == ".csv":
-                df = pd.read_csv(path)
-            elif ext in (".tsv", ".txt"):
-                df = pd.read_csv(path, sep="\t")
-            elif ext == ".parquet":
-                df = pd.read_parquet(path)
-            elif ext in (".xlsx", ".xls"):
-                df = pd.read_excel(path)
-            else:
-                raise Stop(f"source '{name}': unsupported file type {ext} (.csv .tsv .parquet .xlsx .sql)")
-        if not isinstance(df, pd.DataFrame):
-            raise Stop(f"source '{name}' did not give a pandas DataFrame")
-        return df
-
-
-# ------------------------------------------------------------------ analytics
 
 def scalar(v):
     if hasattr(v, "item") and not isinstance(v, (str, bytes)):
@@ -859,66 +805,128 @@ def scalar(v):
     return v
 
 
+def load_module():
+    p = ROOT / "load.py"
+    if not p.is_file():
+        raise Stop("load.py is missing: copy the reports skill's starter-report/load.py here and list the input files in its "
+                   "TABLES")
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    try:
+        return _load(p, "report_load")
+    except SyntaxError as e:
+        raise Stop(f"load.py line {e.lineno}: {e.msg} (a bracket, comma or quote is off)")
+
+
 class Runner:
-    def __init__(self, rep, analytics: dict, refresh: bool):
-        self.rep, self.analytics = rep, analytics
-        self.src = Sources(rep, refresh)
-        self.results: dict = {}
+    """Runs the tables a page needs, once each per run, on the tables load.py loads into memory (loaded on first use)."""
 
-    def all_params(self) -> dict:
-        """Every analytics file's DEFAULTS, then the report's PARAMS on top."""
-        merged = {}
-        for _, _, d in self.analytics.values():
-            merged.update(d)
-        return {**merged, **self.rep.PARAMS}
+    def __init__(self, rep, settings=()):
+        self.rep, self.given = rep, list(settings)
+        self._db, self.settings = None, {}
+        self.loaded: dict = {}    # topic -> its calculations module (or the Problem reading it)
+        self.by_ref: dict = {}    # "<topic>.<table>" -> result
+        self.results: dict = {}   # section id -> result
+        self.used: dict = {}      # loaded table -> rows, in the order the tables were first read
 
-    def run(self, name: str) -> dict:
+    @property
+    def db(self):
+        if self._db is None:
+            import contextlib
+            mod = load_module()
+            try:
+                self.settings = mod.settings_of(self.given)
+                with contextlib.redirect_stdout(sys.stderr):   # its row counts: never on stdout (data --json)
+                    self._db = mod.connect(self.settings)
+            except SystemExit as e:
+                raise Stop(f"load.py: {e}. Nothing was built")
+        return self._db
+
+    def run_ref(self, ref: str, why: str = "") -> dict:
+        """The result of the table "<topic>.<table>": {"name", "ref", "topic", "where", "tables": {name: DataFrame},
+        "metrics": figures, "reads"}."""
         import pandas as pd
-        m = SECTION_FILE_RE.match(name.removesuffix(".py"))
-        name = m.group(2) if m and m.group(2) in self.analytics else name   # s2_paid_by_month -> paid_by_month
-        if name in self.results:
-            return self.results[name]
-        if name not in self.analytics:
-            raise Stop(f"no section or analytic named '{name}'. Sections: {', '.join(self.analytics) or 'none'}")
-        fn, where, defaults = self.analytics[name]
-        print(f"  running {name} ...", file=sys.stderr, flush=True)
-        self.src.calls = []
+        if ref in self.by_ref:
+            return self.by_ref[ref]
+        L = layout_mod()
         try:
-            out = fn(self.src, {**defaults, **self.rep.PARAMS})
+            fn = L.table_fn(ref, self.loaded, why)
+        except L.Problem as e:
+            raise Stop(str(e))
+        topic, name = L.split(ref)
+        where = L.calc_rel(topic)
+        db = self.db
+        from pylib import dash
+        print(f"  running {ref} ...", file=sys.stderr, flush=True)
+        dash.TRACE = []
+        try:
+            out = fn(db, {})
         except Stop:
             raise
-        except Exception:
-            traceback.print_exc()
-            raise Stop(f"{where}: {name}() failed (traceback above)")
-        if not isinstance(out, dict):
-            raise Stop(f"{where}: {name}() must return a dict with question, tables, metrics, notes")
-        extra = set(out) - {"question", "tables", "metrics", "notes"}
-        if extra:
-            raise Stop(f"{where}: {name}() returned unknown keys {sorted(extra)}; "
-                       "allowed: question, tables, metrics, notes")
-        q = str(out.get("question") or "").strip()
-        if not q or "TODO" in q:
-            raise Stop(f"{where}: {name}() needs a 'question' (one plain sentence)")
-        tables = out.get("tables") or {}
-        metrics = out.get("metrics") or {}
-        for t, df in tables.items():
-            if not NAME_RE.match(str(t)):
-                raise Stop(f"{where}: {name}() table name '{t}' must be lower_snake_case")
-            if isinstance(df, pd.Series):
-                df = tables[t] = df.reset_index()
-            if not isinstance(df, pd.DataFrame):
-                raise Stop(f"{where}: {name}() table '{t}' is not a DataFrame")
+        except Exception as e:   # noqa: BLE001 - said in plain words
+            raise Stop(f"{dash.plain_error(e, where)} (TABLES \"{name}\")")
+        finally:
+            seen, dash.TRACE = dash.TRACE or [], None
+        if not isinstance(out, dict) or set(out) - {"rows", "figures"}:
+            raise Stop(f'{where}: TABLES "{name}" must return {{"rows": [...], "figures": {{...}}}}')
+        rows = out.get("rows")
+        if isinstance(rows, pd.Series):
+            rows = rows.reset_index()
+        df = rows.reset_index(drop=True) if isinstance(rows, pd.DataFrame) else pd.DataFrame(list(rows or []))
         clean = {}
-        for m, v in metrics.items():
-            if not NAME_RE.match(str(m)):
-                raise Stop(f"{where}: {name}() metric name '{m}' must be lower_snake_case")
+        for m, v in (out.get("figures") or {}).items():
             v = scalar(v)
+            if isinstance(v, float) and math.isnan(v):
+                v = None
             if not (v is None or isinstance(v, (int, float, str, bool))):
-                raise Stop(f"{where}: {name}() metric '{m}' must be one value, not {type(v).__name__}")
-            clean[m] = v
-        res = {"name": name, "where": where, "question": q, "tables": tables, "metrics": clean,
-               "notes": str(out.get("notes") or "").strip(), "reads": list(dict.fromkeys(self.src.calls))}
-        self.results[name] = res
+                raise Stop(f"{where}: TABLES \"{name}\" figure '{m}' must be one value, not {type(v).__name__}")
+            clean[str(m)] = v
+        reads = list(dict.fromkeys(x[1] for x in seen if x and x[0] == "table"))
+        for n in reads:
+            if n not in self.used:
+                try:
+                    self.used[n] = int(db.execute(f'SELECT count(*) FROM "{n}"').fetchone()[0])
+                except Exception:   # noqa: BLE001 - a name it tried that is not a table
+                    pass
+        cols_of = {}   # each where() it made (where, sum_by, count_by, frame), matched to the loaded table it read by columns
+        for n in reads:
+            try:
+                cols_of[n] = [r[0] for r in db.execute("SELECT column_name FROM information_schema.columns WHERE table_name = ? "
+                                                       "ORDER BY ordinal_position", [n]).fetchall()]
+            except Exception:   # noqa: BLE001 - not a loaded table
+                pass
+        wheres = [(t, dict(x[2])) for x in seen if x and x[0] == "where"
+                  for t in [next((n for n, c in cols_of.items() if c == list(x[1])), None)] if t]
+        res = {"name": name, "table": name, "ref": ref, "topic": topic, "where": where, "tables": {name: df},
+               "metrics": clean, "reads": reads, "wheres": wheres, "question": "", "notes": ""}
+        self.by_ref[ref] = res
+        return res
+
+    def section(self, given: str):
+        """The section id a name gives (its full id, or its bare name), or a Stop naming the sections."""
+        sid = layout_mod().find_section(self.rep.MAP, given)
+        if sid is None:
+            raise Stop(f"no section named '{given}'. Sections: {', '.join(layout_mod().section_ids(self.rep.MAP)) or 'none'}")
+        return sid
+
+    def run(self, given: str) -> dict:
+        """A section's result: the table it draws (page-map.json "draws"), with its question from its words."""
+        L = layout_mod()
+        sid = self.section(given)
+        if sid in self.results:
+            return self.results[sid]
+        try:
+            _, ref = L.table(self.rep.MAP, sid, self.loaded)
+        except L.Problem as e:
+            raise Stop(str(e))
+        base = self.run_ref(ref, f'page-map.json "draws" names for {sid}')
+        try:
+            w = L.words(self.rep.MAP, sid)
+        except L.Problem as e:
+            raise Stop(str(e))
+        res = dict(base, name=L.bare(sid), sid=sid, question=str(w.get("question") or "").strip(),
+                   notes=str(w.get("question_note") or "").strip())
+        self.results[sid] = res
         return res
 
 
@@ -959,16 +967,6 @@ def fmt_value(v, spec: str = "") -> str:
 
 
 FIG_O, FIG_S, FIG_C, TYP_O, TYP_C = "\ue000", "\ue001", "\ue002", "\ue003", "\ue004"   # dev mode marker characters
-
-
-class _NS:
-    def __init__(self, label: str, values: dict):
-        self._label, self._values = label, values
-
-    def get(self, key):
-        if key not in self._values:
-            raise Stop(f"{self._label} has no metric '{key}'. It has: {', '.join(self._values) or 'none'}")
-        return self._values[key]
 
 
 # ---- notes: commentary/<version>.json (or commentary/commentary.json with no version), human-written words shown where a
@@ -1055,45 +1053,116 @@ def note_script(text: str, where: str) -> str:
                           + js_template(html.escape(note_words(m.group(1), where), quote=False)) + "</span>", text)
 
 
-class Filler(string.Formatter):
-    """Fills {analytic.metric:spec}, {params.x} and, inside a section, {metric} of its own analytic."""
+OLD_PH = re.compile(r"\{([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?::([^{}|]*))?\}")   # {name}, {name:spec}, {section.metric:spec}
+
+
+def old_spelling(spec, value=None):
+    """An older report's format -> (its new spelling, "") or (None, why there is none). The table is closed: anything it
+    does not name has no equivalent. value (the figure now) decides the spelling of a placeholder with no format."""
+    s = (spec or "").strip()
+    whole = isinstance(value, int) and not isinstance(value, bool) or (isinstance(value, float) and value.is_integer())
+    if not s:
+        if value is None or isinstance(value, (str, bool)):
+            return "name", ""
+        if isinstance(value, int):
+            return ("name", "") if 1900 <= value <= 2099 else ("int", "")
+        if isinstance(value, float):
+            return (",.0", "") if value.is_integer() and abs(value) >= 1000 else (",.2", "")
+        return None, "its figure is not text or a number"
+    m = re.fullmatch(r"(\+?)(\$?)short", s)
+    if m:
+        return f"{m.group(1)}{m.group(2)}brief", ""
+    if re.fullmatch(r"\+?\.[0-3]%", s):
+        return s, ""
+    m = re.fullmatch(r"(\+?)(\$?),\.([0-3])f", s)
+    if m:
+        return f"{m.group(1)}{m.group(2)},.{m.group(3)}", ""
+    if re.fullmatch(r"\+?\$?,", s):
+        if value is None or whole:
+            return s, ""
+        return None, f"the figure has decimals ({value}), which the old {s} printed in full and no new format does"
+    m = re.fullmatch(r"abs\.([0-3])%", s)
+    if m:
+        return f"pct:{m.group(1)}", ""
+    if s == ",d":
+        return "int", ""
+    return None, f'no new format prints what the old "{s}" printed'
+
+
+def old_placeholders(text: str, figures_of) -> list:
+    """Each older-form placeholder in a sentence ({largest:$short}, {share:.1%}, {s1.metric:fmt}, {groups}), as one line
+    naming its new spelling exactly, or saying plainly that it has none. figures_of(name) -> (value, new name) or None."""
+    out = []
+    for m in OLD_PH.finditer(str(text or "")):
+        name, spec = m.group(1), m.group(2)
+        got = figures_of(name)
+        value, new_name = got if got else (None, name)
+        fmt, why = old_spelling(spec, value)
+        if fmt:
+            out.append(f"{m.group(0)} is the older form: write it {{{new_name}|{fmt}}}")
+        else:
+            out.append(f"{m.group(0)} is the older form, and has no new spelling: {why}; choose a format from the list "
+                       "(the reports skill's words page)")
+    return out
+
+
+class Filler:
+    """Fills {figure|format} in words, as a dashboard does (pylib/fill.py): inside a section, the figures of the table it
+    draws; in report.py ANSWER, {<topic>.<table>.<figure>|format}."""
 
     def __init__(self, runner: Runner):
-        super().__init__()
         self.runner = runner
         self.own: dict = {}
         self.own_name = ""
         self.answer: dict = {}
-        nums =[v for v in runner.all_params().values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
-        self.param_nums = [float(v) for v in nums]
 
-    def get_field(self, field_name, args, kwargs):
-        parts = field_name.split(".")
+    def value(self, metric: str, where: str):
+        parts = metric.split(".")
         if len(parts) == 1:
-            if parts[0] in self.own:
-                return self.own[parts[0]], field_name
-            if not self.own_name:  # in ANSWER: name the analytic that has this metric
-                names = [s.get("analytic") for s in self.runner.rep.SECTIONS if isinstance(s, dict)]
-                has = [n for n in dict.fromkeys(names) if n in self.runner.analytics
-                       and parts[0] in self.runner.run(n)["metrics"]]
-                if has:
-                    raise Stop(f"ANSWER needs the analytic name: write {{{has[0]}.{field_name}}}")
-            hint = f" ({self.own_name} has: {', '.join(self.own) or 'none'})" if self.own_name else ""
-            raise Stop(f"'{{{field_name}}}' is not a metric{hint}. Use {{analytic.metric}} for another analytic")
-        if len(parts) != 2:
-            raise Stop(f"'{{{field_name}}}': use {{analytic.metric}} or {{params.name}}")
-        head, key = parts
-        if head == "answer":   # a summary text item takes the answer's headline and basis
-            if key not in ("headline", "basis"):
-                raise Stop(f"'{{{field_name}}}': the answer gives {{answer.headline}} and {{answer.basis}}")
-            return self.answer.get(key, ""), field_name
-        if head == "params":
-            return _NS("PARAMS or DEFAULTS", self.runner.all_params()).get(key), field_name
-        res = self.runner.run(head)
-        return _NS(f"analytic '{head}'", res["metrics"]).get(key), field_name
+            if self.own_name and metric in self.own:
+                return self.own[metric]
+            if self.own_name:
+                raise Stop(f"{where}: {{{metric}|...}}: {self.own_name} returns no figure \"{metric}\" (its figures: "
+                           f"{', '.join(self.own) or 'none'})")
+            raise Stop(f"{where}: {{{metric}|...}}: name the table it comes from: {{<topic>.<table>.{metric}|format}}")
+        if len(parts) != 3:
+            raise Stop(f"{where}: {{{metric}|...}}: write {{<figure>|format}} in a section's words, "
+                       "{<topic>.<table>.<figure>|format} in report.py ANSWER")
+        ref = f"{parts[0]}.{parts[1]}"
+        res = self.runner.run_ref(ref, f"{where} names it")
+        if parts[2] not in res["metrics"]:
+            raise Stop(f"{where}: {{{metric}|...}}: {ref} returns no figure \"{parts[2]}\" (its figures: "
+                       f"{', '.join(res['metrics']) or 'none'})")
+        return res["metrics"][parts[2]]
 
-    def format_field(self, value, format_spec):
-        return fmt_value(value, format_spec)
+    def _old(self, text: str, where: str):
+        def figures_of(name):
+            try:
+                return self.value(name, where), name
+            except Stop:
+                return None
+        bad = old_placeholders(text, figures_of)
+        if bad:
+            raise Stop(f"{where}: {bad[0]}")
+
+    def one(self, inner: str, where: str):
+        """(raw, value shown) of one {figure|format}."""
+        from pylib.fill import refs, format_one
+        raw, inner, metric, fmt, arg = refs("{" + inner + "}")[0]
+        v = self.value(metric, where)
+        if not fmt:
+            raise Stop(f"{where}: {raw} has no format: write {{{metric}|<format>}}")
+        try:
+            return format_one(v, fmt, arg)
+        except KeyError:
+            raise Stop(f"{where}: {raw}: unknown format \"{fmt}\"")
+        except ValueError as e:
+            raise Stop(f"{where}: {raw}: {e}")
+
+    def format(self, text: str, where: str = "") -> str:
+        from pylib.fill import REF_RE
+        self._old(text, where)
+        return REF_RE.sub(lambda m: self.one(m.group(1), where), str(text))
 
     def fill(self, text: str, where: str, warns: list, check: bool = True, notes: bool = False) -> str:
         """notes: a [[C1]] stays marked for rich() to draw as a span; otherwise it is the note's words."""
@@ -1102,52 +1171,38 @@ class Filler(string.Formatter):
             parts = NOTE_TOKEN.split(text)
             return "".join((NOTE_O + p + NOTE_C if notes and note_words(p, where) is not None else note_words(p, where)) if k % 2
                            else self.fill(p, where, warns, check) for k, p in enumerate(parts))
-        try:
-            out = self.format(text)
-        except Stop as e:
-            raise Stop(f"{where}: {e}")
-        except (ValueError, IndexError, KeyError) as e:
-            raise Stop(f"{where}: cannot fill '{text}': {e}")
+        out = self.format(text, where)
         if check:
             bad = [t for t in NUM_RE.findall(re.sub(r"\{[^{}]*\}|&#?\w+;", " ", text)) if not self._allowed(t)]
             if bad:
-                warns.append(f"{where}: typed {', '.join(bad)}. Pull results from a metric; "
-                             "a threshold must equal a PARAMS value")
+                warns.append(f"{where}: typed {', '.join(bad)}. Pull results from a figure; a threshold is a named "
+                             "constant in its topic's file, returned as a figure")
         return out
 
     def fill_marked(self, text: str, where: str):
         """Dev mode only: the same text as fill(), with each filled figure wrapped in marker characters that carry its
         placeholder (FIG_O raw FIG_S value FIG_C) and each typed number in TYP_O ... TYP_C. None when it cannot be marked."""
-        out = []
+        from pylib.fill import REF_RE
+        out, last, text = [], 0, str(text)
+        mark = lambda lit: NUM_RE.sub(lambda m: m.group(0) if self._allowed(m.group(0)) else TYP_O + m.group(0) + TYP_C, lit)  # noqa: E731
         try:
-            for lit, field, spec, conv in string.Formatter().parse(str(text)):
-                out.append(NUM_RE.sub(lambda m: m.group(0) if self._allowed(m.group(0)) else TYP_O + m.group(0) + TYP_C, lit))
-                if field is None:
-                    continue
-                obj, _ = self.get_field(field, (), {})
-                if conv:
-                    obj = self.convert_field(obj, conv)
-                raw = "{" + field + ("!" + conv if conv else "") + (":" + spec if spec else "") + "}"
-                val = self.format_field(obj, self.format(spec) if "{" in (spec or "") else spec or "")
-                out.append(f"{FIG_O}{raw}{FIG_S}{val}{FIG_C}")
-        except (Stop, ValueError, IndexError, KeyError):
+            self._old(text, where)
+            for m in REF_RE.finditer(text):
+                out.append(mark(text[last:m.start()]))
+                out.append(f"{FIG_O}{m.group(0)}{FIG_S}{self.one(m.group(1), where)}{FIG_C}")
+                last = m.end()
+            out.append(mark(text[last:]))
+        except Stop:
             return None
         return "".join(out)
 
     def _allowed(self, token: str) -> bool:
-        """Years 1900-2099, and numbers equal to a PARAMS value (5000 = $5,000, 0.25 = 25%)."""
-        t = token.replace("$", "").replace(",", "")
-        if re.fullmatch(r"(19|20)\d\d", t):
-            return True
-        mult = {"K": 1e3, "M": 1e6, "B": 1e9, "%": 0.01}.get(t[-1:], 1)
-        try:
-            v = float(t.rstrip("KMB%")) * mult
-        except ValueError:
-            return False
-        return any(math.isclose(v, p, rel_tol=1e-9, abs_tol=1e-12) for p in self.param_nums)
+        """Years 1900-2099."""
+        return bool(re.fullmatch(r"(19|20)\d\d", token.replace("$", "").replace(",", "")))
 
-    def refs(self, text: str) -> list[str]:
-        return [f for _, f, _, _ in string.Formatter().parse(str(text)) if f]
+    def refs(self, text: str) -> list:
+        from pylib.fill import refs
+        return [r[2] for r in refs(text)]
 
 
 def rich(text: str) -> str:
@@ -1185,17 +1240,6 @@ def jsonable(o):
 def pretty(col: str) -> str:
     s = str(col).replace("_", " ").strip()
     return s[:1].upper() + s[1:]
-
-
-def table_of(res: dict, name, where: str):
-    tables = res["tables"]
-    if name is None:
-        if len(tables) != 1:
-            raise Stop(f"{where}: say which table ('table': one of {', '.join(tables) or 'none'})")
-        name = next(iter(tables))
-    if name not in tables:
-        raise Stop(f"{where}: analytic '{res['name']}' has no table '{name}'. It has: {', '.join(tables) or 'none'}")
-    return tables[name]
 
 
 # ------------------------------------------------------------------ HTML pieces (mastheads, shells, controls, texts)
@@ -1279,7 +1323,7 @@ def h_walk(n, fn, parent=None):
 
 
 # ------------------------------------------------------------------ visual scripts
-# Each section's visual is sections/sN_<name>.visual.js (design library support/chart-scripts.md): a header naming its rows
+# Each section's visual is a block of visuals/<topic>.visual.js (the design-plus skill's references/writing-a-picture.md): a header naming its rows
 # and columns, then one export default the shared runtime (host-runtime.js) runs in the page. Below: the header parse and the
 # static checks, the same as the runtime's core (support/header-cases.json holds the cases both must pass), so a build
 # needs no Node.
@@ -1333,12 +1377,15 @@ def _json_end(s: str) -> int:
     return len(m.group(0)) if m else -1
 
 
+VIS_TEXT_BAD = 'const {name}: words shown on the picture are a "string" or null (a name ending in _text is never a column)'
+
+
 def vis_header(text) -> dict:
-    """The header of a visual script: { file, from, data, recipe, loads, maps, manual, consts, files, columns, formats, lines,
-    problems }, as host-runtime.js header() gives it."""
+    """The header of a visual script: { file, from, data, recipe, loads, maps, manual, consts, files, columns, formats, texts,
+    text_lines, lines, problems }, as host-runtime.js header() gives it (texts: the *_text consts, words, never columns)."""
     lines = re.sub(r"\r\n?", "\n", "" if text is None else str(text)).split("\n")
     out = {"file": None, "from": None, "data": None, "recipe": None, "loads": [], "maps": [], "manual": [], "consts": {},
-           "files": [], "columns": {}, "formats": {}, "lines": len(lines), "problems": []}
+           "files": [], "columns": {}, "formats": {}, "texts": {}, "text_lines": {}, "lines": len(lines), "problems": []}
     bad = "its value is not JSON on one line (a \"string\", a [\"list\"], a {\"map\"}, a number or null)"
 
     def comment(c, i):
@@ -1396,6 +1443,11 @@ def vis_header(text) -> dict:
             if not isinstance(v, str) and not (isinstance(v, dict) and all(isinstance(x, str) for x in v.values())):
                 out["problems"].append(f'const {name}: a number format is a "spec", or a {{"column": "spec"}} map')
             out["formats"][name] = v
+        elif name.endswith("_text"):   # words shown on the picture (a series name, an axis name, a caption), never a column
+            if v is not None and not isinstance(v, str):
+                out["problems"].append(VIS_TEXT_BAD.format(name=name))
+            out["texts"][name] = v
+            out["text_lines"][name] = i + 1
         else:
             ok = v is None or isinstance(v, str) or (isinstance(v, list) and all(isinstance(x, str) for x in v))
             if not ok:
@@ -1627,6 +1679,8 @@ def vis_lint(text: str, files: dict, opts: dict | None = None, hd: dict | None =
     body = "\n".join(lines[hd["lines"]:])
     body = re.sub(r"export\s+const\s+css\s*=\s*`[^`]*`", lambda m: re.sub(r"[^\n]", " ", m.group(0)), body)   # the css block holds no figures
     strs, said = strings_of(body, hd["lines"] + 1), set()
+    texts = hd.get("texts") or {}   # a *_text const's words are shown on the picture: checked like the body's strings
+    strs = [{"text": v, "line": (hd.get("text_lines") or {}).get(k, 0)} for k, v in texts.items() if isinstance(v, str)] + strs
     for s in strs:
         f = typed_figure(s["text"])
         if f and f not in said:
@@ -1684,37 +1738,31 @@ def file_rows(src: str, where: str) -> list:
     raise Stop(f"{where}: {src}: a visual reads .csv, .parquet, .xlsx or .json")
 
 
-def section_result(runner, sid: str, where: str, src: str) -> dict:
-    """The calculation's result of the section a "<section id>::..." source names (its file id, or its name)."""
-    rep = runner.rep
-    ids = list(getattr(rep, "ALL_SECTIONS", {}) or rep.SECTION_IDS)
-    name = SECTION_FILE_RE.match(sid).group(2) if SECTION_FILE_RE.match(sid) else sid
-    if sid not in ids and name not in runner.analytics:
-        raise Stop(f'{where}: "{src}" names the section {sid}, which is not there. Sections: {", ".join(rep.SECTION_IDS) or "none yet"}')
-    return runner.run(name)
+FILE_SOURCE = re.compile(r"[\\/]|\.(csv|json|parquet|xlsx|xls)$", re.I)
 
 
 def source_rows(src: str, res, where: str, runner) -> list:
-    """The rows of one source a visual's header names: "<section id>::metrics" (that section's metrics, one row),
-    "<section id>::<table>", a data file (a path), or a bare name (a table this section's calculation returns)."""
+    """The rows of one source a picture or a text names: "rows" (the table its section draws), "<topic>.<table>" (that
+    table's rows), "<topic>.<table>::figures" (its figures as one row), or a data file (a path)."""
+    L = layout_mod()
+    if src == "rows":
+        if res is None:
+            raise Stop(f'{where}: const file is "rows", the rows of a section\'s table, but this is not a section\'s picture: '
+                       'name "<topic>.<table>", "<topic>.<table>::figures" or a data file')
+        return frame_rows(res["tables"][res["table"]], res["ref"])
     if "::" in src:
-        sid, _, tab = src.partition("::")
-        r = section_result(runner, sid.strip(), where, src)
-        if tab == "metrics":
-            return [{str(k): jsonable(v) for k, v in r["metrics"].items()}]
-        if tab in r["tables"]:
-            return frame_rows(r["tables"][tab], src)
-        raise Stop(f'{where}: "{src}": {r["name"]}() returns the tables {", ".join(r["tables"]) or "none"}, and metrics '
-                   f'("{sid}::metrics")')
-    if re.search(r"\.\w+$", src):
+        ref, _, tab = src.partition("::")
+        if tab == "figures" and L.split(ref.strip()):
+            return [{str(k): jsonable(v) for k, v in runner.run_ref(ref.strip(), f"{where} names it")["metrics"].items()}]
+        raise Stop(f'{where}: "{src}" is the older form (a section and its table or metrics): name "<topic>.<table>" for a '
+                   'table\'s rows, "<topic>.<table>::figures" for its figures')
+    if FILE_SOURCE.search(src):
         return file_rows(src, where)
-    if res is None:
-        raise Stop(f'{where}: a source is "<section id>::metrics", "<section id>::<table>" or a data file (data/<file>.csv), '
-                   f'not "{src}"')
-    if src in res["tables"]:
-        return frame_rows(res["tables"][src], src)
-    raise Stop(f"{where}: the source \"{src}\" is not a table {res['name']}() returns ({', '.join(res['tables']) or 'none'}); "
-               "or name a data file (data/<file>.csv), \"<section id>::<table>\" or \"<section id>::metrics\"")
+    if L.split(src):
+        r = runner.run_ref(src, f"{where} names it")
+        return frame_rows(r["tables"][r["table"]], src)
+    raise Stop(f'{where}: the source "{src}" is not one a picture reads: "rows" (its section\'s table), "<topic>.<table>", '
+               '"<topic>.<table>::figures" or a data file (data/<file>.csv)')
 
 
 def visual_rows(hd: dict, res, where: str, runner=None) -> dict:
@@ -1773,10 +1821,12 @@ def _sample_rows(rows_by_spot, out: list):
 
 def _sample_script(script: str, out: list):
     """An item's own sample words in a box script: a heading, a caption, an axis or panel name, and every run of five words or
-    more in its text (a text box's sample sentences, cut at each tag and each ${...})."""
-    body = "\n".join(script.split("\n")[vis_header(script)["lines"]:])
+    more in its text (a text box's sample sentences, cut at each tag and each ${...}); and the words of its header's *_text
+    consts (a series or axis name moved up out of the body), on the same terms."""
+    hd = vis_header(script)
+    body = "\n".join(script.split("\n")[hd["lines"]:])
     body = re.sub(r"export\s+const\s+css\s*=\s*`[^`]*`", " ", body)   # its styles hold no wording
-    found = []
+    found = [t for t in (hd.get("texts") or {}).values() if isinstance(t, str)]
     for rx in (r"<h[1-4][^>]*>([^<$]*)", r'class="cap"[^>]*>([^<$]*)', r'\b(?:name|text):\s*"([^"]*)"'):
         found += re.findall(rx, body)
     for s in strings_of(body):
@@ -1799,20 +1849,17 @@ def sample_texts(rep, iid: str) -> list:
                 raise Stop("no library")
             folder = item_folder(lib, iid)
             one = next(iter(sorted((lib / "items").glob(f"*/{iid}-*.visual.js"))), None)
-            if folder is not None:   # a folder item: its sample.json rows, and every box script in the folder
-                sj = folder / "sample.json"
-                _sample_rows((json.loads(sj.read_text(encoding="utf-8")).get("rows") if sj.is_file() else {}), out)
-                for p in sorted(folder.glob("*.visual.js")):
-                    _sample_script(p.read_text(encoding="utf-8"), out)
-            elif one is not None:   # a one-file item: the strings of its sample rows, and its script's sample words
-                text = one.read_text(encoding="utf-8")
-                blocks = export_blocks(text)
-                for b in blocks:
-                    if b["name"] == "sample":
-                        block = "\n".join(text.split("\n")[b["from"] - 1:b["to"]])
-                        _sample_rows({"rows": [{"v": x} for x in re.findall(r':\s*"([^"]*)"', block)]}, out)
-                _sample_script(blank_lines(text, blocks), out)   # the sample wording is in the drawing script only
-            else:
+            boxes = sorted(folder.glob("*.visual.js")) if folder is not None else [one] if one is not None else []
+            if boxes:   # each box file of the item (a folder's, or the one file): the strings of its sample rows, its script's words
+                for p in boxes:
+                    text = p.read_text(encoding="utf-8")
+                    blocks = export_blocks(text)
+                    for b in blocks:
+                        if b["name"] == "sample":
+                            block = "\n".join(text.split("\n")[b["from"] - 1:b["to"]])
+                            _sample_rows({"rows": [{"v": x} for x in re.findall(r':\s*"([^"]*)"', block)]}, out)
+                    _sample_script(blank_lines(text, blocks), out)   # the sample wording is in the drawing script only
+            elif folder is None:
                 f = next(iter(sorted((lib / "items").glob(f"*/{iid}-*.html"))), None)
                 text = f.read_text(encoding="utf-8") if f else ""
                 m = re.search(r'<script type="application/json" data-rows>([\s\S]*?)</script>', text)
@@ -1845,17 +1892,19 @@ def frame_samples(rep, lay: str, frame: str) -> list:
 
 
 def frame_html(sec: dict, frame: str, boxes: dict, where: str) -> str:
-    """A section framed by a library layout (sections/sN_<name>.frame.html): its {{chart}}, {{chart-2}} ... places hold the
+    """A section framed by a library layout (visuals/<id>.frame.html): its {{chart}}, {{chart-2}} ... places hold the
     section's visuals and {{bullets}} its bullets, filled in one pass. A box with no place in the frame stops the build."""
     places = PLACE_RE.findall(frame)
+    fname = layout_mod().frame_rel(sec["sid"])
     for p in places:
         if p not in boxes and p != "bullets":
-            raise Stop(f"{where}: sections/{sec['file'][:-3]}.frame.html has {{{{{p}}}}}, which the build does not fill "
-                       "(chart, chart-2 ... and bullets)")
+            raise Stop(f"{where}: {fname} has {{{{{p}}}}}, which the build does not fill (chart, chart-2 ... and bullets)")
     lost = [s for s in boxes if s != "bullets" and boxes[s] and s not in places]
     if lost:
-        raise Stop(f"{where}: sections/{sec['file'][:-3]}.frame.html has no {{{{{lost[0]}}}}} place; add one, or delete "
-                   f"sections/{sec['file'][:-3]}.visual-{lost[0].split('-')[-1]}.js")
+        n = lost[0].split('-')[-1]
+        v = next((x for x in sec.get("visuals_more") or [] if str(x.get("n")) == n), None)
+        raise Stop(f"{where}: {fname} has no {{{{{lost[0]}}}}} place; add one, or delete the block "
+                   + (v["file"] if v else f"{sec['sid']}.{n}"))
     return PLACE_RE.sub(lambda m: boxes.get(m.group(1), ""), frame)
 
 
@@ -1918,10 +1967,11 @@ def bullets_html(bullets, filler: Filler, where: str, warns: list, text: list, c
     if dev and ref:
         dev.list_check(ref, bullets if was_list else None)
     for i, b in enumerate(bullets or []):
-        t = filler.fill(b, f"{where} bullet {i + 1}", warns, notes=True)
+        t = filler.fill(b, f"{where} {'note line' if where.startswith('words/') else 'bullet'} {i + 1}", warns, notes=True)
         text.append(f"  - {note_plain(t).replace('**', '')}")
         if dev and ref:
-            attrs, inner = dev.py_unit(filler, str(b), ref, i, f"{ref['part']}.bullet-{i + 1}")
+            bpart = (f"{ref['part']}.note" + (f"-{i + 1}" if i else "")) if ref.get("kind") == "words" else f"{ref['part']}.bullet-{i + 1}"
+            attrs, inner = dev.py_unit(filler, str(b), ref, i, bpart)
             units.append(attrs)
             lis.append(f"<li{attrs}>{inner}</li>")
         else:
@@ -1955,8 +2005,8 @@ def visual_checks(v: dict, files: dict, rep, basis: str = "") -> list:
     checks += vis_lint(lint, files, {"words": sample_words(rep), "basis": basis, "samples": sample_texts(rep, item_id_of(hd))}, hd)
     ran = node_checks(lint, files) if "sample" not in hd["files"] else None
     checks += [c for c in (ran or []) if c not in checks]
-    old = ROOT / (v["file"][:-3] + ".old.txt")   # sections/sN.visual.js -> sections/sN.visual.old.txt
-    if old.is_file():
+    old = ROOT / (v["file"][:-3] + ".old.txt")   # texts/<name>.visual.js -> texts/<name>.visual.old.txt (a block has none)
+    if "#" not in v["file"] and old.is_file():
         checks.append(f"{old.relative_to(ROOT).as_posix()}: the visual before conversion; redo any hand edits in {v['file']}, "
                       "then delete it")
     return checks
@@ -1987,7 +2037,7 @@ def frame_files(rep) -> dict:
         f = ROOT / name
         if not f.is_file():
             raise Stop(f'{MAP_NAME} names {name} as a card frame, but {name} is missing. Copy the design library\'s '
-                       f'items/card-frames/CF-..-<name>/frame.css to {name}, or delete the line')
+                       f'items/card-frames/CF-..-<name>.css to {name}, or delete the line')
         css = f.read_text(encoding="utf-8")
         m = FRAME_SEL.search(css) or re.match(r"/\*\s*[A-Z]{2}-\d+\s+([\w-]+)", css)
         if not m:
@@ -2000,7 +2050,7 @@ def card_frame_attr(rep, sec: dict, iid: str, warns: list) -> str:
     """data-frame-name for a section's visual box (the page's frame, or this section's own), else ''. The page script
     tags the top-level .lib-card boxes drawn inside it; a chart has none."""
     got = frame_files(rep)
-    sid = sec["file"][:-3] if str(sec.get("file", "")).endswith(".py") else str(sec.get("file", ""))
+    sid = sec["sid"]
     pick = got.get(sid) or got.get("")
     if not pick:
         return ""
@@ -2028,14 +2078,10 @@ USED_MOTIONS: dict = {}   # motion names the page uses (their files are included
 
 
 def visual_html(sec: dict, res: dict, filler, where: str, warns: list, said: list | None = None, dev_part: str = "",
-                v: dict | None = None, with_basis: bool = True) -> str:
+                v: dict | None = None, with_basis: bool = True, dev=None) -> str:
     """One visual of a section (its .visual.js, or v: a second box, .visual-2.js) and the rows of every source it names, in
     one box the page's runtime draws: <div data-item>...</div>, or '' for a section with no visual. Its checks go to warns
     and to sec["checks"]."""
-    old = old_form(sec)
-    if old:
-        raise Stop(f"{where} is in the old form ({', '.join(old)}): a build reads the section's visual from "
-                   f"sections/{sec['file'][:-3]}.visual.js. Convert it: python run.py convert")
     main = v is None
     v = sec.get("visual") if main else v
     if main:
@@ -2045,23 +2091,25 @@ def visual_html(sec: dict, res: dict, filler, where: str, warns: list, said: lis
     hd, vfile = v["header"], v["file"]
     rep = filler.runner.rep
     files = visual_rows(hd, res, vfile, filler.runner)
-    basis = filler.fill(sec["basis"], f"{where} BASIS", warns) if (with_basis and sec.get("basis")) else ""
+    basis = filler.fill(sec["basis"], f"{where} basis", warns) if (with_basis and sec.get("basis")) else ""
     if basis and said is not None:
-        said.append((f"{where} BASIS", basis))
+        said.append((f"{where} basis", basis))
     iid = item_id_of(hd)
     checks = visual_checks(v, files, rep, basis)
+    checks = [at_file_lines(v, c) for c in checks] if v.get("block") else checks   # a block's lines as the file's
     sec["checks"] = sec.get("checks", []) + checks
-    warns += [c if c.startswith(("sections/", "texts/")) else f"{vfile}: {c}" for c in checks]
+    warns += [c if c.startswith(("visuals/", "texts/")) else f"{vfile}: {c}" for c in checks]
     motion = str(sec.get("motion") or "") if main else ""
     if motion and motion != "count-up":
         raise Stop(f"{where}: MOTION is \"count-up\" (the section's big figures count up when they come into view)")
     chart = is_chart_script(v["text"], hd)
-    mkey = (sec["file"][:-3] if main else f"{sec['file'][:-3]}.visual-{(sec.get('visuals_more') or []).index(v) + 2}")
+    mkey = (sec["sid"] if main else f"{sec['sid']}.visual-{v.get('n') or (sec.get('visuals_more') or []).index(v) + 2}")
     mapped = (getattr(rep, "MOTIONS", None) or {}).get(mkey)
     mset = ""
     if mapped:   # the map's `motion` line wins over the section's MOTION
         motion, mset = mapped
-        USED_MOTIONS.setdefault(motion, None)
+        if motion != "count-up":
+            USED_MOTIONS.setdefault(motion, None)
     box = visual_box(v, files, motion, settings=mset)
     h = sec.get("height")
     style = f' style="--chart-height: {int(h)}px"' if h else ""
@@ -2072,7 +2120,15 @@ def visual_html(sec: dict, res: dict, filler, where: str, warns: list, said: lis
     fr = card_frame_attr(rep, sec, iid, warns) if main else ""
     return (f'<div data-item="{html.escape(iid or "own-" + res["name"])}"{style}{part}{fr}>\n{box}\n'
             + (key + "\n" if key else "")
-            + (f'<p class="basis"{bpart}>{rich(basis)}</p>\n' if basis else "") + "</div>")
+            + (basis_html(sec, basis, bpart, filler, dev, dev_part) if basis else "") + "</div>")
+
+
+def basis_html(sec, basis, bpart, filler, dev, dev_part) -> str:
+    """The line under a section's picture; in dev mode its words entry's basis, click to edit."""
+    if dev is None:
+        return f'<p class="basis"{bpart}>{rich(basis)}</p>\n'
+    attrs, inner = dev.words_unit(filler, str(sec.get("basis") or ""), sec, "basis", None, f"{dev_part}.basis")
+    return f'<p class="basis"{attrs}>{inner}</p>\n'
 
 
 def build(rep, runner: Runner, dev=None, write: bool = True):
@@ -2097,12 +2153,14 @@ def build(rep, runner: Runner, dev=None, write: bool = True):
     if bad:
         raise Stop(f"report.py ANSWER: unknown keys {sorted(bad)}; allowed: headline, basis, bullets, kpis")
     if not rep.SECTIONS:
-        warns.append("no sections yet: copy a library chart, table or hero card to sections/s1_<name>.visual.js, write its "
-                     f"calculation in sections/s1_<name>.py, and list \"s1_<name>\" in {MAP_NAME} sections")
-    old = old_report_forms(rep)   # texts/*.html, report.py masthead settings, WHEN or data-when: convert first
+        warns.append("no sections yet: copy a library chart, table or hero card into visuals/<topic>.visual.js as a block "
+                     "under a line // ==== <id> ====, write its table "
+                     "in calculations/<topic>.py and its words in words/<topic>.json, and list \"<id>\" in "
+                     f"{MAP_NAME} sections with its \"draws\" line")
+    old = old_report_forms(rep)   # texts/*.html, report.py masthead settings, WHEN or data-when: the oldest form
     if old:
         raise Stop(f"this report has old-form pieces ({'; '.join(old[:4])}{' ...' if len(old) > 4 else ''}). "
-                   "Convert them: python run.py convert")
+                   f"These are the oldest form: {OLDEST}")
     texts = load_texts(rep, warns)   # summaries and notes (texts/NAME.visual.js, placed by page-map.json)
     summary = next((t for t in texts if t["where"] == "masthead" and t["summary"]), None)
     for k, say in (("headline", "the answer in one sentence"),
@@ -2138,10 +2196,6 @@ def build(rep, runner: Runner, dev=None, write: bool = True):
     # its own const shows what it shows and hides
     controls = load_controls(rep, warns)
     item_css, item_js, item_libs, item_maps = [], [], [], []
-    for sec in rep.SECTIONS:   # an old-form section stops the build before anything is written
-        if old_form(sec):
-            raise Stop(f"sections/{sec['file']} is in the old form ({', '.join(old_form(sec))}): a build reads the section's "
-                       f"visual from sections/{sec['file'][:-3]}.visual.js. Convert it: python run.py convert")
     said_note = copy_runtime(rep)
     if said_note:
         print(said_note, file=sys.stderr)
@@ -2170,68 +2224,58 @@ def build(rep, runner: Runner, dev=None, write: bool = True):
     # sections
     sec_cells, contents, method, exported = {}, [], [], []
     seen_q: dict = {}
-    shown = 0   # numbers count only the sections that show a title
+    n_titled = 0   # numbers count only the sections that show a title
     for i, sec in enumerate(rep.SECTIONS, 1):
-        res = runner.run(sec["analytic"])
-        where = f"sections/{sec['file']}"
-        pu_ = str((rep.MAP.get("purpose") or {}).get(rep.SECTION_IDS[i - 1]) or "").strip()
-        if not str(sec.get("description") or "").strip() and not section_note(sec) and not pu_:
-            warns.append(f"{where}: no DESCRIPTION (8 to 10 words, shown by `python run.py list`), no note and no purpose")
-        for k, ln in enumerate((SECTIONS_DIR / sec["file"]).read_text(encoding="utf-8").splitlines(), 1):
-            if NOTE_PY.match(ln.strip()):   # a note is for the next person, never words or figures to check
-                continue
-            if "MANUAL" in ln or "TODO" in ln or '"(to fill)"' in ln:
-                what = ln.split("#", 1)[1].strip() if "#" in ln else "a column still to make"
-                warns.append(f"{where}:{k}: placeholder data, not filled yet: {what}")
-        filler.own, filler.own_name = res["metrics"], f"analytic '{res['name']}'"
-        title = filler.fill(sec.get("title") or "", f"{where} TITLE", warns)
+        res = runner.run(sec["sid"])
+        where = f"{sec['words_file']} {sec['sid']}"
+        filler.own, filler.own_name = res["metrics"], res["ref"]
+        title = filler.fill(sec.get("title") or "", f"{where} headline", warns)
         if not title:
-            raise Stop(f"{where}: needs a TITLE (the finding, as a sentence)")
+            raise Stop(f"{where}: needs a headline (the finding, as a sentence)")
         if dev:
             dev.start_piece(sec)
-            h2_attrs, h2_inner = dev.py_unit(filler, str(sec.get("title") or ""), {"file": where, "var": "TITLE", "key": None,
-                                                                                   "part": dev.slabel(sec)}, None,
-                                             f"{dev.slabel(sec)}.title")
+            h2_attrs, h2_inner = dev.words_unit(filler, str(sec.get("title") or ""), sec, "headline", None,
+                                                f"{dev.slabel(sec)}.title")
         else:
             h2_attrs, h2_inner = "", rich(title)
-        said.append((f"{where} TITLE", title))
+        said.append((f"{where} headline", title))
         kpi = kpis_html(sec.get("kpis"), filler, where, warns, scratch, shown)
         layout = {"wide": "above"}.get(sec.get("layout"), sec.get("layout") or "side")
         framed = bool(str(sec.get("frame") or "").strip())   # a library layout round the visuals (its markup: the .frame.html)
         if not framed and layout not in LAYOUTS:
-            raise Stop(f"{where}: LAYOUT is side (text, then the visual beside it), flip (visual left), above (visual above "
-                       f"the text), below, or a library layout whose markup is in sections/{sec['file'][:-3]}.frame.html "
-                       "(copy the layout's markup there by hand)")
+            raise Stop(f"{MAP_NAME} layout {sec['sid']}: \"{layout}\" is side (text, then the visual beside it), flip (visual "
+                       f"left), above (visual above the text), below, or a library layout whose markup is in "
+                       f"visuals/{sec['sid']}.frame.html (copy the layout's markup there by hand)")
         sid = rep.SECTION_IDS[i - 1]
         if sid in rep.NO_TITLE:
             num = ""
         else:
-            shown += 1
-            num = f"{shown:02d}"
+            n_titled += 1
+            num = f"{n_titled:02d}"
         in_t = [t for t in texts if t["where"] == "in" and t["section"] == sid]
         holder = next((t for t in in_t if t["beside"]), None)   # a note beside the chart (LY-15)
         if holder or framed:
             layout = "above"
-        vis = visual_html(sec, res, filler, where, warns, said, dev.slabel(sec) if dev else "")
+        vis = visual_html(sec, res, filler, where, warns, said, dev.slabel(sec) if dev else "", dev=dev)
         more = {v2["spot"]: visual_html(sec, res, filler, where, warns, said, dev.slabel(sec) if dev else "", v=v2,
                                         with_basis=False) for v2 in sec.get("visuals_more") or []}
         said_bul = []
         bul = bullets_html(sec.get("bullets"), filler, where, warns, said_bul, " cols" if layout == "above" else "", dev=dev,
-                           ref={"file": where, "var": "BULLETS", "key": None, "part": dev.slabel(sec), "max": 3} if dev else None)
-        said += [(f"{where} bullet {k}", s.strip(" -")) for k, s in enumerate(said_bul, 1)]
+                           ref={"kind": "words", "sec": sec, "field": "note", "part": dev.slabel(sec), "max": 3} if dev else None)
+        said += [(f"{where} note line {k}", s.strip(" -")) for k, s in enumerate(said_bul, 1)]
         if not filler.refs(sec.get("title") or "") and not data_word(title, res):
             warns.append(thin_title(where, title, sec, res))
         hero = item_id_of((sec.get("visual") or {}).get("header") or {}).startswith("HC-")
         if vis and not bul and not in_t and not (hero and title):
-            warns.append(f"thin section: {where} has a visual and no BULLETS. Add one to three lines saying what the "
-                         f"reader should take from it, figures as placeholders: BULLETS = [\"{example_line(sec, res)}\"]")
+            warns.append(f"thin section: {where} has a visual and no note lines. Add one to three saying what the "
+                         f"reader should take from it, figures as placeholders: \"note\": [\"{example_line(sec, res)}\"]")
         if holder and not vis:
             raise Stop(f"texts/{holder['name']}.visual.js is a note beside a chart ({holder['id']}), and {where} has no "
-                       f"visual (.visual.js). Give the section a visual, or move the note: page-map.json, "
+                       f"picture (no block {sid} in visuals/). Give the section a picture, or move the note: page-map.json, "
                        f"\"text: {holder['name']}\" after {sid} in `sections`, out of `inside`")
         note = text_box_html(holder, runner, warns, said, dev) if holder else ""
         if framed:
-            fname = f"sections/{sec['file'][:-3]}.frame.html"
+            fname = layout_mod().frame_rel(sec['sid'])
             left = frame_samples(rep, str(sec.get("layout") or ""), str(sec["frame"]))
             warns += [f"{fname}: sample wording \"{w}\" left in: write your own" for w in left]
             if left:
@@ -2258,9 +2302,7 @@ def build(rep, runner: Runner, dev=None, write: bool = True):
             item_libs += [u for u in libs if u not in item_libs]
             item_maps += [m for m in hd.get("maps") or [] if m not in item_maps]
         links = []
-        for t in sec.get("export") or []:
-            if t not in res["tables"]:
-                raise Stop(f"{where}: EXPORT names '{t}', which {res['name']}() did not return")
+        for t in [res["table"]] if sec.get("export") else []:
             fn = f"{ROOT.name}_{t}.csv"
             if not dev and write:
                 res["tables"][t].to_csv(ROOT / fn, index=False)
@@ -2268,7 +2310,8 @@ def build(rep, runner: Runner, dev=None, write: bool = True):
             links.append(f'<a href="{html.escape(fn)}">{html.escape(fn)}</a> ({len(res["tables"][t]):,} rows)')
         exp = f'<p class="export">Full list, saved beside this report: {"; ".join(links)}</p>' if links else ""
         if not (bul or vis or kpi):
-            raise Stop(f"{where}: add bullets or a visual")
+            raise Stop(f"{where}: add note lines, or a picture (the block // ==== {sec['sid']} ==== in "
+                       f"{layout_mod().visuals_rel(sec['topic'] or '<topic>')})")
         parts = (f'<div class="text">{bul}</div>' if bul else "") + (f'<div class="visual" id="{sid}_visual">{vis}</div>' if vis else "")
         lay = layout if (bul and vis) else "one"
         label = str(sec.get("label") or "").strip()
@@ -2284,15 +2327,11 @@ def build(rep, runner: Runner, dev=None, write: bool = True):
             f'<h2{h2_attrs}>{h2_inner}</h2></div>{ctl}<div class="sec-content" id="{sid}_body">{kpi}<div class="body lay-{lay}">{parts}</div>{exp}</div></section>')
         if sid not in rep.NO_TITLE:
             contents.append(f'<a href="#{sid}"><span class="num">{num}</span>{html.escape(title)}</a>')
-        m = (f"<li><b>{num}</b> " if num else "<li>") + html.escape(res["question"]) + (
-            f" <i>{html.escape(res['notes'])}</i>" if res["notes"] else "")
-        method.append(m + "</li>")
-        qsrc = (SECTIONS_DIR / sec["file"]).read_text(encoding="utf-8") if (SECTIONS_DIR / sec["file"]).is_file() else ""
-        if "# reword: the question this section answers" in qsrc:
-            warns.append(f"{where}: its question is still the generated one: write what this section answers on the "
-                         "\"question\" line of its calculation, then delete the `# reword:` comment beside it (this check "
-                         "looks for that comment)")
-        if res["question"] in seen_q:
+        if res["question"]:   # the footer's "What each section answers": the words entry's question and question_note
+            m = (f"<li><b>{num}</b> " if num else "<li>") + html.escape(res["question"]) + (
+                f" <i>{html.escape(res['notes'])}</i>" if res["notes"] else "")
+            method.append(m + "</li>")
+        if res["question"] and res["question"] in seen_q:
             warns.append(f"{where}: same question as {seen_q[res['question']]}: write each section's own")
         seen_q.setdefault(res["question"], where)
     filler.own, filler.own_name = {}, ""
@@ -2300,13 +2339,11 @@ def build(rep, runner: Runner, dev=None, write: bool = True):
                             f'{text_box_html(t, runner, warns, said, dev)}</div>', item_css)
 
     # footer
-    srcs = "".join(f"<li><b>{html.escape(pretty(n))}</b>: "
-                   + f"{u['rows']:,} rows"
-                   + (f", {html.escape(u['note'])}" if u["note"] else "") + "</li>"
-                   for n, u in runner.src.used.items()) or "<li>none read</li>"
+    srcs = "".join(f"<li><b>{html.escape(pretty(n))}</b>: {u:,} rows</li>"
+                   for n, u in runner.used.items()) or "<li>none read</li>"
     footer = ('<div class="foot-body"><h3>How this was made</h3><div class="foot-grid">'
               f'<div><h4>Data</h4><ul>{srcs}</ul></div>'
-              f'<div><h4>What each section answers</h4><ul>{"".join(method)}</ul></div></div>'
+              + (f'<div><h4>What each section answers</h4><ul>{"".join(method)}</ul></div>' if method else "") + '</div>'
               f'<p class="foot-line">Every figure and chart is drawn from the data when the report is built '
               f'({now()}).</p></div>')
 
@@ -2338,10 +2375,10 @@ def build(rep, runner: Runner, dev=None, write: bool = True):
               for c in NOTES if c not in NOTES_USED]
     warns += wording_check(rep, said)
     warns += stray_files(rep) + page_piece_checks(rep) + purpose_checks(rep)
-    warns += [f"sections/{sec['file']}: warning: no note: say what the piece is in two or three sentences, as \"# note: ...\" "
-              f"lines under line 1 of sections/{sec['file']}" + (f" or \"// note: ...\" lines under line 1 of its visual"
-                                                                 if sec.get("visual") else "")
-              for sec in rep.SECTIONS if not section_note(sec)]
+    warns += [f"{sec['visual']['file']}: warning: no note: say what the piece is in two or three sentences, as "
+              "\"// note: ...\" lines under the block's line 1" for sec in rep.SECTIONS if sec.get("visual") and not section_note(sec)]
+    warns += [f for f in getattr(rep, "PICTURE_FAULTS", []) if f not in warns]
+    warns += [w for w in (no_block_line(rep, s) for s in rep.SECTION_IDS) if w and w not in warns]
     top = [c["html"] for c in controls if c["where"] == "masthead"]
     item_js.append(PAGE_JS)
     nav_html = ""
@@ -2403,8 +2440,8 @@ def now() -> str:
 
 def print_result(res: dict, rows: int = 3):
     import pandas as pd
-    print(f"\n{res['name']}  ({res['where']})\n  {res['question']}")
-    print("  metrics: " + (", ".join(f"{m}={(f'{v:,.0f}' if abs(v) >= 1000 else f'{v:.4g}') if isinstance(v, float) else v}"
+    print(f"\n{res.get('sid', res['name'])}  ({res['ref']} in {res['where']})" + (f"\n  {res['question']}" if res["question"] else ""))
+    print("  figures: " + (", ".join(f"{m}={(f'{v:,.0f}' if abs(v) >= 1000 else f'{v:.4g}') if isinstance(v, float) else v}"
                                      for m, v in res["metrics"].items()) or "none"))
     for t, df in res["tables"].items():
         print(f"  table {t} ({len(df):,} rows): {', '.join(map(str, df.columns))}")
@@ -2416,26 +2453,34 @@ def print_result(res: dict, rows: int = 3):
 
 
 def export_data(runner: Runner, args: list, as_json: bool, out: str | None) -> int:
-    """data NAME [TABLE]: one table (or 'metrics') as CSV or JSON, to stdout or --out. Nothing else saved."""
-    m = SECTION_FILE_RE.match(args[0].removesuffix(".py")) if args else None
-    known = args and (args[0] in runner.analytics or (m and m.group(2) in runner.analytics))
-    if not known or len(args) > 2:
-        print("Analytics and their tables (python run.py data NAME TABLE [--json] [--out FILE]):")
-        print("\n".join(_analytic_line(runner, n, _live(runner.rep)) for n in runner.analytics))
-        raise Stop(f"no analytic named '{args[0]}'" if args and not known else
-                   "use: python run.py data NAME [TABLE] [--json] [--out FILE]")
-    res = runner.run(args[0])
-    name = args[1] if len(args) == 2 else None
-    if out and out.lower().endswith(".xlsx"):   # a real workbook: the named table, or one sheet per table
+    """data SECTION [TABLE]: the section's table, another table of the topic it draws, or 'metrics' (its figures), as CSV or
+    JSON, to stdout or --out. The section by its full id or its bare name. Nothing else saved.
+    data <topic>.<table> [figures]: a table by its name (calculations/<topic>.py TABLES), its rows or its figures, in the same
+    shapes (a deck's "draws" line reads it so)."""
+    L = layout_mod()
+    if not args or len(args) > 2:
+        print("Sections and the tables they draw (python run.py data SECTION [TABLE] [--json] [--out FILE]):")
+        print("\n".join(f"  {s} ({L.bare(s)}): {L.drawn(runner.rep.MAP, s) or 'no draws line'}" for s in L.section_ids(runner.rep.MAP)))
+        raise Stop("use: python run.py data SECTION [TABLE] [--json] [--out FILE]")
+    if "." in args[0] and L.find_section(runner.rep.MAP, args[0]) is None:   # data <topic>.<table> [figures]: a table by its name
+        if len(args) == 2 and args[1] != "figures":
+            raise Stop(f"use: python run.py data {args[0]} [figures] [--json] [--out FILE] (figures: the figures the table returns)")
+        res = runner.run_ref(args[0], f"python run.py data {args[0]} names it")
+        name = "metrics" if len(args) == 2 else None
+    else:
+        res = runner.run(args[0])
+        name = args[1] if len(args) == 2 else None
+    if name and name not in ("metrics", res["table"]):
+        res = runner.run_ref(f"{res['topic']}.{name}", f"data {args[0]} {name} names it")
+    tname = name if name and name != "metrics" else res["table"]
+    if out and out.lower().endswith(".xlsx"):   # a real workbook: the table, or the figures
         try:
             import openpyxl  # noqa: F401
         except ImportError:
             raise Stop("an .xlsx file needs openpyxl: python -m pip install openpyxl (or use --out FILE.csv)")
         import pandas as pd
         sheets = {"metrics": pd.DataFrame([{"metric": k, "value": jsonable(v)} for k, v in res["metrics"].items()])} \
-            if name == "metrics" else {t: table_of(res, t, f"data {args[0]}") for t in ([name] if name else res["tables"])}
-        if not sheets:
-            raise Stop(f"{args[0]} returned no tables")
+            if name == "metrics" else {tname: res["tables"][tname]}
         Path(out).parent.mkdir(parents=True, exist_ok=True)
         with pd.ExcelWriter(out, engine="openpyxl") as xl:
             for t, df in sheets.items():
@@ -2446,9 +2491,7 @@ def export_data(runner: Runner, args: list, as_json: bool, out: str | None) -> i
         body = json.dumps(jsonable(res["metrics"]), indent=1) if as_json else \
             "metric,value\n" + "".join(f"{k},{jsonable(v)}\n" for k, v in res["metrics"].items())
     else:
-        if name is None and len(res["tables"]) != 1:
-            raise Stop(f"{args[0]} has tables: {', '.join(res['tables']) or 'none'} (and metrics). Name one")
-        df = table_of(res, name, f"data {args[0]}")
+        df = res["tables"][tname]
         body = df.to_json(orient="records", date_format="iso", indent=1) if as_json else df.to_csv(index=False)
     if out:
         Path(out).write_text(body, encoding="utf-8", newline="")
@@ -2461,7 +2504,7 @@ def export_data(runner: Runner, args: list, as_json: bool, out: str | None) -> i
 # ------------------------------------------------------------------ the design library
 
 def find_library(rep, given: str | None = None) -> Path:
-    """The design library, looked up by convert only (and to copy missing shared files): --library; design-library beside a .claude folder
+    """The design library, looked up by convert-controls only (and to copy missing shared files): --library; design-library beside a .claude folder
     (searched up from this folder); the map's `Design library:` line; Toolkit Update/design-library; ~/design-library.
     Nothing is remembered in the project."""
     if OFFLINE:
@@ -2487,34 +2530,12 @@ def find_library(rep, given: str | None = None) -> Path:
     raise Stop("design library not found: pass --library <folder with support/item.js>")
 
 
-def node_item(lib: Path, *args) -> str:
-    node = shutil.which("node")
-    if not node:
-        raise Stop("this needs Node.js (node on the path) to read the design library. Building does not")
-    r = subprocess.run([node, str(lib / "support" / "item.js"), *args], capture_output=True, text=True, encoding="utf-8", cwd=lib)
-    if r.returncode:
-        raise Stop("design library: " + (r.stderr.strip() or r.stdout.strip()).replace("STOP: ", ""))
-    return r.stdout
-
-
 # ------------------------------------------------------------------ helpers for the page's pieces
 
 CONTROLS_DIR = ROOT / "controls"
 
 
-def _all(n) -> list:
-    out = []
-    h_walk(n, lambda x, _: out.append(x))
-    return out
-
-
 MASTHEAD_SETTINGS = ("TITLE", "DESCRIPTION", "PREPARED_BY", "DATE", "PERIOD", "LOGO")   # the old form: now in page-map.json
-MASTHEAD_FILE = "masthead.visual.js"
-
-
-def _same(a: str, b: str) -> bool:
-    norm = lambda s: re.sub(r"[^a-z0-9 ]", "", s.lower())  # noqa: E731
-    return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio() >= 0.7
 
 
 IMAGE_KINDS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
@@ -2560,44 +2581,75 @@ def inline_images(markup: str, warns: list) -> str:
 # build fills the frame's and the masthead's {{places}}. A control is controls/<name>.html, .css and .js.
 
 PAGE_DIR = ROOT / "page"
-PIECE_SKIP = ("item.md", "sample.json", "preview.html")   # what `item.js files` leaves out: a tool copies the rest
+PIECE_SKIP = ("item.md", "sample.json")   # a folder item's files a tool leaves out: it copies the rest
 PLACE_RE = re.compile(r"\{\{([A-Za-z][\w-]*)\}\}")
 PAGE_FILE_KEYS = (("theme", "page/theme.css", "theme TH-01"), ("frame", "page/frame.html", "shell SH-01"),
                   ("masthead", "page/masthead.html", "masthead MH-03"))
-PAGE_FROM = {"theme": "items/themes/TH-..-<name>/theme.css", "frame": "items/shells/SH-01-readout/frame.html and frame.css",
+PAGE_FROM = {"theme": "items/themes/TH-..-<name>.css (a theme with its own font: its folder's theme.css, theme-fonts.css and licence .txt)",
+             "frame": "items/shells/SH-01-readout/frame.html and frame.css",
              "masthead": "items/mastheads/MH-..-<name>/masthead.html and masthead.css"}
+# A one-file library item (items/<type folder>/<id>-<name>.css, .js or .visual.js): its type, and the name its file had in
+# the item's folder before (what the tools read it as). Its top comment lines take the place of item.md.
+ONE_FILE_TYPES = {"themes": ("theme", "theme.css"), "font-sets": ("font-set", "fonts.css"), "card-frames": ("card-frame", "frame.css"),
+                  "effects": ("effect", "effect.css"), "motion": ("motion", "motion.js"), "controls": ("control", "control.js"),
+                  "nav": ("nav", "nav.js"), "layout": ("layout", "text.visual.js")}
 
 
 def item_folder(lib: Path, iid: str):
-    """The library's folder for a folder item (themes, shells, mastheads, controls, slides, layouts, text boxes)."""
+    """The library's folder for a folder item (slides, mastheads, shells, font themes, font sets with a licence, LY-15)."""
     hits = [p for p in sorted((lib / "items").glob(f"*/{iid}-*")) if p.is_dir()]
     return hits[0] if hits else None
 
 
-def item_meta(folder: Path) -> dict:
-    """item.md's `key: value` lines."""
+def library_item(lib: Path, iid: str):
+    """The library's folder or one file for an item, else None."""
+    folder = item_folder(lib, iid)
+    if folder is not None:
+        return folder
+    hits = [p for p in sorted((lib / "items").glob(f"*/{iid}-*")) if p.is_file() and re.search(r"\.(css|js)$", p.name)]
+    return hits[0] if hits else None
+
+
+def item_meta(item: Path) -> dict:
+    """A folder item's item.md `key: value` lines; a one-file item's top comment lines (line 1 gives id and name, the
+    folder its type)."""
     out = {}
-    for ln in (folder / "item.md").read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^(\w+):\s*(.*)$", ln)
-        if m:
+    if item.is_dir():
+        for ln in (item / "item.md").read_text(encoding="utf-8").splitlines():
+            m = re.match(r"^(\w+):\s*(.*)$", ln)
+            if m:
+                out[m.group(1)] = m.group(2).strip()
+        return out
+    for i, ln in enumerate(item.read_text(encoding="utf-8").splitlines()):
+        c = re.match(r"^// ?(.*)$", ln) or re.match(r"^/\* (.*) \*/\s*$", ln)
+        if not c:
+            break
+        t = c.group(1).strip()
+        if i == 0 and (m := re.match(r"^([A-Z]{2}-\d{2,}) (\S+), copied from the design library\b", t)):
+            out["id"], out["name"] = m.group(1), m.group(2)
+        elif (m := re.match(r"^(\w+):\s*(.*)$", t)) and m.group(1) not in out:
             out[m.group(1)] = m.group(2).strip()
+    out["type"] = ONE_FILE_TYPES.get(item.parent.name, (item.parent.name,))[0]
     return out
 
 
 def piece_item(lib: Path, iid: str, kind: str):
-    """(folder, item.md) of a folder item of that type, else a STOP."""
-    folder = item_folder(lib, iid)
-    if folder is None:
-        raise Stop(f"{iid}: no folder item with that id in the design library (its support/index/ lists the ids)")
-    meta = item_meta(folder)
+    """(folder or one file, its meta) of a library item of that type, else a STOP."""
+    item = library_item(lib, iid)
+    if item is None:
+        raise Stop(f"{iid}: no item with that id in the design library (its support/index/ lists the ids)")
+    meta = item_meta(item)
     if meta.get("type") != kind:
         raise Stop(f"{iid} is a {meta.get('type')}, not a {kind}")
-    return folder, meta
+    return item, meta
 
 
-def piece_files(folder: Path) -> dict:
-    """The files a tool copies: every file of the folder but item.md, sample.json and preview.html."""
-    return {p.name: p for p in sorted(folder.iterdir()) if p.is_file() and p.name not in PIECE_SKIP}
+def piece_files(item: Path) -> dict:
+    """The files a tool copies: every file of a folder item but item.md and sample.json; a one-file item's file, under the
+    name it had in the item's folder (control.js, theme.css ...)."""
+    if item.is_file():
+        return {ONE_FILE_TYPES.get(item.parent.name, (None, item.name))[1]: item}
+    return {p.name: p for p in sorted(item.iterdir()) if p.is_file() and p.name not in PIECE_SKIP}
 
 
 def split_one_file(text: str):
@@ -2621,14 +2673,6 @@ def first_line_id(path: Path) -> str:
         return ""
     m = re.search(r"\b([A-Z]{2}-\d{2,})\b", first)
     return m.group(1) if m else ""
-
-
-def set_const(text: str, name: str, value_js: str):
-    """A script's `const NAME = ...;` line with a new value (its trailing comment kept) -> (text, found)."""
-    m = re.search(rf"^(const\s+{re.escape(name)}\s*=\s*)(.*?)(;[ \t]*(?://.*)?)$", text, re.M)
-    if not m:
-        return text, False
-    return text[:m.start(2)] + value_js + text[m.end(2):], True
 
 
 def const_value(text: str, name: str):
@@ -2657,26 +2701,6 @@ def const_value(text: str, name: str):
     return None, True
 
 
-def put_page_file(dest: Path, text: str):
-    """A file written into page/ (or controls/); the one before kept beside it as <file>.old.txt."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists():
-        dest.replace(dest.with_name(dest.name + ".old.txt"))
-    dest.write_text(text, encoding="utf-8")
-
-
-def install_piece(folder: Path, names: dict, said: list):
-    """The folder's files into page/ under their page names; a page file the new item has no counterpart for is put aside."""
-    for lname, pname in names.items():
-        src, dest = folder / lname, PAGE_DIR / pname
-        if src.is_file():
-            put_page_file(dest, src.read_text(encoding="utf-8"))
-            said.append(f"page/{pname}")
-        elif dest.exists():
-            dest.replace(dest.with_name(pname + ".old.txt"))
-            said.append(f"page/{pname} put aside as {pname}.old.txt (this item has none)")
-
-
 def tab_entries(rep) -> list:
     """The map's tabs, checked: [(label, [page ids])]. A text entry ("text: name") is the text box's element id."""
     m = rep.MAP
@@ -2685,10 +2709,10 @@ def tab_entries(rep) -> list:
         return []
     if not str(m.get("nav") or "").strip():
         raise Stop(f'{MAP_NAME} has "tabs" but no "nav" line: copy a nav (tabs across the top, or a rail down the side): '
-                   """the design library's items/nav/NV-01-tabs/nav.js (or NV-02-rail) to page/nav.js, and "nav": "page/nav.js\"""")
+                   """the design library's items/nav/NV-01-tabs.js (or NV-02-rail.js) to page/nav.js, and "nav": "page/nav.js\"""")
     if not (ROOT / str(m["nav"])).is_file():
         raise Stop(f'{MAP_NAME} names {m["nav"]} as the nav, but it is missing. Put it back, or copy one: '
-                   "the design library's items/nav/NV-01-tabs/nav.js to page/nav.js")
+                   "the design library's items/nav/NV-01-tabs.js to page/nav.js")
     listed = [e.strip() for e in flatten_sections(m["sections"])]
     seen, out = {}, []
     for t in tabs:
@@ -2776,7 +2800,7 @@ def page_files(rep) -> dict:
     name = str(rep.MAP.get("fonts") or "")
     if name and not (ROOT / name).is_file():
         raise Stop(f'{MAP_NAME} names {name} as the fonts, but {name} is missing. Copy the design library\'s '
-                   f'items/font-sets/FS-..-<name>/fonts.css (and its licence .txt) to page/, or delete the "fonts" line')
+                   f'items/font-sets/FS-..-<name>.css (a set with a licence: its folder\'s fonts.css and licence .txt) to page/, or delete the "fonts" line')
     if not (PAGE_DIR / "settings.css").is_file():
         raise Stop("page/settings.css is missing: spacing, widths and the report's own look. Copy it from the reports skill's "
                    "starter-report/page/settings.css")
@@ -3043,8 +3067,8 @@ def load_controls(rep, warns: list) -> list:
             if stem not in rep.CONTROLS and stem not in seen:
                 jf = CONTROLS_DIR / f"{stem}.js"
                 dc = re.search(r'data-control="([\w-]+)"', jf.read_text(encoding="utf-8")) if jf.is_file() else None
-                if stem == "control" and dc:   # the library's control.js copied under its own name
-                    warns.append(f"controls/control.js: name the copy after its kind, controls/{dc.group(1)}.js, and add a line "
+                if (stem == "control" or re.match(r"[A-Z]{2}-\d{2,}-", stem)) and dc:   # the library's file copied under its own name
+                    warns.append(f"controls/{jf.name}: name the copy after its kind, controls/{dc.group(1)}.js, and add a line "
                                  f"{{\"kind\": \"{dc.group(1)}\", \"label\": \"...\", \"place\": \"masthead\", \"options\": {{...}}}} "
                                  f"to {MAP_NAME} controls")
                 else:
@@ -3065,7 +3089,7 @@ def control_checks(controls: list, rep, texts: list) -> list:
         rows, rfound = const_value(c["js_text"], "rows")
         if not found or not rfound:
             out.append(f"{where}: it does not open with const name, const shows and const rows, so it shows and hides nothing. "
-                       "python run.py convert writes them")
+                       "Add the three lines at its top")
             continue
         if not isinstance(shows, dict) or not isinstance(rows, list):
             out.append(f"{where}: const shows is a JSON object ({{\"value\": [\"section id\", ...]}}) and const rows a JSON list "
@@ -3085,13 +3109,13 @@ def control_checks(controls: list, rep, texts: list) -> list:
 
 
 def kind_of_item(rep, iid: str, library):
-    """(kind, files, meta, folder) of a library control: the kind word is its item.md `kind:` line."""
+    """(kind, files, meta, item) of a library control: the kind word is the `kind:` line at the top of its file."""
     if not re.fullmatch(r"[A-Z]{2}-\d{2,}", iid or ""):
         raise Stop("give a library control id, e.g. CL-05 (the library's support/index/controls.md lists them)")
     folder, meta = piece_item(find_library(rep, library), iid, "control")
     kind, files = meta.get("kind", "").strip(), piece_files(folder)
     if not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
-        raise Stop(f"{iid}: its item.md has no `kind:` line, so the kind's files cannot be named: tell the library's owner")
+        raise Stop(f"{iid}: its file has no `kind:` line at the top, so the kind's files cannot be named: tell the library's owner")
     if "control.js" not in files:
         raise Stop(f"{iid} has no control.js in the library")
     return kind, files, meta, folder
@@ -3216,10 +3240,10 @@ def fill_text_kinds(rep) -> None:
     for n in miss:
         kind = str(rep.TEXTS[n]).partition(" ")[0]
         iid = first_line_id(TEXTS_DIR / f"{n}.visual.js")
-        folder = item_folder(lib, iid) if lib is not None and iid else None
-        if folder is not None:
+        item = library_item(lib, iid) if lib is not None and iid else None
+        if item is not None:
             how = "from the design library"
-            k = "summary" if item_meta(folder).get("sits") == "top" and kind == "masthead" else                 "beside" if kind == "in" and (folder / "chart.visual.js").is_file() else "plain"
+            k = "summary" if item_meta(item).get("sits") == "top" and kind == "masthead" else                 "beside" if kind == "in" and item.is_dir() and (item / "chart.visual.js").is_file() else "plain"
         else:
             how = how or "inferred without the library"
             first = not any(v == "summary" for v in kinds.values()) and n == next(
@@ -3473,13 +3497,6 @@ MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})")
 
 
-def py_block(s: str, raw: bool = False) -> str:
-    s = s.strip("\n")
-    if raw and '"""' not in s and not s.endswith("\\"):
-        return 'r"""\n' + s + '\n"""'
-    return '"""\n' + s.replace("\\", "\\\\").replace('"""', '\\"\\"\\"') + '\n"""'
-
-
 def time_kind(s) -> str:
     """'date', 'month' or '' for a column."""
     import pandas as pd
@@ -3513,28 +3530,188 @@ def describe_column(name, s) -> str:
     return f"    {str(name):<18} {kind:<7} {info}"
 
 
-def new_spec(old) -> str | None:
-    """An old number format ("$short", ",.0f", ".0%", "$,.2f") in the visual scripts' grammar ("$short", ",", ".0%", "$cents")."""
-    s = str(old or "").strip()
-    if not s:
-        return None
-    if spec_ok(s):
-        return s
-    plus = s.startswith("+")
-    core = s.lstrip("+")
-    cur = core.startswith("$")
-    core = core.lstrip("$").replace("abs", "")
-    if "short" in core:
-        out = "$short" if cur else "short"
-    elif core.endswith("%"):
-        d = re.search(r"\.(\d)", core)
-        out = f".{d.group(1) if d else 0}%"
-    elif cur:
-        d = re.search(r"\.(\d+)f", core)
-        out = "$cents" if d and int(d.group(1)) >= 2 else "$,"
-    else:
-        out = ","
-    return ("+" if plus else "") + out
+def wiring(rep, runner) -> list:
+    """The dashboard's wiring checks, before the build's own: each section's "draws" line, its topic and table, the columns
+    its picture names, the figures its words name, its words in the right topic's file; warnings for a table nothing draws
+    and words with no section. Each line names the file and the fix."""
+    import contextlib
+    import io
+    L = layout_mod()
+    pm, out = rep.MAP, []
+    for k in getattr(rep, "OLD_DATA", None) or []:
+        out.append(f"report.py: {k} is the older form: list the input files in load.py TABLES (a .sql source becomes a "
+                   "prepare/<table>.py script), a threshold is a named constant in its topic's calculations file, a period "
+                   f"is a SETTINGS value in load.py; then delete {k}")
+    word_files = {}
+    for topic in sorted(set(L.word_topics()) | set(L.topics())):
+        try:
+            word_files[topic] = L.words_file(topic)
+        except L.Problem as e:
+            out.append(str(e))
+            word_files[topic] = {}
+    on_page = L.draws(pm)
+    for sid in rep.SECTION_IDS:
+        ref = L.drawn(pm, sid)
+        if not ref:
+            out.append(f'{MAP_NAME}: "draws" has no line for {sid}, so it has no table: add "{sid}": "<topic>.<table>"')
+            continue
+        try:
+            L.table(pm, sid, runner.loaded)
+        except L.Problem as e:
+            out.append(str(e))
+            continue
+        topic = L.split(ref)[0]
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                res = runner.run(sid)
+        except Stop as e:
+            out.append(str(e))
+            continue
+        entry = word_files.get(topic, {}).get(sid)
+        if not isinstance(entry, dict):
+            other = [t for t, w in word_files.items() if t != topic and isinstance(w.get(sid), dict)]
+            out.append(f"{L.words_rel(other[0])}: the words of {sid} are in the wrong topic's file: {sid} draws {ref}, so "
+                       f"move its entry to {L.words_rel(topic)}" if other else
+                       f'{L.words_rel(topic)}: no words for {sid}: add "{sid}": {{"headline": "...", "note": ["..."], "basis": "..."}}')
+        else:
+            if not str(entry.get("headline") or "").strip():
+                out.append(f"{L.words_rel(topic)} {sid}: no headline: write the finding, as a sentence")
+            if len(L.note_lines(entry)) > 3:
+                out.append(f"{L.words_rel(topic)} {sid}: {len(L.note_lines(entry))} note lines; three at most")
+            for k in [k for k in entry if k not in L.WORD_KEYS + L.WORD_EXTRA]:
+                home = OLD_HOMES.get(k.upper())
+                out.append(f"{L.words_rel(topic)} {sid}: \"{k}\" is the older form's {k.upper()}: {home}" if home else
+                           f"{L.words_rel(topic)} {sid}: warning: \"{k}\" is read by nothing (an entry holds "
+                           f"{', '.join(L.WORD_KEYS + L.WORD_EXTRA)})")
+            kp = entry.get("kpis")
+            texts_k = []
+            if kp is not None and not (isinstance(kp, list) and all(isinstance(x, list) and len(x) in (2, 3) for x in kp)):
+                out.append(f'{L.words_rel(topic)} {sid}: "kpis" is a list of tiles ["Label", "{{figure|format}}", "optional note"]')
+            elif kp:
+                texts_k = [(f"kpi {i}", x) for i, k3 in enumerate(kp, 1) for x in k3[1:]]
+            texts = [("headline", entry.get("headline"))] + [(f"note line {i}", x) for i, x in enumerate(L.note_lines(entry), 1)] \
+                + [("basis", entry.get("basis"))] + texts_k
+            out += placeholder_problems(texts, f"{L.words_rel(topic)} {sid}", res, runner)
+        sec_ = rep.ALL_SECTIONS.get(sid) or {}
+        for vb in ([sec_["visual"]] if sec_.get("visual") else []) + list(sec_.get("visuals_more") or []):
+            home = L.visuals_rel(topic)
+            if vb["block"].file != home:   # as words in another topic's file: named, the block moved by hand
+                out.append(f"{vb['block'].file}: the picture of {sid} is in the wrong topic's file: {sid} draws {ref}, so "
+                           f"move its block (// ==== {vb['block'].id} ==== and the lines under it) to {home}")
+        if no_block_line(rep, sid):
+            out.append(no_block_line(rep, sid))
+        v = sec_.get("visual")
+        if v:
+            hd = v["header"]
+            if hd.get("file") not in ("rows", "sample", None):
+                out.append(f'{v["file"]}: const file is "{hd["file"]}": a section\'s picture reads the rows of the table it '
+                           f'draws ({ref}): write const file = "rows";')
+            elif hd.get("file") == "rows":
+                df = res["tables"][res["table"]]
+                have = [str(c) for c in df.columns]
+                for slot, cols in hd["columns"].items():
+                    for c in ([cols] if isinstance(cols, str) else cols or []):
+                        if have and c not in have:
+                            out.append(f'{v["file"]}: const {slot} names the column "{c}", which {L.calc_rel(topic)} '
+                                       f'TABLES "{res["table"]}" does not return (its columns: {", ".join(have)}): name one '
+                                       "of them, or add the column to the table")
+    ans = rep.ANSWER or {}
+    texts = [(k, ans.get(k)) for k in ("headline", "basis")] + [(f"bullet {i}", b) for i, b in enumerate(
+        ans.get("bullets") if isinstance(ans.get("bullets"), list) else [], 1)]
+    out += placeholder_problems(texts, "report.py ANSWER", None, runner)
+    named = set(on_page.values())
+    for topic in L.topics():
+        try:
+            names = L.tables_of(L.load_topic(topic), topic)
+        except L.Problem:
+            continue
+        for n in names:
+            if f"{topic}.{n}" not in named:
+                out.append(f'{L.calc_rel(topic)}: warning: TABLES "{n}" is drawn by no section (a text box or ANSWER may '
+                           "still read it)")
+    out += [f for f in getattr(rep, "PICTURE_FAULTS", []) if f not in out]
+    out += [x for x in stray_files(rep) if x.startswith("visuals/") and "#" in x.split(" ", 1)[0]]
+    for topic, w in word_files.items():
+        for sid in w:
+            if L.drawn(pm, sid) is None or L.split(L.drawn(pm, sid) or "") is None or L.split(L.drawn(pm, sid))[0] != topic:
+                out.append(f'{L.words_rel(topic)}: warning: "{sid}" is no section\'s words here (no "draws" line in '
+                           f"{MAP_NAME} names {sid} with the topic {topic}): delete the entry, or fix the name")
+    kept = []   # one line per fault: a topic file that fails is named once, not again by each sentence that reads it
+    for ln in out:
+        if not any(ln == k or ln.endswith(": " + k) for k in kept):
+            kept.append(ln)
+    return kept
+
+
+OLD_HOMES = {   # each name an older section file held -> where it lives now (check names it on a leftover)
+    "TITLE": 'its words entry\'s "headline" (words/<topic>.json)',
+    "BULLETS": 'its words entry\'s "note" (a list, three lines at most)',
+    "BASIS": 'its words entry\'s "basis"',
+    "LABEL": 'its words entry\'s "label"',
+    "KPIS": 'its words entry\'s "kpis": [["Label", "{figure|format}", "optional note"], ...]',
+    "KEY": 'its words entry\'s "key" (the markup shown under its picture)',
+    "QUESTION": 'its words entry\'s "question"',
+    "NOTES": 'its words entry\'s "question_note"',
+    "LAYOUT": 'page-map.json "layout": {"<section id>": "side"}',
+    "HEIGHT": 'page-map.json "height": {"<section id>": 420}',
+    "EXPORT": 'page-map.json "export": ["<section id>"] (the table it draws, saved as CSV)',
+    "MOTION": 'page-map.json "motion": {"<section id>": "count-up"}',
+    "DESCRIPTION": 'page-map.json "purpose": {"<section id>": "..."} (status prints it; the page never shows it)',
+    "CSS": "visuals/<section id>.css (page-wide), or the picture's own export const css (its box only)",
+    "SCRIPT": "visuals/<section id>.script.js (run once on the page)",
+    "WHEN": "the even older form: the controls' options in page-map.json, which this tool does not convert",
+}
+
+
+def placeholder_problems(texts, where, res, runner) -> list:
+    """Each {figure|format} in these sentences whose figure the table does not return, whose format is unknown, or that is
+    written in the older form ({largest:$short}): one line each, naming the new spelling where there is one."""
+    from pylib.fill import refs, format_ok
+    out = []
+    for label, text in texts:
+        text = str(text or "")
+        if not text:
+            continue
+
+        def figures_of(name):
+            if res is not None and "." not in name:
+                return (res["metrics"][name], name) if name in res["metrics"] else None
+            parts = name.split(".")
+            if len(parts) == 2 and res is None:   # ANSWER's older {section.metric}: the section's table now
+                sid = layout_mod().find_section(runner.rep.MAP, parts[0])
+                ref = layout_mod().drawn(runner.rep.MAP, sid) if sid else None
+                try:
+                    r = runner.run_ref(ref) if ref else None
+                except Stop:
+                    r = None
+                return (r["metrics"][parts[1]], f"{ref}.{parts[1]}") if r and parts[1] in r["metrics"] else None
+            return None
+        old = old_placeholders(text, figures_of)
+        out += [f"{where} {label}: {x}" for x in old]
+        for raw, inner, metric, fmt, arg in refs(text):
+            if "|" not in inner:
+                continue   # the older form, named above
+            if not fmt or not format_ok(fmt):
+                out.append(f"{where} {label}: {raw}: " + (f'unknown format "{fmt}"' if fmt else "no format") +
+                           " (the formats: pct, money, compact, brief, $brief, int, num, name, month, $short, .1%, \",\" ...)")
+            parts = metric.split(".")
+            if res is not None:
+                if metric not in res["metrics"]:
+                    out.append(f"{where} {label}: {raw} names the figure \"{metric}\", which {res['where']} TABLES "
+                               f"\"{res['table']}\" does not return (its figures: {', '.join(res['metrics']) or 'none'}): "
+                               "return it from the table, or name one of those")
+            elif len(parts) != 3:
+                out.append(f"{where} {label}: {raw}: name the table it comes from: {{<topic>.<table>.<figure>|format}}")
+            else:
+                try:
+                    r = runner.run_ref(f"{parts[0]}.{parts[1]}", f"{where} {label} names it")
+                except Stop as e:
+                    out.append(f"{where} {label}: {raw}: {e}")
+                    continue
+                if parts[2] not in r["metrics"]:
+                    out.append(f"{where} {label}: {raw} names the figure \"{parts[2]}\", which {r['where']} TABLES "
+                               f"\"{r['table']}\" does not return (its figures: {', '.join(r['metrics']) or 'none'})")
+    return out
 
 
 def check_line(w: str) -> str:
@@ -3548,25 +3725,17 @@ def _short(items, n=8) -> str:
     return ", ".join(map(str, items[:n])) + (f" (+{len(items) - n} more)" if len(items) > n else "") or "none"
 
 
-def _live(rep) -> list:
-    """Sources that need a live query (no file, no kept copy)."""
-    return [n for n, s in rep.SOURCES.items() if (callable(s) or str(s).lower().endswith(".sql"))
-            and not (n in rep.KEEP and (KEEP_DIR / f"{n}.parquet").exists())]
-
-
-def _analytic_line(runner, name, live) -> str:
-    """One line: the analytic's tables with their columns, and its metric names."""
+def _table_line(runner, ref) -> str:
+    """One line: a table's columns and its figure names, or why it fails."""
     import contextlib
     import io
-    if live:
-        return f"     {name}(): not run here (a source is a live query); `python run.py {name}` shows it"
     try:
         with contextlib.redirect_stderr(io.StringIO()):
-            r = runner.run(name)
+            r = runner.run_ref(ref)
     except Stop as e:
-        return f"     {name}(): fails: {e}"
-    tabs = "; ".join(f"table {t} [{_short(df.columns, 10)}]" for t, df in r["tables"].items()) or "no tables"
-    return f"     {name}(): {tabs}; metrics {_short(r['metrics'], 10)}"
+        return f"     {ref}: fails: {e}"
+    df = r["tables"][r["table"]]
+    return f"     {ref}: {len(df):,} rows [{_short(df.columns, 10)}]; figures {_short(r['metrics'], 10)}"
 
 
 def inventory(rep, runner) -> int:
@@ -3576,10 +3745,11 @@ def inventory(rep, runner) -> int:
     page = ROOT / f"{ROOT.name}.html"
     built = dt.datetime.fromtimestamp(page.stat().st_mtime).strftime("%Y-%m-%d %H:%M") if page.exists() else "not built"
     basis = str(rep.ANSWER.get("basis") or "(not written)")
+    lm = load_module()
     out = [f"{rep.TITLE}  ({page.name}: {built})",
            "basis: " + (basis[:140] + " ..." if len(basis) > 140 else basis),
-           f"DEFAULTS (sections/_shared.py): {_short(f'{k}={v}' for k, v in runner.all_params().items() if k not in rep.PARAMS)}"
-           f" | PARAMS: {_short(f'{k}={v}' for k, v in rep.PARAMS.items())}"]
+           f"load.py: {_short(f'{k} <- {v}' for k, v in lm.TABLES.items())}; settings: "
+           f"{_short(f'{k}={v}' for k, v in lm.settings_of(runner.given).items())}"]
     ids = {k: (first_line_id(ROOT / str(rep.MAP.get(k) or "")) or "(none)") for k in ("theme", "frame", "masthead")}
     ctl = getattr(rep, "CONTROLS", None) or {}
     txt = getattr(rep, "TEXTS", None) or {}
@@ -3610,27 +3780,50 @@ def inventory(rep, runner) -> int:
             out.append(f"tab {t.get('label')}: {', '.join(str(x) for x in t.get('sections') or [])}")
     if getattr(rep, "LIBRARY", None):
         out.append("note: report.py has a LIBRARY line; it is ignored and can be deleted (a report holds no path to the library)")
-    live = _live(rep)
-    out.append(f"Sections ({len(rep.SECTIONS)}), in order"
-               + ("" if live else "; tables and metrics come from running each analytic once") + ":")
+    L = layout_mod()
+    import contextlib
+    import io
+    out.append(f"Sections ({len(rep.SECTIONS)}), in order: purpose, the table it draws, its figures beside the loaded tables:")
+    twice = [f for f in rep.PICTURES.faults if " is written twice: " in f]   # an id written twice: both places, as check says
     for i, s in enumerate(rep.SECTIONS, 1):
-        title = str(s.get("title") or "(no title)")
+        title = str(s.get("title") or "(no headline)")
         hd = (s.get("visual") or {}).get("header")
-        kind = (item_id_of(hd) or "own") if hd else ("old" if old_form(s) else "text")
-        desc = str(s.get("description") or "")   # older reports; a note and a purpose now say what a section is
-        desc = f"  | {desc}" if desc else ""
-        label = f"S{SECTION_FILE_RE.match(s['file'][:-3]).group(1)} · {s['analytic'].replace('_', '-')}"
-        out.append(f"  {i}. {s['file']:<28} {label:<26} {kind:<6} {title[:50] + '...' if len(title) > 50 else title}{desc}")
-        out.append(_analytic_line(runner, s["analytic"], live))
-        pu = str((rep.MAP.get("purpose") or {}).get(rep.SECTION_IDS[i - 1]) or "").strip()
+        kind = (item_id_of(hd) or "own") if hd else "no picture"
+        ref = L.drawn(rep.MAP, s["sid"]) or "(no draws line)"
+        out.append(f"  {i}. {s['sid']:<26} draws {ref:<26} {kind:<6} {title[:50] + '...' if len(title) > 50 else title}")
+        pu = str((rep.MAP.get("purpose") or {}).get(s["sid"]) or "").strip()
         out.append(f"     purpose: {pu or f'none yet (add it in {MAP_NAME} purpose)'}")
-        nt = section_note(s)
-        out.append(f"     note: {nt or 'none yet (# note: lines under line 1 of its .py, or // note: in its visual)'}")
-        if not live and s["analytic"] in runner.results:
-            out += [f"     figures: {x}" for x in figures_lines(runner, runner.results[s["analytic"]])]
-    for sid in rep.UNUSED:
-        out.append(f"  -  {sid}.py (not in {MAP_NAME})")
-        out.append(_analytic_line(runner, SECTION_FILE_RE.match(sid).group(2), live))
+        vs = ([s["visual"]] if s.get("visual") else []) + list(s.get("visuals_more") or [])
+        out += [f"     picture{'' if k == 0 else ' ' + str(x.get('n'))}: {picture_line(x)}" for k, x in enumerate(vs)] or [
+            f"     picture: {broken_picture(rep, s['sid'])}"]
+        out += [f"     fault: {f}" for f in twice if twice_id(f) == s["sid"] or twice_id(f).startswith(s["sid"] + ".")]
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                r = runner.run(s["sid"])
+            out.append(f"     figures: " + (", ".join(f"{k}={v}" for k, v in r["metrics"].items()) or "none"))
+            out += [f"     rows: {x}" for x in figures_lines(runner, r)]
+        except Stop as e:
+            out.append(f"     fails: {e}")
+    for b in rep.UNUSED:
+        users = rep.PICTURES.users(b.id)
+        out.append(f"  -  {b.ref} (not in {MAP_NAME} sections)" + (f" (same picture as {b.same_as})" if b.same_as else "")
+                   + (f" (also drawn by {', '.join(users)})" if users else ""))
+    sids = set(rep.SECTION_IDS)
+    out += [f"  -  fault: {f}" for f in twice if twice_id(f) not in sids and twice_id(f).split(".")[0] not in sids]
+    drawn_by = {}
+    for sid, ref in L.draws(rep.MAP).items():
+        drawn_by.setdefault(ref, []).append(sid)
+    out.append("Topics and their tables (and the sections drawing each):")
+    for topic in L.topics():
+        try:
+            names = list(L.tables_of(L.load_topic(topic), topic))
+        except L.Problem as e:
+            out.append(f"  {L.calc_rel(topic)}: {e}")
+            continue
+        out.append(f"  {L.calc_rel(topic)} (words: {L.words_rel(topic) if L.words_path(topic).is_file() else 'none'})")
+        for n in names:
+            ref = f"{topic}.{n}"
+            out.append(_table_line(runner, ref) + f"; drawn by {', '.join(drawn_by.get(ref, [])) or 'no section'}")
     loose = [f"texts/{f.name}" for f in sorted(TEXTS_DIR.glob("*.visual.js")) if f.name[:-len(".visual.js")] not in rep.TEXTS]         if TEXTS_DIR.is_dir() else []
     loose += [f"controls/{f.name}" for f in sorted(list(CONTROLS_DIR.glob("*.html")) + list(CONTROLS_DIR.glob("*.js"))) if f.name.count(".") == 1 and f.stem not in rep.CONTROLS and f.stem not in {l["kind"] for l in rep.CONTROL_LINES} and not (f.suffix == ".js" and f.with_suffix(".html").is_file())] if CONTROLS_DIR.is_dir() else []
     if loose:
@@ -3639,7 +3832,7 @@ def inventory(rep, runner) -> int:
     if stray:
         out.append("Files the build cannot read where they are:")
         out += [f"  {x}" for x in stray]
-    if not live:   # the dev labels of texts and controls come from their order on the built page
+    if True:   # the dev labels of texts and controls come from their order on the built page
         try:
             RUN_CHECKS["on"] = False   # the labels only: no scripts run in Node
             with contextlib.redirect_stderr(io.StringIO()):
@@ -3651,65 +3844,27 @@ def inventory(rep, runner) -> int:
                 out += [f"  {l:<26} {f}" for l, f in extra]
         except Exception as e:   # list still answers when the page cannot be built
             out.append(f"Texts and controls: dev labels not shown, the build stops: {str(e).strip().splitlines()[-1] if str(e).strip() else type(e).__name__}")
-    out.append("Sources:")
-    for n in rep.SOURCES:
-        if n in live:
-            out.append(f"  {n}: live query, not read here")
-            continue
-        try:
-            with contextlib.redirect_stderr(io.StringIO()):
-                df = runner.src(n)
-        except Stop as e:
-            out.append(f"  {n}: {e}")
-            continue
-        out.append(f"  {n}: {runner.src.used[n]['from']}, {len(df):,} rows")
-        out += [describe_column(c, df[c]) for c in df.columns[:15]]
-        if len(df.columns) > 15:
-            out.append(f"    ... {len(df.columns) - 15} more columns")
-    out.append("\nA section is put in by hand: copy a library item's visual to sections/sN_<name>.visual.js, write "
-               "sections/sN_<name>.py, list it in page-map.json (the reports skill's references/add-a-section.md)")
+    out.append("Loaded tables:")
+    try:
+        db = runner.db
+        for (n,) in db.execute("SELECT table_name FROM duckdb_tables() ORDER BY table_name").fetchall():
+            df = db.execute(f'SELECT * FROM "{n}"').df()
+            out.append(f"  {n}: {len(df):,} rows")
+            out += [describe_column(c, df[c]) for c in df.columns[:15]]
+            if len(df.columns) > 15:
+                out.append(f"    ... {len(df.columns) - 15} more columns")
+    except Stop as e:
+        out.append(f"  {e}")
+    out.append("\nA section is put in by hand: copy a library item's visual into visuals/<topic>.visual.js as a block under a "
+               "line // ==== <id> ====, write its table in "
+               "calculations/<topic>.py and its words in words/<topic>.json, list it in page-map.json sections with its "
+               "\"draws\" line (the reports skill's references/add-a-section.md)")
     print("\n".join(out))
     return 0
 
 
-# ------------------------------------------------------------------ a value written into a section file (convert)
+# ------------------------------------------------------------------ Python values written as JavaScript
 
-def set_py_value(path: Path, var: str, value, comment: str = "", after: str | None = None):
-    """A section file's top-level VAR = ... replaced (None: deleted), or added after the line assigning `after` (else at the
-    end). Strings that span lines are written as triple-quoted raw blocks."""
-    import ast
-    src = path.read_text(encoding="utf-8")
-    lines = src.split("\n")
-    tree = ast.parse(src)
-    node = next((n for n in tree.body if isinstance(n, ast.Assign) and len(n.targets) == 1
-                 and getattr(n.targets[0], "id", "") == var), None)
-    lit = None
-    if value is not None:
-        lit = f"{var} = " + (py_block(value, raw=True) if isinstance(value, str) and "\n" in value
-                             else json.dumps(value, ensure_ascii=False)) + (f"   # {comment}" if comment else "")
-    if node is not None:
-        lines[node.lineno - 1:node.end_lineno] = [lit] if lit is not None else []
-    elif lit is not None:
-        at = next((n.end_lineno for n in tree.body if isinstance(n, ast.Assign) and len(n.targets) == 1
-                   and getattr(n.targets[0], "id", "") == after), None) if after else None
-        if at is None:
-            lines = lines[:len(lines) - (1 if lines and not lines[-1] else 0)] + [lit, ""]
-        else:
-            lines[at:at] = [lit]
-    path.write_text("\n".join(lines), encoding="utf-8")
-
-
-# ------------------------------------------------------------------ convert: old-form sections into visual scripts
-# A section written before visual scripts held its visual in Python: USE, DATA, SLOTS, NAMES, FORMAT and a CHART dict or
-# an HTML string. `python run.py convert` writes each one's sections/sN_<name>.visual.js: the library's own script when
-# its item has one (re-added with the section's recorded wiring), else a script written from the CHART dict, else a stub
-# with a MANUAL line. The replaced lines go to sN_<name>.visual.old.txt, which no build reads.
-
-CONVERT_DROP = ("USE", "DATA", "SLOTS", "NAMES", "FORMAT", "CHART", "HTML", "SCRIPTS")
-CONVERT_COMMENT = re.compile(r"^#\s*(Wiring: the visual's slots|[A-Z]{2}-\d+ takes:|recipe:|[A-Z]{2}-\d+ \S+, copied from the "
-                             r"design library|The drawing: its rows refill|Your own chart:|SLOTS column goes|Your own HTML:|"
-                             r"puts a SLOTS column|Classes: the library's kit)")
-AXIS_TYPES = ("category", "value", "time", "log")
 JS_IDENT = re.compile(r"^[A-Za-z_$][\w$]*$")
 
 
@@ -3739,533 +3894,19 @@ def js_text(v, ind: int = 0) -> str:
     return json.dumps(str(v), ensure_ascii=False)
 
 
-def js_title(c) -> str:
-    """The runtime's h.title: paid_amount -> Paid amount, measure_a -> Measure A."""
-    s = re.sub(r"\s+", " ", re.sub(r"[_-]+", " ", str(c))).strip()
-    s = re.sub(r"(^|\s)([a-z])(?=\s|$)", lambda m: m.group(1) + m.group(2).upper(), s)
-    return s[:1].upper() + s[1:]
-
-
-def _marks(o) -> list:
-    out = []
-
-    def go(x, parent, key):
-        if isinstance(x, list):
-            for i, v in enumerate(x):
-                go(v, x, i)
-        elif isinstance(x, dict):
-            if isinstance(x.get("slot"), str):
-                out.append((x, parent, key))
-            for k in list(x):
-                go(x[k], x, k)
-    go(o, None, None)
-    return out
-
-
-def _parts(spec: str) -> list:
-    return [s.strip().lstrip("=") for s in str(spec).split(":")[0].split(",")]
-
-
-class Unconvertible(Exception):
-    """A CHART this writer does not turn into a script (a map series, records, per-point colour columns)."""
-
-
-def chart_script(chart: dict, smap: dict, names: dict, fmts: dict, note: list, head: str, table: str) -> tuple:
-    """An old CHART dict, its slots wired to columns, as a visual script. -> (text, manual lines)."""
-    o = copy.deepcopy(chart)
-    marks = _marks(o)
-    kinds = {s["name"]: s for s in note if "name" in s}
-    order = list(kinds) + [k for k in smap if k not in kinds]
-    order += [p for m in marks for p in _parts(m[0]["slot"]) if p not in order]
-    many = {k: (kinds[k]["count"] in ("one or more", "any")) if k in kinds else len(smap.get(k) or []) > 1 for k in order}
-    consts, manual, comments = {}, [], {}
-    for k in order:
-        cols = smap.get(k) or []
-        lit = [c for c in cols if not isinstance(c, str)]
-        cols = [c for c in cols if isinstance(c, str)]
-        name = k.replace("-", "_")
-        if lit:
-            comments[name] = f"MANUAL: {k}: was {lit[0]:g} in SLOTS; add a column holding it to the table and name it here"
-            manual.append(comments[name])
-        consts[name] = cols if many[k] else (cols[0] if cols else None)
-        if not cols and k in kinds and kinds[k]["count"] in ("one", "one or more") and name not in comments:
-            comments[name] = f"MANUAL: {k}: give a {'number' if kinds[k]['kind'] == 'number' else 'text'} column of {table}"
-            manual.append(comments[name])
-    fconst = {}
-    for k in order:
-        cols = [c for c in smap.get(k) or [] if isinstance(c, str)]
-        spec = next((new_spec(fmts.get(c) or fmts.get("*")) for c in cols if fmts.get(c) or fmts.get("*")), None)
-        if spec:
-            fconst[k] = "format" if k == "value" else f"{k.replace('-', '_')}_format"
-            consts[fconst[k]] = spec
-    own_names = {c: w for c, w in (names or {}).items() if isinstance(w, str) and w != js_title(c)}
-    k_ = lambda s: s.replace("-", "_")  # noqa: E731
-    one = lambda s: k_(s) if not many.get(s) else f"{k_(s)}[0]"  # noqa: E731
-    title = (lambda ce: f"names[{ce}] || h.title({ce})") if own_names else (lambda ce: f"h.title({ce})")
-    plain_tpl = re.compile(r"^\$?\{(c|value)(:(short|comma))?\}[%KMB]?$")
-
-    def fmt_label(x, slot):
-        for lk in ("label", "endLabel"):
-            lb = x.get(lk)
-            if isinstance(lb, dict) and slot in fconst and (not lb.get("formatter") or (
-                    isinstance(lb.get("formatter"), str) and plain_tpl.match(lb["formatter"]))):
-                lb["formatter"] = JS(f"h.fmt({fconst[slot]})")
-
-    def data_of(x, ce):
-        styled = [(i, {a: b for a, b in d.items() if a != "value"}) for i, d in enumerate(x.get("data") or [])
-                  if isinstance(d, dict) and "value" in d and set(d) - {"value"}]
-        for _, st in styled:
-            if isinstance(st.get("label"), dict):
-                st["label"].pop("formatter", None)
-        if not styled:
-            return JS(f"rows.map(r => r[{ce}])")
-        pick = " : ".join(f"i === {i} ? {js_text(dict(value=JS(f'r[{ce}]'), **st))}" for i, st in styled)
-        return JS(f"rows.map((r, i) => {pick} : r[{ce}])")
-
-    def remove(m):
-        if isinstance(m[1], list):
-            m[1][:] = [x for x in m[1] if x is not m[0]]
-
-    def put(m, value):
-        m[1][m[2] if isinstance(m[1], dict) else next(i for i, x in enumerate(m[1]) if x is m[0])] = value
-
-    # value axes: the format of the first series drawn on them
-    for key in ("xAxis", "yAxis"):
-        axes = o.get(key) if isinstance(o.get(key), list) else [o.get(key)]
-        for j, ax in enumerate(axes):
-            if not isinstance(ax, dict) or (ax.get("type") or ("value" if key == "yAxis" else "category")) != "value":
-                continue
-            own = (ax.get("axisLabel") or {}).get("formatter")
-            if own and not (isinstance(own, str) and plain_tpl.match(own)):
-                continue
-            for x, _, _ in marks:
-                ps = _parts(x["slot"])
-                if str(x.get("type") or "") in AXIS_TYPES or ":" in x["slot"] or int(x.get(key + "Index") or 0) != j:
-                    continue
-                s = (ps[0] if key == "xAxis" else ps[-1]) if len(ps) > 1 else ps[0]
-                if s in fconst:
-                    ax["axisLabel"] = {**(ax.get("axisLabel") or {}), "formatter": JS(f"h.fmt({fconst[s]})")}
-                    break
-    groups = {}
-    for m in marks:
-        x = m[0]
-        if len(_parts(x["slot"])) == 1 and ":" not in x["slot"] and not x["slot"].startswith("=") \
-                and str(x.get("type") or "") not in AXIS_TYPES:
-            groups.setdefault(_parts(x["slot"])[0], []).append(m)
-    for m in reversed(marks):
-        x, spec = m[0], m[0].pop("slot")
-        ps = _parts(spec)
-        if x.get("type") == "map" or "columns" in x or "color_column" in x or "label_column" in x:
-            raise Unconvertible(spec)
-        if ":" in spec:                                   # a figure: one property takes the first value of a column
-            prop, k = spec.split(":", 1)[1], k_(ps[0])
-            x[prop] = JS(f"h.first(rows, {one(ps[0])})")
-            if str(x.get("type") or "") in AXIS_TYPES or not isinstance(m[1], (list, dict)):
-                continue
-            put(m, JS(f"...({k} == null ? [] : [{js_text(x)}])") if isinstance(m[1], list)
-                else JS(f"{k} == null ? undefined : {js_text(x)}"))
-            continue
-        if len(ps) > 1:                                   # "x,y": rows of [x, y]; a row with an empty cell left out
-            if any(consts.get(k_(p)) in (None, []) for p in ps):
-                remove(m)
-                continue
-            ces = ", ".join(one(p) for p in ps)
-            x["data"] = JS(f"rows.filter(r => [{ces}].every(c => r[c] != null)).map(r => [{', '.join(f'r[{one(p)}]' for p in ps)}])")
-            fmt_label(x, ps[-1])
-            continue
-        s = ps[0]
-        if str(x.get("type") or "") in AXIS_TYPES:       # an axis takes the slot's first column
-            if consts.get(k_(s)) not in (None, []):
-                x["data"] = JS(f"h.unique(rows, {one(s)})" if x.get("type") == "category" else f"rows.map(r => r[{one(s)}])")
-            continue
-        if spec.startswith("="):                          # a follower (a lollipop's dot): the slot's first column
-            if consts.get(k_(s)) in (None, []):
-                remove(m)
-                continue
-            x["data"] = data_of(x, one(s))
-            fmt_label(x, s)
-            continue
-        ms = groups.get(s, [])
-        idx = next(i for i, g in enumerate(ms) if g[0] is x)
-        mixed = len({str(g[0].get("type")) for g in ms}) > 1
-        if consts.get(k_(s)) in (None, []):
-            remove(m)
-            continue
-        fmt_label(x, s)
-        if not many.get(s) or mixed or not isinstance(m[1], list):
-            if idx and not mixed:                         # one column for several marks of one type: the first takes it
-                remove(m)
-                continue
-            x["data"] = data_of(x, one(s))
-            if not x.get("name"):
-                x["name"] = JS(title(one(s)))
-            continue
-        last, k = idx == len(ms) - 1, k_(s)
-        if not x.get("name"):
-            x["name"] = JS(title("c" if last else f"{k}[{idx}]"))
-        if last:
-            x["data"] = data_of(x, "c")
-            body = js_text(x, 2)
-            put(m, JS(f"...{k}{f'.slice({idx})' if idx else ''}.map(c => ({body}))"))
-        else:
-            x["data"] = data_of(x, f"{k}[{idx}]")
-            put(m, JS(f"...({k}.length > {idx} ? [{js_text(x, 2)}] : [])"))
-    for ax in (o.get("yAxis") if isinstance(o.get("yAxis"), list) else [o.get("yAxis")]):   # room for a named value axis
-        if isinstance(ax, dict) and ax.get("name") and ax.get("show") is not False and (ax.get("nameLocation") or "end") == "end":
-            g = o.get("grid")
-            if isinstance(g, dict) and isinstance(g.get("top"), (int, float)) and g["top"] < 36:
-                g["top"] = 36
-    names_c = ["file"] + list(consts)
-    w = max(len(n) for n in names_c)
-    lines = [head] + ([f"// data: {'; '.join(s['name'] + ' (' + s['kind'] + ', ' + s['count'] + ')' for s in note if 'name' in s)}"]
-                      if note and all("name" in s for s in note) else [])
-    lines.append(f"const {'file'.ljust(w)} = {json.dumps(table)};")
-    for n, v in consts.items():
-        lines.append(f"const {n.ljust(w)} = {json.dumps(v, ensure_ascii=False)};" + (f"   // {comments[n]}" if n in comments else ""))
-    lines.append("")
-    if own_names:
-        lines.append(f"const names = {js_text(own_names)};   // the words a reader sees for a column")
-        lines.append("")
-    lines.append(f"export default (rows, h) => ({js_text(o)});")
-    return "\n".join(lines) + "\n", manual
-
-
-def stub_script(head: str, table: str, stem: str) -> str:
-    return (f"{head}\n// MANUAL: write this visual again: its old form is in {stem}.visual.old.txt. Return an ECharts option, a "
-            "draw function (el) => { ... } or h.html`...`\n"
-            f"const file = {json.dumps(table)};\n\n"
-            "export default (rows, h) => h.html`<p class=\"lib-note\">This visual is still to be written again.</p>`;\n")
-
-
-def _old_lines(text: str, names) -> tuple:
-    """(the section file without those top-level assignments and the old wiring comments, the lines taken out, where the
-    first one was)."""
-    import ast
-    tree = ast.parse(text)
-    lines = text.split("\n")
-    drop = set()
-    for st in tree.body:
-        if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name) and st.targets[0].id in names:
-            drop.update(range(st.lineno - 1, st.end_lineno))
-    drop.update(i for i, ln in enumerate(lines) if CONVERT_COMMENT.match(ln))
-    first = min(drop) if drop else len(lines)
-    kept = [ln for i, ln in enumerate(lines) if i not in drop]
-    return kept, [lines[i] for i in sorted(drop)], first - sum(1 for i in drop if i < first)
-
-
-PH_RE = re.compile(r"\{([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)(?::([^{}]*))?\}")
-
-
 def js_template(s: str) -> str:
     """Text as the literal part of a JS template string."""
     return s.replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${")
 
 
-def figures_script(markup: str, head: str, base: str, rep, runner) -> tuple:
-    """(a visual script returning markup as h.html, MANUAL lines): each {section.metric:format} placeholder in it becomes a
-    column const (base, base_2, ...; their formats format, base_2_format, ...) of that section's "<section id>::metrics"
-    (the first section read is const file, each other one a <name>_file), read with h.first and h.format."""
-    srcs, slots, consts, note, manual = [], {}, [], [], []
-    names = {SECTION_FILE_RE.match(s).group(2): s for s in list(getattr(rep, "ALL_SECTIONS", {}) or rep.SECTION_IDS)}
-
-    def expr(m):
-        field, spec = m.group(1), m.group(2) or ""
-        if "." not in field:
-            manual.append(f"{m.group(0)} names no section: write it as a figure from the header")
-            return js_template(m.group(0))
-        sec, key = field.split(".", 1)
-        if sec == "params":
-            v = runner.all_params().get(key)
-            manual.append(f"{m.group(0)} was a threshold from PARAMS, now typed as {fmt_value(v, spec)}: give it a column or keep it")
-            return js_template(fmt_value(v, spec))
-        sid = names.get(sec) or (sec if sec in names.values() else None)
-        if not sid:
-            manual.append(f"{m.group(0)}: no section {sec}: write it as a figure from the header")
-            return js_template(m.group(0))
-        name = SECTION_FILE_RE.match(sid).group(2)
-        src = f"{sid}::metrics"
-        if src not in [s for _, s in srcs]:
-            srcs.append(("file" if not srcs else f"{name}_file", src))
-        cname = next(c for c, s in srcs if s == src)
-        try:
-            v = runner.run(name)["metrics"].get(key)
-        except Stop:
-            v = None
-        numeric = isinstance(v, (int, float)) and not isinstance(v, bool)
-        k = (src, key, spec if numeric else "")
-        if k not in slots:
-            slot = base if not slots else f"{base}_{len(slots) + 1}"
-            slots[k] = slot
-            fmt = (new_spec(spec) if spec else ",") if numeric else None
-            if fmt and fmt.lstrip("+") in ("short", "$short"):   # the old words had no decimal from 10 up (719K, not 719.4K)
-                a = abs(float(v))
-                a = next((a / s for s in (1e9, 1e6, 1e3) if a >= s), a)
-                fmt += ".0" if a >= 10 else ""
-            consts.append((slot, key, fmt))
-            note.append(f"{slot} ({'number' if numeric else 'text'}, figure)")
-        slot = slots[k]
-        fmt = next(f for s_, _, f in consts if s_ == slot)
-        rows = "rows" if cname == "file" else f"files[{cname}]"
-        fname = "format" if slot == base else f"{slot}_format"
-        return "${" + (f"h.format(h.first({rows}, {slot}), {fname})" if fmt else f"h.first({rows}, {slot})") + "}"
-
-    out, last = [], 0
-    for m in PH_RE.finditer(markup):
-        out.append(js_template(markup[last:m.start()]))
-        out.append(expr(m))
-        last = m.end()
-    out.append(js_template(markup[last:]))
-    if not srcs:
-        srcs.append(("file", f"{rep.SECTION_IDS[0]}::metrics" if rep.SECTION_IDS else "data/figures.csv"))
-    pairs = [(c, s) for c, s in srcs]
-    for slot, key, fmt in consts:
-        pairs.append((slot, key))
-        if fmt:
-            pairs.append(("format" if slot == base else f"{slot}_format", fmt))
-    w = max(len(c) for c, _ in pairs)
-    lines = [head] + ([f"// data: {'; '.join(note)}"] if note else [])
-    lines += [f"// MANUAL: {x}" for x in manual]
-    lines += [f"const {c.ljust(w)} = {json.dumps(v, ensure_ascii=False)};" for c, v in pairs]
-    body = "".join(out).strip("\n")
-    return "\n".join(lines) + "\n\nexport default (rows, h, files) => h.html`\n" + body + "`;\n", manual
-
-
-def _drop_assignments(path: Path, names, comment_words=()) -> list:
-    """Top-level assignments of those names taken out of a .py file (with the comment lines right above the first one that
-    hold any of comment_words); returns the names taken out."""
-    import ast
-    src = path.read_text(encoding="utf-8")
-    lines, drop, gone, starts = src.split("\n"), set(), [], []
-    for st in ast.parse(src).body:
-        if isinstance(st, ast.Assign) and len(st.targets) == 1 and getattr(st.targets[0], "id", "") in names:
-            drop.update(range(st.lineno - 1, st.end_lineno))
-            gone.append(st.targets[0].id)
-            starts.append(st.lineno - 1)
-    for s0 in starts if comment_words else []:   # the comment block right above any of them, when it speaks of them
-        i, block = s0 - 1, []
-        while i >= 0 and lines[i].lstrip().startswith("#"):
-            block.append(i)
-            i -= 1
-        if any(any(w in lines[k].lower() for w in comment_words) for k in block):
-            drop.update(block)
-    out = []
-    for i, ln in enumerate(lines):   # a run of lines taken out leaves one blank line where it was, not two
-        if i in drop or (not ln.strip() and out and not out[-1].strip() and (i - 1) in drop):
-            continue
-        out.append(ln)
-    path.write_text("\n".join(out), encoding="utf-8")
-    return gone
-
-
-def convert_masthead(rep, runner) -> int:
-    """report.py's masthead settings (TITLE, DESCRIPTION, PREPARED_BY, DATE, PERIOD, LOGO) typed into page.html's masthead
-    spots, then deleted from report.py. A placeholder in PERIOD becomes the period box, masthead.visual.js."""
-    olds = getattr(rep, "OLD_MASTHEAD", None) or []
-    if not olds:
-        return 0
-    page = _page()
-    m = MASTHEAD_RE.search(page)
-    if not m:
-        print("note: page.html has no masthead block (it predates mastheads): report.py's masthead settings are left as they are")
-        return 0
-    vals = getattr(rep, "OLD_VALUES", {}) or {}
-    filler = Filler(runner)
-    today = dt.date.today()
-    put, said = {}, []
-    put["title"] = html.escape(str(vals.get("TITLE") or rep.TITLE))
-    desc = vals.get("DESCRIPTION", None)
-    if desc is None:
-        desc = "" if _same(str(vals.get("TITLE") or rep.TITLE), rep.QUESTION) else rep.QUESTION
-    desc = str(desc or "").strip()
-    if PH_RE.search(desc):
-        desc = filler.fill(desc, "report.py DESCRIPTION", [], check=False)
-        said.append("MANUAL: page.html masthead description: its figures were placeholders and are now typed; give them a "
-                    "box or keep them as words")
-    put["description"] = rich(desc) if desc else ""
-    put["prepared-by"] = html.escape(str(vals.get("PREPARED_BY") or "").strip())
-    d = vals.get("DATE", None)
-    put["date"] = html.escape(f"{today.day} {today:%B %Y}" if d is None else str(d).strip())
-    period = str(vals.get("PERIOD") or "").strip()
-    if PH_RE.search(period):
-        mk = re.search(r'data-masthead="([^"]+)"', m.group(2))
-        head = (f"// {m.group(1)} {mk.group(1) if mk else 'masthead'}, copied from the design library (converted from its old "
-                "form). Edit freely.")
-        script, manual = figures_script(html.escape(period, quote=False), head, "value", rep, runner)
-        script = script.replace("h.html`\n", "h.html`", 1)
-        (ROOT / MASTHEAD_FILE).write_text(script, encoding="utf-8")
-        put["period"] = f'<span data-visual-file="{MASTHEAD_FILE}"></span>'
-        said.append(f"period: its placeholders became the period box, {MASTHEAD_FILE}")
-        said += [f"MANUAL: {x} ({MASTHEAD_FILE})" for x in manual]
-    else:
-        put["period"] = html.escape(period)
-    put["logo"] = logo_markup(vals.get("LOGO", ""))
-    tree, seen = h_parse(m.group(2)), set()
-
-    def fill(n, _):
-        s = h_attr(n, "data-spot")
-        if s in put:
-            n["children"] = [put[s]] if put[s] else []
-            seen.add(s)
-            return False
-    h_walk(tree, fill)
-    for spot, key in FIELDS.items():
-        if spot not in seen and put.get(spot):
-            said.append(f"note: {key} has no spot in masthead {m.group(1)}: dropped ({put[spot][:60]})")
-    page = page[:m.start(2)] + h_serialize(tree) + page[m.end(2):]
-    OLD_PAGE_FILE.write_text(page, encoding="utf-8")
-    gone = _drop_assignments(ROOT / "report.py", set(MASTHEAD_SETTINGS), ("page top", "masthead", "closes up", "placeholders"))
-    print(f"page.html: the masthead's words typed into its block from report.py {', '.join(gone)}; those settings are deleted "
-          "(edit the words in page.html)")
-    for ln in said:
-        print(f"  {ln}")
-    return 1
-
-
-SETTINGS_CSS = r"""/* Page settings and the report's own look: change them freely, then python run.py report. Only the theme's tokens are used,
-   so a theme change restyles it. */
-  /* Page settings: change these freely, then python run.py report. */
-  :root {
-    --section-gap: 40px;     /* space between sections */
-    --text-share: 5fr;       /* side by side: width of the text ... */
-    --visual-share: 7fr;     /* ... and of the visual */
-    --page-width: 1120px;
-    --chart-height: 340px;   /* every chart; one section: HEIGHT = 420 in its file */
-  }
-
-  /* The report's own look. Uses only the theme's tokens, so a theme change restyles it. */
-  * { box-sizing: border-box; }
-  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--body-font);
-         font-variant-numeric: lining-nums; }
-  a { color: var(--blue); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  code { font-size: .92em; background: var(--wash); border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; }
-  .label { font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--blue); }
-  h1, h2, h3 { font-family: var(--heading-font); }
-
-  /* the frame: how the report sits in the shell and under the masthead (by the shell's kind, so any shell fits) */
-  [data-shell] { background: var(--paper); }
-  [data-shell="readout"] .sh-col { width: min(calc(var(--page-width) - 80px), calc(100% - 80px)); }
-  [data-shell="readout"] > [data-spot="masthead"] [data-masthead] {
-    padding-left: max(40px, calc((100% - var(--page-width)) / 2 + 40px));
-    padding-right: max(40px, calc((100% - var(--page-width)) / 2 + 40px)); }
-  [data-spot="sections"] > .sec + .sec { margin-top: calc(var(--section-gap) * .8); }
-  [data-spot="sections"] > .answer { margin-bottom: 8px; }
-  [data-shell="tabs"] [data-spot="sections"] > section { margin-top: 0; padding-top: 4px; border-top: 0; }
-  html.is-export [data-shell="tabs"] [data-spot="sections"] > section[data-tab-hidden]:not([hidden]),
-  html.all-tabs [data-shell="tabs"] [data-spot="sections"] > section[data-tab-hidden]:not([hidden]) { display: block; }
-  html.is-export [data-shell="tabs"] [data-spot="sections"] > section + section,
-  html.all-tabs [data-shell="tabs"] [data-spot="sections"] > section + section { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--rule); }
-  [data-spot="footer"] > .foot-body { flex: 1 1 100%; }
-
-  /* the masthead's period box (masthead.visual.js) sits in its line of text */
-  [data-masthead] [data-visual], [data-masthead] [data-visual] > .visual-out { display: inline; }
-
-  /* controls: under the masthead sit in the shell's own band (.sh-controls); at the top of a section, here */
-  .sec-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; margin: 0 0 22px; }
-
-  /* the answer */
-  .answer { background: var(--paper); border: 1px solid var(--rule); border-left: 5px solid var(--blue);
-            border-radius: var(--radius); padding: 22px 28px 22px 26px; }
-  .answer .headline { font-size: 22px; line-height: 1.35; font-weight: 600; color: var(--navy); margin: 6px 0; max-width: 40em; }
-  .answer .basis { font-size: 13px; color: var(--muted); margin: 0; max-width: 60em; }
-  .answer .bullets { margin-top: 16px; font-size: 15.5px; max-width: 56em; }
-
-  /* figures in the answer: one row, equal width */
-  .kpis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 250px); gap: 0; }
-  .answer .kpis { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--rule); }
-  .kpi { border-left: 3px solid var(--rule); padding: 2px 16px 2px 14px; }
-  .kpi:first-child { border-left-color: var(--blue); }
-  .kpi-value { font-size: 30px; line-height: 1.1; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .kpi-label { font-size: 13px; color: var(--ink); margin-top: 4px; font-weight: 600; }
-  .kpi-note { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
-  .sec .sec-content > .kpis { margin: 4px 0 22px; }
-
-  /* bullets */
-  .bullets { list-style: none; margin: 0; padding: 0; max-width: 46em; }
-  .bullets li { position: relative; padding-left: 20px; margin: 0 0 10px; }
-  .bullets li:last-child { margin-bottom: 0; }
-  .bullets li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 7px; height: 7px; background: var(--blue); }
-  .bullets strong { color: var(--navy); }
-  .bullets.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 24px; max-width: none; }
-  .bullets.cols li { padding: 12px 0 0; margin: 0; border-top: 2px solid var(--navy); }
-  .bullets.cols li::before { display: none; }
-
-  /* contents */
-  .contents { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 32px;
-              padding: 20px 0 22px; border-bottom: 1px solid var(--rule); font-size: 14px; line-height: 1.4; }
-  .contents .label { grid-column: 1 / -1; color: var(--muted); }
-  .contents a { color: var(--ink); display: grid; grid-template-columns: 30px minmax(0, 1fr); }
-  .contents .num { color: var(--blue); font-weight: 700; }
-
-  /* sections: LAYOUT in a section file is side, flip, above or below */
-  .sec { padding: var(--section-gap) 0 8px; }
-  .sec + .sec { border-top: 1px solid var(--rule); margin-top: calc(var(--section-gap) * .8); }
-  .sec-head { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: start; margin-bottom: 20px; }
-  .sec-head .num { font-size: 26px; line-height: 1.1; font-weight: 300; color: var(--blue); font-variant-numeric: tabular-nums; }
-  h2 { font-size: 22px; line-height: 1.3; margin: 0; color: var(--navy); font-weight: var(--heading-weight); max-width: 38em; }
-  .body { display: grid; gap: 22px 40px; align-items: start; }
-  .body .text { grid-area: text; min-width: 0; padding-top: 6px; font-size: 15.5px; }
-  .body .visual { grid-area: visual; min-width: 0; }
-  .lay-side { grid-template-columns: minmax(0, var(--text-share)) minmax(0, var(--visual-share)); grid-template-areas: "text visual"; }
-  .lay-flip { grid-template-columns: minmax(0, var(--visual-share)) minmax(0, var(--text-share)); grid-template-areas: "visual text"; }
-  .lay-above { grid-template-areas: "visual" "text"; }
-  .lay-below { grid-template-areas: "text" "visual"; }
-  .lay-one { grid-template-columns: minmax(0, 1fr); }
-  .body.lay-one > .text, .body.lay-one > .visual { grid-area: auto; }
-  .chart-error { color: var(--muted); font-style: italic; padding: 24px 0; }
-  .export { font-size: 13px; color: var(--muted); margin: 14px 0 0; }
-
-  /* footer */
-  footer h3 { font-size: 11.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--navy); margin: 0 0 14px; }
-  footer h4 { font-size: 12.5px; color: var(--ink); margin: 0 0 4px; }
-  footer ul { margin: 0 0 14px; padding-left: 18px; }
-  footer li { margin: 2px 0; }
-  footer p { margin: 0 0 12px; }
-  .foot-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 36px; }
-  .foot-line { border-top: 1px solid var(--rule); padding-top: 12px; margin-top: 4px; }
-
-  @media screen and (max-width: 640px) {
-    [data-shell="readout"] .sh-col { width: calc(100% - 32px); }
-    [data-shell="readout"] > [data-spot="masthead"] [data-masthead] { padding-left: 16px; padding-right: 16px; }
-  }
-  @media screen and (max-width: 820px) {
-    .lay-side, .lay-flip { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "visual"; }
-    .foot-grid { grid-template-columns: 1fr; gap: 22px; }
-    .kpis { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
-    .sec-head { grid-template-columns: 40px minmax(0, 1fr); }
-  }
-  @media print {
-    @page { margin: 14mm 12mm; }
-    body { font-size: 10.5pt; }
-    [data-shell="readout"] .sh-col { width: auto; margin-left: 14px; margin-right: 14px; }
-    [data-shell="readout"] > [data-spot="masthead"] [data-masthead] { padding-left: 14px; padding-right: 14px; }
-    .contents { display: none; }
-    .sec { padding-top: 22px; }
-    .sec-head, h2 { break-after: avoid; }
-    .body, .answer, .kpis, .sec-controls, [data-item] { break-inside: avoid; }
-    footer { break-inside: avoid; }
-  }
-"""
-
-
-# ------------------------------------------------------------------ convert: the old page.html, controls and frames
-# An old-form report keeps its page in one file, page.html (theme tokens, masthead and frame blocks with the masthead's words
-# typed in, the page settings), its controls as one controls/NAME.html holding a data-shows list, and a section's layout markup
-# as FRAME in its .py. `python run.py convert` splits them into the new form; page.html is kept as page.html.old.txt.
+# ------------------------------------------------------------------ the oldest form: recognised, never converted
+# An oldest-form report keeps its page in one file, page.html (theme tokens, masthead and frame blocks with the masthead's
+# words typed in, the page settings), its controls as one controls/NAME.html holding a data-shows list, and a section's layout
+# markup as FRAME in its .py. A build stops on them (old_report_forms); no tool here converts them any more.
 
 OLD_PAGE_FILE = ROOT / "page.html"
 MASTHEAD_RE = re.compile(r"<!-- masthead (MH-\d+) -->\n([\s\S]*?)\n?<!-- /masthead -->")
-FRAME_RE = re.compile(r"<!-- frame (SH-\d+) -->")
-FIELDS = {"title": "TITLE", "description": "DESCRIPTION", "prepared-by": "PREPARED_BY", "date": "DATE",
-          "period": "PERIOD", "logo": "LOGO"}
 OLD_SHOWS_RE = re.compile(r'<script type="application/json" data-shows>([\s\S]*?)</script>')
-
-
-def _page() -> str:
-    if not OLD_PAGE_FILE.exists():
-        raise Stop("page.html is missing")
-    return OLD_PAGE_FILE.read_text(encoding="utf-8")
 
 
 def masthead_spot_text(spot: str) -> str:
@@ -4286,22 +3927,10 @@ def page_title(fallback: str = "") -> str:
     return masthead_spot_text("title") or fallback
 
 
-def old_shows_of(markup: str):
-    """An old control's data-shows list (a dict), or None when it has none."""
-    m = OLD_SHOWS_RE.search(markup)
-    if not m:
-        return None
-    try:
-        d = json.loads(m.group(1).strip() or "{}")
-    except ValueError:
-        return {}
-    return d if isinstance(d, dict) else {}
-
-
 def old_report_forms(rep) -> list:
     """The old-form pieces outside the section visuals, each named: page.html, controls with a data-shows block, texts/*.html,
     report.py's SECTIONS, CONTROLS, TEXTS and masthead settings, WHEN in a section, data-when in a visual script. A build stops
-    on them and names convert."""
+    on them and says no tool converts them."""
     out = []
     if OLD_PAGE_FILE.is_file():
         out.append(f"page.html (now page/ files and the map's theme, frame and masthead lines)")
@@ -4318,430 +3947,12 @@ def old_report_forms(rep) -> list:
     for stem, sec in (getattr(rep, "ALL_SECTIONS", None) or {}).items():
         if "when" in sec:
             out.append(f"sections/{stem}.py WHEN")
-    for f in sorted(list(SECTIONS_DIR.glob("*.visual*.js")) + (list(TEXTS_DIR.glob("*.visual.js")) if TEXTS_DIR.is_dir() else [])):
+    pics = getattr(rep, "PICTURES", None)
+    out += [f"{b.ref} data-when" for b in (pics.blocks if pics else []) if WHEN_ATTR_RE.search(b.text)]
+    for f in sorted(TEXTS_DIR.glob("*.visual.js")) if TEXTS_DIR.is_dir() else []:
         if WHEN_ATTR_RE.search(f.read_text(encoding="utf-8")):
             out.append(f"{f.parent.name}/{f.name} data-when")
     return out
-
-
-def convert_page(rep, a) -> int:
-    """page.html split into page/: its theme tokens (and font) into theme.css, settings.css from run.py's SETTINGS_CSS with the
-    page's own settings put in, the frame and the masthead copied from the library folders its markers name, masthead.visual.js
-    moved in; the map's theme, frame and masthead lines written; page.html kept as page.html.old.txt."""
-    if not OLD_PAGE_FILE.is_file():
-        return 0
-    page = _page()
-    lib = find_library(rep, a.library)
-    said = []
-    tok = re.search(r'<style id="tokens"([^>]*)>([\s\S]*?)</style>', page)
-    tid = re.search(r'data-theme="([^"]+)"', tok.group(1)).group(1) if tok and 'data-theme="' in tok.group(1) else ""
-    PAGE_DIR.mkdir(exist_ok=True)
-    if tok:
-        head = f"/* {tid} theme, converted from page.html. Edit freely. */\n" if tid else "/* theme, converted from page.html. Edit freely. */\n"
-        (PAGE_DIR / "theme.css").write_text(head + tok.group(2).strip() + "\n", encoding="utf-8")
-        fonts = re.search(r'<style id="theme-fonts">([\s\S]*?)</style>', page)
-        if fonts:
-            (PAGE_DIR / "theme-fonts.css").write_text("/* theme font, converted from page.html. */\n" + fonts.group(1).strip() + "\n", encoding="utf-8")
-        for lic in sorted(ROOT.glob("*.txt")):   # a font licence that travelled beside the report
-            if "licen" in lic.read_text(encoding="utf-8", errors="ignore")[:400].lower() or "OFL" in lic.name:
-                shutil.move(str(lic), str(PAGE_DIR / lic.name))
-                said.append(f"{lic.name} moved into page/")
-        said.append("page/theme.css" + (" and theme-fonts.css" if fonts else ""))
-    else:
-        print("note: page.html has no theme tokens block: copy a theme by hand: the design library's "
-              "items/themes/TH-01-<name>/theme.css to page/theme.css, and \"theme\": \"page/theme.css\" in page-map.json")
-    # settings.css: run.py's SETTINGS_CSS, with the page's own spacing and width settings
-    mine = {k: v.strip() for k, v in re.findall(r"(--(?:section-gap|text-share|visual-share|page-width|chart-height))\s*:\s*([^;]+);",
-                                                (re.search(r'<style id="page-settings">([\s\S]*?)</style>', page) or [0, ""])[1])}
-    tpl = SETTINGS_CSS
-    for k, v in mine.items():
-        tpl = re.sub(rf"({re.escape(k)}\s*:\s*)[^;]+;", lambda m, v=v: m.group(1) + v + ";", tpl, count=1)
-    (PAGE_DIR / "settings.css").write_text(tpl, encoding="utf-8")
-    said.append("page/settings.css")
-    sh = FRAME_RE.search(page)
-    mh = MASTHEAD_RE.search(page)
-    lines = {}
-    for kind, found, default, folder_type, names, key in (
-            ("shell", sh, "SH-01", "shell", {"frame.html": "frame.html", "frame.css": "frame.css", "frame.js": "frame.js"}, "frame"),
-            ("masthead", mh, "MH-03", "masthead", {"masthead.html": "masthead.html", "masthead.css": "masthead.css"}, "masthead")):
-        iid = found.group(1) if found else default
-        if not found:
-            print(f"note: page.html has no {kind} marker: {default} used")
-        folder, meta = piece_item(lib, iid, folder_type)
-        install_piece(folder, names, said)
-        lines[key] = f"page/{key}.html"
-    box = ROOT / MASTHEAD_FILE
-    if box.is_file():
-        put_page_file(PAGE_DIR / MASTHEAD_BOX, box.read_text(encoding="utf-8"))
-        box.unlink()
-        said.append(f"page/{MASTHEAD_BOX} (moved from beside run.py)")
-    elif mh and masthead_spot_text("period") and rep.SECTION_IDS:   # typed period words: kept as a box that returns them
-        typed = masthead_spot_text("period").replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${")
-        (PAGE_DIR / MASTHEAD_BOX).write_text(
-            "// own: the period words typed in the old page.html, converted. Edit freely.\n"
-            f'const file   = "{rep.SECTION_IDS[0]}::metrics";\n\nexport default (rows, h) => h.html`{typed}`;\n', encoding="utf-8")
-        said.append(f"page/{MASTHEAD_BOX}")
-        print(f"MANUAL: page/{MASTHEAD_BOX} returns the period words typed in page.html ({masthead_spot_text('period')[:60]}): "
-              "make it read the data: point its `const file` at a section's rows (e.g. s1_name::metrics) and return a figure, "
-              "as the library masthead's period.visual.js does")
-    m = copy.deepcopy(rep.MAP) if rep.MAP is not None else read_map()
-    if tok:
-        m["theme"] = "page/theme.css"
-    m["frame"], m["masthead"] = lines["frame"], lines["masthead"]
-    write_map(m)
-    rep.MAP = m
-    OLD_PAGE_FILE.replace(ROOT / "page.html.old.txt")
-    print(f"page.html: split into {', '.join(said)}; the map's theme, frame and masthead lines are written. The old file is "
-          "page.html.old.txt (the masthead's and frame's own edits are in it: redo them in the new copies, then delete it)")
-    return 1
-
-
-def convert_controls(rep, shows_by_control: dict, a) -> int:
-    """Each controls/NAME.html with a data-shows list (or no .js) into controls/NAME.html (its markup, with its options),
-    NAME.css and NAME.js (the library control's script, its name, shows and rows set at the top)."""
-    if not CONTROLS_DIR.is_dir():
-        return 0
-    done = 0
-    for f in sorted(CONTROLS_DIR.glob("*.html")):
-        text = f.read_text(encoding="utf-8")
-        listed = old_shows_of(text)
-        if listed is None and f.with_suffix(".js").is_file() and f.stem not in shows_by_control:
-            continue
-        shows = dict(shows_by_control.get(f.stem) or listed or {})
-        rows = list(shows.pop("rows", []) or [])
-        iid = (re.search(r'data-item="([A-Z]{2}-\d{2,})"', text) or re.search(r"a copy of ([A-Z]{2}-\d{2,})", text) or [0, ""])[1]
-        if not iid:
-            print(f"MANUAL: controls/{f.name}: no library id found in it, so its script cannot be copied: copy its kind by hand (the design library's "
-                  f"items/controls/CL-..-<kind>/control.js to controls/<kind>.js) and give it a line in `controls`")
-            continue
-        folder, meta = piece_item(find_library(rep, a.library), iid, "control")
-        files = piece_files(folder)
-        tree = h_parse(text)
-        root = next((n for n in _all(tree) if h_attr(n, "data-control") is not None), None)
-        if root is None:
-            print(f"MANUAL: controls/{f.name}: no element marked data-control")
-            continue
-        markup = h_serialize(root)
-        markup = OLD_SHOWS_RE.sub("", markup).replace("\n\n", "\n").strip()
-        old = f.with_name(f.name + ".old.txt")
-        old.write_text(text, encoding="utf-8")
-        head = f"<!-- {iid} {meta.get('name')}, copied from the design library. Edit freely. -->\n"
-        f.write_text(head + markup + "\n", encoding="utf-8")
-        _, lib_css, js = split_one_file(files["control.js"].read_text(encoding="utf-8"))
-        for const, val in (("name", json.dumps(f.stem)), ("shows", json.dumps(shows, ensure_ascii=False)), ("rows", json.dumps(rows))):
-            js, _ = set_const(js, const, val)
-        f.with_suffix(".js").write_text(js, encoding="utf-8")
-        if lib_css or "control.css" in files:
-            f.with_suffix(".css").write_text(f"/* {iid} {meta.get('name')}, copied from the design library. Edit freely. */\n" + lib_css
-                                             if lib_css else files["control.css"].read_text(encoding="utf-8"), encoding="utf-8")
-        done += 1
-        print(f"controls/{f.name}: split into {f.name} (its markup and options), {f.stem}.css and {f.stem}.js ({iid}'s script, "
-              f"shows {json.dumps(shows, ensure_ascii=False)}); the old file is {old.name}")
-    return done
-
-
-def convert_frames(rep) -> int:
-    """Each section's FRAME (the layout's markup in its .py) into sections/sN_<name>.frame.html with {{chart}} places, FRAME deleted."""
-    done = 0
-    for stem, sec in (getattr(rep, "ALL_SECTIONS", None) or {}).items():
-        old = sec.get("frame_old")
-        if not isinstance(old, str) or not old.strip():
-            continue
-        tree = h_parse(old)
-
-        def swap_boxes(n):
-            kids = []
-            for k in n["children"]:
-                if is_el(k):
-                    spot = h_attr(k, "data-spot") or ""
-                    if re.fullmatch(r"chart(-\d+)?", spot):
-                        kids.append("{{" + spot + "}}")
-                        continue
-                    if h_attr(k, "data-visual-file") is not None:   # a note's box: the text belongs to the map now
-                        continue
-                    swap_boxes(k)
-                kids.append(k)
-            n["children"] = kids
-        swap_boxes(tree)
-        lay = str(sec.get("layout") or "")
-        text = h_serialize(tree).strip()
-        (SECTIONS_DIR / f"{stem}.frame.html").write_text(f"<!-- {lay} frame, converted from the section's FRAME. Edit freely. -->\n{text}\n", encoding="utf-8")
-        set_py_value(SECTIONS_DIR / f"{stem}.py", "FRAME", None)
-        done += 1
-        print(f"sections/{stem}.py: FRAME moved into sections/{stem}.frame.html ({lay}); its boxes are {{{{chart}}}} places")
-    return done
-
-
-def convert_map(rep) -> int:
-    """page-map.json written from report.py's SECTIONS, CONTROLS and TEXTS and the words typed in page.html's masthead (title,
-    description, prepared by, date, logo; they are blanked there, the map fills them at every build); then the three names
-    leave report.py. A map already there keeps its own values: only what it lacks is added."""
-    if rep.MAP is not None and not rep.OLD_NAMES and not rep.OLD_MASTHEAD:
-        return 0
-    words, page, m = {}, "", None
-    if (ROOT / "page.html").is_file():
-        page = _page()
-        m = MASTHEAD_RE.search(page)
-    tree = h_parse(m.group(2)) if m else None
-    if tree is not None:
-        def read(n, _):
-            spot = h_attr(n, "data-spot")
-            key = next((k for k, v in MAP_SPOT.items() if v == spot), None)
-            if key and not h_attr(n, "data-visual-file"):
-                inner = "".join(h_serialize(c) if isinstance(c, dict) else str(c) for c in n["children"]).strip()
-                if key == "logo":
-                    img = re.fullmatch(r'<img\b[^>]*?\bsrc="([^"]*)"[^>]*>', inner)
-                    words[key] = (html.unescape(img.group(1)) if img and not img.group(1).startswith("data:") else inner)
-                else:
-                    words[key] = plain_text(inner)
-                n["children"] = []
-                return False
-        h_walk(tree, read)
-    entries = [str(s) for s in rep.SECTION_IDS] if rep.MAP is None else list(rep.MAP["sections"])
-    controls = dict(getattr(rep, "CONTROLS", None) or {}) if rep.MAP is None else (dict(rep.MAP["controls"]) if isinstance(rep.MAP["controls"], dict) else {})
-    inside = {} if rep.MAP is None else dict(rep.MAP["inside"])
-    if rep.MAP is None:
-        old_texts = getattr(rep, "TEXTS", None) or {}
-        top = []
-        for name, where in old_texts.items():
-            kind, _, sid = str(where).strip().partition(" ")
-            if kind == "masthead":
-                top.append(f"text: {name}")
-            elif kind == "after" and sid in entries:
-                entries.insert(text_run_end(entries, entries.index(sid)), f"text: {name}")
-            elif kind == "in" and sid in entries:
-                inside[name] = sid
-            else:
-                raise Stop(f'report.py TEXTS: "{name}": "{where}" is not a place. Use "masthead", "in <section id>" or '
-                           f'"after <section id>"')
-        entries = top + entries
-    new = dict(rep.MAP) if rep.MAP is not None else {}
-    for k in MAP_WORDS:
-        if not str(new.get(k) or "").strip():
-            new[k] = words.get(k, "")
-    new.update({"controls": controls, "sections": entries, "inside": inside})
-    write_map(new)
-    gone = _drop_assignments(ROOT / "report.py", set(OLD_NAMES), ("order of the sections", "reader inputs", "summaries and notes"))
-    print(f"{MAP_NAME}: written ({len([e for e in entries if entry_text(e) is None])} sections, "
-          f"{len([e for e in entries if entry_text(e) is not None]) + len(inside)} texts, {len(controls)} controls; masthead words: "
-          f"{', '.join(k for k in MAP_WORDS if new.get(k)) or 'none'})"
-          + (f"; report.py {', '.join(gone)} taken out" if gone else ""))
-    return 1
-
-
-def convert_when(rep, shows_out: dict) -> int:
-    """Every section's WHEN and every data-when in a visual script folded into the controls' data-shows lists, then the
-    marks deleted. A row's data-when-NAME becomes its data-value plus a "rows" entry."""
-    files = {f.stem: f for f in sorted(CONTROLS_DIR.glob("*.html"))} if CONTROLS_DIR.is_dir() else {}
-    shows = {}
-    for n, f in files.items():
-        shows[n] = dict(old_shows_of(f.read_text(encoding="utf-8")) or {})
-    changed, done = set(), 0
-    for stem, sec in rep.ALL_SECTIONS.items():
-        if "when" not in sec:
-            continue
-        for part in [p.strip() for p in str(sec.get("when") or "").split(";") if p.strip()]:
-            name, eq, vals = part.partition("=")
-            name = name.strip()
-            if name not in shows:
-                print(f"  MANUAL: sections/{stem}.py WHEN names the control {name}, which is not in controls/: list {stem} "
-                      "in that control's data-shows when you add it")
-                continue
-            if not eq:
-                print(f"  MANUAL: sections/{stem}.py WHEN \"{part}\" (a search, range or date control) shows a whole section "
-                      f"by its text or data-value; data-shows matches table rows only: list it under \"rows\" in "
-                      f"controls/{name}.html if it holds a table")
-                continue
-            for v in [x.strip() for x in vals.split("|") if x.strip()]:
-                lst = shows[name].setdefault(v, [])
-                if stem not in lst:
-                    lst.append(stem)
-            changed.add(name)
-        set_py_value(SECTIONS_DIR / sec["file"], "WHEN", None)
-        done += 1
-        print(f"sections/{stem}.py: WHEN \"{sec.get('when')}\" moved into the controls' data-shows; deleted")
-    vis = sorted(SECTIONS_DIR.glob("*.visual*.js")) + (sorted(TEXTS_DIR.glob("*.visual.js")) if TEXTS_DIR.is_dir() else [])
-    for f in vis:
-        t = f.read_text(encoding="utf-8")
-        if not WHEN_ATTR_RE.search(t):
-            continue
-        owner = re.sub(r"\.visual(-\d+)?\.js$", "", f.name)
-        rel = f"{f.parent.name}/{f.name}"
-
-        def rowmark(mm):
-            name = mm.group(1)
-            if name in shows:
-                lst = shows[name].setdefault("rows", [])
-                if owner not in lst:
-                    lst.append(owner)
-                changed.add(name)
-            else:
-                print(f"  MANUAL: {rel}: data-when-{name} names a control not in controls/")
-            return f' data-value="{mm.group(2)}"'
-        t2 = re.sub(r'\sdata-when-([\w-]+)="([^"]*)"', rowmark, t)
-        for mm in re.finditer(r'\sdata-when="([^"]*)"', t2):
-            print(f"  MANUAL: {rel} line {t2[:mm.start()].count(chr(10)) + 1}: data-when=\"{mm.group(1)}\" on a part of the "
-                  "visual is deleted; a control shows and hides whole sections and texts (data-shows) and table rows (rows)")
-        t2 = re.sub(r'\sdata-when="[^"]*"', "", t2)
-        f.write_text(t2, encoding="utf-8")
-        done += 1
-        print(f"{rel}: its data-when marks folded into the controls' data-shows; deleted")
-    for name in sorted(changed):   # convert_controls writes these lists into each control's .js
-        shows_out[name] = shows[name]
-        done += 1
-    return done
-
-
-def convert_texts(rep, runner) -> int:
-    """Every texts/NAME.html into texts/NAME.visual.js: its sentences as the script's h.html, each placeholder a figure const
-    of its section's metrics; its styles into texts/NAME.css; the old file kept as texts/NAME.visual.old.txt."""
-    if not TEXTS_DIR.is_dir():
-        return 0
-    done = 0
-    for f in sorted(TEXTS_DIR.glob("*.html")):
-        name = f.stem
-        vfile, ofile = TEXTS_DIR / f"{name}.visual.js", TEXTS_DIR / f"{name}.visual.old.txt"
-        if vfile.exists():
-            print(f"texts/{f.name}: texts/{vfile.name} is there already; delete texts/{f.name} by hand")
-            continue
-        raw = f.read_text(encoding="utf-8")
-        said = re.search(r"a copy of ([A-Z]{2}-\d+) ([a-z0-9-]+)", raw)
-        tree = h_parse(raw)
-        kids = tree["children"]
-        css = [k["raw"].strip() for k in kids if is_el(k) and k["tag"] == "style" and k["raw"].strip()]
-        nodes = [k for k in kids if not (is_el(k) and k["tag"] in ("style", "script")) and not (isinstance(k, dict) and "comment" in k)]
-        root = next((k for k in nodes if is_el(k) and h_attr(k, "data-item")), None)
-        iid = h_attr(root, "data-item") if root else (said.group(1) if said else "")
-        iname = said.group(2) if said and said.group(1) == iid else "text"
-        inner = ("".join(h_serialize(c) for c in root["children"]) if root else "".join(h_serialize(k) for k in nodes)).strip("\n")
-        if re.search(r'data-spot="chart(-\d+)?"', inner):   # a note that held its section's chart: it now sits beside it
-            t2 = h_parse(inner)
-
-            def dropc(n, _):
-                n["children"] = [k for k in n["children"] if not (is_el(k) and re.fullmatch(r"chart(-\d+)?", h_attr(k, "data-spot") or ""))]
-            h_walk(t2, dropc)
-            inner = h_serialize(t2).strip("\n")
-        ans = rep.ANSWER
-        inner = inner.replace("{answer.headline}", str(ans.get("headline") or "")).replace("{answer.basis}", str(ans.get("basis") or ""))
-        head = (f"// {iid} {iname}, copied from the design library (converted from its old form). Edit freely." if iid
-                else "// own (converted from its old form)")
-        script, manual = figures_script(inner, head, "figure", rep, runner)
-        vfile.write_text(script, encoding="utf-8")
-        if css:
-            (TEXTS_DIR / f"{name}.css").write_text(f"/* {iid} {iname}'s own styles. Edit freely. */\n" + "\n".join(css) + "\n",
-                                                   encoding="utf-8")
-        ofile.write_text(f"<!-- texts/{f.name} before conversion ({dt.date.today().isoformat()}). No build reads this file: "
-                         f"redo any hand edits in {vfile.name}, then delete it. -->\n" + raw, encoding="utf-8")
-        f.unlink()
-        done += 1
-        print(f"texts/{f.name}: wrote texts/{vfile.name} (its words kept, each placeholder a figure from its section's "
-              f"metrics){'; its styles in texts/' + name + '.css' if css else ''}; the old file is in texts/{ofile.name}")
-        for x in manual:
-            print(f"  MANUAL: {x} (texts/{vfile.name})")
-        if "WORD:" in inner:
-            print(f"  MANUAL: texts/{vfile.name}: sentences still starting WORD: are sample wording: write them")
-    return done
-
-
-def convert(rep, runner, a) -> int:
-    """convert: every old-form section into a .visual.js (the replaced lines kept in .visual.old.txt), report.py's masthead
-    settings and SECTIONS, CONTROLS, TEXTS into page-map.json, WHEN and data-when into the controls' lists, texts/*.html into
-    .visual.js, page.html into page/ files, each control into .html, .css and .js, each FRAME into a .frame.html."""
-    import tempfile
-    note = copy_runtime(rep)   # the shared files: this report's own copies, from the library once
-    if note:
-        print(note)
-    try:
-        lib = find_library(rep, a.library)
-    except Stop:
-        lib = None
-    node = shutil.which("node")
-    if not node or lib is None:
-        print("note: " + ("Node.js is not on the path" if not node else "the design library is not found")
-              + ": every visual is written from its old CHART (or as a stub), none re-added from the library")
-    done = 0
-    for stem, sec in rep.ALL_SECTIONS.items():
-        where, old = f"sections/{stem}.py", old_form(sec)
-        if not old:
-            continue
-        vfile, ofile = SECTIONS_DIR / f"{stem}.visual.js", SECTIONS_DIR / f"{stem}.visual.old.txt"
-        if vfile.exists():
-            print(f"{where}: {vfile.name} is there already; delete its old lines ({', '.join(old)}) by hand")
-            continue
-        res = runner.run(sec["analytic"])
-        table = sec.get("data") or (next(iter(res["tables"])) if len(res["tables"]) == 1 else None)
-        df = table_of(res, table, where) if (table or res["tables"]) else None
-        cols = [str(c) for c in df.columns] if df is not None else []
-        slots = sec.get("slots") or {}
-        used = {c for v in slots.values() for c in (v if isinstance(v, (list, tuple)) else [v]) if isinstance(c, str) and c != "*"}
-        smap = {}
-        for k, v in slots.items():
-            out = []
-            for c in (v if isinstance(v, (list, tuple)) else [v]):
-                out += [x for x in cols if x not in used] if c == "*" else [c]
-            smap[str(k)] = out
-        uid, uname = (str(sec.get("use") or "").split(" ") + [""])[:2]
-        uid = uid if re.fullmatch(r"[A-Z]{2}-\d{2,}", uid) else ""
-        text = (SECTIONS_DIR / f"{stem}.py").read_text(encoding="utf-8")
-        mline = re.search(r"^#\s*[A-Z]{2}-\d+ takes: (.+)$", text, re.M)
-        note = parse_note(mline.group(1)) if mline else []
-        script, how, said, c = None, "", [], {}
-        if uid and lib is not None and node:
-            c = json.loads(node_item(lib, uid, "--json"))[0]
-            note = c.get("data") or note
-            if c.get("script") is not None and df is not None:
-                with tempfile.TemporaryDirectory(prefix="report-convert-") as tmp:
-                    data = Path(tmp) / "rows.json"
-                    data.write_text(json.dumps(frame_rows(df, table), ensure_ascii=False), encoding="utf-8")
-                    args = ["script", uid, "--file", table, "--data", str(data), "--json"]
-                    for k, v in smap.items():
-                        v = [x for x in v if isinstance(x, str)]
-                        if v:
-                            args += ["--col", f"{k}={','.join(v)}"]
-                        spec = next((new_spec((sec.get("format") or {}).get(x)) for x in v if (sec.get("format") or {}).get(x)), None)
-                        if spec:
-                            args += ["--format", f"{k}={spec}"]
-                    try:
-                        made = json.loads(node_item(lib, *args))
-                        script, how = made["script"], f"re-added from the library ({uid})"
-                        said = [f"MANUAL: {m}" for m in made.get("manual") or []] + [f"info: {m}" for m in made.get("info") or []]
-                    except Stop as e:
-                        said = [f"note: {uid} could not be re-added ({e}); written from its old form instead"]
-        head = (f"// {uid} {uname or 'item'}, copied from the design library (converted from its old form). Edit freely."
-                if uid else "// own (converted from its old form)")
-        if script is None and isinstance(sec.get("chart"), dict) and sec.get("html") is None and df is not None:
-            try:
-                script, said2 = chart_script(sec["chart"], smap, sec.get("names") or {}, sec.get("format") or {}, note, head, table)
-                how, said = "written from its old CHART", said + [f"MANUAL: {m}" for m in said2]
-            except Unconvertible as e:
-                said.append(f"note: its CHART has a part this command does not write ({e}); a stub instead")
-        if script is None:
-            script, how = stub_script(head, table or "rows", stem), "a stub to write again (MANUAL)"
-        keep = set(CONVERT_DROP) | ({"CSS", "SCRIPT"} if how.startswith("re-added") or how.startswith("a stub") else set())
-        kept, gone, at = _old_lines(text, keep)
-        adds = []
-        if how.startswith("re-added"):
-            adds += ["CSS = " + py_block(c["css"], raw=True)] if c.get("css") else []
-            adds += ["SCRIPT = " + py_block(c["js"], raw=True) + f"   # {uid}'s own script"] if c.get("js") else []
-            if c.get("key") and "KEY" not in [ln.split("=")[0].strip() for ln in kept if "=" in ln]:
-                adds.append("KEY = " + py_block(c["key"]))
-        kept[at:at] = [f"# The visual: {stem}.visual.js ({how}). Its header names the table and columns it reads."]
-        body = re.sub(r"\n{4,}", "\n\n\n", "\n".join(kept).rstrip("\n")) + "\n" + ("\n".join(adds) + "\n" if adds else "")
-        vfile.write_text(script.rstrip("\n") + "\n", encoding="utf-8")
-        ofile.write_text(f"# The visual of {where} before conversion ({dt.date.today().isoformat()}), {how}. No build reads "
-                         f"this file: redo any hand edits in {vfile.name}, then delete it.\n\n" + "\n".join(gone) + "\n",
-                         encoding="utf-8")
-        (SECTIONS_DIR / f"{stem}.py").write_text(body, encoding="utf-8")
-        done += 1
-        print(f"{where}: wrote sections/{vfile.name} ({how}); the old lines are in sections/{ofile.name}")
-        for ln in said:
-            print(f"  {ln}")
-    shows = {}
-    more = convert_masthead(rep, runner) + convert_when(rep, shows) + convert_texts(rep, runner) + convert_map(rep)
-    more += convert_page(rep, a) + convert_controls(rep, shows, a) + convert_frames(rep)
-    print(f"Converted {done} section{'s' if done != 1 else ''}" + (f" and {more} other piece{'s' if more != 1 else ''}" if more else "")
-          + "." + (" Next: python run.py report, then python run.py shot." if done or more else ""))
-    return 0
 
 
 # ------------------------------------------------------------------ dev mode
@@ -4843,11 +4054,11 @@ def dev_render(children, prefix: str, sink=None) -> str:
             out.append(e[1])
         elif k == "fig":
             raw = e[1]
-            metric, _, spec = raw[1:-1].partition(":")
+            metric, spec = ph_parts(raw)
             i = sid(pos)
             started.add(i)
             out.append(f'<span class="dv-fig" contenteditable="false"{ck(i)} data-ph="{html.escape(raw)}" '
-                       f'data-dv-tip="{html.escape(metric.split("!")[0])} · format {html.escape(spec) if spec else "none"}">{esc(e[2])}</span>')
+                       f'data-dv-tip="{html.escape(metric)} · format {html.escape(spec) if spec else "none"}">{esc(e[2])}</span>')
             pos += 1
         elif k == "typ":
             i = sid(pos)
@@ -4901,10 +4112,60 @@ def dev_plan(ev: list) -> tuple:
                 with_fig.add(sid(pos))
             else:
                 with_typ.add(sid(pos))
-            words.setdefault(sid(pos), []).append(e[1] if e[0] == "fig" else e[1])
+            words.setdefault(sid(pos), []).append(fp_token(e[1]) if e[0] == "fig" else e[1])
             pos += 1
-    fps = {i: hashlib.sha1(re.sub(r"\s+", " ", "".join(w)).strip().encode("utf-8")).hexdigest()[:12] for i, w in words.items()}
+    fp = lambda w: hashlib.sha1(re.sub(r"\s+", " ", "".join(w)).strip().encode("utf-8")).hexdigest()[:12]  # noqa: E731
+    fps = {i: fp(w) for i, w in words.items()}
+    for i, w in words.items():   # the older tool's fingerprints of a checkable sentence with a figure (its figures spelled the old way)
+        if i not in with_typ:
+            continue
+        olds = [legacy_tokens(x) if PH_TOKEN.fullmatch(x) else [x] for x in w]
+        if any(len(o) > 1 for o in olds):
+            combos = [[]]
+            for o in olds:
+                combos = [c + [x] for c in combos for x in o][:5000]
+            DEV_LEGACY.setdefault(fps[i], set()).update(fp(c) for c in combos)
     return vis, cuts, sid, with_fig, with_typ, fps
+
+
+PH_TOKEN = re.compile(r"\{([^{}|:]+)\}")   # a figure as a fingerprint counts it: its name only
+LEGACY_SPELL = re.compile(r"\{[^{}]*\}")
+DEV_LEGACY: dict = {}   # new fingerprint -> the older tool's fingerprints of the same sentence (dev_checked_migrate)
+DEV_CTX: dict = {}      # the page map of the build being marked
+OLD_SPECS = {"$brief": ["$short"], "brief": ["short"], "+$brief": ["+$short"], "+brief": ["+short"], "int": ["", ",d"],
+             "name": [""], ",.2": [",.2f", ""], ",.0": [",.0f", ""]}   # a new format -> the old spellings that printed it
+
+
+def ph_parts(raw: str) -> tuple:
+    """(figure, format) of a placeholder as a chip carries it: {name|format:arg}, or an older {name:spec}."""
+    inner = raw[1:-1]
+    if "|" in inner:
+        a, _, b = inner.partition("|")
+        return a.strip(), b.strip()
+    a, _, b = inner.partition(":")
+    return a.split("!")[0].strip(), b.strip()
+
+
+def fp_token(raw: str) -> str:
+    """A figure as a sentence's fingerprint counts it: {name}, whatever its format and however it is spelled."""
+    if not raw.startswith("{") or not raw.endswith("}") or raw.startswith("${"):
+        return raw   # a text box's ${...}: its code
+    return "{" + ph_parts(raw)[0] + "}"
+
+
+def legacy_tokens(tok: str) -> list:
+    """The placeholders an older report could have written where a sentence now shows {name} (its fingerprint token):
+    the old names (a table's figure in ANSWER was {<section>.<figure>}) times every old spelling of a format."""
+    name = tok[1:-1]
+    parts = name.split(".")
+    names = [name]
+    if len(parts) == 3:   # {topic.table.figure}: each section drawing that table, by its bare name and its id
+        L = layout_mod()
+        pm = DEV_CTX.get("pmap") or {}
+        names = [f"{n}.{parts[2]}" for s, r in L.draws(pm).items() if r == f"{parts[0]}.{parts[1]}" for n in (L.bare(s), s)] or names
+    specs = sorted({sp for v in OLD_SPECS.values() for sp in v} | {".0%", ".1%", ".2%", ".3%", "+.0%", "+.1%", "+.2%", "+.3%", ",",
+                                                                  "$,", ",.1f", ",.3f", "$,.0f", "$,.1f", "$,.2f", "abs.0%", "abs.1%"})
+    return [tok] + [("{" + n + "}") if not sp else ("{" + n + ":" + sp + "}") for n in names for sp in specs]
 
 
 def dev_unit_attrs(uid, part, mode, ok, text_hint=""):
@@ -4939,6 +4200,8 @@ class Dev:
         self.ordinal = 0
         # the project folder (the nearest one up from the report folder with a CLAUDE.md): file paths are given as it sees them
         self.proj = next((p for p in [ROOT.parent] + list(ROOT.parent.parents) if (p / "CLAUDE.md").is_file()), None)
+        DEV_LEGACY.clear()
+        DEV_CTX["pmap"] = rep.MAP
 
     # ---- files read once per build
     def read(self, file: str):
@@ -4989,11 +4252,26 @@ class Dev:
 
     # ---- labels and cards
     def slabel(self, sec) -> str:
-        return "S" + re.match(r"s(\d+)_", sec["file"]).group(1)
+        m = re.match(r"s(\d+)_", sec["sid"])
+        return "S" + (m.group(1) if m else str(self.rep.SECTION_IDS.index(sec["sid"]) + 1))
 
     def start_piece(self, sec):
         self.figs = []
-        self.cur_label = f"{self.slabel(sec)} · {sec['analytic'].replace('_', '-')}"
+        self.cur_label = f"{self.slabel(sec)} · {layout_mod().bare(sec['sid']).replace('_', '-')}"
+
+    def words_entry(self, sec):
+        """The section's entry in its words file as this build read it ({} when it cannot be read)."""
+        b, _ = self.read(sec["words_file"])
+        try:
+            data = json.loads(b.decode("utf-8").lstrip("\ufeff"))
+        except ValueError:
+            return {}
+        e = data.get(sec["sid"]) if isinstance(data, dict) else None
+        return e if isinstance(e, dict) else {}
+
+    def words_unit(self, filler, raw: str, sec, field, index, part):
+        """(attributes, inner HTML) of a section's headline, note line or basis, written in words/<topic>.json."""
+        return self.py_unit(filler, raw, {"kind": "words", "sec": sec, "field": field}, index, part)
 
     def _note_figs(self, marked):
         for m in DEV_SENT_RE.finditer(marked or ""):
@@ -5003,8 +4281,8 @@ class Dev:
     def _fig_lines(self) -> str:
         out = []
         for raw, val in self.figs:
-            metric, _, spec = raw[1:-1].partition(":")
-            out.append(f"{metric.split('!')[0]} · {spec or 'no format'} · now {val}")
+            metric, spec = ph_parts(raw)
+            out.append(f"{metric} · {spec or 'no format'} · now {val}")
         return "\n".join(out)
 
     def card(self, head, details) -> dict:
@@ -5021,34 +4299,45 @@ class Dev:
         return f'<span class="dv-pill" data-dv-label="{html.escape(label)}">{html.escape(label)}</span>'
 
     def _src_line(self, name) -> str:
-        spec = self.rep.SOURCES.get(name)
-        if callable(spec):
-            return f"{name}: a function in report.py (no file)"
-        kept = KEEP_DIR / f"{name}.parquet"
-        p = kept if name in self.rep.KEEP and kept.exists() else Path(os.path.normpath(ROOT / str(spec)))
+        """A loaded table as its source card names it: its input file and that file's date, or the prepare script."""
+        try:
+            lm = load_module()
+            spec = lm.TABLES.get(name)
+            spec = str(spec).format(**lm.SETTINGS) if spec else None
+        except (Stop, KeyError):
+            spec = None
+        if not spec:
+            return f"{name} (prepare/{name}.py)" if (ROOT / "prepare" / f"{name}.py").is_file() else name
+        p = Path(os.path.normpath(ROOT / spec))
         when = dt.datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d") if p.exists() else "not found"
         return f"{p.name} ({when})"
 
     def section_pill(self, sec, res, rep, filler, where) -> str:
-        label = f"{self.slabel(sec)} · {sec['analytic'].replace('_', '-')}"
+        s = self.slabel(sec)
+        label = f"{s} · {layout_mod().bare(sec['sid']).replace('_', '-')}"
         v = sec.get("visual") or {}
         hd = v.get("header") or {}
-        rows = [("File", where), ("Visual", v.get("file") or ""), ("Library item", hd.get("from") or "")]
+        wfile = sec["words_file"]
+        item = (hd.get("from") or "") + (f', same as {v["same_as"]}' if v.get("same_as") and hd.get("from") else "")
+        rows = [("Words", f"{wfile}, entry {sec['sid']}"), ("Visual", picture_line(v) if v else ""),
+                ("Calculation", f'{res["where"]} TABLES "{res["table"]}"'), ("Library item", item)]
         data = [self._src_line(n) for n in res.get("reads", [])]
-        tbl = ", ".join(f for f in hd.get("files") or [] if f in res["tables"])
-        head = [("Data", ", ".join(data) + (f", table {tbl}" if data and tbl else ""))]
+        head = [("Data", ", ".join(data) + f", table {res['ref']}")]
         rows.append(("Period", f"page/{MASTHEAD_BOX}" if (PAGE_DIR / MASTHEAD_BOX).is_file() else ""))
         try:
-            rows.append(("Source line", plain_text(filler.fill(sec["basis"], "BASIS", [], check=False)) if sec.get("basis") else ""))
+            rows.append(("Source line", plain_text(filler.fill(sec["basis"], "basis", [], check=False)) if sec.get("basis") else ""))
         except Stop:
             pass
         rows.append(("Figures", self._fig_lines()))
+        for k in ("title", "basis", "notes", "note", "note-2", "note-3"):
+            self.part_files[f"{s}.{k}"] = wfile
+        self.part_files[f"{s}.data"] = res["where"]
         if v:
             rows.append(("Checks", "; ".join(sec.get("checks") or []) or "none"))
             kind = VIS_KINDS.get(item_id_of(hd)[:2], "chart" if is_chart_script(v["text"], hd) else "visual")
-            self.part_files[f"{self.slabel(sec)}.{kind}"] = v["file"]
+            self.part_files[f"{s}.{kind}"] = v["file"]
         card = self.card(head, rows)
-        self.pieces.append((label, where))
+        self.pieces.append((label, layout_mod().piece_key(sec["topic"], sec["sid"])))
         return self.pill(label, card)
 
     def answer_pill(self) -> str:
@@ -5245,6 +4534,10 @@ class Dev:
 
     # ---- text written in a .py file
     def list_check(self, ref, bullets):
+        if ref.get("kind") == "words":
+            n = self.words_entry(ref["sec"]).get("note")
+            self._list_ok[("words", ref["sec"]["sid"])] = bullets is not None and isinstance(n, list) and n == [str(b) for b in bullets]
+            return
         node = self.py_find(ref["file"], ref["var"], ref["key"])
         import ast
         ok = (bullets is not None and isinstance(node, ast.List) and len(node.elts) == len(bullets)
@@ -5256,15 +4549,28 @@ class Dev:
         enc = lambda m: NOTE_O + "C" + "".join(chr(97 + int(d)) for d in m.group(1)) + NOTE_C   # noqa: E731  (no digits for the figure marker)
         marked = filler.fill_marked(NOTE_TOKEN.sub(lambda m: enc(re.match(r"C(\d+)", m.group(1))), raw), part)
         self._note_figs(marked)
-        node = self.py_find(ref["file"], ref["var"], ref["key"], index)
-        ok = self._is_str(node, raw)
-        if index is not None:
-            ok = ok and self._list_ok.get((ref["file"], ref["var"], ref["key"]), False)
+        if ref.get("kind") == "words":
+            sec, field = ref["sec"], ref["field"]
+            entry = self.words_entry(sec)
+            have = entry.get(field)
+            if field == "note":
+                lines = [have] if isinstance(have, str) else have if isinstance(have, list) else []
+                ok = index is not None and index < len(lines) and lines[index] == raw
+                ok = ok and (isinstance(have, str) or self._list_ok.get(("words", sec["sid"]), False))
+            else:
+                ok = (have or "") == raw and bool(raw)
+            info = {"kind": "words", "file": sec["words_file"], "sid": sec["sid"], "field": field, "index": index, "orig": raw}
+        else:
+            node = self.py_find(ref["file"], ref["var"], ref["key"], index)
+            ok = self._is_str(node, raw)
+            if index is not None:
+                ok = ok and self._list_ok.get((ref["file"], ref["var"], ref["key"]), False)
+            info = {"kind": "py", "file": ref["file"], "var": ref["var"], "key": ref["key"], "index": index, "orig": raw}
         ok = ok and marked is not None   # a figure that cannot be shown as a chip would be saved as typed words
         self.n += 1
         uid = f"u{self.n}"
         if ok:
-            self.units[uid] = {"kind": "py", "file": ref["file"], "var": ref["var"], "key": ref["key"], "index": index, "orig": raw}
+            self.units[uid] = info
         if marked is not None:
             inner = dev_render(dev_nodes(marked), uid, self._sink())
             inner = re.sub(NOTE_O + "C([a-j]+)" + NOTE_C,
@@ -5275,15 +4581,17 @@ class Dev:
         return dev_unit_attrs(uid, part, "py", ok), inner
 
     def list_attrs(self, ref, unit_attrs: list) -> str:
-        part = f"{ref['part']}.bullets"
+        words = ref.get("kind") == "words"
+        part = f"{ref['part']}.notes" if words else f"{ref['part']}.bullets"
         ids = [m.group(1) for a in unit_attrs for m in [re.search(r'data-dv-id="(u\d+)"', a)] if m]
         if len(ids) != len(unit_attrs) or not ids:
             return f' data-dv-part="{part}"'
         self.n += 1
         lid = f"l{self.n}"
-        self.lists[lid] = {"kind": "py", "file": ref["file"], "var": ref["var"], "key": ref["key"], "ids": ids}
+        self.lists[lid] = ({"kind": "words", "file": ref["sec"]["words_file"], "sid": ref["sec"]["sid"], "ids": ids} if words else
+                           {"kind": "py", "file": ref["file"], "var": ref["var"], "key": ref["key"], "ids": ids})
         return (f' data-dv-list="{lid}" data-dv-part="{part}" data-dv-mode="py" data-dv-max="{ref.get("max") or 0}"'
-                f' data-dv-tip="{part} · click a bullet to edit"')
+                f' data-dv-tip="{part} · click a {"note line" if words else "bullet"} to edit"')
 
     # ---- the finished page
     def finish(self, page: str) -> str:
@@ -5500,22 +4808,56 @@ def html_edit(text: str, units: list, ords: list, new: list, tag: str) -> str:
 
 
 def dev_check_text(new: str, allowed: set):
-    """A saved text must read as a template, and may only hold placeholders that were in the text before."""
-    try:
-        found = {("{" + f + ("!" + c if c else "") + (":" + sp if sp else "") + "}") for _, f, sp, c in string.Formatter().parse(new) if f}
-    except ValueError as e:
-        raise Stop(f"the text has a stray brace ({e}); nothing saved")
-    extra = found - allowed
-    if extra:
-        raise Stop(f"the text holds a figure that was not in it before ({', '.join(sorted(extra))}); changing a figure is not a "
-                   "dev edit: ask for it by label")
+    """A saved text may only hold placeholders ({figure|format}) that were in the text before, and no other braces."""
+    if "{{" in new or "}}" in new:
+        raise Stop("a typed { or } is not saved: braces hold figures only; nothing saved")
+    extra = _placeholders(new) - allowed
+    if extra or re.sub(r"\{[^{}]*\}", "", new).count("{") or re.sub(r"\{[^{}]*\}", "", new).count("}"):
+        raise Stop(f"the text holds a figure that was not in it before ({', '.join(sorted(extra)) or 'a stray brace'}); changing a "
+                   "figure is not a dev edit: ask for it by label")
 
 
 def _placeholders(s: str) -> set:
-    try:
-        return {("{" + f + ("!" + c if c else "") + (":" + sp if sp else "") + "}") for _, f, sp, c in string.Formatter().parse(s) if f}
-    except ValueError:
-        return set()
+    return set(re.findall(r"\{[^{}]*\}", str(s or "")))
+
+
+def dev_apply_words(dev: "Dev", p: dict) -> tuple:
+    """A saved headline, note line or basis (or the note lines as a list): only that value changes in its section's entry
+    of words/<topic>.json (pylib/layout.py edit_words, edit_note_list); every other byte of the file stays."""
+    L = layout_mod()
+    if "list" in p:
+        lst = dev.lists[p["list"]]
+        infos = [dev.units[i] for i in lst["ids"]]
+        items = [(i.get("id"), str(i.get("text") or "")) for i in p.get("items") or []]
+    else:
+        infos = [dev.units[p["id"]]]
+        items = [(p["id"], str(p.get("text") or ""))]
+    file = infos[0]["file"]
+    for _, tx in items:
+        if not tx.strip():
+            raise Stop("an empty text is not saved")
+        if "<script" in tx.lower() or "<style" in tx.lower():
+            raise Stop("scripts and styles are not text")
+    cur = (ROOT / file).read_bytes()
+    if dev._hashlib.sha256(cur).hexdigest() != dev.hashes.get(file):
+        raise Stop(f"{file} changed on disk since this page was built: reload it, then edit again. " + DEV_KEPT)
+    allowed = set().union(*(_placeholders(i["orig"]) for i in infos))
+    had = {m for i in infos for m in NOTE_TOKEN.findall(str(i["orig"]))}
+    for _, tx in items:
+        dev_check_text(tx, allowed)
+        if set(NOTE_TOKEN.findall(tx)) - had or any(n["commentary"] in tx for n in NOTES.values() if len(n["commentary"]) > 12):
+            raise Stop("a note is changed by clicking it, not inside a note line: its place is kept; nothing saved")
+    raw = cur.decode("utf-8")
+    if "list" in p:
+        if len(items) > max(DEV_MAX_BULLETS, len(infos)):
+            raise Stop(f"past the limit of {DEV_MAX_BULLETS} note lines: nothing saved")
+        out, status, msg = L.edit_note_list(raw, file, lst["sid"], [tx for _, tx in items], [i["orig"] for i in infos])
+    else:
+        u = infos[0]
+        out, status, msg = L.edit_words(raw, file, u["sid"], u["field"], u["index"], items[0][1], u["orig"])
+    if out is None:
+        raise Stop(msg if status != 409 else "the file no longer matches this page: reload it")
+    return file, out.encode("utf-8")
 
 
 DEV_FIG_TOKEN = re.compile("(\\d+)")
@@ -5532,9 +4874,8 @@ def dev_apply_vis(dev: "Dev", u: dict, new: str) -> tuple:
     cur = (ROOT / file).read_bytes()
     if dev._hashlib.sha256(cur).hexdigest() != dev.hashes.get(file):
         raise Stop(f"{file} changed on disk since this page was built: reload it, then edit again. " + DEV_KEPT)
-    text = cur.decode("utf-8")
-    crlf = "\r\n" in text   # the build read it with its line ends as \n: the places are in that text
-    text = text.replace("\r\n", "\n")
+    raw = cur.decode("utf-8")
+    text = re.sub(r"\r\n?", "\n", raw)   # the build read it with its line ends as \n: the places are in that text
     if text[u["start"]:u["end"]] != u["orig"]:
         raise Stop("the file no longer matches this page: reload it")
     new = new.replace("{{", "{").replace("}}", "}").replace("\r\n", "\n")
@@ -5552,7 +4893,24 @@ def dev_apply_vis(dev: "Dev", u: dict, new: str) -> tuple:
     ticks = lambda s: s.count("`") - s.count("\\`")  # noqa: E731
     if vis_header(done)["problems"] != vis_header(text)["problems"] or ticks(done) != ticks(text):
         raise Stop("the text could not be written back safely; nothing saved")
-    return file, (done.replace("\n", "\r\n") if crlf else done).encode("utf-8")
+    # only the piece changes in the file itself: every other byte, each line's own ending included, stays
+    a, b = raw_place(raw, u["start"]), raw_place(raw, u["end"])
+    piece = "".join(out)
+    if "\n" in piece:   # a new line typed in the piece takes the piece's own line end (else the one ending its line)
+        seg, after = raw[a:b], re.search(r"\r\n|\r|\n", raw[b:])
+        piece = piece.replace("\n", "\r\n" if "\r\n" in seg else "\n" if "\n" in seg else after.group(0) if after else "\n")
+    written = raw[:a] + piece + raw[b:]
+    if re.sub(r"\r\n?", "\n", written) != done:
+        raise Stop("the text could not be written back safely; nothing saved")
+    return file, written.encode("utf-8")
+
+
+def raw_place(raw: str, i: int) -> int:
+    """Place i of a text read with every line end as \\n, as the place in the file's own text (a \\r\\n there is two)."""
+    j = 0
+    for _ in range(i):
+        j += 2 if raw.startswith("\r\n", j) else 1
+    return j
 
 
 def dev_apply_map(dev: "Dev", u: dict, new: str) -> tuple:
@@ -5566,8 +4924,10 @@ def dev_apply_map(dev: "Dev", u: dict, new: str) -> tuple:
     m = read_map()
     if m is None or m.get(u["key"]) != u["orig"]:
         raise Stop("the file no longer matches this page: reload it")
-    m[u["key"]] = new
-    return MAP_NAME, map_text(m).encode("utf-8")
+    out = layout_mod().edit_value(cur.decode("utf-8"), (u["key"],), new)   # only that value; every other byte stays
+    if out is None:
+        raise Stop("the file no longer matches this page: reload it")
+    return MAP_NAME, out.encode("utf-8")
 
 
 def dev_apply_note(dev: "Dev", u: dict, new: str) -> tuple:
@@ -5578,12 +4938,15 @@ def dev_apply_note(dev: "Dev", u: dict, new: str) -> tuple:
     cur = (ROOT / NOTES_NAME).read_bytes()
     if dev._hashlib.sha256(cur).hexdigest() != dev.hashes.get(NOTES_NAME):
         raise Stop(f"{NOTES_NAME} changed on disk since this page was built: reload it, then edit again. " + DEV_KEPT)
-    data = json.loads(cur.decode("utf-8"))   # written_for and every other item stay as they are
-    hit = [e for e in data["items"] if isinstance(e, dict) and e.get("id") == u["id"] and e.get("commentary") == u["orig"]]
+    data = json.loads(cur.decode("utf-8").lstrip("\ufeff"))   # written_for and every other item stay as they are
+    hit = [k for k, e in enumerate(data["items"])
+           if isinstance(e, dict) and e.get("id") == u["id"] and e.get("commentary") == u["orig"]]
     if len(hit) != 1:
         raise Stop("the file no longer matches this page: reload it")
-    hit[0]["commentary"] = new
-    return NOTES_NAME, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    out = layout_mod().edit_value(cur.decode("utf-8"), ("items", hit[0], "commentary"), new)   # only that value changes
+    if out is None:
+        raise Stop("the file no longer matches this page: reload it")
+    return NOTES_NAME, out.encode("utf-8")
 
 
 def dev_apply(dev: "Dev", p: dict) -> tuple:
@@ -5597,6 +4960,8 @@ def dev_apply(dev: "Dev", p: dict) -> tuple:
         return dev_apply_map(dev, dev.units[p["id"]], str(p.get("text") or ""))
     if (dev.units.get(p.get("id")) or {}).get("kind") == "vis":
         return dev_apply_vis(dev, dev.units[p["id"]], str(p.get("text") or ""))
+    if (dev.units.get(p.get("id")) or {}).get("kind") == "words" or (dev.lists.get(p.get("list")) or {}).get("kind") == "words":
+        return dev_apply_words(dev, p)
     if "list" in p:
         lst = dev.lists.get(p["list"])
         if not lst:
@@ -5678,12 +5043,53 @@ def dev_apply(dev: "Dev", p: dict) -> tuple:
 
 def dev_page_text(token: str = "") -> tuple:
     """Build the report in dev mode, in memory. -> (Dev, warnings)."""
-    sys.modules.pop("_shared", None)
+    said = layout_mod().old_form()
+    if said:
+        raise Stop(said)
     rep = load_report()
-    runner = Runner(rep, load_sections(rep), False)
+    load_sections(rep)
+    runner = Runner(rep, SET_VALUES)
     dev = Dev(rep)
     _, warns = build(rep, runner, dev)
+    moved = dev_checked_migrate(dev)
+    if moved:
+        print(moved, file=sys.stderr, flush=True)
     return dev, warns
+
+
+def dev_checked_migrate(dev: "Dev") -> str:
+    """Ticks kept by an older form of this report, carried to the same sentences now: a section's key sections/<id>.py
+    becomes words/<topic>.json#<id>, a text box's texts/<name>.html becomes texts/<name>.visual.js, and a fingerprint taken
+    with the figures spelled the old way ({largest:$short}, {paid_by_month.total}) becomes the sentence's fingerprint now
+    (figures counted by name). A tick that matches no sentence stays where it was, under its old key: never dropped here.
+    -> one line saying what moved, or ''."""
+    try:
+        cur = dev_checked_read(strict=True)
+    except Stop:
+        return ""
+    if not cur:
+        return ""
+    L = layout_mod()
+    keymap = {f"sections/{s['sid']}.py": L.piece_key(s["topic"], s["sid"]) for s in dev.rep.SECTIONS if s.get("topic")}
+    keymap.update({f.replace(".visual.js", ".html"): f for f in dev.sent_set if f.startswith("texts/") and f.endswith(".visual.js")})
+    out, moved, left = {}, 0, 0
+    for k, e in cur.items():
+        nk = keymap.get(k, k)
+        live = dev.sent_set.get(nk, set())
+        for f in e["checked"]:
+            new = f if f in live else next((n for n in sorted(live) if f in DEV_LEGACY.get(n, ())), None)
+            if new is None:
+                out.setdefault(k, set()).add(f)
+                left += nk != k
+            else:
+                out.setdefault(nk, set()).add(new)
+                moved += (nk, new) != (k, f)
+    if not moved:
+        return ""
+    text = json.dumps({k: {"checked": sorted(v)} for k, v in sorted(out.items())}, indent=2, ensure_ascii=False) + "\n"
+    (ROOT / DEV_CHECKED).write_text(text, encoding="utf-8")
+    return (f"{DEV_CHECKED}: {moved} tick(s) carried over from the older form" +
+            (f"; {left} matched no sentence on the page and stay under their old file name" if left else ""))
 
 
 DEV_CHECKED = "dev-checked.json"   # the one file dev mode writes in the report folder:
@@ -5782,10 +5188,15 @@ def dev_checked_prune(dev: "Dev"):
 
 def dev_signature(dev=None) -> tuple:
     """When and how big each file the page is built from is: the report's own files and the data files it reads."""
-    files = [ROOT / "report.py", ROOT / MAP_NAME] + [p for d in ("page", "sections", "texts", "controls") for p in sorted((ROOT / d).glob("*"))
-                                                           if p.is_file()]
-    if dev is not None:
-        files += [ROOT / str(v) for v in dev.rep.SOURCES.values() if isinstance(v, (str, Path))]
+    files = [ROOT / "report.py", ROOT / MAP_NAME, ROOT / "load.py"] + [
+        p for d in ("page", "visuals", "texts", "controls", "words", "calculations", "prepare") for p in sorted((ROOT / d).glob("*"))
+        if p.is_file()]
+    if dev is not None:   # the input files load.py names
+        try:
+            lm = load_module()
+            files += [ROOT / str(v).format(**lm.SETTINGS) for v in lm.TABLES.values()]
+        except (Stop, KeyError):
+            pass
     out = []
     for p in files:
         try:
@@ -5804,6 +5215,9 @@ def dev_about(warning: str, payload: dict, dev: "Dev") -> bool:
             continue
         if i["kind"] == "html":   # warnings name a text's piece: "texts/NAME.html headline: ...", "... bullet 2: ..."
             if f"{i['file']} {i.get('label', '')}" in warning or ("list" in payload and f"{i['file']} bullet" in warning):
+                return True
+        elif i["kind"] == "words":   # "words/paid.json s1_x headline: ...", "... note line 2: ...", "... basis: ..."
+            if f"{i['file']} {i['sid']} {'note line' if i['field'] == 'note' else i['field']}" in warning:
                 return True
         elif i["file"] == "report.py":
             if "ANSWER" in warning and ("headline" if i["key"] == "headline" else "bullet") in warning:
@@ -5935,7 +5349,7 @@ def dev_serve(port: int = 0) -> int:
     if state["err"]:
         print(f"STOP: {state['err']}\n(serving anyway: fix the file and reload the page)")
     host = f"http://127.0.0.1:{srv.server_port}/"
-    print(f"Dev mode: {host}   (Ctrl+C to stop; the only dev file written here is {DEV_CHECKED}, when text is marked checked)", flush=True)
+    print(f"Dev mode: {host}   (Ctrl+C to stop; the only dev file written here is {DEV_CHECKED}, when text is marked checked or ticks are carried over from the older form)", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -6415,12 +5829,81 @@ PAGE_RECORDER = """<script>(function () {
 })();</script>"""
 
 
+PAGE_SOURCE_FILES = ("page-map.json", "report.py", "load.py", "host-runtime.js", "host.css", "host-motion.js", "echarts.min.js")
+PAGE_SOURCE_DIRS = ("calculations", "words", "visuals", "texts", "controls", "page", "motion", "maps", "commentary", "prepare")
+
+
+def page_sources() -> list:
+    """Every file the built page is made from: the map, report.py, load.py and prepare/, each topic's calculations, words
+    and pictures, the text boxes, controls, the page's look files (css included), motions, maps, the notes (not
+    commentary/shell.json, which no build reads) and the data files load.py TABLES names."""
+    files = [ROOT / n for n in PAGE_SOURCE_FILES]
+    for d in PAGE_SOURCE_DIRS:
+        if (ROOT / d).is_dir():
+            files += [p for p in sorted((ROOT / d).rglob("*")) if p.is_file() and "__pycache__" not in p.parts
+                      and p.relative_to(ROOT).as_posix() != f"{NOTES_DIR}/shell.json"]
+    try:
+        files += input_files(SET_VALUES)
+    except Exception:   # noqa: BLE001 - a load.py that cannot be read: the build says why; only the folder's files are compared
+        pass
+    return [p for p in dict.fromkeys(files) if p.is_file()]
+
+
+def input_files(given=()) -> list:
+    """The data files load.py TABLES names, as the load reads them: each path with SETTINGS and any --set filled in, from
+    this folder."""
+    lm = load_module()
+    st = dict(getattr(lm, "SETTINGS", {}) or {})
+    st.update(dict(s.split("=", 1) for s in given if "=" in s))
+    return [Path(os.path.normpath(ROOT / str(spec).format(**st))) for spec in (getattr(lm, "TABLES", {}) or {}).values()]
+
+
+def inputs_cmd(given, as_json: bool) -> int:
+    """inputs: each input file the load reads and when it was last changed. Loads nothing, writes nothing."""
+    try:
+        files = input_files(given)
+    except KeyError as e:
+        raise Stop(f"load.py: a path in TABLES uses {e}, which is not in SETTINGS or --set")
+    when = lambda p: dt.datetime.fromtimestamp(p.stat().st_mtime).isoformat(timespec="seconds") if p.is_file() else None
+    if as_json:
+        print(json.dumps({"inputs": [{"file": str(p), "modified": when(p)} for p in files]}, indent=1))
+        return 0
+    print(f"{len(files)} input file{'s' if len(files) != 1 else ''} (load.py TABLES):" if files else "No input files: load.py TABLES lists none")
+    for p in files:
+        print(f"  {os.path.relpath(p, ROOT).replace(os.sep, '/')}  " + (f"changed {when(p).replace('T', ' ')}" if p.is_file() else "not there"))
+    return 0
+
+
+def stale_line(page: Path) -> str:
+    """'' when the built page is as new as every file it is made from; else one plain line naming the newest file changed
+    since the last build, and the fix. A warning only: the picture is still taken."""
+    try:
+        built = page.stat().st_mtime
+    except OSError:
+        return ""
+    newer = [(p.stat().st_mtime, p) for p in page_sources() if p.stat().st_mtime > built]
+    if not newer:
+        return ""
+    p = max(newer)[1]
+    try:
+        name = p.relative_to(ROOT).as_posix()
+    except ValueError:
+        name = os.path.relpath(p, ROOT).replace(os.sep, "/")
+    return (f"warning: the page is older than {name}: build first (python run.py report); what follows is the page as "
+            "last built")
+
+
 def screenshot(rep, args: list, dev: bool = False, tab: str = "", picture: bool = True) -> int:
     """shot [OUT.png]: the built report as a PNG, via headless Chrome (then Edge, when a browser writes no picture);
     the page's console errors and failed requests are printed as check: lines. dev: the dev page (labels and marks), built in
     memory, instead of the report file. With `tabs` in the map: one picture per tab, the tab's name in the file name.
     Layout faults the page measured (data-faults) are check: lines too. picture=False (--no-picture): the same lines, no
-    picture; each tab is still read on its own, so a tab hidden when the page opens is measured shown."""
+    picture; each tab is still read on its own, so a tab hidden when the page opens is measured shown. First, when a file
+    the page is made from changed after the last build: one warning line naming it (stale_line)."""
+    if not dev and not tab:
+        said = stale_line(ROOT / f"{ROOT.name}.html")
+        if said:
+            print(said)
     labels = [str(x.get("label")) for x in rep.MAP.get("tabs") or [] if isinstance(x, dict) and x.get("label")]
     if labels and not tab:
         import tempfile
@@ -6512,6 +5995,29 @@ def screenshot(rep, args: list, dev: bool = False, tab: str = "", picture: bool 
     attr = lambda k: [x.strip() for x in html.unescape((re.search(rf'{k}="([^"]*)"', dom) or [None, ""])[1]).split(" | ") if x.strip()]  # noqa: E731
     errors = list(dict.fromkeys(attr("data-errors") + attr("data-shot-console")))
     failed = attr("data-shot-failed")
+    secs = [(m.start(), m.group(1)) for m in re.finditer(r'<section class="sec" id="([^"]+)"', dom)]
+    boxes_at = list(re.finditer(r'<(?:div|span)\b[^>]*\bdata-visual\b[^>]*>', dom))
+
+    def who_of(m):   # the picture a visual box draws, as messages name it: visuals/<topic>.visual.js#<id>
+        own = re.search(r'\sdata-visual-file="([^"]+)"', m.group(0))
+        text = re.search(r'<div data-item="[^"]*" id="([^"]+)" class="text-box">\s*$', dom[max(0, m.start() - 300):m.start()])
+        sid = next((k for at, k in reversed(secs) if at < m.start()), "")
+        nth = len(re.findall(r'<(?:div|span)\b[^>]*\bdata-visual\b', dom[next((at for at, k in reversed(secs) if at < m.start()), 0):m.start()]))
+        boxes = ([((rep.ALL_SECTIONS.get(sid) or {}).get("visual") or {}).get("file")]
+                 + [x["file"] for x in (rep.ALL_SECTIONS.get(sid) or {}).get("visuals_more") or []]) if sid in rep.SECTION_IDS else []
+        return (own.group(1) if own else f"texts/{text.group(1)}.visual.js" if text
+                else (boxes[nth] if nth < len(boxes) and boxes[nth] else f"the picture of {sid}") if sid in rep.SECTION_IDS
+                else "a visual")
+
+    def file_lines(who, line):   # a block's "line N" as the line of its pictures file, as check says it
+        b = rep.PICTURES.find(who.split("#", 1)[1]) if "#" in who and getattr(rep, "PICTURES", None) else None
+        return blocks_mod().say_lines(b, line) if b is not None and b.ref == who else line
+
+    # a picture that failed while drawing shows "This chart failed" in its box: a page error, named by its block
+    for f in re.finditer(r'class="visual-out visual-failed"[^>]*>([^<]*)<', dom):
+        m = next((b for b in reversed(boxes_at) if b.start() < f.start()), None)
+        who = who_of(m) if m else "a visual"
+        errors.append(f"{who}: {file_lines(who, html.unescape(f.group(1)).strip())}")
     if not dom:
         print("  check: page errors: not read (the browser gave back no page)")
     elif not errors and not failed:
@@ -6522,24 +6028,19 @@ def screenshot(rep, args: list, dev: bool = False, tab: str = "", picture: bool 
         print(f"  check: failed request: {f}" + (" (no internet? the chart library loads from it)" if f.startswith("http") else ""))
     # the run checks the page's runtime wrote on each visual box (data-checks), named by the section's visual file; then
     # the layout faults the page measured on it (data-faults, LAYOUT_JS), counted the same way
-    secs = [(m.start(), m.group(1)) for m in re.finditer(r'<section class="sec" id="([^"]+)"', dom)]
     shown_checks = 0
-    for m in re.finditer(r'<(?:div|span)\b[^>]*\bdata-visual\b[^>]*>', dom):
+    for m in boxes_at:
         c = re.search(r'\sdata-checks="([^"]*)"', m.group(0))
         lay = re.search(r'\sdata-faults="([^"]*)"', m.group(0))
         if not c and not lay:
             continue
-        own = re.search(r'\sdata-visual-file="([^"]+)"', m.group(0))
-        text = re.search(r'<div data-item="[^"]*" id="([^"]+)" class="text-box">\s*$', dom[max(0, m.start() - 300):m.start()])
-        sid = next((k for at, k in reversed(secs) if at < m.start()), "")
-        who = (own.group(1) if own else f"texts/{text.group(1)}.visual.js" if text
-               else f"sections/{sid}.visual.js" if sid in rep.SECTION_IDS else "a visual")
+        who = who_of(m)
         for line in html.unescape(c.group(1)).split("\n") if c else []:
             if line.strip().startswith("warning: "):   # information: shown, never counted
-                print(f"  warning: {who}: {line.strip()[9:]}")
+                print(f"  warning: {who}: {file_lines(who, line.strip()[9:])}")
             elif line.strip():
                 shown_checks += 1
-                print(f"  check: {who}: {line.strip()}")
+                print(f"  check: {who}: {file_lines(who, line.strip())}")
         for line in html.unescape(lay.group(1)).split("\n") if lay else []:
             if line.strip():
                 shown_checks += 1
@@ -6550,7 +6051,7 @@ def screenshot(rep, args: list, dev: bool = False, tab: str = "", picture: bool 
 
 
 # Commands that build or run the report read nothing from the design library; only these do.
-ONLINE = {"convert-controls", "convert"}
+ONLINE = {"convert-controls"}
 
 # Commands taken out: pieces go in by hand now (an ordinary file copy and an edit). Each names the page with the steps.
 REMOVED = {**dict.fromkeys(("add-section", "add-text", "show"), "add-a-section.md"),
@@ -6574,12 +6075,12 @@ def main(argv=None) -> int:
         print(said)
         return 2
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", nargs="*", help="nothing, analytic names, report, check, list, shot, data, dev, convert or convert-controls")
-    ap.add_argument("--refresh", action="store_true", help="pull sources listed in KEEP again")
-    ap.add_argument("--json", action="store_true", help="with data: JSON instead of CSV")
+    ap.add_argument("what", nargs="*", help="nothing, analytic names, report, check, list, shot, data, inputs, dev or convert-controls")
+    ap.add_argument("--set", action="append", default=[], metavar="name=value", help="a setting for the load (load.py SETTINGS)")
+    ap.add_argument("--json", action="store_true", help="with data and inputs: JSON")
     ap.add_argument("--out", help="with data: write to this file instead of printing")
     ap.add_argument("--rows", action="append", help="with NAME: table rows to print (a number)")
-    ap.add_argument("--library", help="with convert and convert-controls (and a build missing its shared files): the design library")
+    ap.add_argument("--library", help="with convert-controls (and a build missing its shared files): the design library")
     ap.add_argument("--dev", action="store_true", help="with shot: picture the dev page (labels and marks)")
     ap.add_argument("--no-picture", action="store_true", help="with shot: print the same lines, write no picture")
     ap.add_argument("--port", type=int, default=0, help="with dev: the port to serve on (default: a free one)")
@@ -6593,25 +6094,42 @@ def main(argv=None) -> int:
     global OFFLINE
     OFFLINE = (args.what[:1] or [""])[0] not in ONLINE
     try:
-        rep = load_report()
         what = args.what
-        if what != ["convert"]:
-            need_map(rep)
+        if (ROOT / MAP_NAME).is_file():
+            said = layout_mod().old_form()
+            if said:
+                print(f"STOP: {said}.")
+                return 2
+        rep = load_report()
+        if what == ["convert"]:   # typed by habit: the oldest form is not converted by any tool now (see OLDEST)
+            raise Stop(f"convert is not in this tool: {OLDEST}")
+        need_map(rep)
         if what == ["convert-controls"]:
             return convert_controls_cmd(rep, args)
         if what == ["dev"]:
+            SET_VALUES[:] = args.set
             return dev_serve(args.port)
-        runner = Runner(rep, load_sections(rep), args.refresh)
-        if what == ["list"]:
+        SET_VALUES[:] = args.set
+        if what == ["inputs"]:
+            return inputs_cmd(args.set, args.json)
+        load_sections(rep)
+        runner = Runner(rep, args.set)
+        if what in (["list"], ["status"]):
             return inventory(rep, runner)
-        if what == ["convert"]:
-            return convert(rep, runner, args)
         if what[:1] == ["shot"]:
             return screenshot(rep, what[1:], args.dev, picture=not args.no_picture)
         if what[:1] == ["data"]:
             return export_data(runner, what[1:], args.json, args.out)
-        if what == ["check"]:   # every check of the build, nothing written; exit 1 when something is to fix
-            _, warns = build(rep, runner, write=False)
+        if what == ["check"]:   # the wiring checks, then every check of the build, nothing written; exit 1 when something is to fix
+            wired = wiring(rep, runner)
+            if any(": warning:" not in w for w in wired):
+                warns = wired + ["warning: the build's own checks run once the lines above are fixed"]
+            else:
+                try:
+                    _, warns = build(rep, runner, write=False)
+                except Stop as e:
+                    warns = [str(e)]
+                warns = wired + [w for w in warns if w not in wired]
             lines = [check_line(w) for w in warns if not isinstance(w, tuple)]
             fix = [ln for ln in lines if not ln.startswith("  warning:")]
             info = [ln for ln in lines if ln.startswith("  warning:")] + [
@@ -6625,14 +6143,17 @@ def main(argv=None) -> int:
         if what == ["report"]:
             out, warns = build(rep, runner)
             print(f"Report: {out}")
+            fix = 0
             for w in warns:   # a ("supported", ...) pair: a word that needs evidence, listed after the rest
                 if not isinstance(w, tuple):
-                    print(check_line(w))
+                    line = check_line(w)
+                    fix += not line.startswith("  warning:")
+                    print(line)
             for w in warns:
                 if isinstance(w, tuple):
                     print(f"  check this is supported: {w[1]}")
-            return 0
-        names = what or list(runner.analytics)
+            return 1 if fix else 0   # as check: a check: line is a fault to fix (the page is still written); warnings never count
+        names = what or list(rep.SECTION_IDS)
         nrows = int(args.rows[0]) if args.rows and str(args.rows[0]).isdigit() else 3
         for n in names:
             print_result(runner.run(n), nrows)

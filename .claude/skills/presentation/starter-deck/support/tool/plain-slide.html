@@ -1,0 +1,18 @@
+<!-- plain slide, copied from the presentation skill. Paste it into a words file, slides/<name>.html, among its slides, and give the <section> its own id. Edit freely; keep data-item="" on the visual's box: the deck's styles size the chart by it. data-visual names the picture's block: a line // ==== <slide id> ==== in slides/<name>.visual.js, its visual under it reading const file = "rows"; name the source in slides/page-map.json "draws" under the slide's id; write each figure in the words as {name|format}. -->
+<section id="plain-slide">
+  <p class="kicker" data-spot="kicker">WORD: section name</p>
+  <h2 data-spot="headline">WORD: the point as a sentence; any figure as a placeholder</h2>
+  <div class="content">
+    <div data-place="left" style="flex: 1; display: grid; grid-template-columns: 3fr 2fr; gap: var(--split-gap); min-height: 0; min-width: 0;">
+      <div data-spot="chart" data-item="" data-visual="plain-slide"></div>
+      <div class="commentary">
+        <h3 data-spot="text">WORD: what is measured, the period</h3>
+        <ul data-spot="bullets">
+          <li>WORD: what to look at, its figure as a placeholder</li>
+          <li>WORD: what it means for this audience</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footnote" data-spot="footnote">WORD: what data, the period, what was left out.</div>
+</section>

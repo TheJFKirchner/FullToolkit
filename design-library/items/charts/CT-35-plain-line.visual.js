@@ -1,7 +1,6 @@
 // CT-35 plain-line, copied from the design library. Edit freely.
 // Use for one or more measures over time: plain lines, each named at its end, no highlight.
 // data: label (text, one); value (number, one or more)
-// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = ["measure_a", "measure_b"];
@@ -15,11 +14,6 @@ export const sample = [
  {"group": "May", "measure_a": 54, "measure_b": 38},
  {"group": "Jun", "measure_a": 58, "measure_b": 40},
 ];
-
-export const notesText = `
-- Each value column is one line, coloured in the theme's series order and named at its end by its column; grid.right leaves room for the names (longer ones wrap; close ones are pushed apart).
-- A gap in the data (an empty value) breaks the line there.
-`;
 
 export default (rows, h) => ({
   grid:  { left: 8, right: 130, top: 20, bottom: 8, containLabel: true },

@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- BD-01 waterfall-callout: written by build-index.js from items/slides/BD-01-waterfall-callout/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BD-01 waterfall-callout</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="waterfall-callout" data-component="BD-01">
+        <p class="kicker" data-spot="kicker">Loss ratio bridge</p>
+        <h2 data-spot="headline">Catastrophe claims added 11.5 points to the commercial property loss ratio in 2025</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-rows: 1fr auto; gap: 16px; min-height: 0; min-width: 0;">
+            <div class="chart" data-spot="chart" data-item="CT-42" data-visual>
+<script type="text/x-visual">
+// CT-42 waterfall-bridge, copied from the design library. Edit freely.
+// data: step (text, one); base (number, one); total (number, optional); rise (number, optional); fall (number, optional); key (number, optional)
+// recipe: One row per bar; total: the opening and closing figures, empty on steps; each step size goes in rise or fall (always positive; the label adds + or -), or in key for the one step to stand out (a rise); base: 0 on totals, the running total before a rise, after a fall
+const file   = "sample";
+const step   = "step";
+const base   = "base";     // the invisible lift under each bar
+const total  = "total";
+const rise   = "rise";
+const fall   = "fall";
+const key    = "key";      // the one step to stand out
+const format = "{v}%";
+
+export default (rows, h) => {
+  const bar = (c, color, text, labelColor) => c && ({ type: "bar", name: h.title(c), stack: "w", barWidth: "58%",
+    itemStyle: { color }, data: rows.map(r => r[c]),
+    label: { show: true, position: "top", color: labelColor, fontWeight: 600, formatter: p => (p.value == null ? "" : text + h.format(p.value, format)) } });
+  return {
+    grid:  { left: 8, right: 8, top: 40, bottom: 8, containLabel: true },
+    xAxis: { type: "category", data: rows.map(r => r[step]), axisLabel: { interval: 0, lineHeight: 18 } },
+    yAxis: { type: "value", axisLabel: { formatter: h.fmt(format) } },
+    series: [
+      { type: "bar", stack: "w", silent: true, itemStyle: { opacity: 0 }, data: rows.map(r => r[base]) },
+      bar(total, "var(--muted)", "", "var(--ink)"),
+      bar(rise, "var(--chart-muted)", "+", "var(--ink)"),
+      bar(fall, "var(--chart-muted)", "−", "var(--ink)"),
+      bar(key, "var(--blue)", "+", "var(--blue)"),
+    ].filter(Boolean),
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"step":"Start","base":0,"total":50,"rise":null,"fall":null,"key":null},{"step":"Cause A","base":50,"total":null,"rise":null,"fall":null,"key":10},{"step":"Cause B","base":60,"total":null,"rise":6,"fall":null,"key":null},{"step":"Cause C","base":66,"total":null,"rise":4,"fall":null,"key":null},{"step":"Cause D","base":65,"total":null,"rise":null,"fall":5,"key":null},{"step":"End","base":0,"total":65,"rise":null,"fall":null,"key":null}]}</script>
+</div>
+            <div class="callout" style="padding: 14px 22px;">
+              <p data-spot="text">Without catastrophe claims the loss ratio would have risen 7.5 points, to 59.5%. Rate increases took 4.1 points off.</p>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Loss ratio: incurred claims divided by earned premium, accident years 2024 and 2025 as of December 2025. Steps are points of loss ratio. Large losses are single claims above $250,000; attritional claims are those below it. Internal claims data.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

@@ -2,7 +2,6 @@
 // Use for showing how the make-up of spend changes over time, or that a result changed because the mix changed (two columns for two points), such as service category mix of PMPM; draws 100% stacked columns across several years, the shifting segment at the base in blue, the rest grey, shares inside, names at the right and the total level under each year.
 // data: period (text, one); part (number, one or more); shift (figure, optional)
 // recipe: part: one column per segment, each a share of the period's total (a fraction) so a column sums to 1; the segment that moves first; shift: that segment's change in share from the first period to the last, in points (9)
-// from: james-themes
 const file         = "sample";
 const period       = "period";
 const part         = ["pharmacy", "inpatient", "outpatient", "professional", "other"];   // the segment that moves first
@@ -19,12 +18,6 @@ export const sample = [
 ];
 
 export const basisLine = "Allowed PMPM by service category, calendar years, incurred and complete. Sample values.";
-
-export const notesText = `
-- The segment that moves goes at the bottom, on the common baseline, so its growth reads by height; the others are context in one grey with paper borders between them.
-- Names are the right-hand labels of the last column (no legend); the total level sits in the category label, so the reader sees mix and size together.
-- Each part column is a share of its period's total, so a column sums to 1. Mark an incomplete year in its category label; keep to five segments, grouping the rest as Other.
-`;
 
 export default (rows, h) => {
   const last = rows.length - 1, sh = h.first(rows, shift), since = String(rows[0][period]).split("\n")[0];

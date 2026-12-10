@@ -46,7 +46,7 @@ A new project. Show the plan; on yes write `plan.md`, the map and the interview'
 ## Folders
 
 - Create only `inputs/`.
-- Propose the fewest the deliverables need (workspace `CLAUDE.md`, "Project layout").
+- Propose the fewest the deliverables need. Workspace `CLAUDE.md`, "Project layout", is the default; the user's own names and places win.
 
 ## Map
 
@@ -74,5 +74,6 @@ The `## Map` section of the project's `CLAUDE.md`. Create the file as `# <plan t
 - A key file's row: the file as a link.
 - Each report, deck and dashboard folder: its own row, ending `Rerun:` and a link to its `rerun-steps.md`.
 - A new folder gets its row when its first file is made.
+- The map is where a new thing's place is looked up: a row for every kind of thing the project keeps (inputs, queries, prep, scripts, tables, each output).
 - `inputs/` row: each file's source, the date it came, the window it covers.
 - Relative paths only.

@@ -3,7 +3,6 @@
 // data: title (figure, optional); caption (figure, optional); label (text, one); paid (number, one); pmpm (number, one); plan (number, one); gap (text, one); gap-pct (text, one); status (text, one); pmpm-bar (number, one); plan-bar (number, one); total-paid (figure, optional); total-pmpm (figure, optional); total-plan (figure, optional); total-gap (figure, optional); total-gap-pct (figure, optional); total-status (figure, optional)
 // recipe: title, caption: the heading (a finding, with its figures) and the line under it; pmpm-bar, plan-bar: pmpm and plan as % of the meter scale (the sample: $0 to $140); gap: pmpm minus plan as text with its arrow (▲ +6.00, ▼ −1.00); status: bad over plan, good under
 // frames: any
-// from: james-themes
 const file          = "sample";
 const title         = "title";            // a figure: the heading, a sentence with its figures; null: no heading
 const caption       = "caption";          // a figure: the line under it; null: none

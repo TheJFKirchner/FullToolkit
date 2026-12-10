@@ -4,5 +4,6 @@
   "fonts": "support/fonts.css",
   "fonts_from": "theme",
   "slides": [],
+  "draws": {},
   "purpose": {}
 }

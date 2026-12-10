@@ -2,7 +2,6 @@
 // Use for showing what drives each group's trend and where the drivers offset, such as trend by product; draws horizontal bars per group split into unit cost, utilisation and mix, increases right of zero and decreases left, a tick at the net and the net trend in a right-hand column.
 // data: label (text, one); driver (number, one or more); net (number, one); net-label (text, one)
 // recipe: driver: one column per driver, each its effect in points; net: the drivers combined (multiplicatively for a trend); net-label: net as text, e.g. +6.0%
-// from: design-library
 const file        = "sample";
 const label       = "group";
 const driver      = ["unit_cost", "utilisation", "mix"];
@@ -21,18 +20,12 @@ export const sample = [
 
 export const basisLine = "Allowed PMPM trend, Jan to Sep 2026 on the same months of 2025, split multiplicatively and shown as points; the tick on each bar marks the net. Sample values.";
 
-export const notesText = `
-- Each driver is one stacked series; ECharts stacks positives and negatives separately, so decreases grow left from zero and the bars stay honest.
-- The net is a thin \`rect\` scatter on the bar, and its text (the \`net_label\` column) is the label of a second category axis on the right (same row order), so totals read as a column.
-- Keep three or four drivers. Labels under about 0.4 points will not fit inside; drop their label and give the figure in the note.
-`;
-
 export default (rows, h) => {
   const look = [["var(--blue)", "var(--paper)"], ["var(--muted)", "var(--paper)"], ["var(--chart-muted)", "var(--ink)"]];   // fill, label
   const last = rows.length - 1;   // the total row comes last
   return {
     legend: { top: 0, left: 0, data: driver.map(c => h.title(c)) },
-    grid:   { left: 8, right: 8, top: 44, bottom: 34, containLabel: true },
+    grid:   { left: 8, right: 8, top: 44, bottom: 52, containLabel: true },
     xAxis:  { type: "value", minInterval: 1, splitNumber: 10, axisLabel: { formatter: h.fmt(axis_format) },
       name: "Contribution to PMPM trend (percentage points)", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
     yAxis: [

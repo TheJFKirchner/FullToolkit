@@ -1,0 +1,7 @@
+/* FS-02 calibri, copied from the design library. Edit freely. */
+/* Use for output that matches Word and Excel defaults: Calibri for every role including figures, Consolas for aligned figures. */
+:root {
+  --heading-font: Calibri, Carlito, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --body-font: Calibri, Carlito, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+}

@@ -2,7 +2,6 @@
 // Use for showing the run rate of a cost and its trend without the noise of single months, such as rolling 12-month PMPM and rolling 12-month trend; draws two stacked panels on one month axis, the level above and the trend percent below against the pricing trend, the months not yet complete shaded and dashed.
 // data: period (text, one); level (number, one); level-estimate (number, optional); trend (number, one); trend-estimate (number, optional); reference (figure, optional)
 // recipe: period: one row per month; level: the 12 months ending each period; trend: its change on the 12 months a year earlier, in %; each -estimate column is empty except the last complete point and the points that include completed months
-// from: design-library
 const file           = "sample";
 const period         = "period";
 const level          = "level";
@@ -42,12 +41,6 @@ export const sample = [
 ];
 
 export const basisLine = "Allowed PMPM by incurred month, each point the 12 months ending that month, paid through Oct 2026; the last three points include months completed with factors (shaded, dashed). Sample values.";
-
-export const notesText = `
-- Level and trend are two panels on one category axis (two grids, the top one hiding its labels), never two value axes on one plot.
-- Each line is two series: complete months solid, the points that include incomplete months dashed, under a \`markArea\` that says why.
-- Rolling 12-month trend compares each 12-month window with the 12 months before it; it needs 24 months of history before the first point.
-`;
 
 export default (rows, h) => {
   const ref = h.first(rows, reference), periods = rows.map(r => r[period]);

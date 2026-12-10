@@ -1,6 +1,6 @@
 ---
 name: dev-mode
-description: Entry point for dev mode, the author's view of a report, deck or dashboard. Use for "dev mode", "open X in dev mode", "show me the labels", a piece named by a dev label (S5, S5.chart, T1, F1, C1, A), a pasted reference line (`S5 · paid-by-month, report claims-review, file reports/claims-review/sections/s5_paid_by_month.py`), or questions about the red, green or orange marks or checked text. Not for building or changing an output's content (that is reports, presentation, dashboard) beyond finding what a label names.
+description: Entry point for dev mode, the author's view of a report, deck or dashboard. Use for "dev mode", "open X in dev mode", "show me the labels", a piece named by a dev label (S5, S5.chart, T1, F1, C1, A), a pasted reference line (`S5 · paid-by-month, report claims-review, file reports/claims-review/words/paid.json#s5_paid_by_month`), or questions about the red, green or orange marks or checked text. Not for building or changing an output's content (that is reports, presentation, dashboard) beyond finding what a label names.
 ---
 - Author's view of an output: labels, marked text, source cards, reword by clicking
 - The file that gets sent carries none of it; the code lives in each tool
@@ -8,7 +8,7 @@ description: Entry point for dev mode, the author's view of a report, deck or da
 | Output | Start | Read |
 | --- | --- | --- |
 | Report | `python run.py dev` | `references/report.md` |
-| Deck | `node .claude/skills/presentation/scripts/deck.js dev <deck>` | `references/deck.md` |
+| Deck | `node deck.js dev`, from the deck's folder | `references/deck.md` |
 | Dashboard | `python server.py --dev` (`?dev=1`) | `references/dashboard.md` |
 
 Which output: `server.py` = dashboard; `slides/` = deck; `run.py` and no `server.py` = report; else ask. `page-map.json` is in all three: it does not tell them apart.
@@ -39,9 +39,10 @@ Which output: `server.py` = dashboard; `slides/` = deck; `run.py` and no `server
 - Source card on hover: Data; the rest under Details on the pinned card (click the label)
 
 - Parts: `<label>.<part>` (`S5.chart`). A pasted reference line names the file: open it
-- `S5.chart` is the section's or slide spot's `.visual.js` (`sections/s5_<name>.visual.js`, `slides/<name>.visual.js`, a dashboard's `sections/<id>/visual.js`): its header names the data and columns, its run checks show on the source card
+- `S5.chart` is the picture's block, written `file#name` (a report or a dashboard: `visuals/<topic>.visual.js#<id>`; a deck: `slides/<group>.visual.js#<slide>`): its header names the data and columns, its run checks show on the source card
+- A block that starts `// same as: <id>` draws that other block's picture on its own columns: a change to one of them only is the tool's own skill's change page
 - A figure typed in a visual script is marked stronger red (static check); every other figure in a visual comes from rows
-- Bare label: `python run.py list`, `deck.js list <deck>`, a dashboard's `python run.py status`
+- Bare label: `python run.py list`, a deck's `node deck.js list`, a dashboard's `python run.py status`
 - A deck slide's number is its place in `page-map.json`'s `slides`: it changes when the map does. Match on the name when they disagree, and say so
 
 Editing

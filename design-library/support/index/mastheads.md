@@ -1,6 +1,6 @@
 # Design library: mastheads
 
-Each is a folder `items/mastheads/<id>-<name>/` in the library folder; list its files with `node support/item.js files <id>`.
+Each is a folder `items/mastheads/<id>-<name>/`, from the library folder.
 
 id | type | name | purpose | library
 

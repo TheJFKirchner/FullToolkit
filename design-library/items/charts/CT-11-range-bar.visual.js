@@ -2,7 +2,6 @@
 // Use for showing where a selected figure sits within a reasonable range and how wide the uncertainty is, such as the IBNR reserve against its low-to-high range; draws one grey bar from low to high on a value axis, the central estimate as a dashed line and the selected estimate as a solid blue line.
 // data: label (text, one); low (number, one); range (number, one); central (figure, optional); selected (figure, optional); over (figure, optional)
 // recipe: range: high minus low; over: selected over central minus 1, a fraction (0.024)
-// from: presentation
 const file        = "sample";
 const label       = "group";
 const low         = "low";
@@ -18,12 +17,6 @@ export const sample = [
 ];
 
 export const basisLine = "IBNR for incurral months through Sep 2026, paid through Oct 2026. Range from completion-factor, PMPM and Bornhuetter-Ferguson methods; selected includes a margin for adverse deviation. Sample values.";
-
-export const notesText = `
-- A range is drawn as a range, never as two bars. The invisible first bar lifts it to the low end.
-- The low and high labels are one-pixel \`markPoint\`s at the ends, not labels on the bars: a label on the invisible bar is invisible too.
-- Central dashed, selected solid in blue.
-`;
 
 export default (rows, h) => {
   const cen = h.first(rows, central), sel = h.first(rows, selected), ov = h.first(rows, over);

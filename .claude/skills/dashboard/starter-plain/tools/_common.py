@@ -1,10 +1,10 @@
 # Shared code for tools/probe.py, wording.py and tables.py: the page map, sections, words, server and hidden browser.
-# Reads: page-map.json, sections/<id>/settings.json and data.py, the commentary file of the saved copy in use, and that copy
-#   (data/app.duckdb, or with slow filters one of data/copies/: pylib/copies.py), read only.
+# Reads: page-map.json, each section's table and words (calculations/<topic>.py, words/<topic>.json: found by
+#   pylib/layout.py), the commentary file of the saved copy in use, and that copy (data/app.duckdb, or with slow filters one
+#   of data/copies/: pylib/copies.py), read only.
 # Writes nothing. Not run by itself: the three tools import it. The browser and server parts are run.py shot's code.
 import datetime as dt
 import decimal
-import importlib.util
 import json
 import math
 import os
@@ -18,7 +18,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent   # the dashboard folder
 MAP_FILE = ROOT / "page-map.json"
-SECTIONS = ROOT / "sections"
 DB = ROOT / "data" / "app.duckdb"
 ALL = "All"
 COPY = {"set": {}}   # the saved copy open_db() opened: {"set": {slow filter: value}, ...}
@@ -30,6 +29,18 @@ except (AttributeError, ValueError):
 
 class Stop(Exception):
     pass
+
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from pylib import layout  # noqa: E402
+
+
+def refuse_old():
+    """A Stop when the dashboard is in the older form, a folder per section."""
+    old = layout.old_form()
+    if old:
+        raise Stop(old)
 
 
 # ------------------------------------------------------------------ the page map, sections, filters
@@ -64,19 +75,37 @@ def tabs() -> list:
 
 
 def section_ids() -> list:
-    """Every section folder with a settings.json: those on a tab in page order first, then the rest."""
-    on = list(dict.fromkeys(s for t in tabs() for s in t["sections"]))
-    have = sorted(p.parent.name for p in SECTIONS.glob("*/settings.json")) if SECTIONS.is_dir() else []
-    return [s for s in on if s in have] + [s for s in have if s not in on]
+    """Every section with a "draws" line: those on a tab in page order first, then the rest."""
+    m = read_map()
+    have = layout.draws(m)
+    return [s for s in layout.section_ids(m) if s in have]
 
 
 def tab_of(sid: str):
     return next((t["id"] for t in tabs() if sid in t["sections"]), None)
 
 
-def settings(sid: str) -> dict:
-    s = read_json(SECTIONS / sid / "settings.json", {})
-    return s if isinstance(s, dict) else {}
+def words(sid: str) -> dict:
+    """A section's words entry {"headline", "note", "basis"} ({} when there is none or its file is broken)."""
+    try:
+        return layout.words(read_map(), sid)
+    except layout.Problem:
+        return {}
+
+
+def commentary(sid: str):
+    """The commentary unit a section shows (page-map.json "commentary"), or None."""
+    return layout.commentary(read_map(), sid)
+
+
+def kind(sid: str) -> str:
+    return layout.kind(read_map(), sid)
+
+
+def words_file(sid: str) -> str:
+    """The words file a section's words sit in, for a fix line."""
+    t = layout.topic_of(read_map(), sid)
+    return layout.words_rel(t) if t else "page-map.json"
 
 
 def base_kind(kind) -> str:
@@ -115,19 +144,43 @@ def left_at_default() -> list:
     return out
 
 
-def follows_grain(sid: str) -> bool:
-    """Does the section's data.py follow a period filter (month=True in a helper call, or grain(filters))?"""
-    f = SECTIONS / sid / "data.py"
-    return f.is_file() and bool(re.search(r"month\s*=\s*True|\bgrain\s*\(", f.read_text(encoding="utf-8")))
+_grain = {}
+
+
+def follows_grain(db, sid: str) -> bool:
+    """Does the section's table follow a period filter? It is run once with no filter set, noting whether it asked for the
+    grain (month=True in a helper call, or grain(filters)); a table that fails is judged by its code."""
+    if sid in _grain:
+        return _grain[sid]
+    from pylib import dash
+    found = False
+    try:
+        fn, ref = layout.table(read_map(), sid, _modules)
+    except layout.Problem:
+        _grain[sid] = False
+        return False
+    dash.TRACE = []
+    try:
+        fn(db, {})
+        found = any(x[0] == "grain" for x in dash.TRACE)
+    except Exception:   # noqa: BLE001 - judged by its code
+        import inspect
+        try:
+            code = inspect.getsource(fn)
+        except (OSError, TypeError):
+            code = ""
+        found = bool(re.search(r"month\s*=\s*True|\bgrain\s*\(", code))
+    finally:
+        dash.TRACE = None
+    _grain[sid] = found
+    return found
 
 
 def reaching(sid: str) -> list:
     """The filter names that reach a section: the page-map filters placed on the dashboard, its tab or itself, but those
-    its settings.json "ignores"."""
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
+    its table "ignores" (page-map.json "ignores")."""
     from pylib.dash import reaches
-    ignores, tab = settings(sid).get("ignores") or [], tab_of(sid)
+    ignores, tab = layout.ignores(read_map(), sid), tab_of(sid)
     return [n for n, f in filter_specs().items() if n not in ignores and reaches(f.get("place"), sid, tab)]
 
 
@@ -150,6 +203,7 @@ def open_db(asked=None):
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     from pylib import copies
+    refuse_old()
     pmap = copies.page_map(ROOT)
     if copies.old_reloads(pmap):
         raise Stop(copies.rename_line(copies.old_reloads(pmap)))
@@ -239,235 +293,39 @@ def plain(v):
     return str(v)
 
 
-_modules = {}
+_modules = {}   # topic -> its calculations module (or the Problem reading it), loaded once per run
 
 
 def run_section(db, sid: str, filters: dict) -> dict:
     """{"rows", "figures"} as POST /api/section/<id> answers (the filters that do not reach it dropped), or {"error": one line}."""
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
     from pylib.dash import plain_error
     reach, specs = reaching(sid), filter_specs()
     filters = {k: v for k, v in (filters or {}).items() if (k in reach or k not in specs) and specs.get(k, {}).get("type") != "slow"}
+    ref = layout.drawn(read_map(), sid)
     try:
-        if sid not in _modules:
-            spec = importlib.util.spec_from_file_location(f"section_{sid}", SECTIONS / sid / "data.py")
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            _modules[sid] = mod
-        out = _modules[sid].run(db, filters) or {}
+        fn, ref = layout.table(read_map(), sid, _modules)
+        out = fn(db, filters) or {}
         if not isinstance(out, dict):
-            raise ValueError('run must return {"rows": [...], "figures": {...}}')
+            raise ValueError(f'{ref} must return {{"rows": [...], "figures": {{...}}}}')
         rows = out.get("rows")
         if hasattr(rows, "to_dict"):
             rows = rows.to_dict(orient="records")
         return {"rows": [{str(k): plain(v) for k, v in r.items()} for r in rows or []],
                 "figures": {str(k): plain(v) for k, v in (out.get("figures") or {}).items()}}
+    except layout.Problem as e:
+        return {"error": str(e)}
     except Exception as e:   # noqa: BLE001 - said, not raised
-        return {"error": plain_error(e, f"sections/{sid}/data.py")}
+        return {"error": plain_error(e, layout.calc_rel((layout.split(ref) or ("?",))[0]))}
 
 
 # ------------------------------------------------------------------ words: {figure|format} as the page fills them
-
-MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-NA = "n/a"
-REF_RE = re.compile(r"\{([^{}]*)\}")
-NOTE_RE = re.compile(r"\[\[(C\d+)\]\]")
-LIB_SPEC = re.compile(r"^\+?((,|\$,|short|\$short)(\.[0-3])?|\$cents|\.[0-3]%)$")
-
-
-def _num(v) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-
-
-def _fixed(x: float, d: int) -> str:
-    return f"{x:.{d}f}"
-
-
-def _abbr(v: float) -> str:
-    a = abs(v)
-    div, unit = (1e9, "B") if a >= 1e9 else (1e6, "M") if a >= 1e6 else (1e3, "K") if a >= 1e3 else (1, "")
-    s = _fixed(a / div, 1 if unit else 0)
-    return (s[:-2] if s.endswith(".0") else s) + unit
-
-
-def _digits(arg, default, hi, name):
-    d = default if arg is None else arg
-    try:
-        n = int(d)
-    except ValueError:
-        raise ValueError(f'{name} decimals must be 0-{hi}, got "{arg}"')
-    if not 0 <= n <= hi or str(n) != str(d).strip():
-        raise ValueError(f'{name} decimals must be 0-{hi}, got "{arg}"')
-    return n
-
-
-def _round(v: float) -> int:   # Math.round
-    return math.floor(v + 0.5)
-
-
-def word_format(fmt: str, v, arg=None) -> str:
-    """lib/format.js FORMATS, in Python."""
-    if fmt == "pct":
-        d = _digits(arg, "1", 6, "pct")
-        return f"{_fixed(abs(v) * 100, d)}%" if _num(v) else NA
-    if fmt == "pts":
-        d = _digits(arg, "1", 3, "pts")
-        return f"{_fixed(abs(v) * 100, d)} points" if _num(v) else NA
-    if fmt == "money":
-        d = None if arg is None else _digits(arg, "0", 2, "money")
-        if not _num(v):
-            return NA
-        d = d if d is not None else (2 if abs(v) < 100 else 0)
-        return f"{'-' if v < 0 else ''}${abs(v):,.{d}f}"
-    if fmt == "compact":
-        return f"{'-' if v < 0 else ''}${_abbr(v)}" if _num(v) else NA
-    if fmt == "short":
-        return f"{'-' if v < 0 else ''}{_abbr(v)}" if _num(v) else NA
-    if fmt == "month":
-        m = re.match(r"^(\d{4})-(\d{2})", str(v if v is not None else ""))
-        if m:
-            return f"{MONTHS[int(m.group(2)) - 1]} {m.group(1)}"
-        return NA if v is None else str(v)
-    if fmt == "int":
-        return f"{_round(v):,}" if _num(v) else NA
-    if fmt == "num":
-        d = _digits(arg, "1", 6, "num")
-        return f"{v:,.{d}f}" if _num(v) else NA
-    if fmt == "change":
-        d = _digits(arg, "1", 3, "change")
-        if not _num(v):
-            return NA
-        return f"up {_fixed(v * 100, d)}%" if v > 0.005 else f"down {_fixed(-v * 100, d)}%" if v < -0.005 else "flat"
-    if fmt == "direction":
-        band = float(arg) if arg is not None else 0.5
-        if not _num(v):
-            return NA
-        return "rose" if v > band / 100 else "fell" if v < -band / 100 else "was flat"
-    if fmt == "signed":
-        d = _digits(arg, "1", 3, "signed")
-        return f"{'-' if v < 0 else '+'}{_fixed(abs(v) * 100, d)}%" if _num(v) else NA
-    if fmt == "name":
-        return NA if v is None or v == "" else str(v)
-    raise KeyError(fmt)
-
-
-WORD_FORMATS = ("pct", "pts", "money", "compact", "short", "month", "int", "num", "change", "direction", "signed", "name")
-
-
-def _short1(a: float, dp):
-    units = [(1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K"), (1, "")]
-    k, d = 0, 1 if dp is None else dp
-    while k < len(units) - 1 and a < units[k][0]:
-        k += 1
-    n = round(a / units[k][0] * 10 ** d) / 10 ** d
-    if n >= 1000 and k > 0:
-        k -= 1
-        n = round(a / units[k][0] * 10 ** d) / 10 ** d
-    return _group(n, 0 if dp is None else d, d) + units[k][1]
-
-
-def _group(a: float, lo: int, hi: int) -> str:
-    s = f"{a:,.{hi}f}"
-    if hi > lo and "." in s:
-        whole, frac = s.split(".")
-        frac = frac.rstrip("0")
-        frac = frac + "0" * max(0, lo - len(frac))
-        s = whole + ("." + frac if frac else "")
-    return s
-
-
-def library_format(v, spec: str) -> str:
-    """The library's number formats (lib/host-runtime.js format), in Python: "", ",", "$,", "short", "$short", ".1%" ..."""
-    if v is None or v == "" or (isinstance(v, float) and not math.isfinite(v)):
-        return ""
-    m = re.search(r"\{v(?:\.([0-3]))?\}", spec)
-    if m:
-        return re.sub(r"\{v(?:\.([0-3]))?\}", lambda x: library_format(v, ",." + x.group(1) if x.group(1) else ","), spec)
-    if spec == "text":
-        return str(v)
-    if spec == "month":
-        mm = re.match(r"^(\d{4})-(\d{2})", str(v))
-        return f"{MONTHS[int(mm.group(2)) - 1]} {mm.group(1)[2:]}" if mm and 1 <= int(mm.group(2)) <= 12 else str(v)
-    sign = spec.startswith("+")
-    if sign:
-        spec = spec[1:]
-    try:
-        n = float(v) if not isinstance(v, bool) else float("nan")
-    except (TypeError, ValueError):
-        return str(v)
-    if math.isnan(n):
-        return str(v)
-    a = abs(n)
-    pct = re.match(r"^\.(\d)%$", spec)
-    dm = re.search(r"\.(\d)$", spec)
-    dp = int(dm.group(1)) if dm and not pct else None
-    base = spec if dp is None else spec[:-2]
-    if pct:
-        s = _fixed(a * 100, int(pct.group(1))) + "%"
-    elif base in ("short", "$short"):
-        s = _short1(a, dp)
-    elif base == "$,":
-        s = _group(_round(a), 0, 0) if dp is None else _group(a, dp, dp)
-    elif base == "$cents":
-        s = _group(a, 2, 2)
-    else:
-        s = _group(a, 0, 2) if dp is None else _group(a, dp, dp)
-    if spec.startswith("$"):
-        s = "$" + s
-    shown = bool(re.search(r"[1-9]", s))
-    return ("-" if n < 0 and shown else "+" if sign and n > 0 and shown else "") + s
-
-
-def refs(template: str) -> list:
-    """Every {figure|format:arg} in a template: [(raw, inner, figure, format, arg)]."""
-    out = []
-    for m in REF_RE.finditer(str(template or "")):
-        parts = [p.strip() for p in m.group(1).split("|")]
-        metric, fmt = parts[0], parts[1] if len(parts) > 1 else ""
-        f, _, arg = fmt.partition(":")
-        out.append((m.group(0), m.group(1), metric, f.strip() or None, arg.strip() or None))
-    return out
-
-
-def segments(template, figures: dict, note_words: dict) -> list:
-    """Text -> [(text, ref or None)], as app.js segmentsOf: each {figure|format} filled or "[missing: ...]", each [[C2]]
-    the note's words (a [[C9]] the commentary file in use does not hold stays as written, so wording flags it)."""
-    t = str(template or "")
-    out, last = [], 0
-    for m in REF_RE.finditer(t):
-        if m.start() > last:
-            out.append((t[last:m.start()], None))
-        last = m.end()
-        raw, inner, metric, fmt, arg = refs(m.group(0))[0]
-        text = f"[missing: {inner}]"
-        if metric and metric in figures and fmt:
-            try:
-                if fmt in WORD_FORMATS:
-                    text = word_format(fmt, figures[metric], arg)
-                elif LIB_SPEC.match(fmt) or fmt in ("month", "text") or re.search(r"\{v(\.[0-3])?\}", fmt):
-                    text = library_format(figures[metric], fmt)
-            except (ValueError, KeyError):
-                pass
-        out.append((text, (raw, metric, fmt)))
-    if last < len(t):
-        out.append((t[last:], None))
-    filled = []
-    for text, ref in out:
-        if ref:
-            filled.append((text, ref))
-            continue
-        filled.append((NOTE_RE.sub(lambda x: note_words.get(x.group(1), x.group(0)), text), None))
-    return filled
-
-
-def render(template, figures: dict, note_words: dict) -> str:
-    return "".join(s for s, _ in segments(template, figures, note_words))
+# One filler for reports and dashboards: pylib/fill.py (the same file in both starters).
+from pylib.fill import (MONTHS, NA, REF_RE, NOTE_RE, LIB_SPEC, WORD_FORMATS, word_format, library_format,  # noqa: E402,F401
+                        refs, segments, render)
 
 
 def note_lines(sid: str) -> list:
-    return [str(n) for n in ([settings(sid).get("note")] if isinstance(settings(sid).get("note"), str)
-                             else settings(sid).get("note") or []) if str(n).strip()]
+    return layout.note_lines(words(sid))
 
 
 # ------------------------------------------------------------------ server and hidden browser (run.py shot's code)

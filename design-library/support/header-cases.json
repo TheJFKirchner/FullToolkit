@@ -1,5 +1,5 @@
 {
-  "about": "Visual script headers (support/chart-scripts.md, section 2) with the parse expected. host-runtime.js header() and the report build's Python parser must both give \"expect\" for every \"text\"; when one changes, change the other and this file. lines: how many lines come before the body (the body starts on line lines + 1). Regenerate expectations only after checking them by eye.",
+  "about": "Visual script headers (the design-plus skill's references/writing-a-picture.md) with the parse expected. host-runtime.js header() and the report build's Python parser must both give \"expect\" for every \"text\"; when one changes, change the other and this file. lines: how many lines come before the body (the body starts on line lines + 1). Regenerate expectations only after checking them by eye.",
   "cases": [
     {
       "name": "the worked example (deck)",

@@ -1,6 +1,19 @@
 {
-  "rows": {
+  "spots": {
     "table": {
+      "consts": {
+        "label": "line",
+        "value": [
+          "plan",
+          "actual",
+          "reserve"
+        ],
+        "format": {
+          "plan": ".0%",
+          "actual": ".0%",
+          "reserve": "text"
+        }
+      },
       "sample": [
         {
           "line": "Commercial auto",

@@ -1,0 +1,40 @@
+/* TH-02 dark, copied from the design library. Edit freely. */
+/* Use for a dark look for screens in a dim room: light text on a deep slate page. */
+/* fonts: FS-06 */
+:root {
+  --blue: #4DA3FF;
+  --navy: #F2F5F8;
+  --green: #A6D93F;
+  --teal: #2EC4B6;
+  --orange: #FF9F43;
+  --ink: #E4EAF0;
+  --muted: #9FABB8;
+  --rule: #3E4F5F;
+  --wash: #0D141B;
+  --paper: #17222D;
+  --chart-muted: #7C90A6;
+  --chart-grid: #283542;
+  --heading-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --body-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --heading-weight: 600;
+  --good: #3DDC84;
+  --bad: #FF6B7A;
+  --neutral: #97A4B2;
+  --track: #304050;
+  --tint: #223A52;
+  --shadow: #020406;
+  --band: #1E3A52;
+  --on-band: #F2F5F8;
+  --menu: #080D12;
+  --on-menu: #DCE3EA;
+  --radius: 2px;
+
+  /* the chart series, in order: each points at a colour above */
+  --series-1: var(--blue);
+  --series-2: var(--orange);
+  --series-3: var(--teal);
+  --series-4: var(--green);
+  --series-5: var(--chart-muted);
+  --series-6: var(--muted);
+}

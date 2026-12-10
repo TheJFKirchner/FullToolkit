@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- CP-02 bars-target-tick: written by build-index.js from items/slides/CP-02-bars-target-tick/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CP-02 bars-target-tick</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="bars-target-tick" data-component="CP-02">
+        <p class="kicker" data-spot="kicker">Against plan</p>
+        <h2 data-spot="headline">Commercial auto was the only line to miss its expected loss ratio in 2025</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 2fr 1fr; gap: 36px; min-height: 0; min-width: 0;">
+            <div class="chart" data-spot="chart" data-item="CT-07" data-visual>
+<script type="text/x-visual">
+// CT-07 target-tick-bars, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one); target (number, one)
+const file   = "sample";
+const label  = "group";
+const value  = "measure_a";
+const target = "expected";
+const format = ".0%";
+
+export default (rows, h) => {
+  const past = r => r[value] > r[target];
+  const tick = Math.max(8, Math.min(58, Math.round(200 / rows.length)));   // the tick fits its row, so its label stays on the chart with many rows   // blue marks the item to look at: here the bar past its tick (a miss); reverse it when higher is better
+  return {
+    grid:  { left: 8, right: 30, top: 30, bottom: 52, containLabel: true },
+    xAxis: { type: "value", min: 0, axisLabel: { formatter: h.fmt(format) },
+      name: "Incurred loss ratio, Jan to Sep 2026 (%)", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
+    yAxis: { type: "category", inverse: true, data: rows.map(r => r[label]) },
+    series: [
+      { type: "bar", name: h.title(value), barWidth: "46%", itemStyle: { color: "var(--chart-muted)" },
+        label: { show: true, position: "insideRight", formatter: h.fmt(format), color: "var(--navy)", fontWeight: 600 },
+        labelLayout: { hideOverlap: true },   // many rows: a label with no room is left out, never drawn over its neighbour
+        data: rows.map(r => ({ value: r[value], itemStyle: { color: past(r) ? "var(--blue)" : "var(--chart-muted)" }, label: { color: past(r) ? "var(--paper)" : "var(--navy)" } })) },
+      { type: "scatter", name: h.title(target), symbol: "rect", symbolSize: [4, tick], z: 5, labelLayout: { hideOverlap: true }, itemStyle: { color: "var(--navy)" },
+        label: { show: true, position: "top", distance: 3, color: "var(--muted)", formatter: p => h.title(target) + " " + h.format(p.value[0], format) },
+        data: rows.map(r => [r[target], r[label]]) },
+    ],
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"Commercial auto","measure_a":0.79,"expected":0.7},{"group":"Personal auto","measure_a":0.66,"expected":0.68},{"group":"Homeowners","measure_a":0.61,"expected":0.62},{"group":"Commercial property","measure_a":0.55,"expected":0.57}]}</script>
+</div>
+            <div class="commentary">
+              <h3 data-spot="text">Loss ratio against plan, 2025</h3>
+              <ul data-spot="bullets">
+                <li>Three lines finished 1 to 2 points better than expected.</li>
+                <li>Commercial auto finished at 79%, 9 points worse, after injury claim costs rose 14%.</li>
+              </ul>
+              <p class="so-what" data-spot="text-2">Nine points on $85m of commercial auto premium is $7.7m of claims above plan.</p>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Loss ratio: claims incurred as a share of premium earned. Calendar year 2025, actual against the 2025 plan. Finance ledger and year-end reserve review.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

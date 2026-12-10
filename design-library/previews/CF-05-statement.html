@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- CF-05 statement: written by build-index.js from items/card-frames/CF-05-statement.css. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CF-05 statement</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; align-items: flex-start; }
+.fit .lib-card { width: 320px; }
+</style>
+<style id="item-css">
+/* CF-05 statement, copied from the design library. Edit freely. */
+/* Use for a statement figure: no box, a thin rule down the left side, the figure large and the label under it. */
+[data-card-frame="statement"] { --card-pad: 0 0 0 18px; --card-gap: 4px; --card-label-size: 13px; --card-figure-size: 54px; --card-delta-size: 14px; --card-note-size: 13px; background: transparent; border: 0; border-left: 1px solid var(--ink); border-radius: 0; display: flex; flex-direction: column; }
+[data-card-frame="statement"]:hover { box-shadow: none; }
+[data-card-frame="statement"] .lib-card-figure { order: -1; margin-top: 0; }
+[data-card-frame="statement"] .lib-card-label { text-transform: none; letter-spacing: 0; color: var(--ink); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body data-own-frame>
+<div class="fit">
+<!-- ITEM:START -->
+<div class="lib-card" data-card-frame="statement">
+<div class="lib-card-label">Paid claims</div>
+<div class="lib-card-figure">1,284.6</div>
+<div class="lib-card-delta">+4.2% vs plan</div>
+<div class="lib-card-note">Note: what the figure is, against what.</div>
+</div>
+<!-- ITEM:END -->
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

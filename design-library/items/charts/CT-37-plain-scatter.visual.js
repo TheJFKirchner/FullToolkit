@@ -1,7 +1,6 @@
 // CT-37 plain-scatter, copied from the design library. Edit freely.
 // Use for showing how two measures move together across items: plain dots on two value axes, each dot named.
 // data: x (number, one); y (number, one); name (text, one)
-// from: design-library
 const file     = "sample";
 const x        = "measure_x";
 const y        = "measure_y";
@@ -17,13 +16,8 @@ export const sample = [
  {"group": "Group E", "measure_x": 70, "measure_y": 60},
 ];
 
-export const notesText = `
-- One dot per row: x and y place it, name labels it.
-- Name the axes (xAxis.name, yAxis.name) with the measure and unit.
-`;
-
 export default (rows, h) => ({
-  grid:  { left: 8, right: 70, top: 36, bottom: 30, containLabel: true },
+  grid:  { left: 8, right: 70, top: 36, bottom: 48, containLabel: true },
   xAxis: { type: "value", axisLabel: { formatter: h.fmt(x_format) },
     name: h.title(x), nameLocation: "middle", nameGap: 30, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
   yAxis: { type: "value", axisLabel: { formatter: h.fmt(y_format) },

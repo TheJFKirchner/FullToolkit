@@ -1,8 +1,8 @@
 # Design library: hero cards
 
-Each is `items/hero-cards/<id>-<name>.visual.js` in the library folder; print one with `node support/item.js <id>`.
+Each is `items/hero-cards/<id>-<name>.visual.js`, from the library folder.
 
-id | type | name | purpose | library | data it needs (support/using-items.md, "Adding an item to a project")
+id | type | name | purpose | library | data it needs
 
 - HC-01 | hero card | plan-tiles | Use for supporting measures as tiles against plan: the value, a bar to the plan tick and last year, a status top bar and note. | library: HTML/CSS | data: label (text, one); value (text, one); status (text, one); actual-bar (number, one); plan-bar (number, one); last-bar (number, optional); verdict (text, one); plan (text, one)
 - HC-02 | hero card | spotlight-tick | Use for the page's one lead measure against its target: a large figure with its gap, a sentence saying why, a bar to the target tick and the basis; best used for the headline figure of a report or dashboard, such as loss ratio against target. | library: HTML/CSS | data: label (figure, one); value (figure, one); gap (figure, one); status (figure, one); said (figure, optional); actual-bar (figure, one); target-bar (figure, one); last-bar (figure, optional); scale-low (figure, one); scale-high (figure, one); verdict (figure, optional); ticks (figure, optional); basis (figure, optional)

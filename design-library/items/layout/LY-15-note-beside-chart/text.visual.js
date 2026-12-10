@@ -8,6 +8,10 @@ const format          = "{v} points";
 const figure_2_format = ".1%";
 const figure_3_format = ".1%";
 
+export const sample = [
+ {"figure": 3, "figure_2": 0.035, "figure_3": 0.065},
+];
+
 export default (rows, h) => {
   const n = (c, s) => h.html`<span class="fg">${h.format(h.first(rows, c), s)}</span>`;
   return h.html`

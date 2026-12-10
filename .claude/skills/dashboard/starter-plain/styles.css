@@ -83,7 +83,7 @@ h1, h2 { color: var(--heading); font-family: var(--font-heading, inherit); }
 .section-filters .filter-row { gap: 8px 12px; }
 .filter-error { color: var(--text-muted); font-size: 0.9em; }
 @media (max-width: 600px) { .filter-row > .filter { flex: 1 1 100%; } }
-/* a filter that is set but that this section ignores (settings.json "ignores"): on the card's top edge, left, out of the
+/* a filter that is set but that this section ignores (page-map.json "ignores", keyed by its table): on the card's top edge, left, out of the
    flow (the card's layout does not change); above a card with no border of its own (a summary band, a framed card) */
 .section { position: relative; }
 .scope-tags { position: absolute; top: 0; left: 12px; z-index: 2; display: flex; gap: 6px; transform: translateY(-50%); pointer-events: auto; }
@@ -134,7 +134,7 @@ mark.missing { background: var(--wash); color: var(--orange); padding: 0 3px; fo
 .section-body > [data-item] { margin-top: 8px; flex: 1 1 auto; }   /* beside a taller section, a chart grows to match */
 .basis { margin: 6px 0 0; color: var(--text-muted); font-size: 0.85em; }
 
-/* a commentary unit (commentary.json, settings.json "commentary"): bullets under the visual, the source behind a toggle */
+/* a commentary unit (commentary file, page-map.json "commentary"): bullets under the visual, the source behind a toggle */
 .commentary { margin: 12px 0 0; padding: 8px 12px; background: var(--surface); border-left: 3px solid var(--heading); }
 .commentary ul { margin: 0; padding-left: 18px; }
 .commentary li { margin: 2px 0; }
@@ -151,6 +151,8 @@ mark.missing { background: var(--wash); color: var(--orange); padding: 0 3px; fo
 
 .section-error { padding: 10px 12px; border-left: 3px solid var(--orange); background: var(--surface); color: var(--text); }
 .section-loading { min-height: 120px; display: grid; place-items: center; color: var(--text-muted); }
+/* no rows for the filters in force: one standard line in place of the headline, notes, picture and basis */
+.section-empty { margin: 0; padding: 18px 0; color: var(--text-muted); }
 .section.refreshing > .section-body { opacity: 0.55; transition: opacity 0.15s; }
 
 @media print {

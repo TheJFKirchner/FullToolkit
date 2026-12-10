@@ -1,6 +1,6 @@
 # Design library: controls
 
-Each is a folder `items/controls/<id>-<name>/` in the library folder; list its files with `node support/item.js files <id>`.
+Each is `items/controls/<id>-<name>.js`, from the library folder.
 
 id | type | name | purpose | library
 

@@ -88,7 +88,7 @@ A rerun (a new period, new inputs, one changed Choice, corrected inputs): read `
 - The item and its "done when", word for word.
 - What it may edit, where outputs go, the paths to read first: from the project's `index.md`, or the profile for a new project.
 - The Goal, Choices and "Answers wanted" that bear on it.
-- The page to follow, by full path: a skill's reference page, or `references/builder-analysis.md`.
+- The skill it uses, by name (`reports`, `presentation`, `dashboard`, `design-plus`, `excel-work`). Never how to build it: the builder reads the skill's reference pages itself.
 - Its data: each file's path and columns, and the values of each column the Choices cut by.
 - The path of `project-log.md`, when there is one (one written in the same message counts).
 - A rerun project: the period to run.

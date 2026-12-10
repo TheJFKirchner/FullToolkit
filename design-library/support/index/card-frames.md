@@ -1,6 +1,6 @@
 # Design library: card-frames
 
-Each is a folder `items/card-frames/<id>-<name>/` in the library folder; list its files with `node support/item.js files <id>`.
+Each is `items/card-frames/<id>-<name>.css`, from the library folder.
 
 id | type | name | purpose | library
 

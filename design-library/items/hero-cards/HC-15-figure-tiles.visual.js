@@ -2,7 +2,6 @@
 // Use for leading with a few headline figures: plain tiles, each a label, a big figure and a note line, with an optional status colour on the top bar.
 // data: label (text, one); value (number, one); note (text, optional); status (text, optional); unit (text, optional)
 // frames: any
-// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

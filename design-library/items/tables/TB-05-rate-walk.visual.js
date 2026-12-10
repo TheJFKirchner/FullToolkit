@@ -3,7 +3,6 @@
 // data: title (figure, optional); caption (figure, optional); step (text, one); basis (text, one); factor (text, optional); change (text, one); running (number, one); walk-left (number, one); walk-width (number, one); direction (text, one); required-change (figure, optional); required (figure, optional); action-basis (figure, optional); action-change (figure, optional); action (figure, optional); current-bar (figure, optional); scale-low (figure, optional); scale-high (figure, optional)
 // recipe: basis: a^b raises b; walk-left, walk-width, current-bar: % of the walk scale (width 0: a tick); direction: up or dn
 // frames: any
-// from: design-library
 const file = "sample";
 const title = "title";
 const caption = "caption";

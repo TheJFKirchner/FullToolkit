@@ -1,6 +1,6 @@
 # Design library: text boxs
 
-Each is a folder `items/layout/<id>-<name>/` in the library folder; list its files with `node support/item.js files <id>`.
+Each is `items/layout/<id>-<name>.visual.js`, or a folder `items/layout/<id>-<name>/` where it is several files, from the library folder.
 
 id | type | name | purpose | library
 

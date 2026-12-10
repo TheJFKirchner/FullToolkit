@@ -3,7 +3,6 @@
 // data: dim-1 (text, one); dim-2 (text, one); dim-3 (text, one); paid (number, one); member-months (number, one)
 // recipe: One row per combination of the three dimensions; PMPM is recomputed from paid and member months, never added
 // frames: any
-// from: james-themes
 const file          = "sample";
 const dim_1         = "segment";
 const dim_2         = "zone";

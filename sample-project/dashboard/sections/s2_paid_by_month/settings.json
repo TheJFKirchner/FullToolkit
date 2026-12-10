@@ -1,7 +1,0 @@
-{
-  "headline": "Paid peaked at {largest|compact} in {largest_label|month}",
-  "note": ["{latest_label|month} paid {latest|compact}.", "Months follow the date each claim was paid."],
-  "commentary": "C1",
-  "basis": "Comes from sample claims data, {first_month|month} to {last_month|month}; paid claims only",
-  "kind": "chart"
-}

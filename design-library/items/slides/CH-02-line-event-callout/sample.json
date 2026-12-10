@@ -1,13 +1,53 @@
 {
-  "rows": {
-    "chart": { "sample": [
-      {"group":"Apr","guided_setup":0.051,"old_checklist":0.051,"launch":"Jun"},
-      {"group":"May","guided_setup":0.05,"old_checklist":0.05,"launch":"Jun"},
-      {"group":"Jun","guided_setup":0.052,"old_checklist":0.052,"launch":"Jun"},
-      {"group":"Jul","guided_setup":0.041,"old_checklist":0.05,"launch":"Jun"},
-      {"group":"Aug","guided_setup":0.034,"old_checklist":0.053,"launch":"Jun"},
-      {"group":"Sep","guided_setup":0.032,"old_checklist":0.051,"launch":"Jun"},
-      {"group":"Oct","guided_setup":0.031,"old_checklist":0.052,"launch":"Jun"}
-    ] }
+  "spots": {
+    "chart": {
+      "consts": {
+        "format": ".1%"
+      },
+      "sample": [
+        {
+          "group": "Apr",
+          "guided_setup": 0.051,
+          "old_checklist": 0.051,
+          "launch": "Jun"
+        },
+        {
+          "group": "May",
+          "guided_setup": 0.05,
+          "old_checklist": 0.05,
+          "launch": "Jun"
+        },
+        {
+          "group": "Jun",
+          "guided_setup": 0.052,
+          "old_checklist": 0.052,
+          "launch": "Jun"
+        },
+        {
+          "group": "Jul",
+          "guided_setup": 0.041,
+          "old_checklist": 0.05,
+          "launch": "Jun"
+        },
+        {
+          "group": "Aug",
+          "guided_setup": 0.034,
+          "old_checklist": 0.053,
+          "launch": "Jun"
+        },
+        {
+          "group": "Sep",
+          "guided_setup": 0.032,
+          "old_checklist": 0.051,
+          "launch": "Jun"
+        },
+        {
+          "group": "Oct",
+          "guided_setup": 0.031,
+          "old_checklist": 0.052,
+          "launch": "Jun"
+        }
+      ]
+    }
   }
 }

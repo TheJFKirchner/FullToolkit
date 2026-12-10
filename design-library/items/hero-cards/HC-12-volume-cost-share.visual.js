@@ -3,7 +3,6 @@
 // data: label (text, one); value (text, one); change (text, one); compare (text, optional); status (text, one); member-share (number, one); cost-share (number, one); last-share (number, optional); note (text, optional); basis (text, optional)
 // recipe: One card per threshold; member-share, cost-share, last-share as fractions (bar widths, the printed shares and the tick)
 // frames: any
-// from: design-library
 const file = "sample";
 const label = "measure";
 const value = "figure";

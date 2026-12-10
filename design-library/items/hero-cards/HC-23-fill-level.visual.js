@@ -3,7 +3,6 @@
 // data: label (text, one); value (number, one); share (number, one); target (number, optional); note (text, optional); status (text, optional); unit (text, optional)
 // recipe: share and target as fractions of the whole (0 to 1) the card height stands for; value is the figure shown
 // frames: any
-// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

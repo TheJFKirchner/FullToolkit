@@ -3,7 +3,6 @@
 // data: label (text, one); value (text, one); against (text, one); compare (text, optional); status (text, one); basis (text, optional); step (text, one); step-points (text, one); step-left (number, one); step-width (number, one); total-left (number, one); total-width (number, one)
 // recipe: One card per group, its rows repeating the card's columns; step, step-points, step-left, step-width: one row per build-up bar, on a scale with zero at 33.33%; total-left, total-width: the total bar
 // frames: any
-// from: design-library
 const file = "sample";
 const label = "measure";
 const value = "proposed"; // the total row is named by this column

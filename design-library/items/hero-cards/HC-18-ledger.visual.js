@@ -2,7 +2,6 @@
 // Use for a headline figure backed by three named values, read like a statement: the figure, then name and right-aligned value rows.
 // data: label (text, one); value (number, one); unit (text, one); name1 (text, one); v1 (number, one); name2 (text, one); v2 (number, one); name3 (text, one); v3 (number, one)
 // frames: any
-// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

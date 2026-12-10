@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- BD-08 table-bars-sensitivity: written by build-index.js from items/slides/BD-08-table-bars-sensitivity/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BD-08 table-bars-sensitivity</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="table-bars-sensitivity" data-component="BD-08">
+        <p class="kicker" data-spot="kicker">Sensitivity</p>
+        <h2 data-spot="headline">Each point of trend moves the indication by about 2.6 points, or $11 million</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; min-height: 0; min-width: 0;">
+            <div style="display: flex; flex-direction: column; justify-content: center; gap: 24px; min-width: 0;">
+              <div data-spot="table" data-item="TB-09" data-visual>
+<script type="text/x-visual">
+// TB-09 plain-table, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one or more)
+const file   = "sample";
+const label  = "trend";
+const value  = ["premium_change"];
+const format = "+${v}M";
+
+export default (rows, h) => h.html`
+<div class="lib-panel lib-card lib-card--table">
+<h2 class="lib-card-label"><span>Heading: what the table shows</span><button type="button" class="lib-mini" data-csv>CSV</button></h2>
+<p class="cap">Caption: the measure and the period</p>
+<table class="lib-table">
+<thead><tr><th class="left">${h.title(label)}</th>${value.map(c => h.html`<th>${h.title(c)}</th>`)}</tr></thead>
+<tbody>${rows.map(r => h.html`<tr><td class="left">${r[label]}</td>${value.map(c => h.html`<td>${h.format(r[c], format, c)}</td>`)}</tr>`)}</tbody>
+</table>
+</div>`;
+</script>
+<script type="application/json" data-rows>{"sample":[{"trend":"4.0%","premium_change":20},{"trend":"5.0%","premium_change":30},{"trend":"6.0%","premium_change":40},{"trend":"7.0%","premium_change":50}]}</script>
+</div>
+              <div class="commentary">
+                <ul data-spot="bullets">
+                  <li>The 4.0% in current rates sits below every fit we tested.</li>
+                  <li>Even the lowest fit, 5.0%, supports a rate change of 7.7%.</li>
+                </ul>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; min-height: 0; min-width: 0;">
+              <h3 data-spot="text">Indicated rate change by trend selection</h3>
+              <div class="chart" data-spot="chart" data-item="CT-44" data-visual>
+<script type="text/x-visual">
+// CT-44 highlight-bars, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one); highlight (number, optional); reference (figure, optional)
+// recipe: highlight: 1 on the bars to stand out, 0 on the rest; reference: the figure the bars are read against, the same on every row
+const file      = "sample";
+const label     = "group";
+const value     = "measure_a";
+const highlight = "flag";      // 1 marks the bars that stand out, 0 the rest; null: none
+const reference = null;    // a figure: its first value draws a dashed line, named by its column; null: none
+const format    = "+.1%";
+
+export default (rows, h) => {
+  const ref = h.first(rows, reference);
+  /* value labels turn upright when the bars are many or the labels long, so they never overlap (3 to 30 bars); the axis leaves
+     room above and below the bars for them */
+  const longest = Math.max(1, ...rows.map(r => String(h.format(r[value], format)).length));
+  const upright = rows.length * (longest * 7 + 10) > 400, gap = upright ? "30%" : "12%";
+  return {
+    grid:  { left: 8, right: ref == null ? 24 : 150, top: 36, bottom: 8, containLabel: true },
+    xAxis: { type: "category", data: rows.map(r => r[label]) },
+    yAxis: { type: "value", show: false, boundaryGap: [rows.some(r => r[value] < 0) ? gap : 0, gap] },
+    series: [{
+      type: "bar", name: h.title(value), barWidth: "56%",
+      label: upright ? { show: true, position: "top", rotate: 90, align: "left", verticalAlign: "middle", distance: 4, fontSize: 11, fontWeight: 600, formatter: h.fmt(format) }
+        : { show: true, position: "top", fontWeight: 600, formatter: h.fmt(format) },
+      labelLayout: { hideOverlap: true },
+      data: rows.map(r => ({ value: r[value],
+        itemStyle: { color: highlight && r[highlight] ? "var(--blue)" : "var(--chart-muted)" },
+        label: { position: r[value] < 0 ? "bottom" : "top", align: upright ? (r[value] < 0 ? "right" : "left") : undefined, color: highlight && r[highlight] ? "var(--blue)" : "var(--ink)" } })),
+      markLine: ref == null ? undefined : { symbol: "none", silent: true,
+        lineStyle: { color: "var(--navy)", type: "dashed", width: 1.5 },
+        label: { position: "end", color: "var(--navy)", formatter: h.title(reference) + " " + h.format(ref, format) },
+        data: [{ yAxis: ref }] },
+    }],
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"4.0%","measure_a":0.052,"flag":0},{"group":"5.0%","measure_a":0.077,"flag":0},{"group":"6.0%","measure_a":0.103,"flag":1},{"group":"7.0%","measure_a":0.13,"flag":0}]}</script>
+</div>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Indicated rate change at each annual loss cost trend, with a 2.5-year trend period and all other assumptions unchanged. Premium change is the indication applied to $420M of annual premium. 2026 personal auto rate review.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

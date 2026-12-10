@@ -20,7 +20,7 @@ Exactly these five parts, in this order, in plain words. Nothing before or after
 
 **In the library**: the recommendation. One row per point, in the caller's order.
 | For this point | Item | Fields | Why |
-- Item: the id and name as a link, `[CT-34 plain-bars](<library>/items/charts/CT-34-plain-bars.visual.js)` for a chart, table, hero card or animated chart (one `.visual.js`; folders `charts`, `tables`, `hero-cards`, `animations`). A masthead, control, nav, motion, slide or text box is a folder: link its `item.md`, `[NV-02 rail](<library>/items/nav/NV-02-rail/item.md)` (folders `mastheads`, `controls`, `nav`, `motion`, `slides`, `layout`).
+- Item: the id and name as a link, `[CT-34 plain-bars](<library>/items/charts/CT-34-plain-bars.visual.js)` for a chart, table, hero card or animated chart (one `.visual.js`; folders `charts`, `tables`, `hero-cards`, `animations`). A text box, control, nav or motion is one file too: `[NV-02 rail](<library>/items/nav/NV-02-rail.js)`, `[LY-14 note-callout](<library>/items/layout/LY-14-note-callout.visual.js)` (folders `layout`, `controls`, `nav`, `motion`). A slide or masthead is a folder: link its `item.md`, `[MH-03 report-cover](<library>/items/mastheads/MH-03-report-cover/item.md)`.
 - One item per point. This is your single best answer, not a list of candidates.
 - Fields: each required slot from the item's `data:` line with the caller's field that fills it, `label = provider, value = paid`. Mark a field that must be worked out first with `*` and say how in a few words (`value* = paid summed by month`). Skip optional slots. At most 30 words.
 - Why: at most 20 words.

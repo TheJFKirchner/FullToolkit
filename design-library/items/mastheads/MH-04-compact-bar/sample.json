@@ -5,10 +5,5 @@
     "description": "Daily volumes, backlog and turnaround by team",
     "date": "Month year",
     "prepared_by": "Operations Analytics"
-  },
-  "rows": {
-    "period": { "sample": [
-      {"through":"June"}
-    ] }
   }
 }

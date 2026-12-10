@@ -1,0 +1,14 @@
+/* FX-01 rise, copied from the design library. Edit freely. */
+/* Use for a slide that should come up gently from a little below as it fades in, between slides; going back sinks it the same way. */
+/* acts: slide (the whole slide, as it arrives) */
+/* Between slides: the slide comes up from a little below as it fades in, and sinks back the same way when you go back.
+   Used by "transition": "rise" (every slide) or "transitions": { "<slide>": "rise" } in slides/page-map.json;
+   the deck writes data-transition="rise" on each such slide.
+   Reduced motion, print and export: the slide as it ends, still (html.forced: the library's Replay, which plays anyway). */
+.reveal .slides > section[data-transition="rise"] { transition-duration: .6s; }
+.reveal .slides > section[data-transition="rise"].future { transform: translate(0, 90px); }
+.reveal .slides > section[data-transition="rise"].past { transform: none; }
+@media (prefers-reduced-motion: reduce), print {
+  html:not(.forced) .reveal .slides > section[data-transition="rise"] { transition: none; transform: none; }
+}
+html.is-export .reveal .slides > section[data-transition="rise"] { transition: none; transform: none; }

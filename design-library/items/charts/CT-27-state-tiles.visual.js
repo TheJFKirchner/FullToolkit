@@ -2,7 +2,6 @@
 // Use for comparing every state fairly whatever its area, such as PMPM trend by state: equal square tiles in the usual 11 by 8 US layout shaded in four steps, the highest, lowest and steps beside, optional region and state highlights.
 // data: name (text, one); value (number, one); label (text, optional); group (text, optional); small (number, optional); breaks (figure, optional); chosen-name (figure, optional); chosen-group (figure, optional)
 // recipe: name: a state code (NY) or full name; label: the value as shown (+5.5%), else the value is printed; group: the region (hover, chosen-group); small: 1 under the volume floor (outlined, unshaded); breaks: three cuts between the shades, such as 3 6 9
-// from: james-themes
 const file         = "sample";
 const name         = "area";
 const value        = "trend";
@@ -77,12 +76,6 @@ export const sample = [
 ];
 
 export const basisLine = "What is measured, the period and the basis; every state the same size, low-volume ones outlined. Sample values.";
-
-export const notesText = `
-- Plain SVG drawn by the item script. The 11 by 8 tile grid (Alaska and Hawaii apart, DC included) lives in the script: rows name a state by code or full name, never by position. A name that is not a state, or a state given twice, is listed under the map in place of being drawn.
-- Tiles are square at any size; four shades of var(--blue) by opacity, with dark text on the three light shades and paper-coloured text on the darkest, so labels read in every theme with no halo.
-- Hover or keyboard focus shows the full name, value and region. chosen-group dims the other regions and outlines the region edge; chosen-name outlines one tile and adds it to the panel. Same slots as the state map, so the two swap without re-wiring.
-`;
 
 export default (rows, h) => (el) => {
   const NS = "http://www.w3.org/2000/svg", W = el.clientWidth, H = el.clientHeight, T = h.theme;

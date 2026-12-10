@@ -1,8 +1,8 @@
 # Design library: tables
 
-Each is `items/tables/<id>-<name>.visual.js` in the library folder; print one with `node support/item.js <id>`.
+Each is `items/tables/<id>-<name>.visual.js`, from the library folder.
 
-id | type | name | purpose | library | data it needs (support/using-items.md, "Adding an item to a project")
+id | type | name | purpose | library | data it needs
 
 - TB-01 | table | ledger-meters | Use for a monthly or quarterly cost readout against plan: paid and PMPM by service category against plan, each PMPM with an inline meter carrying a plan tick (over plan in the bad colour), the gap to plan in dollars and percent, the lead row marked and a CSV button. | library: HTML/CSS | data: title (figure, optional); caption (figure, optional); label (text, one); paid (number, one); pmpm (number, one); plan (number, one); gap (text, one); gap-pct (text, one); status (text, one); pmpm-bar (number, one); plan-bar (number, one); total-paid (figure, optional); total-pmpm (figure, optional); total-plan (figure, optional); total-gap (figure, optional); total-gap-pct (figure, optional); total-status (figure, optional)
 - TB-02 | table | pivot-regroup | Use for a pivot the reader regroups in place: pick what goes down the rows, across the columns and which measure fills the cells (paid, member months or PMPM, which is recomputed from the sums, never added), with row and column totals and a CSV of the current view. | library: HTML/CSS | data: dim-1 (text, one); dim-2 (text, one); dim-3 (text, one); paid (number, one); member-months (number, one)

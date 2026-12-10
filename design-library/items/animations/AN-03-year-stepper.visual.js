@@ -4,7 +4,6 @@
 // recipe: period: the points along each line (calendar months for seasonality), one row each; series: one column per line to step through, oldest first (such as one per year), its title labels the buttons and the line; the first is only the baseline for the second
 // attaches: chart
 // fits: deck, report
-// from: design-library
 const file   = "sample";
 const period = "period";
 const series = ["2021", "2022", "2023", "2024"];   // one column per year, oldest first: named by its column

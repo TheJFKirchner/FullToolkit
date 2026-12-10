@@ -4,7 +4,7 @@
  * A folder items/<type folder>/<id>-<name>/ holds item.md, the piece's .html .css .js (a control or nav: one control.js or nav.js
  * holding all three, split by splitOneFile), one <spot>.visual.js per box and sample.json (a text box: text.visual.js alone, its
  * styles inside it as export const css)
- * (shape: .claude/skills/design-library-maintenance/references/piece-folders.md). The checks are in that skill's build-index.js (pieceProblems).
+ * (shape: .claude/skills/design-plus/references/add-an-item.md). The checks are in that skill's build-index.js (pieceProblems).
  * preview.html in each folder is written by the build from these files; it loads the shared engine, tokens and kit styles from support/.
  */
 const fs = require('fs');
@@ -50,6 +50,107 @@ module.exports = function (I) {
     return { html, css, js };
   }
 
+  /* ---------- one-file items: items/<type folder>/<id>-<name>.<ext> (a text box .visual.js; a theme, font set, card frame or
+     slide effect .css; a motion, control or nav .js). Its top comment lines replace item.md: line 1 "<id> <name>, copied from the
+     design library. Edit freely.", "Use for ...", then "<key>: <value>" lines (data, sits, fonts, kind, options, settings, places,
+     fits, acts ...); a control, nav or motion also "sample: {json}", read only by the preview. As comments in the file's own
+     syntax (// lines, or one-line css comments). The file is read as a folder of one file named for its role (ROLE), so
+     every folder check reads it the same way. ---------- */
+  const ROLE = { theme: 'theme.css', 'font-set': 'fonts.css', 'card-frame': 'frame.css', effect: 'effect.css', motion: 'motion.js', control: 'control.js', nav: 'nav.js', layout: 'text.visual.js' };
+  const ONE = /^([A-Z]{2}-\d{2,})-(.+?)(\.visual\.js|\.css|\.js)$/;
+  const EXT_OF = t => (t === 'layout' ? '.visual.js' : /\.css$/.test(ROLE[t] || '') ? '.css' : '.js');
+  const TYPE_OF_DIR = Object.fromEntries(Object.entries(DIRS).map(([t, d]) => [d, t]));
+  const LINE_ONE = /^([A-Z]{2}-\d{2,}) (\S+), copied from the design library\. Edit freely\.$/;
+  const TOP_KEYS = ['data', 'recipe', 'loads', 'maps', 'sits', 'fonts', 'kind', 'options', 'settings', 'places', 'fits', 'acts', 'boxes', 'frames', 'sample'];
+  /* the top comment lines of a file, as their text: // lines (a .js), or one-line comments (a .css) */
+  function topLines(text) {
+    const out = [];
+    for (const l of String(text || '').split('\n')) {
+      const m = /^\/\/ ?(.*)$/.exec(l) || /^\/\* (.*) \*\/\s*$/.exec(l);
+      if (!m) break;
+      out.push(m[1].trim());
+    }
+    return out;
+  }
+  function readTop(lines) {
+    const h = {};
+    lines.forEach((t, i) => {
+      let m;
+      if (i === 0 && (m = LINE_ONE.exec(t))) { h.id = m[1]; h.name = m[2]; }
+      else if (!h.purpose && /^(Use for|WRITE)\b/.test(t)) h.purpose = t;
+      else if ((m = /^(\w+):\s*(.*)$/.exec(t)) && TOP_KEYS.includes(m[1]) && h[m[1]] === undefined) h[m[1]] = m[2].trim();
+    });
+    return h;
+  }
+  /* a file's text without its top comment lines (what a theme's tokens, a frame's or font set's css are) */
+  const bodyOf = text => { const n = topLines(text).length; return String(text || '').split('\n').slice(n).join('\n'); };
+  /* a visual file without one named export block (export const sample = ...), as splitVisual reads blocks */
+  function dropExport(text, name) {
+    const lines = String(text || '').split('\n'), i = lines.findIndex(l => new RegExp(`^export const ${name}\\s*=`).test(l));
+    if (i === -1) return text;
+    let j = i;
+    if (!/;\s*$/.test(lines[i])) while (j < lines.length && !/^(`|\]|\})?;$/.test(lines[j])) j++;
+    let a = i, b = j + 1;
+    if (b < lines.length && !lines[b].trim()) b++;
+    return lines.slice(0, a).concat(lines.slice(b)).join('\n');
+  }
+  /* a .visual.js file's own sample rows (export const sample): { sample: [...] }, or its sets when the export is an object */
+  function sampleOf(text) {
+    try { const sp = I.splitVisual(text); if (!sp.names.includes('sample')) return null; const ex = I.visualExports(text, ['sample']).sample; return Array.isArray(ex) ? { sample: ex } : ex; }
+    catch (e) { return { error: e.message }; }
+  }
+  function visualFile(spot, file, full, ownId) {
+    const id = (full.match(/^\/\/ ([A-Z]{2}-\d{2,}) /) || [])[1] || null, s = sampleOf(full);
+    return { spot, file, text: dropExport(full, 'sample'), full, id, own: id === ownId, rows: s && !s.error ? s : null, rowsError: s && s.error ? s.error : null };
+  }
+  /* a slide's spot naming a library chart or table: drawn from that item's own script (copyOf), with the slide's preview data
+     from sample.json "spots": { "<spot>": { "consts": { <the consts that differ> }, "sample": [ rows ] } } */
+  const NAMED = {};
+  const CONST_LINE = /^(\s*const\s+([A-Za-z_$][\w$]*)\s*=\s*)("(?:[^"\\]|\\.)*"|\[[^\]]*\]|\{[^}]*\}|-?\d[\d.eE+-]*|null)(\s*;?.*)$/;
+  function namedScript(id, consts) {
+    if (!(id in NAMED)) { try { NAMED[id] = I.copyOf(I.get(id)).script || null; } catch (e) { NAMED[id] = null; } }
+    let s = NAMED[id];
+    if (!s) return null;
+    if (consts && Object.keys(consts).length) {
+      const lines = s.split('\n'), n = I.CORE.header(s).lines;
+      for (let i = 0; i < n; i++) { const m = CONST_LINE.exec(lines[i]); if (m && m[2] in consts) lines[i] = m[1] + JSON.stringify(consts[m[2]]) + m[4].replace(/^[^;]*/, ''); }
+      s = lines.join('\n');
+    }
+    return s;
+  }
+  function slideVisuals(html, sample) {
+    const out = [];
+    I.walk(I.parse(html || ''), n => {
+      const spot = I.attr(n, 'data-spot'), id = I.attr(n, 'data-item');
+      if (!spot || !id || n.tag === '#root') return;
+      const spec = ((sample || {}).spots || {})[spot] || {}, consts = spec.consts || {};
+      const rows = Object.fromEntries(Object.entries(spec).filter(([k]) => k !== 'consts'));
+      const text = namedScript(id, consts);
+      let own = null; if (!Object.keys(rows).length) { try { own = sampleOf(I.get(id).src); } catch (e) { own = null; } }
+      out.push({ spot, file: null, text: text || '', id, own: false, named: true, consts, rows: Object.keys(rows).length ? rows : own && !own.error ? own : null, rowsError: null });
+      return false;
+    });
+    return out;
+  }
+  /* the sample a folder's checks and preview read: sample.json (places, a control's settings ...) with each box's own rows */
+  const withRows = (sample, visuals) => (visuals.length ? Object.assign({}, sample || {}, { rows: Object.fromEntries(visuals.map(v => [v.spot, v.rows || {}])) }) : sample);
+
+  function readOne(file) {
+    const base = path.basename(file), typeDir = path.basename(path.dirname(file)), m = base.match(ONE), type = TYPE_OF_DIR[typeDir];
+    const text = fs.readFileSync(file, 'utf8').split('\r\n').join('\n'), role = ROLE[type] || base;
+    const h = readTop(topLines(text));
+    h.type = type;
+    let sample = null, sampleError = null;
+    if (h.sample !== undefined) { try { sample = JSON.parse(h.sample); } catch (e) { sampleError = e.message; } delete h.sample; }
+    const folder = `${m[1]}-${m[2]}`, names = [role];
+    const visuals = /\.visual\.js$/.test(base) ? [visualFile('text', role, text, h.id)] : [];
+    const kind = type === 'layout' ? 'text' : type;
+    const oneName = ONE_FILE[type], one = oneName ? splitOneFile(text) : null;
+    return { dir: path.dirname(file), folder, typeDir, rel: `previews/${folder}.html`, folderRel: `items/${typeDir}/${base}`, itemRel: `items/${typeDir}/${base}`, file: path.join(LIB, 'previews', `${folder}.html`),
+      h, md: null, kind, names, read: n => (n === role ? text : null), part: ext => (one ? one[ext] : null), oneFile: oneName || null, has: n => n === role,
+      pathOf: n => (n === role ? file : null), single: true, ext: m[3], sample: withRows(sample, visuals), sampleError, visuals, places: parsePlaces(h.places), isPiece: true };
+  }
+
   /* the folder on disk */
   function readPiece(dir) {
     const folder = path.basename(dir), typeDir = path.basename(path.dirname(dir));
@@ -59,15 +160,14 @@ module.exports = function (I) {
     let sample = null, sampleError = null;
     if (names.includes('sample.json')) { try { sample = JSON.parse(read('sample.json')); } catch (e) { sampleError = e.message; } }
     const kind = h.type === 'layout' ? (names.includes('text.visual.js') ? 'text' : 'layout') : h.type;
-    const visuals = names.filter(n => n.endsWith('.visual.js')).map(n => {
-      const text = read(n), id = (text.match(/^\/\/ ([A-Z]{2}-\d{2,}) /) || [])[1] || null;
-      return { spot: n.replace(/\.visual\.js$/, ''), file: n, text, id, own: id === h.id };
-    });
+    const visuals = h.type === 'slide' ? slideVisuals(read('slide.html'), sample)
+      : names.filter(n => n.endsWith('.visual.js')).map(n => visualFile(n.replace(/\.visual\.js$/, ''), n, read(n), h.id));
     const oneName = ONE_FILE[h.type], one = oneName && names.includes(oneName) ? splitOneFile(read(oneName)) : null;
     /* part('html' | 'css' | 'js'): a control's or nav's markup, styles and behaviour, from its one file */
     const part = ext => (one ? one[ext] : null);
-    return { dir, folder, typeDir, rel: `items/${typeDir}/${folder}/preview.html`, folderRel: `items/${typeDir}/${folder}`, file: path.join(dir, 'preview.html'),
-      h, md, kind, names, read, part, oneFile: oneName || null, has: n => names.includes(n), sample, sampleError, visuals, places: parsePlaces(h.places), isPiece: true };
+    return { dir, folder, typeDir, rel: `previews/${folder}.html`, folderRel: `items/${typeDir}/${folder}`, itemRel: `items/${typeDir}/${folder}/`, file: path.join(LIB, 'previews', `${folder}.html`),
+      h, md, kind, names, read, part, oneFile: oneName || null, has: n => names.includes(n), pathOf: n => (names.includes(n) ? path.join(dir, n) : null), single: false,
+      sample: withRows(sample, visuals), sampleError, visuals, places: parsePlaces(h.places), isPiece: true };
   }
   let CACHE = null;
   function pieces(fresh) {
@@ -76,13 +176,16 @@ module.exports = function (I) {
     Object.values(DIRS).forEach(typeDir => {
       const d = path.join(LIB, 'items', typeDir);
       if (!fs.existsSync(d)) return;
-      fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory() && FOLDER.test(e.name)).map(e => e.name).sort()
-        .forEach(f => { const dir = path.join(d, f); if (fs.existsSync(path.join(dir, 'item.md'))) out.push(readPiece(dir)); });
+      fs.readdirSync(d, { withFileTypes: true }).filter(e => FOLDER.test(e.name)).sort((a, b) => a.name.localeCompare(b.name)).forEach(e => {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) { if (fs.existsSync(path.join(p, 'item.md'))) out.push(readPiece(p)); }
+        else if (ONE.test(e.name) && e.name.endsWith(EXT_OF(TYPE_OF_DIR[typeDir]))) out.push(readOne(p));
+      });
     });
     return (CACHE = out);
   }
   const pieceOf = id => pieces().find(p => p.h.id === id) || null;
-  const filesOf = p => p.names.filter(n => !NOT_COPIED.includes(n));
+  const filesOf = p => (p.single ? [path.basename(p.itemRel)] : p.names.filter(n => !NOT_COPIED.includes(n)));
 
   /* a theme: tokens from theme.css, in the shape the library has always used: { css: { token: value }, series: [token names] } */
   function parseThemeCss(text) {
@@ -211,13 +314,13 @@ module.exports = function (I) {
     }
     if (p.kind === 'slide') {
       const tree = I.parse(noNote(p.read('slide.html')));
-      I.walk(tree, n => {
-        const f = I.attr(n, 'data-visual-file');
-        if (f === null) return;
-        const vis = p.visuals.find(x => x.file === f);
-        if (!vis) return false;
-        const box = I.parse(boxHtml(p, Object.assign({}, vis, { spot: I.attr(n, 'data-spot') || vis.spot }), {})).children.find(c => typeof c === 'object');
-        n.attrs = n.attrs.filter(([k]) => k !== 'data-visual-file');
+      I.walk(tree, n => {   /* a spot naming a library chart or table (data-item): that item's script on the slide's preview data */
+        const spot = I.attr(n, 'data-spot');
+        if (spot === null || I.attr(n, 'data-item') === null || n.tag === '#root') return;
+        const vis = p.visuals.find(x => x.spot === spot);
+        if (!vis || !vis.text) return false;
+        const box = I.parse(boxHtml(p, vis, {})).children.find(c => typeof c === 'object');
+        n.attrs = n.attrs.filter(([k]) => k !== 'data-visual-file' && k !== 'data-visual');
         n.attrs.push(['data-visual', null]);
         n.children = box.children;
         return false;
@@ -260,13 +363,16 @@ ${grab(/<script type="application\/json" data-rows>[\s\S]*?<\/script>/)}
   /* a theme's preview wears its paired font set (item.md "fonts: <FS id>"): that set's fonts.css, loaded after the theme's tokens */
   function pairLink(p) {
     if (p.kind !== 'theme' || !p.h.fonts) return '';
-    const dir = fs.existsSync(path.join(LIB, 'items', 'font-sets')) ? fs.readdirSync(path.join(LIB, 'items', 'font-sets')).find(d => d.startsWith(p.h.fonts + '-')) : '';
-    return dir ? `<link rel="stylesheet" href="../../font-sets/${dir}/fonts.css">
+    const fsItem = pieceOf(p.h.fonts), f = fsItem && fsItem.pathOf('fonts.css');
+    return f ? `<link rel="stylesheet" href="${fromPreviews(f)}">
 ` : '';
   }
 
+  /* a file's path as a preview links it: previews/ sits in the library folder */
+  const fromPreviews = f => path.relative(path.join(LIB, 'previews'), f).split(path.sep).join('/');
+
   function previewOf(p) {
-    const up = '../../..', kind = p.kind, theme = kind === 'theme';
+    const up = '..', kind = p.kind, theme = kind === 'theme', own = f => fromPreviews(p.pathOf(f) || path.join(p.dir, f));   // previews/<id>-<name>.html: the library folder is one up
     const css = ({ shell: p.read('frame.css'), masthead: p.read('masthead.css'), control: p.part('css'), nav: p.part('css'), slide: p.read('slide.css'),
       layout: p.read('layout.css'), text: I.CORE.cssOf(p.read('text.visual.js')), 'card-frame': p.read('frame.css'), effect: p.read('effect.css') })[kind] || '';
     const js = ({ shell: p.read('frame.js'), control: p.part('js'), nav: p.part('js'), motion: p.read('motion.js'), layout: p.read('layout.js'), effect: EFFECT_JS })[kind] || '';
@@ -300,14 +406,14 @@ ${grab(/<script type="application\/json" data-rows>[\s\S]*?<\/script>/)}
     } else body = markupOf(p);
     const inner = kind === 'slide' ? `<div class="slides">\n<!-- ITEM:START -->\n${body}\n<!-- ITEM:END -->\n</div>` : `<!-- ITEM:START -->\n${body}\n<!-- ITEM:END -->${after}`;
     return `<!doctype html>
-<!-- ${p.h.id} ${p.h.name}: written by build-index.js from the files in this folder. Never edit it, never copy it. -->
+<!-- ${p.h.id} ${p.h.name}: written by build-index.js from ${p.itemRel}. Never edit it, never copy it. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>${p.h.id} ${p.h.name}</title>
-<link rel="stylesheet" href="${theme ? './theme.css' : `${up}/support/tokens.css`}">
-${theme && p.has('theme-fonts.css') ? '<link rel="stylesheet" href="./theme-fonts.css">\n' : ''}<link rel="stylesheet" href="${up}/support/kit.css">
-${pairLink(p)}${kind === 'font-set' ? '<link rel="stylesheet" href="./fonts.css">\n' : ''}${kind === 'slide' ? `<link rel="stylesheet" href="${up}/support/deck.css">\n` : ''}${kind === 'motion' ? `<link rel="stylesheet" href="${up}/support/host.css">\n` : ''}<style id="frame">
+<link rel="stylesheet" href="${theme ? own('theme.css') : `${up}/support/tokens.css`}">
+${theme && p.has('theme-fonts.css') ? `<link rel="stylesheet" href="${own('theme-fonts.css')}">\n` : ''}<link rel="stylesheet" href="${up}/support/kit.css">
+${pairLink(p)}${kind === 'font-set' ? `<link rel="stylesheet" href="${own('fonts.css')}">\n` : ''}${kind === 'slide' ? `<link rel="stylesheet" href="${up}/support/deck.css">\n` : ''}${kind === 'motion' ? `<link rel="stylesheet" href="${up}/support/host.css">\n` : ''}<style id="frame">
 ${frame}
 </style>
 <style id="item-css">
@@ -338,5 +444,5 @@ ${js ? `<script id="item-js">\n${js.trim()}\n</script>\n` : ''}<script src="${up
     });
   }
 
-  return { pieces, pieceOf, readPiece, previewOf, markupOf, filesOf, runPiece, parseThemeCss, pieceTheme, sizeOf, readMd, parsePlaces, placesIn, splitOneFile, ONE_FILE, PIECE_DIRS: DIRS, PIECE_TYPES: TYPES, NOT_COPIED, boxHtml };
+  return { ROLE, ONE, topLines, readTop, bodyOf, dropExport, sampleOf, namedScript, pieces, pieceOf, readPiece, previewOf, markupOf, filesOf, runPiece, parseThemeCss, pieceTheme, sizeOf, readMd, parsePlaces, placesIn, splitOneFile, ONE_FILE, PIECE_DIRS: DIRS, PIECE_TYPES: TYPES, NOT_COPIED, boxHtml };
 };

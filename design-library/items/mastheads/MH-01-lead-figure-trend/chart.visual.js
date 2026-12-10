@@ -7,6 +7,15 @@ const value  = ["current", "prior"];             // the first line in blue, the 
 const event  = null;                          // a figure: the label where a dashed marker stands, named by its column; null: none
 const format = "${v}K";
 
+export const sample = [
+ {"group": "Jan", "current": 44, "prior": 40},
+ {"group": "Feb", "current": 47, "prior": 42},
+ {"group": "Mar", "current": 52, "prior": 45},
+ {"group": "Apr", "current": 55, "prior": 44},
+ {"group": "May", "current": 58, "prior": 47},
+ {"group": "Jun", "current": 62, "prior": 48},
+];
+
 export default (rows, h) => {
   const at = h.first(rows, event), solo = value.length === 1;
   return {

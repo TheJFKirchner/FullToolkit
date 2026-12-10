@@ -1,5 +1,7 @@
 // The dashboard frame: masthead, tabs, rows and section boxes, drawn from the page map.
-// Reads: page-map.json, sections/<id>/settings.json and visual.js, the commentary file in use (optional: [[C1]] notes and
+// Reads: page-map.json, each section's words (words/<topic>.json) and picture (the block // ==== <id> ==== in
+//   visuals/<topic>.visual.js, asked of the server as api/picture/<id>, which cuts it out): whereIs() below says where;
+//   the commentary file in use (optional: [[C1]] notes and
 //   commentary units; commentary/<version filter's value>.json, else commentary/<page map "version">.json, else
 //   commentary/commentary.json; a version with no file shows none),
 //   the theme (and its theme-fonts.css beside it, when the theme names a font of its own), font set, card frame, nav
@@ -9,7 +11,7 @@
 //   Writes nothing but the address (#tab=detail&claim_type=facility).
 // Run: open the address the local server prints (it serves this folder). Plain JavaScript, no build:
 //   h(type, props, ...children) is React.createElement.
-// Built by hand from library copies: a section's kind is its settings.json "kind", else what its visual.js line 1 names
+// Built by hand from library copies: a section's kind is the page map's "kind" line for it, else what its picture's line 1 names
 //   (CT, AN chart; TB table; HC hero; LY text); a visual reads its own section's rows whatever its const file says; its
 //   "// loads:" urls and "// maps:" names (lib/maps/<name>.js) load before it draws; its "// frames:" line keeps the page's
 //   card frame off it when the frame is not named there. The page map's "purpose" lines are for builders: not shown.
@@ -329,9 +331,11 @@ function useVersion() {
 }
 
 /* ---------- files in this folder ---------- */
+// Asked with cache "no-cache": the browser checks with the server each time (a 304 when unchanged), so words saved in dev
+// mode, or edited by hand, show on the next reload instead of an older copy the browser kept.
 async function getFile(path, as, optional = false) {
   let res;
-  try { res = await fetch(path); } catch { throw new Error(`${path} could not be read: the server did not answer`); }
+  try { res = await fetch(path, { cache: 'no-cache' }); } catch { throw new Error(`${path} could not be read: the server did not answer`); }
   if (!res.ok) {
     if (optional) return null;
     throw new Error(`${path} could not be read (${res.status})`);
@@ -339,28 +343,82 @@ async function getFile(path, as, optional = false) {
   return as === 'json' ? res.json() : res.text();
 }
 
-/** A section's kind when settings.json gives none: what its visual's line 1 names ("// HC-15 ..., copied from the design
- *  library": CT, AN chart; TB table; HC hero; LY text), else chart (a text section with no visual.js says "kind": "text"; run.py check
- *  reads it the same way). */
+/* ---------- where a section's parts are: the one place the page (and lib/dev.js, handed it at init) names them ---------- */
+// page-map.json "draws" { id: "<topic>.<table>" }: its rows from that table (calculations/<topic>.py, run by the server),
+// its words words/<topic>.json[id] ({ headline, note, basis }), its picture the block <id> in visuals/<topic>.visual.js
+// (named visuals/<file>.visual.js#<id>: the file it was found in once the server has answered api/picture/<id>). "ignores"
+// is keyed by the table ("<topic>.<table>": every section drawing it ignores the same filters); "commentary" and "kind" by
+// section.
+const DRAWS_REF = /^([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)$/;
+const blockOf = (map, key) => (map && map[key] && typeof map[key] === 'object' && !Array.isArray(map[key]) ? map[key] : {});
+const textOr = (v) => (typeof v === 'string' && v.trim() ? v : null);
+const PICTURES = new Map();   // section id -> the server's answer for its picture: { ref, text, same_as, drawn_by, error }
+/** { draws, topic, table, words, wordsKey, visual, picture, calc, kind, ignores, commentary } for one section (null where
+ *  not known). visual: its picture block as a reference, visuals/<file>.visual.js#<id>; picture: the server's answer. */
+export function whereIs(id, map = MAP) {
+  const draws = textOr(blockOf(map, 'draws')[id]);
+  const m = draws ? DRAWS_REF.exec(draws.trim()) : null;
+  const topic = m ? m[1] : null;
+  const ign = draws ? blockOf(map, 'ignores')[draws.trim()] : null;
+  return {
+    draws, topic, table: m ? m[2] : null,
+    words: topic ? `words/${topic}.json` : null,          // the file holding its words
+    wordsKey: topic ? `words/${topic}.json#${id}` : null, // its entry there (checked-text key, reference line)
+    visual: PICTURES.get(id)?.ref ?? `visuals/${topic ?? '<topic>'}.visual.js#${id}`,
+    picture: PICTURES.get(id) ?? null,
+    calc: topic ? `calculations/${topic}.py` : null,
+    kind: textOr(blockOf(map, 'kind')[id]),
+    ignores: typeof ign === 'string' ? [ign] : Array.isArray(ign) ? ign.map(String) : [],
+    commentary: textOr(blockOf(map, 'commentary')[id]),
+  };
+}
+
+/** A section's kind when the page map's "kind" gives none: what its picture's line 1 names ("// HC-15 ..., copied from the
+ *  design library": CT, AN chart; TB table; HC hero; LY text), else chart (a text section with no picture has "kind": "text";
+ *  run.py check reads it the same way). */
 const KIND_OF_ID = { CT: 'chart', AN: 'chart', TB: 'table', HC: 'hero', LY: 'text' };
-function kindOf(settings, script) {
-  if (settings?.kind) return settings.kind;
+function kindOf(given, script) {
+  if (given) return given;
   if (script === null) return 'chart';
   const m = /^\s*\/\/\s*(?:own, started from\s+)?([A-Z]{2})-\d{2,}\b/.exec(script);
   return (m && KIND_OF_ID[m[1]]) || 'chart';
 }
 
-/** A section's own files, read once: { settings, script } (script null for a text section with no visual.js). */
+/** A topic's words file, read once: { section id: entry }; {} when there is none (as the server reads it). */
+const wordFiles = new Map();
+function wordsOf(file) {
+  if (!wordFiles.has(file)) {
+    wordFiles.set(file, getFile(file.split('/').map(encodeURIComponent).join('/'), 'text', true).then((text) => {
+      if (text === null) { console.warn(`${file} is not there: its sections show no words`); return {}; }
+      let data;
+      try { data = JSON.parse(text.replace(/^﻿/, '')); } catch (e) { throw new Error(`${file}: not valid JSON (${e.message})`); }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(`${file}: must be one object { "<section id>": { "headline", "note", "basis" } }`);
+      return data;
+    }));
+  }
+  return wordFiles.get(file);
+}
+
+/** A section's own parts, read once: { settings: { headline, note, basis, kind, ignores, commentary }, script, where }
+ *  (script null for a text section with no picture). */
 const sectionFiles = new Map();
 function filesOf(id) {
   if (!sectionFiles.has(id)) {
-    const base = `sections/${encodeURIComponent(id)}/`;
-    sectionFiles.set(id, Promise.all([getFile(`${base}settings.json`, 'json'), getFile(`${base}visual.js`, 'text', true)])
-      .then(([settings, script]) => {
-        settings = { ...settings, kind: kindOf(settings, script) };
-        if (script === null && settings.kind !== 'text') throw new Error(`${base}visual.js is missing`);
-        return { settings, script };
-      }));
+    const where = whereIs(id);
+    sectionFiles.set(id, (async () => {
+      if (!where.draws) throw new Error(`page-map.json "draws" has no line for ${id}`);
+      if (!where.topic) throw new Error(`page-map.json "draws": ${id} must name "<topic>.<table>", not "${where.draws}"`);
+      const [all, pic] = await Promise.all([wordsOf(where.words), getFile(`api/picture/${encodeURIComponent(id)}`, 'json', true)]);
+      if (pic && typeof pic === 'object') PICTURES.set(id, pic);
+      const script = typeof pic?.text === 'string' ? pic.text : null;
+      const entry = all[id] && typeof all[id] === 'object' && !Array.isArray(all[id]) ? all[id] : {};
+      const settings = {
+        headline: entry.headline, note: entry.note, basis: entry.basis,
+        kind: kindOf(where.kind, script), ignores: where.ignores, commentary: where.commentary,
+      };
+      if (script === null && settings.kind !== 'text') throw new Error(pic?.error ?? `${whereIs(id).visual} is missing`);
+      return { settings, script, where: whereIs(id) };
+    })());
   }
   return sectionFiles.get(id);
 }
@@ -453,7 +511,7 @@ async function loadMotions(map) {
 /* ---------- words: {name|format} filled from the section's figures, [[C1]] from the commentary file in use ---------- */
 // The file is { written_for, items } (written_for is never read here); its items are of two kinds. A note: { id, commentary: "one string", source }, no filters, no generated,
 // shown where a section's note (or an HTML visual's sentences) says [[C2]]. A commentary unit: { id, commentary: [...],
-// filters?, source, generated? }, named by a section's settings.json "commentary": "C1" and shown under its visual
+// filters?, source, generated? }, named by the page map's "commentary": { "<section id>": "C1" } and shown under its visual
 // when its filters equal the filters set (other than All; the version filter is left out: it chose the file); no filters =
 // shown only when none is set.
 let NOTES = {};
@@ -542,7 +600,7 @@ function segmentsOf(template, figures = {}) {
   return out.flatMap((s) => (s.missing || s.calc ? [s] : notePieces(s.text)));
 }
 const plain = (template, figures) => segmentsOf(template, figures).map((s) => s.text).join('');
-/** A section's headline, note line or basis. Dev mode: marked and editable (field, index: where it sits in settings.json). */
+/** A section's headline, note line or basis. Dev mode: marked and editable (field, index: where it sits in its words entry). */
 function Words({ text, figures, sid, field, index, marks = true }) {
   if (D) return h(D.Text, { sid, field, index, template: text, segs: segmentsOf(text, figures), marks });
   return segmentsOf(text, figures).map((s, i) => (s.missing ? h('mark', { key: i, className: 'missing' }, s.text) : s.text));
@@ -643,7 +701,7 @@ function Visual({ id, script, rows, basis, figures, frames }) {
   const hd = H ? H.header(script) : { from: null, file: null, loads: [], maps: [] };
   const needs = [...(hd.loads ?? []), ...(hd.maps ?? []).map((m) => `lib/maps/${m}.js`)];   // an outside chart library; a map (lib/maps/)
   const use = (hd.from || '').split(' ')[0];
-  const file = `sections/${id}/visual.js`;
+  const file = whereIs(id).visual;
   const motion = MOTIONS[id];   // played once by the runtime as the box first comes into view; the box stays armed through redraws
 
   useLayoutEffect(() => {
@@ -719,6 +777,7 @@ function Visual({ id, script, rows, basis, figures, frames }) {
 }
 
 /* ---------- a section box: headline, note lines, visual, basis ---------- */
+const EMPTY = 'No data for this selection';   // every section whose reply has no rows, the same line (nothing set per section)
 function Section({ id, hideTitle, frames }) {
   useVersion();   // drawn again on every filter change (tags, commentary, what it asks with)
   const [files, setFiles] = useState(null);   // { settings, script } or { error }
@@ -728,8 +787,9 @@ function Section({ id, hideTitle, frames }) {
     filesOf(id).then(setFiles, (e) => setFiles({ error: e.message }));
   }, [id]);
   const settings = files?.settings ?? {};
-  // filters this section does not follow: those it "ignores" and those placed on another tab or section (the server drops them too)
-  const ignores = [...new Set([...[].concat(settings.ignores ?? []), ...SPECS.filter((f) => !reaches(f, id)).map((f) => f.name)])]
+  const where = whereIs(id);   // known from the page map at once: the first request already leaves out what it ignores
+  // filters this section does not follow: those its table "ignores" and those placed on another tab or section (the server drops them too)
+  const ignores = [...new Set([...where.ignores, ...SPECS.filter((f) => !reaches(f, id)).map((f) => f.name)])]
     .filter((n) => !slowNames().includes(n));   // a slow filter picks the saved copy every section reads
   const used = Object.fromEntries(Object.entries(filters).filter(([k]) => !ignores.includes(k)));
   const ask = JSON.stringify(used);   // asked again only when a filter it follows changes (a slow one: another saved copy)
@@ -745,19 +805,24 @@ function Section({ id, hideTitle, frames }) {
 
   const result = data.error ? null : data.result;
   const figures = result?.figures ?? {};
-  const ready = !!(result && settings.headline);
-  const title = ready ? plain(settings.headline, figures) : '';   // nothing until the figures arrive
+  // no rows for the filters in force: one standard line in place of the headline, note lines, picture and basis
+  const empty = !!(files && !files.error && result && result.rows.length === 0);
+  const ready = !!(result && settings.headline) && !empty;
+  const title = ready ? plain(settings.headline, figures) : empty ? EMPTY : '';   // nothing until the figures arrive
   const notes = [].concat(settings.note ?? []).filter((n) => String(n).trim());
-  const bare = settings.kind === 'hero';   // a summary band brings its own panel and headline: no box, the heading for screen readers only
-  const unit = settings.commentary ? unitFor(settings.commentary, used) : null;
+  // a summary band brings its own panel and headline: no box, the heading for screen readers only (with no rows, or a part
+  // that could not load, it has no panel: the plain box holds the one line)
+  const bare = settings.kind === 'hero' && !empty && !files?.error && !data.error;
+  const unit = where.commentary ? unitFor(where.commentary, used) : null;
   const tags = SPECS.filter((f) => ignores.includes(f.name) && filters[f.name] !== undefined);   // set, but not narrowing this one
   const own = placed(`section:${id}`);
-  const titled = !(hideTitle || bare);
+  const titled = !(hideTitle || bare || empty);
 
   let body;
   if (files?.error) body = h('div', { className: 'section-error' }, `This section could not load: ${files.error}`);
   else if (data.error) body = h('div', { className: 'section-error' }, `This section's data could not load: ${data.error}`);
   else if (!files || !result) body = h('div', { className: 'section-loading', 'aria-busy': 'true' }, 'Loading...');
+  else if (empty) body = [h('p', { key: 'empty', className: 'section-empty', 'data-empty': '' }, EMPTY), h(Commentary, { key: 'commentary', unit })];
   else {
     body = [
       notes.length ? h('ul', { key: 'note', className: 'note' }, notes.map((n, i) => h('li', { key: i },
@@ -774,7 +839,7 @@ function Section({ id, hideTitle, frames }) {
     className: `section${bare ? ' bare' : ''}${data.loading && result ? ' refreshing' : ''}`,
     id, 'data-section': id, 'data-kind': settings.kind,
   },
-  D ? h(D.SectionPill, { live: { id, settings, script: files?.script ?? null, result, filters, ignores,
+  D ? h(D.SectionPill, { live: { id, settings, where, script: files?.script ?? null, result, filters, ignores,
     figuresUsed: [settings.headline, ...notes, settings.basis].flatMap((t) => parseRefs(String(t ?? '')).map((r) => r.metric)) } }) : null,
   // a filter set but not narrowing this section: a tag on the card's top edge, out of the flow, so the card's headline,
   // note and visual sit where they would without it (the cards of a row stay level)
@@ -1062,7 +1127,7 @@ async function start() {
     if (DEV) {   // the author's view: its files load only now, only with ?dev=1
       try {
         const [mod] = await Promise.all([import('./lib/dev.js'), addCss('lib/dev.css')]);
-        mod.init({ map, specs: SPECS, notes: NOTES, units: UNITS, cfile: CFILE, meta: meta ?? {}, choices: CHOICES });
+        mod.init({ map, specs: SPECS, notes: NOTES, units: UNITS, cfile: CFILE, meta: meta ?? {}, choices: CHOICES, whereIs });
         D = mod;
       } catch (e) { console.warn(`dev mode did not load: ${e.message}`); }
     }

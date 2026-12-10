@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- CF-09 exhibit: written by build-index.js from items/card-frames/CF-09-exhibit.css. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CF-09 exhibit</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wash); }
+.fit { width: 960px; height: 540px; transform-origin: 0 0; box-sizing: border-box; padding: 28px 32px; display: flex; align-items: flex-start; }
+.fit .lib-card { width: 320px; }
+</style>
+<style id="item-css">
+/* CF-09 exhibit, copied from the design library. Edit freely. */
+/* Use for a formal exhibit look: a square ink-lined box with a tinted gutter down the left that numbers the cards. */
+[data-card-frame="exhibit"] { --card-pad: 14px 16px 12px 54px; --card-gap: 8px; --card-label-size: 13px; --card-figure-size: 40px; --card-delta-size: 13px; --card-note-size: 11.5px; --card-ink: var(--ink); --card-muted: var(--muted); position: relative; counter-increment: exhibit; display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--ink); border-radius: 0; }
+[data-card-frame="exhibit"]:hover { box-shadow: none; }
+[data-card-frame="exhibit"]::before { content: counter(exhibit, decimal-leading-zero); position: absolute; left: 0; top: 0; bottom: 0; width: 38px; box-sizing: border-box; padding-top: 14px; text-align: center; font: 700 13px/17px var(--mono-font); color: var(--ink); background: var(--tint); border-right: 1px solid var(--ink); }
+[data-card-frame="exhibit"] .lib-card-label { text-transform: none; letter-spacing: 0; line-height: 16px; color: var(--ink); }
+[data-card-frame="exhibit"] .lib-card-figure { color: var(--ink); margin-top: 12px; }
+[data-card-frame="exhibit"] .lib-card-delta { line-height: 16px; margin-bottom: 12px; }
+[data-card-frame="exhibit"] .lib-card-note { margin-top: auto; padding-top: 7px; border-top: 1px dotted var(--muted); line-height: 16px; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body data-own-frame>
+<div class="fit">
+<!-- ITEM:START -->
+<div class="lib-card" data-card-frame="exhibit">
+<div class="lib-card-label">Paid claims</div>
+<div class="lib-card-figure">1,284.6</div>
+<div class="lib-card-delta">+4.2% vs plan</div>
+<div class="lib-card-note">Note: what the figure is, against what.</div>
+</div>
+<!-- ITEM:END -->
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

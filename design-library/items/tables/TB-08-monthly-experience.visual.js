@@ -3,7 +3,6 @@
 // data: title (figure, optional); label (text, one); members (number, one); paid (number, one); ibnr (number, one); incurred (number, one); complete (number, one); pmpm (number, one); plan (number, one); gap (text, one); gap-pct (text, one); status (text, one)
 // recipe: One row per period; incurred = paid + ibnr; pmpm = incurred / members; complete: share complete as a fraction; the three _file sources are one row each, in the same columns
 // frames: any
-// from: design-library
 const file        = "sample";
 const title       = "title";       // a figure: the heading, a sentence with its figures
 const label       = "group";

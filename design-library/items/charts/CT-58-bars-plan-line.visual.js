@@ -1,7 +1,6 @@
 // CT-58 bars-plan-line, copied from the design library. Edit freely.
 // Use for one measure by period against a plan or reference: grey bars with value labels and a dashed blue line for the plan, a legend naming both.
 // data: label (text, one); value (number, one); plan (number, one)
-// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = "measure";
@@ -16,10 +15,6 @@ export const sample = [
  {"group": "May", "measure": 0.075, "plan": 0.035},
  {"group": "Jun", "measure": 0.065, "plan": 0.035},
 ];
-
-export const notesText = `
-- Bars are the measure, the dashed line is the plan; both read the same format const.
-`;
 
 export default (rows, h) => {
   /* Value labels sit across the top of each bar while they fit; with many bars or long labels they turn upright, so they never

@@ -1,26 +1,9 @@
 {
-  "rows": {
-    "table": {
-      "sample": [
-        {
-          "trend": "4.0%",
-          "premium_change": 20
-        },
-        {
-          "trend": "5.0%",
-          "premium_change": 30
-        },
-        {
-          "trend": "6.0%",
-          "premium_change": 40
-        },
-        {
-          "trend": "7.0%",
-          "premium_change": 50
-        }
-      ]
-    },
+  "spots": {
     "chart": {
+      "consts": {
+        "format": "+.1%"
+      },
       "sample": [
         {
           "group": "4.0%",
@@ -41,6 +24,33 @@
           "group": "7.0%",
           "measure_a": 0.13,
           "flag": 0
+        }
+      ]
+    },
+    "table": {
+      "consts": {
+        "label": "trend",
+        "value": [
+          "premium_change"
+        ],
+        "format": "+${v}M"
+      },
+      "sample": [
+        {
+          "trend": "4.0%",
+          "premium_change": 20
+        },
+        {
+          "trend": "5.0%",
+          "premium_change": 30
+        },
+        {
+          "trend": "6.0%",
+          "premium_change": 40
+        },
+        {
+          "trend": "7.0%",
+          "premium_change": 50
         }
       ]
     }

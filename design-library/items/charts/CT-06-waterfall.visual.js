@@ -2,7 +2,6 @@
 // Use for bridging from a starting figure to an ending figure by cause, or showing which driver accounts for most of a change, such as prior to current PMPM by trend component; draws a vertical bridge with the totals dark grey, the step that matters in blue and the other steps light grey.
 // data: step (text, one); base (number, one); total (number, one); rise (number, optional); fall (number, optional); key (number, optional); axis-start (figure, optional)
 // recipe: One row per bar; total: the opening and closing figures, empty on steps; each step's size goes in rise or fall (always positive; the label adds + or −), or in key for the one step to stand out (a rise); base: 0 on totals, the running total before a rise, after a fall; axis-start: where the value axis starts (a round figure below the lowest step), else worked out
-// from: presentation
 const file       = "sample";
 const step       = "step";
 const base       = "base";         // the invisible lift under each bar
@@ -23,12 +22,6 @@ export const sample = [
 ];
 
 export const basisLine = "Allowed PMPM, Jan to Sep 2026 against the same months of 2025, incurred and paid through Oct 2026 with IBNR. Steps are each driver's effect in dollars PMPM. Sample values.";
-
-export const notesText = `
-- The first series is an invisible base (the \`base\` column) that lifts each step; a step down sits on the level after the fall, and its label says "−".
-- A bridge between two large totals may start the axis above zero, as here; the axis title says so.
-- Keep four to six steps; group small ones as "Other".
-`;
 
 export default (rows, h) => {
   const bar = (c, color, text, labelColor) => c && ({ type: "bar", name: h.title(c), stack: "w", barWidth: "56%",

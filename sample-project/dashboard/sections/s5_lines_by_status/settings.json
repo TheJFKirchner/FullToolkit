@@ -1,6 +1,0 @@
-{
-  "headline": "{largest_label|name} lines are the most common, at {largest|int}",
-  "note": ["{smallest_label|name} lines are the fewest, at {smallest|int}.", "Pending lines have no paid date, so they are left out of the month chart.", "[[C3]]"],
-  "basis": "Comes from sample claims data, {first_month|month} to {last_month|month}; all statuses included",
-  "kind": "chart"
-}

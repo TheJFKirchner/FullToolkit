@@ -3,7 +3,6 @@
 // data: title (figure, optional); rank (text, one); label (text, one); category (text, one); paid (number, one); paid-bar (number, one); excess-bar (number, one); share (text, one); cumulative (text, one); above (number, one); top-paid (figure, optional); top-share (figure, optional); top-above (figure, optional); all-paid (figure, optional); all-above (figure, optional); all-share (figure, optional)
 // recipe: paid-bar, excess-bar: % of the bar scale (excess: above the pooling point)
 // frames: any
-// from: design-library
 const file = "sample";
 const title = "title";
 const rank = "rank";

@@ -1,20 +1,97 @@
 {
-  "rows": {
-    "chart": { "sample": [
-      {"age":"Months 9 to 21","cohort":"2021","factor":1.51,"flag":0},
-      {"age":"Months 21 to 33","cohort":"2021","factor":1.21,"flag":0},
-      {"age":"Months 33 to 45","cohort":"2021","factor":1.07,"flag":0},
-      {"age":"Months 45 to 57","cohort":"2021","factor":1.04,"flag":1},
-      {"age":"Months 9 to 21","cohort":"2022","factor":1.52,"flag":0},
-      {"age":"Months 21 to 33","cohort":"2022","factor":1.22,"flag":0},
-      {"age":"Months 33 to 45","cohort":"2022","factor":1.12,"flag":1},
-      {"age":"Months 9 to 21","cohort":"2023","factor":1.53,"flag":0},
-      {"age":"Months 21 to 33","cohort":"2023","factor":1.27,"flag":1},
-      {"age":"Months 9 to 21","cohort":"2024","factor":1.69,"flag":1},
-      {"age":"Months 9 to 21","cohort":"Prior selection","factor":1.52,"flag":0},
-      {"age":"Months 21 to 33","cohort":"Prior selection","factor":1.21,"flag":0},
-      {"age":"Months 33 to 45","cohort":"Prior selection","factor":1.08,"flag":0},
-      {"age":"Months 45 to 57","cohort":"Prior selection","factor":1.03,"flag":0}
-    ] }
+  "spots": {
+    "chart": {
+      "consts": {
+        "column": "age",
+        "row": "cohort",
+        "value": "factor"
+      },
+      "sample": [
+        {
+          "age": "Months 9 to 21",
+          "cohort": "2021",
+          "factor": 1.51,
+          "flag": 0
+        },
+        {
+          "age": "Months 21 to 33",
+          "cohort": "2021",
+          "factor": 1.21,
+          "flag": 0
+        },
+        {
+          "age": "Months 33 to 45",
+          "cohort": "2021",
+          "factor": 1.07,
+          "flag": 0
+        },
+        {
+          "age": "Months 45 to 57",
+          "cohort": "2021",
+          "factor": 1.04,
+          "flag": 1
+        },
+        {
+          "age": "Months 9 to 21",
+          "cohort": "2022",
+          "factor": 1.52,
+          "flag": 0
+        },
+        {
+          "age": "Months 21 to 33",
+          "cohort": "2022",
+          "factor": 1.22,
+          "flag": 0
+        },
+        {
+          "age": "Months 33 to 45",
+          "cohort": "2022",
+          "factor": 1.12,
+          "flag": 1
+        },
+        {
+          "age": "Months 9 to 21",
+          "cohort": "2023",
+          "factor": 1.53,
+          "flag": 0
+        },
+        {
+          "age": "Months 21 to 33",
+          "cohort": "2023",
+          "factor": 1.27,
+          "flag": 1
+        },
+        {
+          "age": "Months 9 to 21",
+          "cohort": "2024",
+          "factor": 1.69,
+          "flag": 1
+        },
+        {
+          "age": "Months 9 to 21",
+          "cohort": "Prior selection",
+          "factor": 1.52,
+          "flag": 0
+        },
+        {
+          "age": "Months 21 to 33",
+          "cohort": "Prior selection",
+          "factor": 1.21,
+          "flag": 0
+        },
+        {
+          "age": "Months 33 to 45",
+          "cohort": "Prior selection",
+          "factor": 1.08,
+          "flag": 0
+        },
+        {
+          "age": "Months 45 to 57",
+          "cohort": "Prior selection",
+          "factor": 1.03,
+          "flag": 0
+        }
+      ]
+    }
   }
 }

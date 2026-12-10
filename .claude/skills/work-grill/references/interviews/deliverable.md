@@ -1,16 +1,15 @@
-# Interview: a deliverable
+# Interview: any other deliverable
 
-A report, deck, dashboard or Excel hand-out.
+Something handed out that is not a report, a deck, a dashboard or an Excel workbook. Those four each have their own page here.
 
 ## Clear requests
 
-- The user is specific (these five graphs, this wording, this place): do it.
+- The user is specific (this content, this wording, this place): do it.
 - No pushback. No alternatives. No extra options.
 
 ## Ask only what is not obvious
 
-- Where it goes: which page, tab, section or slide, and where in the order.
-- How it connects: which filters or controls reach it, and what else on the page it ties to.
+- Where it goes, and in what form it is handed out.
 - Which piece is meant, when the request could name two.
 - What it draws on, when the request does not say: a script's figures, notes, the plan, what was done, a file handed over.
 - Its words: say the default, never ask it. Text goes with it, filled from the data, no commentary.
@@ -19,9 +18,6 @@ A report, deck, dashboard or Excel hand-out.
 
 ## Purpose
 
-- Only for something completely new:
-  - A new deliverable.
-  - A new kind of content added to one. Example: a dashboard shows yearly figures only, and monthly figures are being added.
-- Agree what it is there to show before how it looks: the one message, and what each new part shows.
-- The storyline, in the form the skill's "The storyline" gives. Wait for yes.
+- Only for something completely new: a new deliverable, or a new kind of content added to one.
+- Agree what it is there to show before how it looks: the one message, and what each part shows. One line per part. Wait for yes.
 - Not for a change to what is already there. Not for new analysis.

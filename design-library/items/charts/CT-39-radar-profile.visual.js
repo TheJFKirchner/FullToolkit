@@ -2,7 +2,6 @@
 // Use for comparing the profile of one or two groups across five to eight measures on a common scale (scores, ratings, indexed results): one spoke per measure, one outline per group, the first outline leading.
 // data: axis (text, one); value (number, one or more)
 // loads: https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js
-// from: design-library
 const file   = "sample";
 const axis   = "spoke";
 const value  = ["group_a", "group_b"];

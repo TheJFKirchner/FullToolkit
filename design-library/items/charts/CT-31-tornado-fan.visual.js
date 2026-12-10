@@ -2,7 +2,6 @@
 // Use for showing how uncertain a projection is and which assumptions move it most, such as projected PMPM for next year; draws a sensitivity tornado of each assumption's effect on the central estimate beside a fan of the projection with 50% and 90% ranges around the dashed central line.
 // data: assumption (text, one); low (number, one); high (number, one); period (text, one); fan-base (number, one); fan-outer (number, one); fan-inner (number, one); actual (number, one); projected (number, one)
 // recipe: Two tables side by side: assumption, low, high (the change when one assumption moves, widest first); period (one row per period, actual then projected) and the fan, a stack from fan-base (the 90% low): fan-outer is 90% low to 50% low (drawn below and above the inner band), fan-inner the 50% band; all fan columns empty before the projection starts
-// from: design-library
 const file       = "sample";
 const assumption = "assumption";
 const low        = "low";
@@ -36,12 +35,6 @@ export const sample = [
 ];
 
 export const basisLine = "Allowed PMPM by incurred quarter, actual through Q3 26 (paid through Oct 2026 with IBNR), projected to Q4 27. Tornado bars are the change in Q4 27 PMPM from moving one assumption to its low or high value, the others held; the fan bands are the 50% (blue) and 90% (grey) ranges. Sample values.";
-
-export const notesText = `
-- Two grids side by side: the tornado on a value x axis centred on zero (one row per assumption, widest first, low and high as one stack each side), the fan on the time axis. The rows hold both tables: tornado rows leave the period columns empty, period rows leave the assumption columns empty.
-- The fan is a stack of transparent-line areas: an invisible base at the 90% low, then 90%-to-50%, the 50% band, and 50%-to-90% (the outer column drawn twice); the projected line is dashed because it is a projection. The fan bands are \`silent\` so the chart stays within the run check's four-series reading limit.
-- Keep the tornado to five or six assumptions, and state in the basis what low and high mean.
-`;
 
 export default (rows, h) => {
   const tor = rows.filter(r => r[assumption] != null), fan = rows.filter(r => r[period] != null);   // two tables in one: the tornado rows, then the period rows

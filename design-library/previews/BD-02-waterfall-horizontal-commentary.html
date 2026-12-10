@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- BD-02 waterfall-horizontal-commentary: written by build-index.js from items/slides/BD-02-waterfall-horizontal-commentary/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BD-02 waterfall-horizontal-commentary</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="waterfall-horizontal-commentary" data-component="BD-02">
+        <p class="kicker" data-spot="kicker">Rate indication</p>
+        <h2 data-spot="headline">The indicated rate change rose from 4.1% to 9.3%, and loss trend is the largest part</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 3fr 2fr; gap: 36px; min-height: 0; min-width: 0;">
+            <div class="chart" data-spot="chart" data-item="CT-43" data-visual>
+<script type="text/x-visual">
+// CT-43 waterfall-horizontal, copied from the design library. Edit freely.
+// data: step (text, one); base (number, one); total (number, optional); rise (number, optional); fall (number, optional); key (number, optional)
+// recipe: One row per bar, top to bottom; total: the opening and closing figures, empty on steps; each step size goes in rise or fall (always positive; the label adds + or -), or in key for the one step to stand out (a rise); base: 0 on totals, the running total before a rise, after a fall
+const file   = "sample";
+const step   = "step";
+const base   = "base";     // the invisible lift under each bar
+const total  = "total";
+const rise   = "rise";
+const fall   = "fall";
+const key    = "key";      // the one step to stand out
+const format = "{v}%";
+
+export default (rows, h) => {
+  const bar = (c, color, text, labelColor) => c && ({ type: "bar", name: h.title(c), stack: "w", barWidth: "58%",
+    itemStyle: { color }, data: rows.map(r => r[c]),
+    label: { show: true, position: "right", color: labelColor, fontWeight: 600, formatter: p => (p.value == null ? "" : text + h.format(p.value, format)) } });
+  return {
+    grid:  { left: 8, right: 40, top: 8, bottom: 8, containLabel: true },
+    xAxis: { type: "value", show: false, min: 0 },
+    yAxis: { type: "category", inverse: true, data: rows.map(r => r[step]) },
+    series: [
+      { type: "bar", stack: "w", silent: true, itemStyle: { opacity: 0 }, data: rows.map(r => r[base]) },
+      bar(total, "var(--muted)", "", "var(--ink)"),
+      bar(rise, "var(--chart-muted)", "+", "var(--ink)"),
+      bar(fall, "var(--chart-muted)", "−", "var(--ink)"),
+      bar(key, "var(--blue)", "+", "var(--blue)"),
+    ].filter(Boolean),
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"step":"Start","base":0,"total":4,"rise":null,"fall":null,"key":null},{"step":"Driver A","base":4,"total":null,"rise":null,"fall":null,"key":3},{"step":"Driver B","base":7,"total":null,"rise":2,"fall":null,"key":null},{"step":"Driver C","base":9,"total":null,"rise":1,"fall":null,"key":null},{"step":"Driver D","base":9,"total":null,"rise":null,"fall":1,"key":null},{"step":"End","base":0,"total":9,"rise":null,"fall":null,"key":null}]}</script>
+</div>
+            <div class="commentary">
+              <h3 data-spot="text">Indicated rate change, June 2024 to June 2025</h3>
+              <ul data-spot="bullets">
+                <li>Loss trend adds 3.1 points: the selected severity trend moved from 5.0% to 7.5% a year.</li>
+                <li>Loss development adds 2.2 points because accident years 2021 to 2023 settled above their reserves.</li>
+                <li>Expenses add 0.5 points, and a shift toward lower-risk classes takes 0.6 points off.</li>
+              </ul>
+              <p class="so-what" data-spot="text-2">Trend and development explain the whole increase. Expenses and mix cancel each other out.</p>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Rate indication: the rate change the data says is needed to reach the target loss ratio. Homeowners, state filing review as of June 2025 against June 2024. Steps are points of indicated rate change. Actuarial rate review.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

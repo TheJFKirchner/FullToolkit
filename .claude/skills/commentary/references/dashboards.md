@@ -27,11 +27,11 @@ For text that must change with a filter. Text that stays the same under every fi
   "commentary": "", "source": "", "note": "" }
 ```
 
-- `section`: the section whose data it describes. Shown there: `"commentary": "C1"` in its `settings.json`.
+- `section`: the section whose data it describes. Shown there: `"<section id>": "C1"` under `commentary` in the dashboard's `page-map.json`.
 - `per`: the fast filters it follows. One scenario per value, plus "all". More than about 50 scenarios: narrow. Never the version filter.
 - Another filter that reaches the section: cover its values too, or accept the text hides when it is set. Tell the user which.
 - `reads`: the `tables` command, run from the dashboard folder. `--set <version filter>=<version>` runs it on that version's saved copy; left out: the copy the page opens on. It prints the file it wrote; the agent reads that. Never a script of your own against the engine.
-- A figure the tables lack (a change, a comparison period): a builder adds it to the section's own calculation first. The agent may only take a difference, a share or a ratio of what is printed.
+- A figure the tables lack (a change, a comparison period): a builder adds it to the section's table first (its topic's calculations file). The agent may only take a difference, a share or a ratio of what is printed.
 - The section already shows a hand-written piece: ask before an `agent` piece replaces it.
 - The tables must answer `about`, not copy the chart: a trend question needs a comparison period.
 - Causes and definitions: name `plan.md` or `project-log.md` in `reads`. The only files `reads` may name.

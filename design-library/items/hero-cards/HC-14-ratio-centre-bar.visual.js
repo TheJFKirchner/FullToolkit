@@ -3,7 +3,6 @@
 // data: label (text, one); value (text, one); change (text, one); compare (text, optional); status (text, one); reading (text, optional); band-left (number, one); band-width (number, one); bar-left (number, one); bar-width (number, one); band-key (text, optional); basis (text, optional); scale-low (text, one); scale-mid (text, one); scale-high (text, one)
 // recipe: One card per group; reading: words to stress between ** and **; band and bar as % of the scale (1.00 at 50%): the band is the normal variation, the bar runs from 1.00 to the ratio; status: good, bad or neutral (within the band)
 // frames: any
-// from: design-library
 const file = "sample";
 const label = "measure";
 const value = "figure";

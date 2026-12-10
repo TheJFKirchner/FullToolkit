@@ -156,7 +156,7 @@ NO_NAME = "NO NAME (a value alone: say what it is)"
 
 def no_name_fix(sid: str) -> str:
     """Where to fix a readout with no name."""
-    return (f"fix: in sections/{sid}/visual.js give the series a name (series: [{{ name: \"Paid amount\", ... }}]), or set the "
+    return (f"fix: in {c.layout.visual_rel(sid)} give the series a name (series: [{{ name: \"Paid amount\", ... }}]), or set the "
             "option's tooltip (tooltip: { formatter: ... }) so the readout says what the value is")
 
 
@@ -253,6 +253,7 @@ def run(argv) -> tuple:
     given = argv[argv.index("--url") + 1] if "--url" in argv and argv.index("--url") + 1 < len(argv) else None
     hover_all = "--hover-all" in argv
     rest = [x for i, x in enumerate(argv) if not x.startswith("--") and (i == 0 or argv[i - 1] != "--url")]
+    c.refuse_old()
     tab_ids = [t["id"] for t in c.tabs()]
     if hover_all:
         if len(rest) > 1 or (rest and rest[0] not in tab_ids):

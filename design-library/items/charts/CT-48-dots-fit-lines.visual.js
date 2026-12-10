@@ -2,7 +2,6 @@
 // Use for showing actual points against a long and a short fitted line over the same periods; draws grey dots, the long fit dashed grey and the short fit in blue, each fit named at its end.
 // data: label (text, one); actual (number, one); fit (number, one or more)
 // recipe: fit: one column per fit, longest first, empty where a fit does not apply; the shortest fit last
-// from: design-library
 const file   = "sample";
 const label  = "group";
 const actual = "actual";
@@ -17,11 +16,6 @@ export const sample = [
  {"group": "Period 5", "actual": 6200, "fit_long": 6500, "fit_short": 6200},
  {"group": "Period 6", "actual": 6300, "fit_long": 6850, "fit_short": 6300},
 ];
-
-export const notesText = `
-- Each value column is one series of bars, coloured in the theme's series order; the legend names them by column.
-- Labels and the axis use the format const: "$short", ".1%" ... (support/chart-scripts.md, section 3).
-`;
 
 export default (rows, h) => ({
   grid:  { left: 8, right: 170, top: 30, bottom: 8, containLabel: true },

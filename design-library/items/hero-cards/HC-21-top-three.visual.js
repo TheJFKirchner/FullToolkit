@@ -2,7 +2,6 @@
 // Use for showing the three largest items of one measure: ranked rows, each a name, a value and a share bar.
 // data: label (text, one); name (text, one); value (number, one); share (number, optional)
 // frames: any
-// from: design-library
 const file   = "sample";
 const label  = "measure";
 const name   = "item";

@@ -2,7 +2,6 @@
 // Use for showing that a small share of members carries a large share of spend; draws two blocks of 100 capsules side by side, one for members and one for allowed dollars, the high-cost group in blue in both, with a large figure under each.
 // data: col (number, one); row (number, one); part (number, one); col-2 (number, optional); row-2 (number, optional); part-2 (number, optional); block-name (text, optional); block-figure (number, optional); block-said (text, optional)
 // recipe: One row per capsule, 100 a block: col and row 0 to 9, filling row by row from the top left; part 0 is the one to notice (blue), 1 the rest (grey), 2 the empty part (outlined); the second block in the -2 columns; block_file: a second small table, one row a block, with its title, the big figure under it (the blue count) and the words after the figure
-// from: james-themes
 const file         = "sample";
 const block_file   = "blocks";       // one row a block, in order: its title, its big figure and the words after it; null: titles left out
 const col    = "col";
@@ -130,12 +129,6 @@ export const keyHtml = `
 `;
 
 export const basisLine = "Members enrolled and allowed claims incurred Jan to Sep 2026, paid through Oct 2026 with IBNR. Each capsule is 1% of its block; the order and colours are the same in both blocks. Sample values.";
-
-export const notesText = `
-- Each block is a 10 by 10 grid of \`roundRect\` points on hidden value axes: one row per capsule, 100 a block, filling row by row from the top left (col and row 0 to 9, the second block in the _2 columns).
-- Keep three parts at most, the one to notice first, in blue; the empty part is outlined only, so it reads as absence. State the period in the legend so the group has a basis.
-- The callout under each block counts its blue capsules; replace its words and the block titles.
-`;
 
 export default (rows, h, files) => {
   const blocks = [[col, row, part], [col_2, row_2, part_2]].filter(b => b[0] && b[2]);

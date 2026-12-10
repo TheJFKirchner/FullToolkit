@@ -3,7 +3,6 @@
 // data: label (text, one); value (number, one); change (text, one); status (text, optional); note (text, optional); unit (text, optional)
 // recipe: status: good, bad or neutral for the change (favourable or not)
 // frames: any
-// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

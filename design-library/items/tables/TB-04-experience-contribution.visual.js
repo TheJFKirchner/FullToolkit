@@ -3,7 +3,6 @@
 // data: title (figure, optional); caption (figure, optional); label (text, one); prior (number, one); current (number, one); trend (text, one); trend-state (text, one); utilisation (text, one); unit-cost (text, one); contribution (text, one); bar-left (number, one); bar-width (number, one); total-prior (figure, optional); total-current (figure, optional); total-trend (figure, optional); total-utilisation (figure, optional); total-unit-cost (figure, optional); total-contribution (figure, optional); total-flag (figure, optional)
 // recipe: trend-state, total-flag: over or under the assumed trend; bar-left, bar-width: % of the bar scale
 // frames: any
-// from: design-library
 const file = "sample";
 const title = "title";
 const caption = "caption";

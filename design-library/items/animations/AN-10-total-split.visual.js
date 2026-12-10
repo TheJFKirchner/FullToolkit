@@ -4,7 +4,6 @@
 // recipe: value: the total as a number (0.07 shows +7.0%), counted up on load; compare and change: the words as shown; status: good, bad or neutral; one row per part (up to three take the three colours); share: the part's size in any unit, the bar is cut in proportion; points: the part as shown (+3.5 pts)
 // attaches: figure, blocks
 // fits: deck, report
-// from: james-themes
 const file    = "sample";
 const label   = "heading";
 const value   = "total";

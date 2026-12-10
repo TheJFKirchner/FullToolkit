@@ -1,0 +1,10 @@
+/* CF-11 soft-large, copied from the design library. Edit freely. */
+/* Use for a large, soft tile: big rounded corners on a layered shadow, a sentence-case label and the change line in a filled pill. */
+[data-card-frame="soft-large"] { --card-pad: 32px 32px 28px; --card-gap: 16px; --card-label-size: 15px; --card-figure-size: 56px; --card-delta-size: 14px; --card-note-size: 14px; --card-ink: var(--ink); --card-muted: var(--muted); display: flex; flex-direction: column; background: var(--paper); border: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); border-radius: 28px; box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow) 45%, transparent), 0 12px 24px -10px color-mix(in srgb, var(--shadow) 70%, transparent), 0 36px 48px -28px color-mix(in srgb, var(--shadow) 85%, transparent); }
+[data-card-frame="soft-large"]:hover { box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow) 45%, transparent), 0 16px 28px -10px color-mix(in srgb, var(--shadow) 80%, transparent), 0 40px 52px -28px color-mix(in srgb, var(--shadow) 90%, transparent); }
+[data-card-frame="soft-large"] .lib-card-label { text-transform: none; letter-spacing: 0; font-weight: 500; line-height: 20px; }
+[data-card-frame="soft-large"] .lib-card-figure { font-weight: 700; letter-spacing: -.03em; margin-bottom: 20px; }
+[data-card-frame="soft-large"] .lib-card-delta { align-self: flex-start; padding: 6px 12px; border-radius: 999px; line-height: 16px; font-weight: 600; background: color-mix(in srgb, var(--card-accent, var(--blue)) 13%, var(--paper)); }
+[data-card-frame="soft-large"] .lib-card-delta.good { color: color-mix(in srgb, var(--good) 80%, var(--ink)); }
+[data-card-frame="soft-large"] .lib-card-delta.bad { color: color-mix(in srgb, var(--bad) 80%, var(--ink)); }
+[data-card-frame="soft-large"] .lib-card-note { margin-top: auto; padding-top: 16px; line-height: 20px; }

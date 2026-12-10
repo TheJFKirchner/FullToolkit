@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- LV-04 stats-over-bars: written by build-index.js from items/slides/LV-04-stats-over-bars/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LV-04 stats-over-bars</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="stats-over-bars" data-component="LV-04">
+        <p class="kicker" data-spot="kicker">Reserve position</p>
+        <h2 data-spot="headline">Carried reserves are $36m above our central estimate, down from $47m in June</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-rows: auto 1fr; gap: 22px; min-height: 0; min-width: 0;">
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px;">
+              <div class="card stat"><p class="stat-value plain" data-spot="figure">$1,248m</p><p class="stat-label" data-spot="text">Carried reserve</p><p class="stat-note" data-spot="text-2">The amount held on the balance sheet</p></div>
+              <div class="card stat"><p class="stat-value plain" data-spot="figure-2">$1,212m</p><p class="stat-label" data-spot="text-3">Indicated reserve</p><p class="stat-note" data-spot="text-4">Our central estimate of unpaid claims</p></div>
+              <div class="callout stat"><p class="stat-value" data-spot="figure-3">$36m</p><p class="stat-label" data-spot="text-5">Margin</p><p class="stat-note" data-spot="text-6">3.0% of the indicated reserve; 4.0% in June</p></div>
+            </div>
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 30px; min-height: 0; min-width: 0;">
+              <div class="chart" data-spot="chart" data-item="CT-44" data-visual>
+<script type="text/x-visual">
+// CT-44 highlight-bars, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one); highlight (number, optional); reference (figure, optional)
+// recipe: highlight: 1 on the bars to stand out, 0 on the rest; reference: the figure the bars are read against, the same on every row
+const file      = "sample";
+const label     = "group";
+const value     = "measure_a";
+const highlight = "flag";      // 1 marks the bars that stand out, 0 the rest; null: none
+const reference = null;    // a figure: its first value draws a dashed line, named by its column; null: none
+const format    = "${v}m";
+
+export default (rows, h) => {
+  const ref = h.first(rows, reference);
+  /* value labels turn upright when the bars are many or the labels long, so they never overlap (3 to 30 bars); the axis leaves
+     room above and below the bars for them */
+  const longest = Math.max(1, ...rows.map(r => String(h.format(r[value], format)).length));
+  const upright = rows.length * (longest * 7 + 10) > 400, gap = upright ? "30%" : "12%";
+  return {
+    grid:  { left: 8, right: ref == null ? 24 : 150, top: 36, bottom: 8, containLabel: true },
+    xAxis: { type: "category", data: rows.map(r => r[label]) },
+    yAxis: { type: "value", show: false, boundaryGap: [rows.some(r => r[value] < 0) ? gap : 0, gap] },
+    series: [{
+      type: "bar", name: h.title(value), barWidth: "56%",
+      label: upright ? { show: true, position: "top", rotate: 90, align: "left", verticalAlign: "middle", distance: 4, fontSize: 11, fontWeight: 600, formatter: h.fmt(format) }
+        : { show: true, position: "top", fontWeight: 600, formatter: h.fmt(format) },
+      labelLayout: { hideOverlap: true },
+      data: rows.map(r => ({ value: r[value],
+        itemStyle: { color: highlight && r[highlight] ? "var(--blue)" : "var(--chart-muted)" },
+        label: { position: r[value] < 0 ? "bottom" : "top", align: upright ? (r[value] < 0 ? "right" : "left") : undefined, color: highlight && r[highlight] ? "var(--blue)" : "var(--ink)" } })),
+      markLine: ref == null ? undefined : { symbol: "none", silent: true,
+        lineStyle: { color: "var(--navy)", type: "dashed", width: 1.5 },
+        label: { position: "end", color: "var(--navy)", formatter: h.title(reference) + " " + h.format(ref, format) },
+        data: [{ yAxis: ref }] },
+    }],
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"Sep 2025","measure_a":58,"flag":0},{"group":"Dec 2025","measure_a":55,"flag":0},{"group":"Mar 2026","measure_a":51,"flag":0},{"group":"Jun 2026","measure_a":47,"flag":0},{"group":"Sep 2026","measure_a":36,"flag":1}]}</script>
+</div>
+              <div class="commentary">
+                <ul data-spot="bullets">
+                  <li>The margin has narrowed at each of the last four reviews.</li>
+                  <li>This quarter's $11m fall is the largest of the four.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Margin: carried reserve less indicated reserve, at each quarterly review. $ millions, net of reinsurance, at 30 September 2026. Source: Q3 2026 reserve review.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

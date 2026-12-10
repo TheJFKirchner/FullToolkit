@@ -3,7 +3,6 @@
 // data: label (text, one); value (text, one); change (text, one); compare (text, optional); status (text, one); basis (text, optional); point (text, one); line-now (number, one); line-before (number, one); unit (text, optional)
 // recipe: One card per measure, its first row carrying the card's columns; point, line-now, line-before: one row per point of the card's small chart (this year, last year); unit: the card's number format for its chart ("$,")
 // frames: any
-// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

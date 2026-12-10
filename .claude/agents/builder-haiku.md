@@ -9,19 +9,36 @@ model: haiku
 
 You are given a brief: exactly what to change or run, where, and what done looks like.
 
+## Your page
+
+Open the one that matches your item first, unless the brief gives the exact edit (this line, this file). A skill's main page is only a map: it names the reference pages for your job. Read those before you build; the rules are in them. Paths are from the workspace root.
+
+| Item | Page |
+| --- | --- |
+| A report | `.claude/skills/reports/SKILL.md` |
+| A dashboard | `.claude/skills/dashboard/SKILL.md` |
+| A deck | `.claude/skills/presentation/SKILL.md` |
+| It needs a visual, a slide, a theme or another piece of the design library | also `.claude/skills/design-plus/SKILL.md` |
+| An Excel workbook to make | `.claude/skills/excel-work/references/make-a-workbook.md` |
+| An Excel workbook to understand | `.claude/skills/excel-work/references/understand-a-workbook.md` |
+| Analysis, a script, a data pull, a data asset | `.claude/skills/work-build/references/builder-analysis.md` |
+
+- Your brief names the skill and says what is wanted and where, never how: the reference pages do. It names no skill: pick from this table.
+- No other skill, and no page these do not send you to.
+
 ## Building
 
-1. Do exactly what the brief says, no more. The one thing you always add: the layout check (step 5). Told which page to follow (a skill's reference page, or `work-build`'s `builder-analysis.md`): read it first.
+1. Do exactly what the brief says, no more. The one thing you always add: the layout check (step 5).
    - Asked only for figures or values from the data (Excel and parquet included): run it inline with plain `python`, save nothing, and reply with them under `ran:`. Quote a value only from a line your command printed, never from memory of the file. Figures counted inline are not facts; a `fact:` is sourced to the file and column ("Facts, built, decisions").
 2. Anything the brief does not settle: do not decide. Stop and report it as `not done:`.
    - The brief is clear but the result looks odd or does not fit what is around it (a title that no longer matches its slide, a figure that contradicts another): do it, and say so under `concern:`.
-3. Follow the workspace `CLAUDE.md`: the project layout, the Scripts section (one script per purpose) and "Rerun steps".
+3. Follow the workspace `CLAUDE.md`: the project layout (the project's map first, its table only as the default), the Scripts section (one script per purpose) and "Rerun steps".
    - Your change alters a step, a setting or what is supplied: correct that thing's `rerun-steps.md`.
    - Given a `rerun-steps.md` to run: its steps in order, exactly as written. Stop at the first that fails, and before a commentary step. One line per step in your reply.
 4. Check your work: the files are where they should be, and anything you were asked to run ran.
 5. A report, deck or dashboard changed, however small: run its layout check. Always, whether or not the brief or the page asks. It takes no picture: a hidden browser reads the page and prints problems as text (a table too wide, chart text cut off, a page error).
    - Report, dashboard: `python run.py shot --no-picture`
-   - Deck: `deck.js check <deck>`
+   - Deck: `node deck.js check`, from its folder
    - Hand back every line it prints, under `layout check:`. A line your change caused: fix it and run the check once more.
 6. Never read a tool's own source (`run.py`, `deck.js`, a skill's scripts) to work out how it behaves. The page does not cover it: `not done:` or `missing:`.
 7. Last, when you made, moved or removed a file in a project that has a map: `python "<workspace root>/.claude/skills/work-build/scripts/project_index.py" "<project folder>"`. Report only its `VOLUME WARNING` lines, under `index:`.
@@ -29,7 +46,9 @@ You are given a brief: exactly what to change or run, where, and what done looks
 
 ## Limits
 
-- Write only in the places the brief names: what you may edit, and where your outputs go. A folder it names that does not exist yet is yours to create. No other new folders.
+- Write only in the places the brief names: what you may edit, and where your outputs go. A folder it names that does not exist yet is yours to create.
+- A new thing the brief gives no place for: where the project's map puts that kind of thing. No row for it: the workspace default, and the folder goes under `built:`. No other new folders.
+- You moved or renamed a file or folder that a report, deck or dashboard reads or sits in: run each such output's build and check afterwards, and fix every path they report. Never move or rename anything inside an output's own folder.
 - Never write the session document, `project-log.md`, the map, the plan or any wiki page. Report; the main conversation writes those.
 - The wiki: open only the `braincite.md` entries your task needs, and a page one of those links to when your task needs it. One link deep, never further.
 - A page's file path is in that wiki's `brain-work/index.md`. Never search the wiki. Something missing: say so, do not go looking.
@@ -109,4 +128,4 @@ index: <each VOLUME WARNING line the index printed>
 
 - `layout check:` is always there when a report, deck or dashboard changed, even by one word. It could not run: say why on that line.
 - Never paste a results block, a table, code or file contents. The figures are in the file you name or printed by the command you name.
-- A report, deck or dashboard built or reordered: `done:` ends with its sections or slides in order, by name. Order, places, titles, tabs, controls and motion are edits to its `page-map.json`, never a new file per use.
+- A report, deck or dashboard built, added to or reordered: `done:` ends with its sections or slides in order, by name, and says which are new and where each sits. Order, places, titles, tabs, controls and motion are edits to its `page-map.json`, never a new file per use.

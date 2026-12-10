@@ -2,7 +2,6 @@
 // Use for showing how far a figure has come toward its target: a ring filled to the share, the figure inside it, the label and target beside.
 // data: label (text, one); value (number, one); target (number, one); note (text, optional)
 // frames: any
-// from: design-library
 const file   = "sample";
 const label  = "measure";
 const value  = "figure";

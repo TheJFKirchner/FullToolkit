@@ -2,7 +2,6 @@
 // Use for comparing a few groups or periods with the bars that matter in blue and the rest light grey, values on the bars, an optional dashed reference line; bars below zero hang down with their label under them.
 // data: label (text, one); value (number, one); highlight (number, optional); reference (figure, optional)
 // recipe: highlight: 1 on the bars to stand out, 0 on the rest; reference: the figure the bars are read against, the same on every row
-// from: design-library
 const file      = "sample";
 const label     = "group";
 const value     = "measure_a";
@@ -16,11 +15,6 @@ export const sample = [
  {"group": "Frequency", "measure_a": -0.02, "flag": 0},
  {"group": "Total", "measure_a": 0.08, "flag": 0},
 ];
-
-export const notesText = `
-- Each value column is one series of bars, coloured in the theme's series order; the legend names them by column.
-- Labels and the axis use the format const: "$short", ".1%" ... (support/chart-scripts.md, section 3).
-`;
 
 export default (rows, h) => {
   const ref = h.first(rows, reference);

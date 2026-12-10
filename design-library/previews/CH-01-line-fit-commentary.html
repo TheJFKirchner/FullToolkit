@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- CH-01 line-fit-commentary: written by build-index.js from items/slides/CH-01-line-fit-commentary/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CH-01 line-fit-commentary</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="line-fit-commentary" data-component="CH-01">
+        <p class="kicker" data-spot="kicker">Loss cost trend</p>
+        <h2 data-spot="headline">Loss cost per car has risen 6.0% a year for three years with no sign of slowing</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 2fr 1fr; gap: 36px; min-height: 0; min-width: 0;">
+            <div class="chart" data-spot="chart" data-item="CT-04" data-visual>
+<script type="text/x-visual">
+// CT-04 line-fit, copied from the design library. Edit freely.
+// data: period (text, one); actual (number, one); fitted (number, optional); estimate (number, optional); rate (figure, optional)
+// recipe: fitted: a log-linear fit to the complete periods; actual: empty for incomplete periods; estimate: empty except the last complete period and the incomplete ones, so the dashed line joins the solid one; rate: the fit's rate a year as a fraction (0.06), the same on every row
+const file        = "sample";
+const period      = "period";
+const actual      = "actual";
+const fitted      = "fitted";       // null: no fitted line
+const estimate    = null;     // null: no dashed estimate
+const rate        = "rate";         // a figure: the fit's rate a year, shown on its label; null: the fitted value instead
+const format      = "$,";
+const rate_format = "+.1%";
+
+export default (rows, h) => {
+  const r1 = h.first(rows, rate);
+  const end = (color, weight, dy, text) => ({ show: true, color, fontWeight: weight, offset: [0, dy], formatter: text });
+  const joined = r => r[estimate] != null && r[actual] != null;   // the dashed line starts on the last solid point, without a second dot
+  return {
+    grid:  { left: 8, right: 150, top: 40, bottom: 52, containLabel: true },
+    xAxis: { type: "category", boundaryGap: false,
+      data: rows.map(r => (r[actual] == null ? { value: r[period], textStyle: { color: "var(--muted)" } } : r[period])),   // incomplete periods muted
+      name: "Incurred quarter", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
+    yAxis: { type: "value", scale: true, axisLabel: { formatter: h.fmt(format) },
+      name: "Allowed PMPM ($)", nameLocation: "end", nameGap: 16, nameTextStyle: { color: "var(--muted)", fontSize: 13, align: "left" } },
+    series: [
+      fitted && { type: "line", name: h.title(fitted), data: rows.map(r => r[fitted]), showSymbol: false,
+        itemStyle: { color: "var(--muted)" }, lineStyle: { type: "dashed", width: 2, color: "var(--muted)" },
+        endLabel: end("var(--muted)", 400, 16, p => h.title(fitted) + " " + (r1 == null ? h.format(p.value, format) : h.format(r1, rate_format) + " a year")) },
+      { type: "line", name: h.title(actual), data: rows.map(r => r[actual]), symbolSize: 7,
+        itemStyle: { color: "var(--blue)" }, lineStyle: { width: 4, color: "var(--blue)" } },
+      estimate && { type: "line", name: h.title(actual) + " estimate", data: rows.map(r => joined(r) ? { value: r[estimate], symbol: "none" } : r[estimate]), symbolSize: 8,
+        itemStyle: { color: "var(--paper)", borderColor: "var(--blue)", borderWidth: 2 }, lineStyle: { width: 3, type: "dashed", color: "var(--blue)" },
+        endLabel: end("var(--blue)", 600, -12, p => h.title(actual) + " " + h.format(p.value, format) + " est.") },
+    ].filter(Boolean),
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"period":"Mar 23","actual":709,"fitted":706,"estimate":null,"rate":0.06},{"period":"Jun 23","actual":713,"fitted":717,"estimate":null,"rate":0.06},{"period":"Sep 23","actual":731,"fitted":727,"estimate":null,"rate":0.06},{"period":"Dec 23","actual":740,"fitted":738,"estimate":null,"rate":0.06},{"period":"Mar 24","actual":745,"fitted":749,"estimate":null,"rate":0.06},{"period":"Jun 24","actual":763,"fitted":760,"estimate":null,"rate":0.06},{"period":"Sep 24","actual":768,"fitted":771,"estimate":null,"rate":0.06},{"period":"Dec 24","actual":786,"fitted":782,"estimate":null,"rate":0.06},{"period":"Mar 25","actual":790,"fitted":793,"estimate":null,"rate":0.06},{"period":"Jun 25","actual":808,"fitted":805,"estimate":null,"rate":0.06},{"period":"Sep 25","actual":814,"fitted":817,"estimate":null,"rate":0.06},{"period":"Dec 25","actual":832,"fitted":829,"estimate":null,"rate":0.06}]}</script>
+</div>
+            <div class="commentary">
+              <h3 data-spot="text">Loss cost per car, 2023 to 2025</h3>
+              <ul data-spot="bullets">
+                <li>Loss cost follows a 6.0% yearly trend. No quarter sits more than 1% away from it.</li>
+                <li>At $832 per car, the latest year is 17% above the year to March 2023.</li>
+              </ul>
+              <p class="so-what" data-spot="text-2">Rates set on a 4.0% trend fall further behind each quarter.</p>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Loss cost (pure premium): incurred losses divided by insured car-years, all coverages, rolling 12 months to each quarter end. Fitted trend is an exponential fit to the 12 points. Personal auto claims data as of December 2025.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

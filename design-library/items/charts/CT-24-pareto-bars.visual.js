@@ -2,7 +2,6 @@
 // Use for showing that a few drivers explain most of a total, such as large-claimant spend by condition; draws ranked bars with the leading few in blue, the claimant count under each name, and a running-share line on a second axis with an 80% reference.
 // data: label (text, one); value (number, one); share (number, one); cut (figure, optional)
 // recipe: Sort largest first with any All other last; value: in $M (3.4); share: the running total as a share of the grand total (0.3); cut: the share line to read against (0.8)
-// from: james-themes
 const file   = "sample";
 const label  = "group";
 const value  = "measure_a";
@@ -22,12 +21,6 @@ export const sample = [
 ];
 
 export const basisLine = "30 claimants with more than $250K allowed, incurred Jan to Sep 2026; bars are each claimant's whole allowed amount, not only the part over $250K. The top three conditions are 63% of the $11.2M. Sample values.";
-
-export const notesText = `
-- Say what the bar measures: the claimants' whole allowed amount, or only the excess over the threshold (the stop-loss view, CT-33). Put the claimant count under each name.
-- Rank the bars largest first, with any "All other" last whatever its size; the running share column is worked out over that order. \`lead\` is how many bars are blue.
-- Two axes, so both titles name their mark, and the right axis labels take the line colour; the share axis runs 0 to 1 so the gridlines meet.
-`;
 
 export default (rows, h) => {
   const lead = 3, last = rows.length - 1;   // how many bars lead in blue; "All other" comes last

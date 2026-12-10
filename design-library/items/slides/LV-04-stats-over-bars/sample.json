@@ -1,11 +1,36 @@
 {
-  "rows": {
-    "chart": { "sample": [
-      {"group":"Sep 2025","measure_a":58,"flag":0},
-      {"group":"Dec 2025","measure_a":55,"flag":0},
-      {"group":"Mar 2026","measure_a":51,"flag":0},
-      {"group":"Jun 2026","measure_a":47,"flag":0},
-      {"group":"Sep 2026","measure_a":36,"flag":1}
-    ] }
+  "spots": {
+    "chart": {
+      "consts": {
+        "format": "${v}m"
+      },
+      "sample": [
+        {
+          "group": "Sep 2025",
+          "measure_a": 58,
+          "flag": 0
+        },
+        {
+          "group": "Dec 2025",
+          "measure_a": 55,
+          "flag": 0
+        },
+        {
+          "group": "Mar 2026",
+          "measure_a": 51,
+          "flag": 0
+        },
+        {
+          "group": "Jun 2026",
+          "measure_a": 47,
+          "flag": 0
+        },
+        {
+          "group": "Sep 2026",
+          "measure_a": 36,
+          "flag": 1
+        }
+      ]
+    }
   }
 }

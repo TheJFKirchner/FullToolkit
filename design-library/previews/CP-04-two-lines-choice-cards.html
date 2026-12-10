@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- CP-04 two-lines-choice-cards: written by build-index.js from items/slides/CP-04-two-lines-choice-cards/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CP-04 two-lines-choice-cards</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="two-lines-choice-cards" data-component="CP-04">
+        <p class="kicker" data-spot="kicker">Estimates</p>
+        <h2 data-spot="headline">We selected the blended method's $52.6m because the paid method still swings each quarter</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-rows: 1fr auto; gap: 18px; min-height: 0; min-width: 0;">
+            <div class="chart" data-spot="chart" data-item="CT-35" data-visual>
+<script type="text/x-visual">
+// CT-35 plain-line, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one or more)
+const file   = "sample";
+const label  = "group";
+const value  = ["paid_method","blended_method"];
+const format = "${v}m";
+
+export default (rows, h) => ({
+  grid:  { left: 8, right: 130, top: 20, bottom: 8, containLabel: true },
+  xAxis: { type: "category", boundaryGap: false, data: rows.map(r => r[label]) },
+  yAxis: { type: "value", axisLabel: { formatter: h.fmt(format, value[0]) } },
+  series: value.map(c => ({
+    type: "line", name: h.title(c), showSymbol: false,
+    endLabel: { show: true, formatter: "{a}" },
+    data: rows.map(r => r[c]),
+  })),
+});
+</script>
+<script type="application/json" data-rows>{"sample":[{"group":"March","paid_method":61,"blended_method":51},{"group":"June","paid_method":38.5,"blended_method":52.2},{"group":"September","paid_method":47,"blended_method":53.1},{"group":"December","paid_method":41.2,"blended_method":52.6}]}</script>
+</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 26px;">
+              <div class="card" style="padding: 14px 22px;">
+                <h3 data-spot="text">Paid method: $41.2m</h3>
+                <p style="margin-top: 6px;" class="text-muted" data-spot="text-2">Projects payments so far using past payment patterns. Only 18% of these claims are paid after 12 months, so its answer moved across a $22.5m range.</p>
+              </div>
+              <div class="callout" style="padding: 14px 22px;">
+                <h3 data-spot="text-3">Blended method: $52.6m, selected</h3>
+                <p style="margin-top: 6px;" data-spot="text-4">Weights the paid projection with the loss ratio expected in pricing. Its answer stayed within a $2.1m range all year.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Estimated final cost of 2025 general liability claims, as estimated at each quarter end. The blended method is the Bornhuetter-Ferguson method. Quarterly reserve reviews, 2025.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

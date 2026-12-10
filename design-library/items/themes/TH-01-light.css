@@ -1,0 +1,40 @@
+/* TH-01 light, copied from the design library. Edit freely. */
+/* Use for the default look: white page, navy headings, one blue highlight against grey context, sharp corners. */
+/* fonts: FS-05 */
+:root {
+  --blue: #0170BC;
+  --navy: #002D72;
+  --green: #519E40;
+  --teal: #009E9A;
+  --orange: #E57209;
+  --ink: #1F2A37;
+  --muted: #5B6770;
+  --rule: #C7D4E0;
+  --wash: #EEF3F8;
+  --paper: #FFFFFF;
+  --chart-muted: #8397AA;
+  --chart-grid: #E4E9EF;
+  --heading-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --body-font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --heading-weight: 600;
+  --good: #256529;
+  --bad: #A8231C;
+  --neutral: #616D78;
+  --track: #DDE4EC;
+  --tint: #EAF3FA;
+  --shadow: #A1B4C6;
+  --band: #002D72;
+  --on-band: #FFFFFF;
+  --menu: #FFFFFF;
+  --on-menu: #002D72;
+  --radius: 2px;
+
+  /* the chart series, in order: each points at a colour above */
+  --series-1: var(--blue);
+  --series-2: var(--orange);
+  --series-3: var(--navy);
+  --series-4: var(--teal);
+  --series-5: var(--muted);
+  --series-6: var(--green);
+}

@@ -8,8 +8,10 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Personal wiki: `test-wiki/personal`
 - Wiki templates: `test-wiki/team/templates`
 
-## Sample project
-- `sample-project/`: a made-up claims project with one report, one deck and one dashboard. New toolkit features are tried here first.
+## Sample projects
+- Not in this repo. On the author's own computer they sit in the folder `Toolkit Samples`, beside this repo's folder. No other computer and no cloud session has them.
+- `Toolkit Samples/sample-project/`: a made-up claims project with one report, one deck and one dashboard. New toolkit features are tried here first, on that computer. Also there: `trial-decks/`, `test-runs/`.
+- A builder working there is given the design library's place: the `Design library:` line of that project's map.
 - Its data is invented. Nothing in it is a finding about real claims, and nothing from it goes into a wiki or a real project's logs.
 - How to open each output in dev mode: its own `CLAUDE.md`, "Try it".
 
@@ -33,7 +35,7 @@ Read by every session and subagent in this repo. How the main conversation behav
 - A project is small visual files that draw data, `page-map.json` (title, theme, fonts, card frame, order, tabs, controls, motion), and reusable pieces copied in once.
 
 ### Needed before first use (once per machine)
-- Reports: Python with pandas; pyarrow for kept or `.parquet` sources; openpyxl for `.xlsx` sources and Excel exports.
+- Reports: Python with pandas and duckdb; pyarrow for `.parquet` inputs; openpyxl for `.xlsx` inputs and Excel exports.
 - Dashboards: Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas. No Node.js.
 - Decks, design library: Node.js.
 - Screenshots: Chrome or Edge (hidden Edge writes no picture on some machines; Chrome then). Opening a report, deck or library item: internet (charts load from a CDN).
@@ -41,7 +43,13 @@ Read by every session and subagent in this repo. How the main conversation behav
 - No environment variables anywhere; settings live in each output's own files.
 
 ### Project layout
-Folders appear only when they hold a file. Other names only if the user asks.
+- A project's own map (the `## Map` in its `CLAUDE.md`) says where its things are and where a new one goes. The map wins over the table below.
+- The table: the default for a new project, and for a kind of thing the map has no row for yet.
+- A new thing goes where the map puts that kind of thing. No row for it: the default below, and the folder gets a map row.
+- Inside a report, deck or dashboard folder nothing is moved or renamed: its tool reads those files by name.
+- A deck's folder sits in a folder named `decks`: its tool finds the project from that. A report and a dashboard may sit anywhere in the project.
+- A file or folder that a report, deck or dashboard reads or sits in is moved or renamed: run each such output's build and check afterwards, and fix every path they report. Correct the map and the rerun steps in the same change.
+- Folders appear only when they hold a file.
 
 | Folder | Holds |
 | --- | --- |
@@ -51,7 +59,7 @@ Folders appear only when they hold a file. Other names only if the user asks.
 | `exports/` | Files handed out to people: Excel files and other tables. Nothing a script or another output reads |
 | `data/` | Every table a script or query writes for something else to read: query results (parquet), a data asset, the tables a deck, report or dashboard is filled from |
 | `pipeline/` | Every script and query of a data asset, always here |
-| `analytics/` | Scripts, one per purpose, and code shared by more than one output |
+| `analytics/` | Scripts and one-off queries, one per purpose, and code shared by more than one output |
 | `versions/` | Rerun projects only. One folder per period: copies of what was handed out, named `<name>-<period>.<ext>`. Working copies stay in their own folders |
 
 - Never anywhere: an empty folder, query results that no kept script or query writes, intermediate tables, scratch files.

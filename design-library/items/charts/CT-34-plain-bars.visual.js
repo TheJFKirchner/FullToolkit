@@ -1,7 +1,6 @@
 // CT-34 plain-bars, copied from the design library. Edit freely.
 // Use for the plainest comparison of one or more measures across groups or periods: vertical bars with value labels, one colour per measure, a legend naming them.
 // data: label (text, one); value (number, one or more)
-// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = ["measure_a"];
@@ -14,11 +13,6 @@ export const sample = [
  {"group": "Group D", "measure_a": 35},
  {"group": "Group E", "measure_a": 55},
 ];
-
-export const notesText = `
-- Each value column is one series of bars, coloured in the theme's series order; the legend names them by column.
-- Labels and the axis use the format const: "$short", ".1%" ... (support/chart-scripts.md, section 3).
-`;
 
 export default (rows, h) => {
   /* Value labels sit across the top of each bar while they fit; with many bars or long labels they turn upright, so they never

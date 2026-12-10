@@ -2,7 +2,6 @@
 // Use for reading seasonality and the year-over-year gap at once, such as PMPM by incurred month for three years; draws one line per year across the calendar months, the current year in blue with its incomplete months dashed and the earlier years in greys.
 // data: period (text, one); prior (number, one or more); current (number, one); estimate (number, optional)
 // recipe: period: the periods of the year along the axis (calendar months, Jan to Dec), one row each; prior: one column per earlier year, most recent first; current: empty after the last reported period; estimate: empty except the last reported period and the completed periods after it
-// from: design-library
 const file     = "sample";
 const period   = "period";
 const prior    = ["2025", "2024"];   // earlier years, most recent first
@@ -31,17 +30,11 @@ export const keyHtml = `
 
 export const basisLine = "Allowed PMPM by incurred month, paid through Oct 2026; Jul to Sep 2026 are completed with factors. Jan to Jun 2026 runs 7.2% above the same months of 2025. Sample values.";
 
-export const notesText = `
-- The current year is two series: reported months (solid) and the completed months (dashed) that start at the last reported month, so the line is unbroken.
-- End labels replace a legend; the current year ends mid-axis, so its label is lifted with \`offset\`. Three years is the most that stays readable; older years go lighter and dotted so they separate in print.
-- Hollow markers are circles filled \`var(--paper)\` with a coloured border (ECharts' own \`emptyCircle\` fills white, wrong in dark themes).
-`;
-
 export default (rows, h) => {
   const look = [{ color: "var(--muted)", width: 2.5 }, { color: "var(--chart-muted)", width: 2.5, type: "dotted" }];
   const end = (c, color, extra, after) => ({ show: true, color, formatter: p => h.title(c) + "  " + h.format(p.value, format) + (after || ""), ...extra });
   return {
-    grid:  { left: 8, right: 130, top: 40, bottom: 34, containLabel: true },
+    grid:  { left: 8, right: 130, top: 40, bottom: 52, containLabel: true },
     xAxis: { type: "category", boundaryGap: false, data: rows.map(r => r[period]),
       name: "Incurred month", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
     yAxis: { type: "value", scale: true, axisLabel: { formatter: h.fmt(format) },

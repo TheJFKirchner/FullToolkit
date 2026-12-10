@@ -4,7 +4,6 @@
 // recipe: One row per period (months); ibnr: the estimate not yet paid for each period (0 for complete periods); completed: paid plus ibnr, the label on each bar; the chart shows paid, then paid plus ibnr
 // attaches: chart
 // fits: deck, report
-// from: james-themes
 const file      = "sample";
 const period    = "period";
 const paid      = "paid";

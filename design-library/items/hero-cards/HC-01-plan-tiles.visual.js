@@ -3,7 +3,6 @@
 // data: label (text, one); value (text, one); status (text, one); actual-bar (number, one); plan-bar (number, one); last-bar (number, optional); verdict (text, one); plan (text, one)
 // recipe: One card per measure; the bars as % of one scale per card (actual width, plan and last-year tick positions); status: good or bad against plan; verdict: the gap in words
 // frames: any
-// from: james-themes
 const file = "sample";
 const label = "measure";
 const value = "figure";

@@ -2,7 +2,6 @@
 // Use for seeing which categories drive one group's trend, such as service categories within one product, through price, through use, or both; draws bubbles placed by change in utilisation and change in unit cost, sized by PMPM with the PMPM printed on each label, quadrant labels and a diagonal at the pricing trend, the categories past it in blue.
 // data: x (number, one); y (number, one); size (number, one); name (text, one); trend (figure, optional)
 // recipe: x: change in use (utilisation), y: change in unit cost, both as fractions; size: the amount the bubble area shows (printed on its label); trend: the pricing trend as a fraction (0.06): the diagonal where x + y equals it, the points past it in blue
-// from: design-library
 const file        = "sample";
 const x           = "measure_x";
 const y           = "measure_y";
@@ -24,12 +23,6 @@ export const sample = [
 
 export const basisLine = "Product A, allowed claims Jan to Sep 2026 on the same months of 2025, by service category, paid through Oct 2026 with IBNR. Bubble area is 2026 allowed PMPM, printed on each label. Categories above the dashed diagonal (in blue) are growing faster than the 6% pricing trend. Sample values.";
 
-export const notesText = `
-- One product per chart (or one panel per product, same axes): two products on one plot double the labels and hide the reading.
-- Each point is \`[x, y, size, name]\`; the continuous \`visualMap\` scales its symbol with the size column, and printing the size on the label replaces a size key.
-- Quadrant names are \`markArea\` labels on transparent areas. Blue marks the categories whose change in cost plus use is above the average; replace that rule with your pricing trend if you have one.
-`;
-
 export default (rows, h) => {
   const ends = c => { const v = rows.map(r => r[c]), lo = Math.min(0, ...v), hi = Math.max(0, ...v), p = (hi - lo) * 0.12; return [Math.floor((lo - p) * 50) / 50, Math.ceil((hi + p) * 50) / 50]; };   // axis ends, zero inside, on whole 2% steps
   const [x0, x1] = ends(x), [y0, y1] = ends(y);
@@ -42,7 +35,7 @@ export default (rows, h) => {
     label: { show: true, position: "start", formatter: "Cost + use = " + h.format(t, x_format) + "\n(" + h.title(trend).toLowerCase() + ")", color: "var(--navy)", fontSize: 13, lineHeight: 17 } },
     { coord: [db, t - db] }]];
   return {
-    grid:  { left: 8, right: 30, top: 40, bottom: 34, containLabel: true },
+    grid:  { left: 8, right: 30, top: 40, bottom: 52, containLabel: true },
     xAxis: { type: "value", min: x0, max: x1, splitLine: { show: true }, axisLine: { show: false, onZero: false }, axisLabel: { formatter: h.fmt(x_format) },
       name: "Change in utilisation per thousand members, 2026 on 2025 (%)", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
     yAxis: { type: "value", min: y0, max: y1, axisLine: { onZero: false }, axisLabel: { formatter: h.fmt(y_format) },

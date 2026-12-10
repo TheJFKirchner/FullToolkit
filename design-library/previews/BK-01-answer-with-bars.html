@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- BK-01 answer-with-bars: written by build-index.js from items/slides/BK-01-answer-with-bars/. Never edit it, never copy it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BK-01 answer-with-bars</title>
+<link rel="stylesheet" href="../support/tokens.css">
+<link rel="stylesheet" href="../support/kit.css">
+<link rel="stylesheet" href="../support/deck.css">
+<style id="frame">
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.fit { width: 1280px; height: 720px; transform-origin: 0 0; position: relative; overflow: hidden; background: var(--paper); }
+.reveal .slides { position: absolute; inset: 0; }
+.reveal .slides section { position: absolute; inset: 0; }
+</style>
+<style id="item-css">
+
+</style>
+<script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<div class="fit reveal">
+<div class="slides">
+<!-- ITEM:START -->
+<section id="answer-with-bars" data-component="BK-01">
+        <p class="kicker" data-spot="kicker">Appendix</p>
+        <h2 data-spot="headline">The reasons customers leave barely moved, and setup time is still first</h2>
+        <div class="content">
+          <div style="flex: 1; display: grid; grid-template-columns: 1fr 2fr; gap: 30px; min-height: 0; min-width: 0;">
+            <div style="display: flex; flex-direction: column; justify-content: center;">
+              <p class="text-muted" data-spot="text">Question: did customers leave for other reasons instead?</p>
+              <p class="text-2xl" style="margin-top: 10px;"><strong data-spot="text-2">No.</strong></p>
+              <p style="margin-top: 10px;" data-spot="text-3">Setup time is still the top reason, at 38%. Price and missing features each moved by less than 2 points.</p>
+            </div>
+            <div class="chart" data-spot="chart" data-item="CT-02" data-visual>
+<script type="text/x-visual">
+// CT-02 bars-ranked, copied from the design library. Edit freely.
+// data: label (text, one); value (number, one); reference (figure, optional)
+// recipe: Sort rows largest first; reference: the overall figure the bars are read against
+const file        = "sample";
+const label       = "reason";
+const value       = "share";
+const reference   = null;   // a figure: its first value draws the line, named by its column; null draws none
+const format      = ".0%";
+const axis_format = ".0%";            // the axis ticks
+
+export default (rows, h) => {
+  const ref = h.first(rows, reference);
+  return {
+    grid:  { left: 8, right: 70, top: 30, bottom: 52, containLabel: true },
+    xAxis: { type: "value", min: 0, axisLabel: { formatter: h.fmt(axis_format) },
+      name: h.title(value), nameLocation: "middle", nameGap: 34,
+      nameTextStyle: { color: "var(--muted)", fontSize: 13 } },
+    yAxis: { type: "category", inverse: true, data: rows.map(r => r[label]) },
+    series: [{
+      type: "bar", name: h.title(value), barWidth: "56%",
+      label: { show: true, position: "right", fontSize: 15, formatter: h.fmt(format) },
+      labelLayout: { hideOverlap: true },   // many rows: a label with no room is left out, never drawn over its neighbour
+      data: rows.map((r, i) => ({ value: r[value], itemStyle: { color: i === 0 ? "var(--blue)" : "var(--chart-muted)" } })),   // the leader (first row) in blue
+      markLine: ref == null ? undefined : {
+        silent: true, symbol: "none", lineStyle: { color: "var(--navy)", type: "dashed", width: 1.5 },
+        label: { position: "start", color: "var(--navy)", formatter: h.title(reference) + " " + h.format(ref, format) },
+        data: [{ xAxis: ref }],
+      },
+    }],
+  };
+};
+</script>
+<script type="application/json" data-rows>{"sample":[{"reason":"Setup took too long","share":0.38},{"reason":"Price","share":0.24},{"reason":"Missing feature","share":0.21},{"reason":"Other","share":0.17}]}</script>
+</div>
+          </div>
+        </div>
+        <div class="footnote" data-spot="footnote">Exit survey, July to October 2026, 1,112 answers.</div>
+      </section>
+
+<!-- ITEM:END -->
+</div>
+</div>
+<script src="../support/item-engine.js"></script>
+<script>document.addEventListener('item:layout', function () { if (window.ItemHost && window.ItemHost.resize) window.ItemHost.resize(); });</script>
+</body>
+</html>

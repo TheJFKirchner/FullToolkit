@@ -26,11 +26,9 @@ A row matches, at the start or mid-interview: read it before the next question.
 
 | Kind of work | Read |
 | --- | --- |
-| A report, deck, dashboard or Excel hand-out: new, changed, or a new kind of content | That deliverable's skill, at once (below); then `references/interviews/deliverable.md` |
+| A report, deck, dashboard or Excel hand-out: new, changed, or a new kind of content | Its one page in `references/interviews/`: `report.md`, `deck.md`, `dashboard.md`, `excel.md`. Any other deliverable: `deliverable.md` |
 
-- The deliverable is known: load its skill (`reports`, `presentation`, `dashboard`, `excel-work`) before the next question. Never ask about a deliverable whose skill you have not read.
-- Its front page shapes the interview: ask what its "Settle with the user" lists. No reference pages.
-- It exists: read its mapping file too.
+- That page is the whole interview: what to read first, what to ask. The deliverable's skill is not needed for it: its main page is a map of the output's files and the builder's reference pages.
 - A new template: one file in `references/interviews/`, one row here.
 
 ## Rounds
@@ -71,6 +69,7 @@ A row matches, at the start or mid-interview: read it before the next question.
 
 ## Facts: looked up, never asked
 
+- Whether the data a request needs is on hand (the table, the column, the period): one `reader`, given the question and the project's `index.md`, sent with the questions. Never assumed, never asked of the user. Not there: say so; getting it is its own brief item, first.
 - A figure from the data: the `builder-haiku` gets the project folder, the figures wanted as a list, and "run inline, save nothing".
 - Never wait on a lookup: ask the rest, say what is held and why.
 - Seen in the file itself (grain, a missing field, a fixed past event) and a Choice rests on it: a `project-log.md` row, written with the plan.

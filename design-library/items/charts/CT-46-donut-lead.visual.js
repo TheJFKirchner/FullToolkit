@@ -2,7 +2,6 @@
 // Use for showing one part of a whole as a lead slice; draws a donut with the first row in blue, named and valued in the centre, and the other slices light grey with outside labels.
 // data: label (text, one); value (number, one)
 // recipe: The lead slice first, then the others
-// from: design-library
 const file   = "sample";
 const label  = "group";
 const value  = "measure_a";    // the first row is the lead slice, named in the centre
@@ -13,11 +12,6 @@ export const sample = [
  {"group": "Group B", "measure_a": 4},
  {"group": "All other groups", "measure_a": 2},
 ];
-
-export const notesText = `
-- Each value column is one series of bars, coloured in the theme's series order; the legend names them by column.
-- Labels and the axis use the format const: "$short", ".1%" ... (support/chart-scripts.md, section 3).
-`;
 
 export default (rows, h) => ({
   series: [{

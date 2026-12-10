@@ -1,6 +1,6 @@
 # Design library: font-sets
 
-Each is a folder `items/font-sets/<id>-<name>/` in the library folder; list its files with `node support/item.js files <id>`.
+Each is `items/font-sets/<id>-<name>.css`, or a folder `items/font-sets/<id>-<name>/` where it is several files, from the library folder.
 
 id | type | name | purpose | library
 

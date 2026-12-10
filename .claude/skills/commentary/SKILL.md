@@ -120,6 +120,8 @@ Written for: <the deliverable in plain words>; <what identifies this version>
 Ids: all | C1, C3
 ```
 
+   A deck: Deliverable folder is its `slides/` folder, the one that holds `commentary/`.
+
 3. It writes that version's file only: the `agent` items filled, every other item kept. No other version's file is opened.
 4. Give the user each `note`. Rebuild the deliverable (its skill). Show each rewritten piece: keep, edit or regenerate.
 

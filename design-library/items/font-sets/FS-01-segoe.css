@@ -1,0 +1,7 @@
+/* FS-01 segoe, copied from the design library. Edit freely. */
+/* Use for output that looks like a Windows office document: Segoe UI for headings, figures, labels and text, Consolas for aligned figures. */
+:root {
+  --heading-font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --body-font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono-font: Consolas, "Cascadia Mono", ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+}

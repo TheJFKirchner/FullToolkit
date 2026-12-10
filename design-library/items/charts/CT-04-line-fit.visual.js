@@ -2,7 +2,6 @@
 // Use for showing a steady rate of change, or how closely actuals follow a fitted or expected path, such as quarterly PMPM against a fitted annual trend; draws the actual line in blue, the latest period dashed as an estimate, and a dashed grey fitted line, both ends labelled.
 // data: period (text, one); actual (number, one); fitted (number, optional); estimate (number, optional); rate (figure, optional)
 // recipe: fitted: a log-linear fit to the complete periods; actual: empty for incomplete periods; estimate: empty except the last complete period and the incomplete ones, so the dashed line joins the solid one; rate: the fit's rate a year as a fraction (0.06), the same on every row
-// from: presentation
 const file        = "sample";
 const period      = "period";
 const actual      = "actual";
@@ -25,18 +24,12 @@ export const sample = [
 
 export const basisLine = "Allowed PMPM by incurred quarter, paid through Oct 2026; Q3 26 is completed with factors (dashed). The fitted line is a log-linear fit to the complete quarters. Sample values.";
 
-export const notesText = `
-- Two lines that end close together: offset one end label up and the other down.
-- The latest, incomplete period is a second series starting at the last complete point, dashed, so the line stays unbroken.
-- A truncated value axis is fine for lines; with \`min\` and \`max\`, set \`interval\` too.
-`;
-
 export default (rows, h) => {
   const r1 = h.first(rows, rate);
   const end = (color, weight, dy, text) => ({ show: true, color, fontWeight: weight, offset: [0, dy], formatter: text });
   const joined = r => r[estimate] != null && r[actual] != null;   // the dashed line starts on the last solid point, without a second dot
   return {
-    grid:  { left: 8, right: 150, top: 40, bottom: 34, containLabel: true },
+    grid:  { left: 8, right: 150, top: 40, bottom: 52, containLabel: true },
     xAxis: { type: "category", boundaryGap: false,
       data: rows.map(r => (r[actual] == null ? { value: r[period], textStyle: { color: "var(--muted)" } } : r[period])),   // incomplete periods muted
       name: "Incurred quarter", nameLocation: "middle", nameGap: 34, nameTextStyle: { color: "var(--muted)", fontSize: 13 } },

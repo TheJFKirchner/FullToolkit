@@ -5,10 +5,5 @@
     "description": "How the four regions tracked against plan, and where the second half needs attention.",
     "prepared_by": "Planning and Analysis",
     "date": "Month year"
-  },
-  "rows": {
-    "period": { "sample": [
-      {"through":"June"}
-    ] }
   }
 }

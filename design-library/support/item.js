@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * Hands one library item to a project, as a small copy. No dependencies. support/using-items.md, "Adding an item to a project";
- * visual items (a visual script in their block): support/chart-scripts.md. Lives in <library>/support/; the items are in
+ * Hands one library item to a project, as a small copy. No dependencies. the design-plus skill's references/use-an-item.md;
+ * visual items (a visual script in their block): its references/writing-a-picture.md. Lives in <library>/support/; the items are in
  * <library>/items/<type folder>/. Commands as run from the library folder:
  *
  *   node support/item.js <id> [<id> ...] [--json]      an item's own block (or visual script), data note, recipe, scoped CSS and script (never the engine);
@@ -18,16 +18,14 @@
  *   node support/item.js check <id> [<id> ...] [--build <build-index.js>]  the build's checks for those items only; writes nothing (a folder item: its folder checks)
  *   node support/item.js users <id>            every item that refers to that id (a box, boxes: line, fonts:, frames:, on_item), or "nothing uses <id>"
  *   node support/item.js files <id> [--json]   a folder item's files a tool copies (all but item.md, sample.json, preview.html), as paths from the library folder
- *   node support/item.js swap <slide id> <chart id> [--spot chart-2] [--file NN-name.visual.js] [--json]
- *                                              the slide with that chart in its chart spot (a visual item: the empty box)
  *   node support/item.js shot <id> [--out <file.png>] [--theme <TH id>] [--browser <path>]
  *                                              a headless Chrome or Edge picture of the item, to look at (a folder item: its preview.html, written by build-index.js)
  *   node support/item.js theme <TH id> [--json] [--fonts]
  *                                              the theme's tokens as a :root block (--fonts adds its embedded font)
  *
  * Folder items (themes, shells, mastheads, controls, navs, motions, slide effects, slides, layouts, text boxes) are read by pieces.js: `files`, `check`, `run`, `shot` and `theme` answer
- * for them; every other command here (--json, script, swap) is for the one-file items, and for a folder item says so and names `files <id>`.
- * Also a module: require('<library>/support/item.js') gives pieces, pieceOf, previewOf, filesOf, runPiece, visualItems and get, items, themeOf, copyOf, scriptOf, runOne, loadRows, swap, parseNote, scopeCss, parse, serialize.
+ * for them; every other command here (--json, script) is for the one-file items, and for a folder item says so and names `files <id>`.
+ * Also a module: require('<library>/support/item.js') gives pieces, pieceOf, previewOf, filesOf, runPiece, visualItems and get, items, themeOf, copyOf, scriptOf, runOne, loadRows, parseNote, scopeCss, parse, serialize.
  * A visual drawing with another library (D3 ...): --json gives scripts (the pinned library files a page loads once, from LIBRARIES below).
  */
 
@@ -50,15 +48,15 @@ function readHeader(text) {
   m[1].split('\n').forEach(l => { const k = l.match(/^(\w+):\s*(.*)$/); if (k) h[k[1]] = k[2].trim(); });
   return h;
 }
-/* ---------- a visual file: items/<type folder>/<id>-<name>.visual.js (piece-folders.md, "A visual: one file") ----------
+/* ---------- a visual file: items/<type folder>/<id>-<name>.visual.js (the design-plus skill's references/add-an-item.md) ----------
    Top comments: line 1 as a project copy reads it ("// <id> <name>, copied from the design library. Edit freely."), so a plain file
    copy is recognised by every tool; Use for; data, recipe, loads, maps (the pinned library files and maps it needs), frames, fits;
    from: (the skill it came from). The type is its type folder. Then the consts, the named exports (css, sample, and the extras:
-   keyHtml, basisLine, notesText, motionJs, wrapHtml) and the default export. The tools read it as the old one-file
+   keyHtml, basisLine, motionJs, wrapHtml) and the default export. The tools read it as the old one-file
    page: virtualText() builds that page's text (no engine, tokens or kit), so every check and print works on it. */
 const BASIS = 'What is measured, the period and the basis. Sample values.';
 const CHART_TITLE = 'Heading: what is measured, the period';
-const HEAD_KEYS = ['data', 'recipe', 'frames', 'fits', 'from'];
+const HEAD_KEYS = ['data', 'recipe', 'frames', 'fits'];
 const LINE_ONE = /^([A-Z]{2}-\d{2,}) (\S+), copied from the design library\. Edit freely\.$/;
 function splitVisual(text) {
   const lines = text.split('\r\n').join('\n').split('\n'), head = [], body = [], names = [];
@@ -91,24 +89,25 @@ function visualExports(text, names) {
   const src = text.replace(/^export const /gm, 'const ').replace(/^export default\s*/m, 'var __default = ');
   return new Function('"use strict";\n' + src + '\nreturn {' + names.map(n => `${n}: ${n}`).join(', ') + '};')();
 }
-/* the page's pieces from a visual file: the markup of the box and what sits round it (wrap, key, basis, notes), the css, the item's own js */
+/* the page's pieces from a visual file: the markup of the box and what sits round it (wrap, key, basis), the css, the item's own js */
 function visualPage(h, script, ex) {
   const css = String(ex.css || '').trim(), w = ex.wrapHtml || {};
   const libs = LIBRARIES.filter(l => l.urls && (l.uses || []).some(r => r.test(script + css))).flatMap(l => l.urls).map(u => `\n<script src="${u}"></script>`).join('')
-    + mapsOfScript(script).map(m => `\n<script src="../../support/maps/${m}.js"></script>`).join('');
+    + mapsOfScript(script).map(m => `\n<script src="../support/maps/${m}.js"></script>`).join('');
   const before = w.before !== undefined ? w.before : h.type === 'chart' ? `<h2>${CHART_TITLE}</h2>` : '';
   const box = w.box !== undefined ? w.box : h.type === 'chart' ? ' class="chart"' : '';
   const rows = ex.sample && !Array.isArray(ex.sample) ? ex.sample : { sample: ex.sample || [] };
-  const body = `<div class="fit">\n${before ? before + '\n' : ''}<!-- ITEM:START -->\n<div${box} data-visual>\n<script type="text/x-visual">\n${script.replace(/<\/script/gi, '<\\/script')}</script>\n<script type="application/json" data-rows>${JSON.stringify(rows)}</script>\n</div>\n${ex.keyHtml ? ex.keyHtml.trim() + '\n' : ''}<p class="basis${w.basisClass ? ' ' + w.basisClass : ''}">${ex.basisLine || BASIS}</p>\n<!-- ITEM:END -->${ex.notesText ? `\n<!-- NOTES
-${ex.notesText.trim()}
--->` : ''}${w.after ? '\n' + w.after : ''}\n</div>`;
+  const body = `<div class="fit">\n${before ? before + '\n' : ''}<!-- ITEM:START -->\n<div${box} data-visual>\n<script type="text/x-visual">\n${script.replace(/<\/script/gi, '<\\/script')}</script>\n<script type="application/json" data-rows>${JSON.stringify(rows)}</script>\n</div>\n${ex.keyHtml ? ex.keyHtml.trim() + '\n' : ''}<p class="basis${w.basisClass ? ' ' + w.basisClass : ''}">${ex.basisLine || BASIS}</p>\n<!-- ITEM:END -->${w.after ? '\n' + w.after : ''}\n</div>`;
   return { css, libs, body, js: String(ex.motionJs || '').trim() };
 }
-const itemComment = h => `<!-- ITEM\n${['id', 'type', 'name', 'purpose', 'from', 'frames', 'data', 'recipe', 'fits'].filter(k => h[k]).map(k => `${k}: ${h[k]}`).join('\n')}\n-->`;
+const itemComment = h => `<!-- ITEM\n${['id', 'type', 'name', 'purpose', 'frames', 'data', 'recipe', 'fits'].filter(k => h[k]).map(k => `${k}: ${h[k]}`).join('\n')}\n-->`;
 function virtualText(h, pg, animate) {
   return `<!doctype html>\n${itemComment(h)}\n<html lang="en">\n<head>\n<style id="item-css">\n${pg.css}\n</style>${pg.libs}\n</head>\n<body${animate ? ' data-animate' : ''}>\n${pg.body}\n${pg.js ? `<script id="item-js">\n${pg.js}\n</script>\n` : ''}</body>\n</html>\n`;
 }
-const visualPreviewOf = it => it.file.replace(/\.visual\.js$/, '.preview.html');
+/* every preview: <library>/previews/<id>-<name>.html, written by build-index.js (never inside an item folder) */
+const PREVIEWS = path.join(LIB, 'previews');
+const previewName = h => `${h.id}-${h.name}.html`;
+const visualPreviewOf = it => path.join(PREVIEWS, previewName(it.h));
 /* Every one-file item: { file, rel (from the library folder: items/<type folder>/<file>), text, h (its header) }.
    A .visual.js item also has src (the file), ex (its named exports) and script. The folder types are not here: pieces() has them. */
 function items() {
@@ -242,7 +241,7 @@ function copyOf(it) {
   if (h.type === 'animation') {   // what it moves and where it fits; its script runs once per copy, inside that copy (host-motion.js)
     if (js) out.js = `ItemMotion.attach('${id}', function (document, window, ItemEngine, addEventListener) {\n${js}\n});`;
   }
-  if (isVisual(block)) {   // a visual item: its script and what goes beside it; no html (chart-scripts.md, section 6)
+  if (isVisual(block)) {   // a visual item: its script and what goes beside it; no html
     const v = visualParts(block), maps = mapsOfScript(v.script), scripts = scriptsOf(it);
     const top = [`// ${id} ${h.name}, copied from the design library. Edit freely.`];
     if (h.data) top.push(`// data: ${h.data}`);
@@ -257,7 +256,7 @@ function copyOf(it) {
   const maps = mapsOf(block);
   if (maps.length) out.maps = maps;   // the support/maps/<name>.js files a page loads once, before host-runtime.js draws   // a freeform item: its own draw function, and the library files a page loads once
   let html = block;
-  if (holdsBoxes(block)) {   // boxes inside a slide, layout or masthead: each box's script apart, the box emptied in the html (chart-scripts.md 14)
+  if (holdsBoxes(block)) {   // boxes inside a slide, layout or masthead: each box's script apart, the box emptied in the html
     const { tree, boxes } = boxesOf(block, id);
     out.visuals = boxes.map(b => boxCopy(b, it));
     boxes.forEach(b => {
@@ -279,7 +278,7 @@ const spotsOf = html => { const s = []; walk(parse(html), n => { const v = attr(
    `loads` on the item's script tags (every item loads the ECharts CDN for the engine, so that tag alone means nothing).
    An item matching no row is plain HTML/CSS. To recognise another library, add a row here; build-index.js shows it
    in the index lines and the gallery, and `--json` carries it.
-   `urls`: the pinned script files a freeform item (support/using-items.md) may load for that library, in load order. They are the
+   `urls`: the pinned script files a freeform item may load for that library, in load order. They are the
    only outside files the build allows besides the ECharts CDN, and `--json` lists the ones an item loads as `scripts` (a host page
    carries each once). A row without urls needs nothing loaded (ECharts comes with every page; SVG is the browser's own). */
 const LIBRARIES = [
@@ -321,7 +320,7 @@ function libraryOf(it) {
   return hits.length ? hits.join(' + ') : PLAIN_LIBRARY;
 }
 /* ---------- boxes: every [data-visual] element in a block, with its spot (its own data-spot or its nearest holder's), the item
-   whose script it holds (data-item, else the item itself), its script as written and its sample rows (chart-scripts.md 14) ---------- */
+   whose script it holds (data-item, else the item itself), its script as written and its sample rows ---------- */
 function boxesOf(block, ownId) {
   const tree = parse(block || ''), boxes = [];
   const go = (n, spot) => {
@@ -390,28 +389,6 @@ function marks(o) {
 }
 const slotNames = spec => spec.split(':')[0].split(',').map(s => s.trim().replace(/^=/, ''));   // "=value": follows the value slot's first column
 
-/* ---------- swap: a chart item into a slide's chart spot ---------- */
-function swap(slideHtml, chartCopy, spot = 'chart', file) {
-  const tree = parse(slideHtml);
-  let done = false;
-  // a visual item: the empty box naming the visual file the deck build reads (chart-scripts.md, section 4, "Deck")
-  const visual = chartCopy.script !== undefined;
-  const html = visual ? `<div data-item="${chartCopy.id}" data-visual-file="${file || `NN-${chartCopy.name}.visual.js`}"></div>` : chartCopy.html;
-  if (visual) chartCopy = Object.assign({}, chartCopy, { html: html + `<p class="basis">${escText(chartCopy.basis || '')}</p>` });
-  walk(tree, (n, parent) => {
-    if (done || attr(n, 'data-spot') !== spot) return;
-    const w = parse(html), wrap = elements(w)[0];
-    wrap.children = wrap.children.filter(c => !(typeof c === 'object' && /\bbasis\b/.test(attr(c, 'class') || '')));
-    setAttr(wrap, 'data-spot', spot);
-    parent.children[parent.children.indexOf(n)] = wrap;
-    done = true;
-    return false;
-  });
-  if (!done) throw new Error(`the slide has no data-spot="${spot}"`);
-  const basis = (chartCopy.html.match(/<p class="basis">([\s\S]*?)<\/p>/) || [])[1] || '';
-  return { html: serialize(tree), css: chartCopy.css, basis };
-}
-
 /* ---------- slide spots: data-spot on each chart and each piece of text ---------- */
 const SPOT = /^(kicker|headline|chart|bullets|text|figure|table|footnote)(-\d+)?$/;
 const hasClass = (n, c) => (' ' + (attr(n, 'class') || '') + ' ').includes(` ${c} `);
@@ -463,7 +440,7 @@ function csvRows(file) {   // a CSV's rows, every cell as text
   return lines.slice(1).map(l => { const c = cells(l), r = {}; head.forEach((h, i) => { r[h] = c[i] === undefined ? '' : c[i]; }); return r; });
 }
 /* Rows for a visual script: a CSV with the row-value rule (number, null, else text), or a JSON list of records.
-   Over 10,000 rows stops: a visual reads a prepared table (chart-scripts.md, section 8). */
+   Over 10,000 rows stops: a visual reads a prepared table. */
 const ROW_LIMIT = 10000;
 function loadRows(file, name = file) {
   const rows = /\.json$/i.test(file) ? JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')) : csvRows(file).map(r => { const o = {}; Object.keys(r).forEach(k => { o[k] = CORE.cellValue(r[k]); }); return o; });
@@ -480,18 +457,19 @@ function sampleTexts(it) {
   Object.values(v.rows || {}).forEach(rows => (Array.isArray(rows) ? rows : []).forEach(r => Object.values(r || {}).forEach(x => { if (typeof x === 'string' && x.trim().length >= 4 && /[a-z]{2}/i.test(x)) out.add(x.trim()); })));
   /* and the item's own sample words in its script: a heading (h1 to h4), a caption (class="cap") and an axis or panel name
      (name: "..."), written to be replaced: a copy still holding one is flagged */
-  const body = v.script.split('\n').slice(CORE.header(v.script).lines).join('\n');
-  [/<h[1-4][^>]*>([^<$]*)/g, /class="cap"[^>]*>([^<$]*)/g, /\b(?:name|text):\s*"([^"]*)"/g].forEach(re => {
-    for (const m of body.matchAll(re)) { const t = m[1].replace(/\s+/g, ' ').trim(); if (t.length >= 4 && /[a-z]{2}/i.test(t) && /\s/.test(t)) out.add(t); }
-  });
-  /* a text box's sentences are sample wording (chart-scripts.md 14.1): each run of three or more words between its figures */
+  const hd = CORE.header(v.script), body = v.script.split('\n').slice(hd.lines).join('\n');
+  const own = t => { t = String(t).replace(/\s+/g, ' ').trim(); if (t.length >= 4 && /[a-z]{2}/i.test(t) && /\s/.test(t)) out.add(t); };
+  [/<h[1-4][^>]*>([^<$]*)/g, /class="cap"[^>]*>([^<$]*)/g, /\b(?:name|text):\s*"([^"]*)"/g].forEach(re => { for (const m of body.matchAll(re)) own(m[1]); });
+  /* and the words in its header's *_text consts (a series or axis name moved up out of the body), on the same terms */
+  Object.values(hd.texts || {}).forEach(t => { if (typeof t === 'string') own(t); });
+  /* a text box's sentences are sample wording: each run of three or more words between its figures */
   if (it.h.type === 'layout') CORE.stringsOf(body).forEach(s => s.text.replace(/<[^>]*>/g, '|').split('|').forEach(p => { const t = p.replace(/\s+/g, ' ').trim(); if (t.split(' ').length >= 3 && /[a-z]{2}/i.test(t)) out.add(t); }));
   return [...out];
 }
 /* a theme's tokens for a run in Node: the theme folder's theme.css when there is one (series from its --series-N tokens), else the old item */
 const themeTokens = id => { let t = null; try { t = P.pieceTheme(id || DEFAULT_THEME); } catch (e) { t = null; } return CORE.tokens(t || themeOf(id || DEFAULT_THEME)); };
 
-/* ---------- script: a visual item's script with its header filled (chart-scripts.md, section 6) ---------- */
+/* ---------- script: a visual item's script with its header filled ---------- */
 const MONEY = /(paid|amount|cost|allowed|charge|spend|revenue|premium|price|dollar|pmpm|billed|payment|expense|sales|budget|reserve|ibnr)/i;
 /* a format for some columns: money words with values of 1,000 or more: $short; values all between -1 and 1 with share, rate or pct in the name: .1%; else "," */
 function guessFormat(cols, rows) {
@@ -529,13 +507,15 @@ function scriptBase(it, spot, notes) {
   if (!v) throw new Error(spot ? `${id} has no box in spot "${spot}" (its boxes: ${spots})` : `${id} holds ${vs.length} boxes (spots: ${spots}): give --spot <spot>`);
   return { script: v.script, data: v.data, recipe: v.recipe, id: v.id };
 }
-/* A swap (chart-scripts.md 14.2): what the old script's header carries over to the new item. Keeps file and every *_file;
+/* A swap: what the old script's header carries over to the new item. Keeps file and every *_file;
    each slot the new item also has, and its format; the new item's other slots come from --col, else a MANUAL line. */
 function carryFrom(from, base, notes, info) {
   if (!fs.existsSync(from)) throw new Error(`no file ${from} (--from names the old .visual.js)`);
-  const text = fs.readFileSync(from, 'utf8'), hd = CORE.header(text), note = base.data.filter(s => s.name), out = { file: hd.file, files: {}, cols: {}, formats: {}, carried: [] };
+  const text = fs.readFileSync(from, 'utf8'), hd = CORE.header(text), note = base.data.filter(s => s.name), out = { file: hd.file, files: {}, cols: {}, formats: {}, texts: {}, carried: [] };
   if (hd.file == null) throw new Error(`${from} has no const file`);
   Object.keys(hd.consts).filter(k => /_file$/.test(k)).forEach(k => { out.files[k] = hd.consts[k]; });
+  const hasText = CORE.header(base.script).texts || {};   // the words (*_text) the new script also has
+  Object.keys(hd.texts || {}).filter(k => k in hasText).forEach(k => { out.texts[k] = hd.texts[k]; out.carried.push(k); });
   note.forEach(s => {
     const k = s.name.replace(/-/g, '_'), v = hd.consts[k];
     if (v == null || (Array.isArray(v) && !v.length) || typeof v === 'object' && !Array.isArray(v)) return;
@@ -605,6 +585,9 @@ function scriptOf(it, o) {
         value = gs.every(g => g.spec === gs[0].spec) ? gs[0].spec : Object.fromEntries(cs.map((c, i) => [c, gs[i].spec]));
         cs.forEach((c, i) => { if (gs[i].why !== 'given') info.push(`${name} for ${c}: "${gs[i].spec}" (${gs[i].why}); --format ${c}=<spec> to choose`); });
       } else { const g = guessFormat(cs, o.rows); value = g.spec; if (cs.length) info.push(`${name}: "${g.spec}" (${g.why}); --format ${slot}=<spec> to choose`); }
+    } else if (/_text$/.test(name)) {   // words shown on the picture, never a column: the item's own words, or the old script's on a swap
+      if (!carry || carry.texts[name] === undefined) continue;
+      value = carry.texts[name];
     } else {
       const s = note.find(x => key(x) === name);
       if (given[name] !== undefined) value = given[name];
@@ -675,10 +658,10 @@ function runOne(target, o = {}) {
   return { label, run: CORE.run(text, files, themeTokens(o.theme), opts) };
 }
 
-/* ---------- build-index's checks on a visual item (chart-scripts.md, section 9) ---------- */
+/* ---------- build-index's checks on a visual item ---------- */
 const COLOUR_WORDS = 'white|black|red|green|blue|gr[ae]y|navy|orange|teal|silver|yellow|purple|steelblue|tomato|gold|pink|brown|cyan|magenta|maroon|olive|lime|aqua|fuchsia|crimson|coral|salmon|indigo|violet|khaki|lavender|beige|ivory|tan|orchid|plum|darkgr[ae]y|lightgr[ae]y|whitesmoke|gainsboro';
 const VISUAL_LIMIT = 6 * 1024;
-/* opts.basis: false for a type that needs no basis line after its one box (a text box, chart-scripts.md 14.1) */
+/* opts.basis: false for a type that needs no basis line after its one box (a text box) */
 function visualProblems(it, opts = {}) {
   const out = [], h = it.h, block = blockOf(it.text), tree = parse(block);
   // 1. the block: the box (holding its script and its sample rows), an optional key, the basis line
@@ -703,16 +686,16 @@ function visualProblems(it, opts = {}) {
   if (size > limit) out.push(`node support/item.js prints ${(size / 1024).toFixed(1)} KB for it; a${kind === 'draw' ? ' freeform' : ''} visual stays under ${limit / 1024} KB`);
   return [...new Set(out)];
 }
-/* Checks 2 to 4 of chart-scripts.md section 9 on one box: script (as written in the block), its sample rows, the data note of
+/* The visual checks 2 to 4 on one box: script (as written in the block), its sample rows, the data note of
    the item it names; runScript: the copy's script (lines 1 and 2 added), else the script with the note. Gives { problems, run }.
-   Every box of every type passes these (14.8). */
+   Every box of every type passes these. */
 function boxProblems(script, rows, rowsError, dataLine, runScript) {
   const out = [];
   rows = rows || {};
   // 2. the header against the data note and the sample
   if (rowsError) out.push(`the sample rows do not parse (${rowsError}): one JSON object, { "sample": [ {...}, ... ] }`);
   const hd = CORE.header(script), note = parseNote(dataLine) || [];
-  if (!dataLine) out.push('no data note ("data: label (text, one); value (number, one or more)", support/using-items.md)');
+  if (!dataLine) out.push('no data note ("data: label (text, one); value (number, one or more)")');
   note.filter(s => s.bad).forEach(s => out.push(`data note: "${s.bad}" is not "<name> (<text|number|figure>, <one|one or more|optional|any|figure>)"`));
   const names = note.filter(s => s.name).map(s => s.name);
   names.filter((n, i) => names.indexOf(n) !== i).forEach(n => out.push(`data note: slot ${n} named twice`));
@@ -729,7 +712,7 @@ function boxProblems(script, rows, rowsError, dataLine, runScript) {
     if (!ok) out.push(`const ${k} must be ${s.count === 'one' ? 'a "column"' : many ? 'a ["list"] of columns' : 'a "column" or null'} (${s.name} takes ${s.count})`);
   });
   Object.keys(hd.columns).forEach(k => {
-    if (!slotKeys.includes(k)) out.push(`const ${k} is not a slot in the data note; a library script's consts are its slots, file, *_file and the formats`);
+    if (!slotKeys.includes(k)) out.push(`const ${k} is not a slot in the data note; a library script's consts are its slots, file, *_file, the formats and its words (*_text)`);
     [].concat(hd.columns[k] == null ? [] : hd.columns[k]).forEach(col => { if (typeof col === 'string' && !sampleCols.includes(col)) out.push(`const ${k} names "${col}", not a column of the sample (its columns: ${sampleCols.join(', ')})`); });
   });
   // 3. the function: no colour, no font, none of the sample typed in
@@ -800,10 +783,10 @@ function referencesOf() {
     const id = p.h.id;
     if (!id) return;
     p.names.filter(n => /\.html$/.test(n) && n !== 'preview.html').forEach(n => [...(p.read(n) || '').matchAll(/data-item="([^"]+)"/g)].forEach(m => add(id, m[1], `data-item in ${n}`)));
-    p.visuals.forEach(v => { if (!v.own) add(id, v.id, `box ${v.spot}`); });
+    p.visuals.forEach(v => { if (!v.own && !v.named) add(id, v.id, `box ${v.spot}`); });
     (p.h.boxes || '').split(';').forEach(s => { const m = s.trim().match(/^[\w-]+=(\S+)$/); if (m) add(id, m[1], 'boxes: line'); });
     if (p.h.fonts) add(id, p.h.fonts, 'fonts: line');
-    if (p.sample && p.sample.on_item) add(id, p.sample.on_item, 'on_item in sample.json');
+    if (p.sample && p.sample.on_item) add(id, p.sample.on_item, p.single ? 'on_item in its sample line' : 'on_item in sample.json');
   });
   visualItems().forEach(it => {
     if (!it.h.id) return;
@@ -830,7 +813,7 @@ function usersOf(id) {
 }
 /* the checks build-index runs, for some items only: build-index.js beside the library (the maintenance skill), else this file's own */
 function checkItems(ids) {
-  const bx = process.argv.indexOf('--build'), bi = bx !== -1 ? path.resolve(process.argv[bx + 1] || '') : path.join(LIB, '..', '.claude', 'skills', 'design-library-maintenance', 'scripts', 'build-index.js');   // --build <build-index.js>: for a library copy with no skill beside it
+  const bx = process.argv.indexOf('--build'), bi = bx !== -1 ? path.resolve(process.argv[bx + 1] || '') : path.join(LIB, '..', '.claude', 'skills', 'design-plus', 'scripts', 'build-index.js');   // --build <build-index.js>: for a library copy with no skill beside it
   const pcs = ids.map(id => P.pieceOf(id)).filter(Boolean), out = [], warnings = [];
   const its = ids.filter(id => !P.pieceOf(id)).map(get);   // a folder item is checked on its folder; the rest on their file
   const missing = ids.filter(id => !P.pieceOf(id) && !items().some(i => i.h.id === id));
@@ -856,7 +839,7 @@ function checkItems(ids) {
   its.forEach(it => {
     const b = blockOf(it.text), ps = isVisual(b) ? visualProblems(it, { basis: /^(chart|table|hero card|animation)$/.test(it.h.type) })
       : holdsBoxes(b) ? boxesOf(b, it.h.id).boxes.flatMap(x => { let src = it; try { if (x.id !== it.h.id) src = get(x.id); } catch (e) { return [`box ${x.spot || ''}: no item ${x.id}`]; } return boxProblems(x.script, x.rows, x.rowsError, src.h.data).problems; })
-      : /^(chart|table|hero card|animation)$/.test(it.h.type) ? ['no visual script in its block (support/chart-scripts.md, section 6)'] : [];
+      : /^(chart|table|hero card|animation)$/.test(it.h.type) ? ['no visual script in its block'] : [];
     ps.forEach(p => out.push(`${it.rel}: ${p}`));
   });
   out.push(...referenceProblems(ids));
@@ -921,7 +904,7 @@ function cli() {
       const one = !p && args[1] ? items().find(i => i.h.id === args[1] && i.src !== undefined) : null;
       if (one) return json ? say([one.rel]) : console.log(one.rel);   // a charts, tables, hero cards or animations item: its one file
       if (!p) stop(`${args[1] || 'files'}: no folder item with that id (files is for themes, font sets, card frames, shells, mastheads, controls, navs, slides and layouts)`);
-      const list = P.filesOf(p).map(f => `items/${p.typeDir}/${p.folder}/${f}`);
+      const list = p.single ? [p.itemRel] : P.filesOf(p).map(f => `items/${p.typeDir}/${p.folder}/${f}`);   // a one-file item: its one file
       return json ? say(list) : console.log(list.join('\n'));
     }
     if (args[0] === 'users') {
@@ -942,12 +925,12 @@ function cli() {
     if (args[0] === 'fill') stop('fill is gone: every chart, table, hero card and animation is a visual script. node support/item.js script <id> --file <source> --col <slot>=<column> ...');
     if (args[0] === 'shot') {   // a picture of the item as the library draws it, to look at (Chrome or Edge, headless)
       const pc = P.pieceOf(args[1]), it = pc ? { h: pc.h, file: pc.file, text: '' } : get(args[1]), os = require('os'), { spawnSync } = require('child_process');
-      if (pc && !fs.existsSync(pc.file)) stop(`${pc.folderRel}/preview.html is not written yet: run build-index.js`);
+      if (pc && !fs.existsSync(pc.file)) stop(`${pc.rel} is not written yet: run build-index.js`);
       const out = path.resolve(opt('--out') || path.join(os.tmpdir(), `${it.h.id}.png`));
       const found = browsers(opt('--browser'));
       if (!found.length) stop('no Chrome or Edge found; pass --browser <path>');
       const pv = it.src !== undefined ? visualPreviewOf(it) : null;
-      if (pv && !fs.existsSync(pv)) stop(`${path.basename(pv)} is not written yet: run build-index.js`);
+      if (pv && !fs.existsSync(pv)) stop(`previews/${path.basename(pv)} is not written yet: run build-index.js`);
       const m = (pv ? fs.readFileSync(pv, 'utf8') : it.text).match(/\.fit\s*\{[^}]*?width:\s*(\d+)px;\s*height:\s*(\d+)px/), size = pc ? P.sizeOf(pc.kind) : m ? `${m[1]},${m[2]}` : '960,540';   // the item's design size
       const theme = opt('--theme') ? `&theme=${encodeURIComponent(JSON.stringify(S.themeOf(opt('--theme'))))}` : '';
       const url = 'file:///' + (pv || it.file).split(path.sep).join('/').replace(/^\//, '') + '#grid' + theme;
@@ -962,13 +945,7 @@ function cli() {
       }
       stop(`no picture written (${why})`);
     }
-    if (args[0] === 'swap') {
-      const slide = get(args[1]), chart = get(args[2]);
-      if (slide.h.type !== 'slide') stop(`${args[1]} is not a slide`);
-      if (!/^(chart|table|hero card)$/.test(chart.h.type)) stop(`${args[2]} is not a chart, table or hero card`);
-      const r = swap(blockOf(slide.text), copyOf(chart), opt('--spot') || 'chart', opt('--file'));
-      return json ? say(r) : console.log([r.css ? 'css:\n' + r.css : '', r.basis ? 'basis: ' + r.basis : '', 'html:', r.html].filter(Boolean).join('\n'));
-    }
+    if (args[0] === 'swap') stop('swap is not a command: it was removed. A slide takes a new visual by hand: copy the item\'s .visual.js over the slide\'s block (the presentation skill\'s change-a-slide.md)');
     const ids = args.filter(a => /^[A-Z]{2}-\d{2,}$/.test(a));
     if (!ids.length) stop(`no item id in "${args.join(' ')}"`);
     const copies = ids.map(id => copyOf(get(id)));
@@ -979,7 +956,7 @@ function cli() {
 /* The text item.js prints for an item: build-index.js holds every chart to 6 KB of it. */
 const printed = it => text(copyOf(it));
 
-module.exports = { BASIS, CHART_TITLE, splitVisual, visualHeader, visualExports, visualPage, virtualText, itemComment, visualPreviewOf, LIB, TYPES, FOLDER_DIRS, DEFAULT_THEME, LIBRARIES, PLAIN_LIBRARY, libraryOf, readHeader, items, visualItems, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, swap, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, SLOT, SPOT,
+module.exports = { PREVIEWS, previewName, BASIS, CHART_TITLE, splitVisual, visualHeader, visualExports, visualPage, virtualText, itemComment, visualPreviewOf, LIB, TYPES, FOLDER_DIRS, DEFAULT_THEME, LIBRARIES, PLAIN_LIBRARY, libraryOf, readHeader, items, visualItems, themeOf, fontsOf, tokensBlock, get, copyOf, blockOf, parseNote, scopeCss, parse, serialize, walk, attr, textOf, spotsOf, marks, slotNames, SLOT, SPOT,
   markSpots, slideProblems, printed,
   LIBRARY_URLS, scriptsOf, mapsOf, mapFile, MAPS_DIR, browsers,
   CORE, isVisual, visualParts, mapsOfScript, loadRows, columnsOf, ROW_LIMIT, sampleWords, sampleTexts, themeTokens, guessFormat, scriptOf, runOne, summary, visualProblems, VISUAL_LIMIT, checkItems,

@@ -1,7 +1,22 @@
 {
-  "rows": {
-    "chart": { "sample": [
-      {"group":"Range","low":1130,"range":200,"central_estimate":1212,"carried":1248,"over":null}
-    ] }
+  "spots": {
+    "chart": {
+      "consts": {
+        "central": "central_estimate",
+        "selected": "carried",
+        "over": null,
+        "format": "${v}m"
+      },
+      "sample": [
+        {
+          "group": "Range",
+          "low": 1130,
+          "range": 200,
+          "central_estimate": 1212,
+          "carried": 1248,
+          "over": null
+        }
+      ]
+    }
   }
 }

@@ -72,7 +72,7 @@ const bars = (rows, h) => {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="CH-07">
       <Kicker>Since last review</Kicker>
       <Headline>The shortfall grew from <Fig v={15000000} f="$short" /> to <Fig v={42000000} f="$short" /> since June, almost all from commercial auto</Headline>
       <ChangeCards title="Shortfall at each quarterly review" chart={<Chart option={bars} rows={sample} />}>

@@ -4,6 +4,7 @@
 // recipe: One row per period; incurred = paid + ibnr; pmpm = incurred / members; complete: share complete as a fraction; prior, ytd and rolling are one row each in the same columns, drawn as <MonthlyExperience rows={data} prior={prior} ytd={ytd} rolling={rolling} />; the title on the first row
 // Copy MonthlyExperience into a section file and draw it with the figure's rows. Its column names are its props (the defaults below name the sample's).
 // Its look: tool/items.css, under [data-lib="TB-08"]; the CSV button: tool/runtime.js.
+// frames: any
 import { format } from "../../tool/index.js";
 
 export const sample = [
@@ -14,6 +15,25 @@ export const sample = [
  {"group": "May", "volume": 10150, "paid": 3700, "ibnr": 650, "incurred": 4350, "complete": 0.851, "pmpm": 428.57, "plan": 420, "gap": "▲ +8.57", "gap_pct": "+2.0%", "status": "bad"},
  {"group": "Jun", "volume": 10200, "paid": 2420, "ibnr": 1980, "incurred": 4400, "complete": 0.55, "pmpm": 431.37, "plan": 420, "gap": "▲ +11.37", "gap_pct": "+2.7%", "status": "bad"},
 ];
+
+export const basisLine = "Paid through Jun &middot; year to date Jan to Jun, rolling 12 Jul to Jun &middot; incurred = paid + IBNR &middot; PMPM = incurred / member months &middot; total plan weighted by member months &middot; sample values";
+
+export const css = `
+.tw { overflow-x: auto; }
+.mx { min-width: 800px; }
+.mx th, .mx td { white-space: nowrap; }
+.mx th { padding: 8px 8px; letter-spacing: .06em; }
+.mx td { padding: 7px 8px; }
+.mx th.pm, .mx td.pm { border-left: 1.5px solid var(--tbl-rule); }
+.mx td.pmv { font-weight: 600; color: var(--card-ink, var(--navy)); }
+.mx tr.pri td { color: var(--card-muted, var(--muted)); border-bottom: 1.5px solid var(--tbl-rule-strong); }
+.mx tr.pri td.pmv { color: var(--card-muted, var(--muted)); }
+.mx tr.est td.e { font-style: italic; }
+.mx .tag { display: inline-block; margin-left: 6px; padding: 0 5px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-style: normal; color: var(--card-muted, var(--muted)); border: 1px solid currentColor; border-radius: var(--radius); }
+.mx .pc { display: inline-block; min-width: 46px; margin-left: 6px; font-size: .9em; color: var(--card-muted, var(--muted)); }
+.mx tfoot td { padding: 8px 8px; }
+.mx tfoot tr + tr td { border-top: 1px solid var(--tbl-rule); }
+`;
 
 // one row above the months, and one each under them: the same columns
 export const samplePrior = [

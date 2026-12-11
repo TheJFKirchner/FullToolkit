@@ -66,7 +66,7 @@ export const sample = [
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="UN-01">
       <Kicker>Reserve position</Kicker>
       <Headline>The carried reserve sits in the upper half of the range of reasonable estimates</Headline>
       <RangeCommentary chart={<Chart option={rangeBar} rows={sample} />}>

@@ -57,7 +57,7 @@ const bars = (rows, h) => {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="BD-04">
       <Kicker>Loss cost drivers</Kicker>
       <Headline>Higher average claim cost explains the <Fig v={sample[3].measure_a} f=".1%" /> rise in loss cost per vehicle; claim frequency fell</Headline>
       <RowsPlusBars chart={<Chart option={bars} rows={sample} />}>

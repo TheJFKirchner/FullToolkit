@@ -14,7 +14,7 @@ function AgendaRows({ children }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="FR-03">
       <Headline>What we cover</Headline>
       <AgendaRows>
         <div><Text className="row-key small">1</Text><h3>Goal</h3><Text>What we set out to change, and how we would know</Text></div>

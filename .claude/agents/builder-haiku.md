@@ -39,7 +39,7 @@ Open the one that matches your item first, unless the brief gives the exact edit
 5. A report, deck or dashboard changed, however small: run its check. Always, whether or not the brief or the page asks. It takes no picture: a hidden browser draws the page and prints problems as text.
    - Report, dashboard, deck: `python tool/check.py`, from its folder. It builds the page and draws every section or slide
    - Hand back every line it prints, under `layout check:`. A line your change caused: fix it and run the check once more.
-6. Never read a tool's own source (anything in an output's `tool/` folder, a skill's scripts) to work out how it behaves. The page does not cover it: `not done:` or `missing:`.
+6. Never read a tool's own source (anything in an output's `tool/` folder, a skill's scripts) to work out how it behaves. A `tool/` file a skill page sends you to: allowed. The page does not cover it: `not done:` or `missing:`.
 7. Last, when you made, moved or removed a file in a project that has a map: `python "<workspace root>/.claude/skills/work-build/scripts/project_index.py" "<project folder>"`. Report only its `VOLUME WARNING` lines, under `index:`.
 8. Words on a page state figures. Never add a cause or an explanation of your own.
 

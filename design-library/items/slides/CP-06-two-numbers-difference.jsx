@@ -21,7 +21,7 @@ export const sample = { central: 324.2, booked: 342.6 };
 export default function Preview() {
   const gap = sample.booked - sample.central;
   return (
-    <Slide>
+    <Slide layout="CP-06">
       <Kicker>Estimates</Kicker>
       <Headline>Booked reserves are <Fig v={gap} f="$,.1" />m above the actuarial central estimate</Headline>
       <TwoNumbers

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Checks every item, writes the previews and the library's gallery.html, support/index.md, support/index/<type>.md and
+ * Checks every item, writes the library's gallery.html (every item's picture inside it), support/index.md, support/index/<type>.md and
  * support/host.css, and refreshes the skills' starter copies of library files. No dependencies.
  * Usage: node build-index.js [--library <folder>] [--skip MH,SH] [--no-gallery] [--only ID,ID] [--next-id [<type|prefix>]]
  *   (default library: design-library beside the .claude folder this skill sits in;
@@ -14,13 +14,15 @@
  * every missed hand step in plain words with what to do, and fails an item that is too large, holds more rows than its kind
  * allows, holds real-looking data or a project word (support/project-words.txt), holds a data file, or bundles shared code.
  * Starters: the skills' starter folders hold copies of library files (a theme, a font set, tool/host-runtime.js); each run copies the library's file over a copy that differs and prints one line per file it changed (STARTERS).
- *   The dashboard starter's tool/items.css and tool/controls.css are written from the items that have a React form
- *   (<id>-<name>.jsx beside the item of the same id: the item's form for a dashboard, never an item of its own).
+ *   The dashboard starter's tool/items.css and tool/controls.css are written from the .jsx items' own css (export const css).
  *   The report starter's tool/ and shared top-level files are then copied from the dashboard starter's (one tool, two starters);
  *   the deck starter's shared tool files likewise (DECK_SHARED: the files a deck uses unchanged).
- * Folder items (themes, font sets, card frames, the shell, navs, mastheads, controls, motions, slide effects, slides, text boxes: items/<type folder>/<id>-<name>/) are checked by
- * pieceProblems (references/add-an-item.md). The build writes preview.html in each folder, and in support/: tokens.css (the default theme's
- * tokens), kit.css (the kit styles), deck.css (the deck styles), item-engine.js (the shared engine); a preview loads those, never embeds them.
+ * Hero cards, tables, text boxes, controls and slides are one <id>-<name>.jsx each (reactProblems); charts and animations one .visual.js.
+ * Folder and one-file pieces (themes, font sets, card frames, the shell, navs, mastheads, motions, slide effects) are checked by
+ * pieceProblems (references/add-an-item.md). No preview is written anywhere: gallery.html holds every item's page. The build writes in
+ * support/: tokens.css (the default theme's tokens), kit.css (the kit styles), deck.css (the deck styles), item-engine.js (the shared
+ * engine); an item's page loads those, never embeds them. The guard (one id, one file) fails a second file with an item's id, a folder
+ * item where a section takes one file, and anything at the library's top level but items/, support/ and gallery.html.
  * Slot names are checked too: a slot named after a field (product, region, month ...: FIELD_WORDS below) fails; name it for its role.
  * gallery.html is written by build-gallery.js. Each index line carries the drawing library the item uses, detected
  * from the item (support/item.js, LIBRARIES): `- id | type | name | purpose | library: ECharts [| data: ...]`.
@@ -64,36 +66,10 @@ const { styleProblems } = require('./style-checks.js');
 const si = process.argv.indexOf('--skip'), skip = si !== -1 ? String(process.argv[si + 1] || '').split(',').filter(Boolean) : [];
 const skips = file => skip.some(x => path.basename(file).startsWith(x + '-'));
 
-/* ---------- previews ---------- */
-function sync() {
-  /* every preview is design-library/previews/<id>-<name>.html; a .visual.js item's is written again when it differs */
-  let previews = 0, removed = 0;
-  fs.mkdirSync(I.PREVIEWS, { recursive: true });
-  I.visualItems().forEach(it => {
-    if (it.src === undefined || skips(it.file)) return;
-    const f = I.visualPreviewOf(it), t = S.previewPage(it);
-    if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== t) { fs.writeFileSync(f, t); previews++; }
-  });
-  /* a preview left by a renamed or retired item: written by the build, so the build deletes it; so is a preview left inside
-     an item folder by the older layout (<id>-<name>.preview.html beside the item, preview.html in a folder) */
-  const want = new Set(I.visualItems().concat(I.pieces(true), I.reactOnly()).map(i => I.previewName(i.h)));
-  /* a React-only item's picture is drawn by item.js check or shot (it needs the starter's packages); until then a placeholder */
-  I.reactOnly().filter(r => r.h.id && r.h.name).forEach(r => {
-    const f = path.join(I.PREVIEWS, I.previewName(r.h));
-    if (!fs.existsSync(f)) { fs.writeFileSync(f, `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>${r.h.id}</title></head><body style="margin:0;display:grid;place-items:center;height:100vh;font:15px/1.5 system-ui,sans-serif">\n<p>${r.h.id} ${r.h.name}: a React-only ${kindWord(r.h.type)}. Draw its picture: <code>node support/item.js shot ${r.h.id}</code></p>\n</body></html>\n`); previews++; }
-  });
-  fs.readdirSync(I.PREVIEWS).filter(f => f.endsWith('.html') && !want.has(f)).forEach(f => { fs.unlinkSync(path.join(I.PREVIEWS, f)); removed++; });
-  Object.values(S.TYPES).map(d => path.join(S.LIB, 'items', d)).filter(d => fs.existsSync(d)).forEach(d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
-    if (!e.isDirectory() && e.name.endsWith('.preview.html')) { fs.unlinkSync(path.join(d, e.name)); removed++; }
-    if (e.isDirectory() && fs.existsSync(path.join(d, e.name, 'preview.html'))) { fs.unlinkSync(path.join(d, e.name, 'preview.html')); removed++; }
-  }));
-  return { previews, removed };
-}
-
 /* ---------- the next free id: one past the highest the library has ever had with that prefix (present, retired or seen) ---------- */
 function nextId(prefix) {
   const seen = path.join(S.LISTS, 'ids-seen.txt');
-  const ids = I.visualItems().concat(I.pieces(true), I.reactOnly()).map(i => i.h.id).concat(I.retiredIds(), fs.existsSync(seen) ? fs.readFileSync(seen, 'utf8').split('\n').filter(l => !l.startsWith('#')).map(l => l.trim()) : []);
+  const ids = I.visualItems().concat(I.pieces(true), I.jsxItems()).map(i => i.h.id).concat(I.retiredIds(), fs.existsSync(seen) ? fs.readFileSync(seen, 'utf8').split('\n').filter(l => !l.startsWith('#')).map(l => l.trim()) : []);
   const used = ids.filter(id => id && new RegExp(`^${prefix}-\\d{2,}$`).test(id)).map(id => Number(id.split('-')[1]));
   return `${prefix}-${String((used.length ? Math.max(...used) : 0) + 1).padStart(2, '0')}`;
 }
@@ -482,7 +458,8 @@ function pieceProblems(p, ctx = context()) {
     if (!rows || !Object.values(rows).some(r => Array.isArray(r) && r.length)) say(v.named ? `spot ${v.spot}: no preview rows (sample.json "spots": { "${v.spot}": { "sample": [ ... ] } }) and ${v.id} has none of its own` : `${v.file} has no sample rows: add export const sample = [ {...}, ... ] to it`);
     let src = null;
     if (v.own) src = { h };
-    else if (v.id) { try { src = I.get(v.id); } catch (e) { src = null; } if (!src || !I.isVisual(I.blockOf(src.text))) { say(`${where} names ${v.id}, not a library chart, table or hero card: name the visual item whose script it holds, or make one first`); src = null; } }
+    else if (v.id) { try { src = I.get(v.id); } catch (e) { src = I.jsxOf(v.id); }   /* a .jsx hero card or table: the box holds its own copy of the script */
+      if (!src || !(src.react || I.isVisual(I.blockOf(src.text)))) { say(`${where} names ${v.id}, not a library chart, table or hero card: name the visual item whose script it holds, or make one first`); src = null; } }
     if (!v.id) src = null;
     if (src) {
       if (v.own && !dataLine) say(`${v.file}: no data note in item.md ("data: figure (number, figure)")`);
@@ -557,8 +534,9 @@ function pieceProblems(p, ctx = context()) {
     if (/prefers-reduced-motion|matchMedia/.test(js)) say('motion.js handles reduced motion itself: the runtime does not call it then; delete that code');
     if (!/ctx\.done\(\)/.test(js)) say('motion.js never calls ctx.done()');
     if (!/^\(function\s*\(\s*\)\s*\{[\s\S]*\}\)\s*\(\s*\)\s*;$/.test(js.trim()) || (js.match(/\(function/g) || []).length !== 1) say('motion.js is not wrapped in one function: (function () { ... })(); with nothing declared outside it');
-    let on = null; try { on = I.get(s.on_item); } catch (e) { on = null; }
-    if (!on || !I.isVisual(I.blockOf(on.text))) say(`${p.single ? 'its sample: line' : 'sample.json'} "on_item" must name a library chart, table or hero card the preview applies it to`);
+    let on = null; try { on = I.get(s.on_item); } catch (e) { on = I.jsxOf(s.on_item); }
+    if (on && on.react) (ctx.warnings || WARNINGS).push(`${p.folderRel}: its sample's on_item ${s.on_item} is a .jsx item, which a motion's preview cannot draw: its gallery picture shows no item to move (name a chart for the preview, or leave it)`);
+    else if (!on || !I.isVisual(I.blockOf(on.text))) say(`${p.single ? 'its sample: line' : 'sample.json'} "on_item" must name a library chart, table or hero card the preview applies it to`);
   }
   if (kind === 'effect') {   // a slide effect: one style file a deck copies as support/motion/<name>.css (between slides, or a build's parts)
     const css = (p.read('effect.css') || '').replace(/\/\*[\s\S]*?\*\//g, ''), acts = String(h.acts || '').split(/[\s(]/)[0];
@@ -702,11 +680,21 @@ function pieceProblems(p, ctx = context()) {
   return [...new Set(p.single ? out.map(m => m.replace(/\bitem\.md\b/g, 'its top lines').replace(/sample\.json/g, 'its sample: line')) : out)];
 }
 
-/* ---------- React-only items: <id>-<name>.jsx alone in a hero card, table, text box, control or slide folder ----------
-   The same rules as an item file: line 1 names it, "// Use for ...", "// data: ..." (a control: none needed), its made-up
-   sample (export const sample; a slide whose data line says none: none needed), a default Preview drawing the sample, its
-   outer element marked data-lib="<id>" (a slide: its <Slide layout="<id>">, or data-layout or data-lib), the size limit of its type, and (saved
-   items) no project word and no real-looking sample value. Drawn by item.js check <id> (support/react-draw.js), not here. */
+/* ---------- .jsx items: hero cards, tables, text boxes, controls and slides, one file <id>-<name>.jsx each ----------
+   Line 1 names it, "// Use for ...", "// data: ..." (a control: none needed), its made-up sample (export const sample; a control,
+   or a slide whose data line says none: none needed), a default Preview drawing the sample, its outer element marked
+   data-lib="<id>" (a slide: its <Slide layout="<id>">, or data-layout or data-lib), the size limit of its type, and (saved items,
+   not the hand-made originals) at most 6 sample rows, no project word and no real-looking sample value. Its export const css is
+   checked as an item's styles. Drawn in the gallery's one build (support/react-draw.js buildAll), and alone by item.js check <id>. */
+/* the value of export const sample in a .jsx: run as a JavaScript value (JSON or an object literal), or { error } */
+function jsxSample(t) {
+  const lines = String(t).split('\n'), i = lines.findIndex(l => /^export const sample\s*=/.test(l));
+  if (i === -1) return null;
+  let j = i;
+  if (!/;\s*$/.test(lines[i])) while (j < lines.length && !/^(\]|\})?;\s*$/.test(lines[j])) j++;
+  const expr = lines.slice(i, j + 1).join('\n').replace(/^export const sample\s*=\s*/, '').replace(/;\s*$/, '');
+  try { return { value: new Function('"use strict"; return (' + expr + ');')() }; } catch (e) { return { error: e.message }; }
+}
 function reactProblems(r, ctx = context()) {
   const out = [], h = r.h, say = m => out.push(`${r.rel}: ${m}`), seen = ctx.seen, names = ctx.names, t = r.jsx;
   const fileId = (path.basename(r.file).match(/^([A-Z]{2}-\d{2,})-(.+)\.jsx$/) || []);
@@ -722,38 +710,50 @@ function reactProblems(r, ctx = context()) {
   if (!h.purpose) say('no purpose: add "// Use for <what it shows and when to use it>." under line 1');
   if (h.type !== 'control' && !h.data) say('no data note: add "// data: <slot> (<text|number>, <one|optional>); ..." under the purpose line (a slide with typed words only: "// data: none (...)")');
   const noData = h.type === 'slide' && /^none\b/.test(h.data || '');
-  if (!noData && !/^export const sample\s*=/m.test(t)) say('no made-up sample: add export const sample = [ {...}, ... ] (4 to 6 rows, role-named columns)');
+  if (!noData && h.type !== 'control' && !/^export const sample\s*=/m.test(t)) say('no made-up sample: add export const sample = [ {...}, ... ] (4 to 6 rows, role-named columns)');
   if (!/^export default function Preview\s*\(/m.test(t)) say('no preview: end the file with export default function Preview() { return <...the component drawn on sample... />; }');
-  if (/<style\b|import\s+['"][^'"]+\.css['"]/.test(t)) say('CSS in the file: a React form takes its look from export const css = `...`; (scoped to its data-lib) or the shared styles');
-  const marked = h.type === 'slide' ? new RegExp(`\\b(data-lib|data-layout|layout)="${h.id}"`) : new RegExp(`data-lib="${h.id}"`);
-  const firstTag = (t.replace(/^export default function Preview[\s\S]*$/m, '').match(/return\s*\(?\s*(<[A-Za-z][^>]*>)/) || [])[1] || '';
-  if (!marked.test(t)) say(h.type === 'slide' ? `its slide carries no layout="${h.id}": write <Slide layout="${h.id}"> (or data-lib="${h.id}" on its outer element)` : `its outer element carries no data-lib="${h.id}": add it to the element the component returns (its look and dev mode find it by that)`);
-  else if (h.type !== 'slide' && firstTag && !marked.test(firstTag)) say(`data-lib="${h.id}" is not on the outer element the component returns (${firstTag.slice(0, 40)}...): move it there`);
+  if (/<style\b|import\s+['"][^'"]+\.css['"]/.test(t)) say('CSS in the file: an item takes its look from export const css = `...`; (scoped to its data-lib) or the shared styles');
+  /* a control is found by data-control="<kind>" (controls.css is keyed by it); a slide by its layout; any other by data-lib */
+  const marked = h.type === 'slide' ? new RegExp(`\\b(data-lib|data-layout|layout)="${h.id}"`) : h.type === 'control' ? /data-control="[a-z][a-z-]*"/ : new RegExp(`data-lib="${h.id}"`);
+  const tags = [...t.replace(/^export default function Preview[\s\S]*$/m, '').matchAll(/return\s*\(?\s*(<[A-Za-z][^>]*>)/g)].map(m => m[1]);
+  const want = h.type === 'control' ? 'data-control="<kind>"' : `data-lib="${h.id}"`;
+  if (!marked.test(t)) say(h.type === 'slide' ? `its slide carries no layout="${h.id}": write <Slide layout="${h.id}"> (or data-lib="${h.id}" on its outer element)` : `its outer element carries no ${want}: add it to the element the component returns (its look and dev mode find it by that)`);
+  else if (h.type !== 'slide' && tags.length && !tags.some(x => marked.test(x))) say(`${want} is not on the outer element any function returns (${tags[0].slice(0, 40)}...): move it there`);
   const big = tooBig(h.type, Buffer.byteLength(t));
   if (big) say(big);
   bundled(t).forEach(w => say(`it holds ${w}: a library item never carries the shared drawing code; delete it`));
   if (/from\s+["'](?!react["']|\.\.\/\.\.\/tool\/index\.js["'])[^"']+["']/.test(t)) say('it imports from somewhere other than "react" and "../../tool/index.js" (what a project\'s section or slide file can import)');
-  const rows = (t.match(/^export const sample\s*=\s*(\[[\s\S]*?\n\]|\{[\s\S]*?\n\});/m) || [])[1];
-  if (rows) {
-    let v = null; try { v = JSON.parse(rows); } catch (e) { v = null; }
-    const list = Array.isArray(v) ? v : v && Array.isArray(v.rows) ? v.rows : [];
-    const m = tooManyRows(h.type, list.length, false, ''); if (m && list.length) say(m);
-    const real = list.flatMap(x => Object.entries(x || {}).filter(([, y]) => realLooking(y)));
+  const orig = originals.includes(h.id), smp = jsxSample(t);
+  if (smp && smp.error) say(`its export const sample does not run (${smp.error})`);
+  if (smp && !smp.error) {
+    const v = smp.value, sets = Array.isArray(v) ? [['sample', v]] : Object.entries(v || {}).filter(([, x]) => Array.isArray(x));
+    sets.forEach(([k, rs]) => { const m = tooManyRows(h.type, rs.length, orig, sets.length > 1 ? `sample "${k}": ` : ''); if (m) say(m); });
+    const real = orig ? [] : sets.flatMap(([, rs]) => rs.flatMap(x => Object.entries(x || {}).filter(([, y]) => realLooking(y))));
     if (real.length) say(`${real.length} sample value${real.length > 1 ? 's look' : ' looks'} like real data (${real[0][1]} in column ${real[0][0]}): sample values are made up and round`);
   }
-  const pw = projectWordsIn(t); if (pw.length) say(`holds ${pw.map(w => `"${w}"`).join(', ')}: ${pw.length > 1 ? 'words' : 'a word'} a project uses (support/project-words.txt): rewrite in neutral words`);
+  const pw = orig ? [] : projectWordsIn(t); if (pw.length) say(`holds ${pw.map(w => `"${w}"`).join(', ')}: ${pw.length > 1 ? 'words' : 'a word'} a project uses (support/project-words.txt): rewrite in neutral words`);
   (I.parseNote(h.data) || []).filter(x => x.name).forEach(x => { const w = fieldWord(x.name); if (w) say(`slot ${x.name} is named after a field ("${w}"); name it for the role the column plays`); });
-  styleProblems(`<style id="item-css">\n${(t.match(/^export const css = `([\s\S]*?)`;/m) || [])[1] || ''}\n</style>`, '').forEach(m => say(m));
+  const css = I.jsxCss(t);
+  styleProblems(`<style id="item-css">\n${css}\n</style>`, '').forEach(m => say(m));
+  /* its css: colours and fonts only through tokens, as every item's styles */
+  const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const hex = body.match(/(?<![&\w])#[0-9a-fA-F]{3,8}\b/);
+  if (hex) say(`its css: hard-coded colour ${hex[0]}; use a token such as var(--blue)`);
+  if (/\b(?:rgba?|hsla?)\(/.test(body)) say('its css: hard-coded rgb()/hsl() colour; use a token');
+  const named = body.match(NAMED);
+  if (named) say(`its css: hard-coded colour "${named[1]}"; use a token`);
+  const font = body.match(/font-family\s*:\s*([^;}"]*)/i);
+  if (font && !/var\(--/.test(font[1])) say(`its css: hard-coded font "${font[1].trim()}"; use var(--body-font) or var(--heading-font)`);
   return out;
 }
 
-module.exports = { itemProblems, pieceProblems, reactProblems, context, fieldWord, sync };
+module.exports = { itemProblems, pieceProblems, reactProblems, context, fieldWord };
 if (require.main === module) main();
 
 function main() {
 const oi = process.argv.indexOf('--only');
 if (oi !== -1) {   /* --only ID,ID: the checks for those items, as the build runs them; writes nothing */
-  const ids = String(process.argv[oi + 1] || '').split(',').filter(Boolean), bad = ids.filter(id => !I.visualItems().concat(I.pieces()).some(i => i.h.id === id));
+  const ids = String(process.argv[oi + 1] || '').split(',').filter(Boolean), bad = ids.filter(id => !I.visualItems().concat(I.pieces(), I.jsxItems()).some(i => i.h.id === id));
   if (!ids.length || bad.length) { console.error(`STOP: --only <id>[,<id>] names items in this library${bad.length ? `; not found: ${bad.join(', ')}` : ''}`); process.exit(1); }
   const o = I.checkItems(ids);
   o.warnings.forEach(w => console.log('warning: ' + w));
@@ -770,38 +770,47 @@ if (ni !== -1) {   /* --next-id [type | prefix]: the id a new item takes; writes
   pick.forEach(([t, p]) => console.log(`${nextId(p)}  next free ${kindWord(t)} id (in items/${S.TYPES[t.replace(/ \(.*$/, '')]}/)`));
   process.exit(0);
 }
-const synced = sync();
 const visual = I.visualItems(), ctx = context();
 const problems = [];
 visual.forEach(it => problems.push(...itemProblems(it, ctx)));
 /* the closed list of hand-made items: an id added to it later is held to the saved-item rules all the same, and named here */
 listedOriginals.filter(id => !CLOSED_ORIGINALS.includes(id)).forEach(id => problems.push(`support/original-samples.txt: ${id} was added to the list of hand-made items, which is closed (the items the library started with): take it out; a new item meets the saved-item rules`));
-/* an item's React form <id>-<name>.jsx: the item file or folder beside it with the same id (support/item.js originalOf), or null: a React-only item */
-const reactOriginal = (dir, jsx) => I.originalOf(dir, jsx);
-/* anything in the item folders the build does not read as an item: a stray data file, a folder without its id or item.md */
+/* ---------- one id, one file: what may sit in the library and in each section (the guard) ----------
+   The library's top level holds items/, support/ and gallery.html only (no previews folder: the gallery holds every picture).
+   In a section no two files share an id. An item in a section listed in ONE_FILE_DIRS is one file, never a folder (mastheads,
+   shells, and the themes and font sets that hold fonts may be folders). A hero card, table, text box, control or slide is one
+   <id>-<name>.jsx; a chart or animation one <id>-<name>.visual.js. Anything else in a section is named with its fix. */
+const ONE_FILE_DIRS = ['charts', 'hero-cards', 'tables', 'layout', 'controls', 'slides', 'animations', 'card-frames', 'effects', 'motion', 'nav'];
+fs.readdirSync(S.LIB, { withFileTypes: true }).filter(e => !['items', 'support', 'gallery.html'].includes(e.name)).forEach(e => problems.push(e.name === 'previews' && e.isDirectory()
+  ? 'previews/: the library holds no previews folder any more (gallery.html holds every picture; item.js shot and check use a temporary folder): delete the folder'
+  : `${e.name}${e.isDirectory() ? '/' : ''}: the library's top level holds only items/, support/ and gallery.html: move it into an item, into support/, or out of the library`));
 Object.entries(S.TYPES).forEach(([t, d]) => {
   const dir = path.join(S.LIB, 'items', d);
   if (!fs.existsSync(dir)) return;
-  const folders = I.FOLDER_DIRS.includes(d);
-  fs.readdirSync(dir, { withFileTypes: true }).forEach(e => {
+  const entries = fs.readdirSync(dir, { withFileTypes: true }), jsxDir = !!I.REACT_DIRS[d], folders = I.FOLDER_DIRS.includes(d) && !ONE_FILE_DIRS.includes(d);
+  const want = jsxDir ? '.jsx' : !I.FOLDER_DIRS.includes(d) ? '.visual.js' : /\.css$/.test(I.ROLE[t] || '') ? '.css' : '.js';
+  /* two files with one id: the older form left beside the item */
+  const byId = {};
+  entries.forEach(e => { const id = (e.name.match(/^([A-Z]{2}-\d{2,})-/) || [])[1]; if (id && !(e.isFile() && /\.txt$/.test(e.name))) (byId[id] = byId[id] || []).push(e.name + (e.isDirectory() ? '/' : '')); });
+  Object.entries(byId).filter(([, ns]) => ns.length > 1).forEach(([id, ns]) => {
+    const keep = ns.find(n => n.endsWith(want));
+    problems.push(`items/${d}/: id ${id} is in ${ns.length} files (${ns.join(', ')}): one id, one file. ${keep ? `Keep ${keep} and delete ${ns.filter(n => n !== keep).join(', ')} (move anything it still needs into ${keep} first)` : `Keep one <id>-<name>${want} and delete the rest`}`);
+  });
+  entries.forEach(e => {
     const rel = `items/${d}/${e.name}`;
-    if (folders && e.isDirectory()) {
-      if (!/^[A-Z]{2}-\d{2,}-.+$/.test(e.name)) problems.push(`${rel}/: not read as an item: name the folder <id>-<name> (the next free id: build-index.js --next-id ${t.replace(' ', '-')})`);
+    if (e.isDirectory()) {
+      if (ONE_FILE_DIRS.includes(d)) problems.push(`${rel}/: a ${kindWord(t)} is one file, <id>-<name>${want}, never a folder: move what it needs into one file and delete the folder`);
+      else if (!/^[A-Z]{2}-\d{2,}-.+$/.test(e.name)) problems.push(`${rel}/: not read as an item: name the folder <id>-<name> (the next free id: build-index.js --next-id ${t.replace(' ', '-')})`);
       else if (!fs.existsSync(path.join(dir, e.name, 'item.md'))) problems.push(`${rel}/: not read as an item: it has no item.md (copy one from the item you started from and edit its id, name and purpose)`);
-    } else if (/\.jsx$/.test(e.name)) {   /* an item's React form beside the item of the same id, or a React-only item (reactProblems) in the folders that take one */
-      const id = (e.name.match(/^([A-Z]{2}-\d{2,})-/) || [])[1];
-      if (!id) problems.push(`${rel}: not read as an item: a React form is named <id>-<name>.jsx`);
-      else if (!reactOriginal(dir, e.name) && !I.REACT_DIRS[d]) problems.push(`${rel}: a React-only item is a hero card, table, text box, control or slide; a ${kindWord(t)} is not: delete it, or save it as a ${kindWord(t)} item`);
-    } else if (folders) {   /* a one-file item: <id>-<name><ext>, the ext its type takes (I.ROLE); a theme's licence .txt may sit loose */
-      const want = t === 'layout' ? '.visual.js' : /\.css$/.test(I.ROLE[t] || '') ? '.css' : '.js';
-      if (!(d === 'themes' && /\.txt$/.test(e.name)) && !(I.ONE.test(e.name) && e.name.endsWith(want))) problems.push(`${rel}: not read as an item: a ${kindWord(t)} is one file <id>-<name>${want} (its top lines say what it is), or a folder <id>-<name>/ with an item.md where it is several files`);
+      return;
     }
-    else if (e.isDirectory()) problems.push(`${rel}/: a folder among the ${kindWord(t)} files: a ${kindWord(t)} is one file <id>-<name>.visual.js; delete the folder`);
-    else if (!/\.visual\.js$/.test(e.name)) problems.push(`${rel}: not an item: a ${kindWord(t)} is one file <id>-<name>.visual.js holding its made-up sample rows; delete this file (data files never go in the library)`);
+    if (d === 'themes' && /\.txt$/.test(e.name)) return;   // a theme's font licence may sit loose
+    const ok = jsxDir ? /^[A-Z]{2}-\d{2,}-.+\.jsx$/.test(e.name) : !I.FOLDER_DIRS.includes(d) ? /^[A-Z]{2}-\d{2,}-.+\.visual\.js$/.test(e.name) : I.ONE.test(e.name) && e.name.endsWith(want) && !e.name.endsWith('.jsx');
+    if (!ok) problems.push(`${rel}: not read as an item: a ${kindWord(t)} is one file <id>-<name>${want}${folders ? `, or a folder <id>-<name>/ with an item.md where it is several files` : ''}${jsxDir || !I.FOLDER_DIRS.includes(d) ? ' holding its made-up sample rows' : ''}; rename it, or delete it (data files never go in the library)`);
   });
 });
 
-/* ---------- folder items: checked, then drawn by themselves in preview.html (from their files, loading support/ for the rest) ---------- */
+/* ---------- folder items: checked; their page (pieces.js previewOf) goes into gallery.html, never into a file ---------- */
 const SUPDIR = path.join(S.LIB, 'support');
 const th = I.pieceTheme(S.DEFAULT_THEME);
 const putSupport = (f, t) => fs.writeFileSync(path.join(SUPDIR, f), t.replace(/\n*$/, '\n'));
@@ -812,12 +821,11 @@ putSupport('item-engine.js', `/* item-engine.js: the shared engine (host-runtime
 const pieceItems = I.pieces(true).map(p => {
   problems.push(...pieceProblems(p, ctx));
   const text = I.previewOf(p);
-  fs.writeFileSync(p.file, text);
   return { file: p.file, rel: p.rel, folderRel: p.folderRel, itemRel: p.itemRel, text, h: p.h, piece: p,
     theme: p.kind === 'theme' ? I.parseThemeCss(p.read('theme.css')) : null, fonts: p.kind === 'theme' && p.has('theme-fonts.css') ? p.read('theme-fonts.css') : '' };
 });
-/* React-only items: checked on their file; listed and shown like any item (their picture: item.js shot <id>) */
-const reactAll = I.reactOnly();
+/* .jsx items (hero cards, tables, text boxes, controls, slides): checked on their file; listed and shown like any item */
+const reactAll = I.jsxItems();
 reactAll.forEach(r => problems.push(...reactProblems(r, ctx)));
 const all = visual.concat(pieceItems, reactAll);
 problems.push(...I.referenceProblems());
@@ -837,10 +845,7 @@ const rank = id => { const g = S.GROUPS.indexOf(id.split('-')[0]); return (g ===
 const byType = t => all.filter(i => i.h.type === t).sort((a, b) => rank(a.h.id) - rank(b.h.id) || a.h.id.localeCompare(b.h.id));
 /* library: the outside drawing library the item uses, detected from the item itself (support/item.js, LIBRARIES); the data note stays last */
 const typeLabel = t => t === 'layout' ? 'text box' : t;   // the library's layout folder holds text boxes only (LY-10 to LY-15)
-/* which items have a React form (the .jsx a dashboard or deck copies): "React form" beside the item, "React form only" alone */
-const FORMS = new Set(I.reactItems().filter(r => r.react === 'form').map(r => path.basename(r.original).match(/^([A-Z]{2}-\d{2,})-/)[1]));
-const formOf = i => (i.react ? 'React form only' : FORMS.has(i.h.id) ? 'React form' : '');
-const line = i => `- ${i.h.id} | ${typeLabel(i.h.type)} | ${i.h.name} | ${i.h.purpose} | library: ${I.libraryOf(i)}${formOf(i) ? ` | ${formOf(i)}` : ''}${i.h.type === 'motion' ? ` | fits: ${i.h.fits} | settings: ${i.h.settings}` : ''}${i.h.type === 'effect' ? ` | acts: ${i.h.acts}` : ''}${i.h.data ? ` | data: ${i.h.data}` : ''}`;
+const line = i => `- ${i.h.id} | ${typeLabel(i.h.type)} | ${i.h.name} | ${i.h.purpose} | library: ${I.libraryOf(i)}${i.h.type === 'motion' ? ` | fits: ${i.h.fits} | settings: ${i.h.settings}` : ''}${i.h.type === 'effect' ? ` | acts: ${i.h.acts}` : ''}${i.h.data ? ` | data: ${i.h.data}` : ''}`;
 const section = t => {
   const list = byType(t), out = [`## ${typeLabel(t).charAt(0).toUpperCase() + typeLabel(t).slice(1)}s (\`items/${S.TYPES[t]}/\`)`, ''];
   if (!list.length) out.push('None yet. Saved by the design-librarian agent.');
@@ -858,14 +863,14 @@ const patternOf = t => {
   return shapes.map((s, k) => (k ? `, or ${one(s)}${s === '/' ? ' where it is several files' : ''}` : one(s))).join('');
 };
 const md = ['# Design library index', '',
-  'One list per type, in \`support/index/\`. Each line of a list: id | type | name | purpose | the drawing library it uses (\`ECharts\`, or \`HTML/CSS\` for none), \`React form\` when a dashboard or deck copies its \`<id>-<name>.jsx\` (\`React form only\`: it is that file alone) and, when it shows data, the columns it needs.',
+  'One list per type, in \`support/index/\`. Each line of a list: id | type | name | purpose | the drawing library it uses (\`ECharts\`, or \`HTML/CSS\` for none), and, when it shows data, the columns it needs.',
   'Paths are from the library folder. How to use an item: the \`design-plus\` skill (\`.claude/skills/design-plus/SKILL.md\`).', '',
   '| Type | List | Items | Items folder |', '| --- | --- | --- | --- |',
   ...order.map(t => `| ${typeLabel(t)} | \`support/index/${S.TYPES[t]}.md\` | ${byType(t).length} | \`items/${S.TYPES[t]}/\` |`), ''];
 const SUP = path.join(S.LIB, 'support');
 fs.writeFileSync(path.join(SUP, 'index.md'), md.join('\n'));
 fs.mkdirSync(path.join(SUP, 'index'), { recursive: true });
-order.forEach(t => fs.writeFileSync(path.join(SUP, 'index', `${S.TYPES[t]}.md`), [`# Design library: ${typeLabel(t)}s`, '', `Each is ${patternOf(t)}, from the library folder.`, '', 'id | type | name | purpose | library' + (I.REACT_DIRS[S.TYPES[t]] ? ' | React form, if any' : '') + (/^(chart|table|hero card)$/.test(t) ? ' | data it needs' : t === 'animation' ? ' | data it needs, if any' : ''), ''].concat(section(t).slice(2)).join('\n')));
+order.forEach(t => fs.writeFileSync(path.join(SUP, 'index', `${S.TYPES[t]}.md`), [`# Design library: ${typeLabel(t)}s`, '', `Each is ${patternOf(t)}, from the library folder.`, '', 'id | type | name | purpose | library' + (/^(chart|table|hero card)$/.test(t) ? ' | data it needs' : t === 'animation' ? ' | data it needs, if any' : ''), ''].concat(section(t).slice(2)).join('\n')));
 /* what a project's page carries once to draw copied items (support/host-runtime.js is the other half) */
 const hostCss = S.HOST_CSS();
 fs.writeFileSync(path.join(SUP, 'host.css'), hostCss);
@@ -903,13 +908,13 @@ const refreshed = [];
   });
 }
 
-/* ---------- the dashboard starter's two generated stylesheets, from the items that have a React form (<id>-<name>.jsx) ----------
-   tool/items.css: support/host.css, then the own css of every hero card, table and text box with a React form, each rule
+/* ---------- the dashboard starter's two generated stylesheets, from the .jsx items' own css (export const css) ----------
+   tool/items.css: support/host.css, then the own css of every hero card, table and text box, each rule
    scoped to the form's root (:where([data-lib="<id>"]), as the root or above it; no added specificity). tool/controls.css: the own css of every control with a
-   React form, unchanged. Written when they differ, one line each, like the copies above. */
+   .jsx, unchanged. Written when they differ, one line each, like the copies above. (The generated files' own comments still
+   say "React form": left so the files stay byte for byte as before.) */
 {
   const dir = path.join(S.LIB, '..', '.claude', 'skills', 'dashboard', 'starter', 'tool');
-  const cssOfItem = f => { const m = /^export const css = `([\s\S]*?)`;[ \t]*$/m.exec(fs.readFileSync(f, 'utf8')); return m ? m[1].replace(/\\([\\`$])/g, '$1').trim() : ''; };
   const scopeRules = (css, id) => {
     /* :where() adds no specificity, so each rule wins or loses against host.css exactly as it does in the library's own page */
     const at = `:where([data-lib="${id}"])`, out = [];
@@ -932,10 +937,10 @@ const refreshed = [];
     ['hero-cards', 'tables', 'layout', 'charts', 'controls'].forEach(d => {
       const folder = path.join(S.LIB, 'items', d);
       if (fs.existsSync(folder)) fs.readdirSync(folder).filter(n => /\.jsx$/.test(n)).sort().forEach(n => {
-        const orig = reactOriginal(folder, n), id = (n.match(/^([A-Z]{2}-\d{2,})-/) || [])[1];
-        if (!id || (orig && fs.statSync(orig).isDirectory())) return;
-        const text = fs.readFileSync(path.join(folder, n), 'utf8'), css = cssOfItem(orig || path.join(folder, n));   /* a React-only item: its own export const css */
-        if (d !== 'controls' && css && !text.includes(`data-lib="${id}"`)) problems.push(`items/${d}/${n}: its root element carries no data-lib="${id}", so its css (from ${path.basename(orig)}) never reaches it: add the attribute to the root`);
+        const id = (n.match(/^([A-Z]{2}-\d{2,})-/) || [])[1];
+        if (!id) return;
+        const text = fs.readFileSync(path.join(folder, n), 'utf8'), css = I.jsxCss(text);
+        if (d !== 'controls' && css && !text.includes(`data-lib="${id}"`)) problems.push(`items/${d}/${n}: its root element carries no data-lib="${id}", so its css never reaches it: add the attribute to the root`);
         forms.push({ id, d, css });
       });
     });
@@ -952,7 +957,7 @@ const refreshed = [];
       const to = path.join(dir, f), lf = s => s.split('\r\n').join('\n');
       if (fs.existsSync(to) && lf(fs.readFileSync(to, 'utf8')) === want) return;
       fs.writeFileSync(to, want);
-      refreshed.push(`Starter refreshed: .claude/skills/dashboard/starter/tool/${f} (from the items with a React form)`);
+      refreshed.push(`Starter refreshed: .claude/skills/dashboard/starter/tool/${f} (from the .jsx items' css)`);
     });
   }
 }
@@ -1016,12 +1021,28 @@ const refreshed = [];
 /* --no-gallery: checks, indexes and host.css only, gallery.html left as it is (while someone else is changing the gallery). */
 const noGallery = process.argv.includes('--no-gallery');
 const shown = order.flatMap(byType);
-const gallery = noGallery ? null : require('./build-gallery.js')({ S, items: shown, order });
+/* every .jsx item drawn in two builds (react-draw.js buildAll), not one per item: the hero cards, tables, text boxes and
+   controls with the dashboard starter's tool, the slides with the deck starter's. An item that breaks its build is named here. */
+let REACT = null;
+if (!noGallery) {
+  const D = require(path.join(S.LIB, 'support', 'react-draw.js'));
+  REACT = {};
+  ['dashboard', 'deck'].forEach(kind => {
+    const list = reactAll.filter(r => r.h.id && (r.h.type === 'slide') === (kind === 'deck')).map(r => ({ id: r.h.id, file: r.file }));
+    if (!list.length) return;
+    try {
+      const b = D.buildAll(S.LIB, list, kind);
+      REACT[kind] = b.html;
+      Object.entries(b.failed).forEach(([id, m]) => problems.push(`${reactAll.find(r => r.h.id === id).rel}: ${m}`));
+    } catch (e) { REACT[kind] = null; problems.push(`the ${kind} .jsx items could not be drawn for the gallery: ${e.message}`); }
+  });
+}
+const gallery = noGallery ? null : require('./build-gallery.js')({ S, items: shown, order, react: REACT });
 
 const counts = order.map(t => `${byType(t).length} ${t}`).join(', ');
 const libCounts = {};
 all.forEach(i => { const l = I.libraryOf(i); libCounts[l] = (libCounts[l] || 0) + 1; });
-console.log(`${all.length} items (${counts}). Libraries: ${Object.entries(libCounts).map(([l, n]) => `${n} ${l}`).join(', ')}.${synced.previews ? ` Previews written: ${synced.previews}.` : ''}${synced.removed ? ` Old previews deleted: ${synced.removed}.` : ''} Wrote ${gallery ? `gallery.html (${Math.round(gallery.bytes / 1024)} KB), ` : ''}support/index.md, support/index/ and support/host.css in ${S.LIB}${gallery ? '' : ' (gallery.html not rebuilt: --no-gallery)'}.`);
+console.log(`${all.length} items (${counts}). Libraries: ${Object.entries(libCounts).map(([l, n]) => `${n} ${l}`).join(', ')}. Wrote ${gallery ? `gallery.html (${Math.round(gallery.bytes / 1024)} KB), ` : ''}support/index.md, support/index/ and support/host.css in ${S.LIB}${gallery ? '' : ' (gallery.html not rebuilt: --no-gallery)'}.`);
 refreshed.forEach(l => console.log(l));
 WARNINGS.forEach(w => console.log('warning: ' + w));
 const skipped = problems.filter(p => skip.some(x => new RegExp(`/${x}-\\d+[^/]*:`).test(p)));

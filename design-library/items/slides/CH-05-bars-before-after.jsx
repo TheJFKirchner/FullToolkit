@@ -66,7 +66,7 @@ const bars = (rows, h) => {
 export default function Preview() {
   const days = sample[5].measure_a - sample[11].measure_a;
   return (
-    <Slide>
+    <Slide layout="CH-05">
       <Kicker>Before and after</Kicker>
       <Headline>Claims close <Fig v={days} f="," /> days faster since the new triage rules started in July</Headline>
       <StatCallout figure={

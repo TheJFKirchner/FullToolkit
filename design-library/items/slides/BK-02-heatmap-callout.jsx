@@ -56,7 +56,7 @@ const heatmap = (rows, h) => ({
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="BK-02">
       <Kicker>Diagnostics</Kicker>
       <Headline>Every commercial auto growth factor in the latest year is above the one we had selected</Headline>
       <HeatmapCallout chart={<Chart option={heatmap} rows={sample} />}>

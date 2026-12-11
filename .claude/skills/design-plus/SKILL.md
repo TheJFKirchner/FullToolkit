@@ -30,7 +30,7 @@ For the builder. The main conversation needs this page only to save a visual or 
 | A theme, a font set | its `.css` | over the output's `theme/theme.css` or `theme/fonts.css` |
 | A motion, an effect | its `.js` or `.css` | into a deck's `theme/motion/` |
 
-- Leave behind the sample rows (`sample`), the `Preview`, and any `basisLine`.
+- Leave behind the sample rows (`sample`), the `Preview`, the `css` and any `basisLine`.
 - Name your columns in place of the sample ones, and set the number format. Replace any sample heading or caption.
 - The steps in full: the `dashboard` skill's `references/add-a-section.md`, "A library piece"; a slide or a motion: the `presentation` skill's pages.
 - Run the output's check.
@@ -40,14 +40,13 @@ For the builder. The main conversation needs this page only to save a visual or 
 | In `design-library/` | Holds |
 | --- | --- |
 | `support/index.md` | The types, each with its list |
-| `support/index/<type>.md` | One line per item: id, name, what it is for, the columns it needs, and `React form` when it has one |
+| `support/index/<type>.md` | One line per item: id, name, what it is for, the columns it needs |
 | `items/<type>/` | The items |
 | `gallery.html` | Every item, to look through |
-| `previews/` | Written by the check. Never read, never copied |
 
-- A chart is one file, `<id>-<name>.visual.js`: settings for the charting engine, the same in all three outputs.
-- A hero card, table or text box has two files of one id: `.visual.js` (the original, which the gallery draws) and `.jsx` (the React form, the one an output copies). A newer item may be `.jsx` only.
-- A slide is a folder (its original) and `<id>-<name>.jsx` beside it.
+- Every item is one file under one id. A chart: `<id>-<name>.visual.js`. A hero card, table, text box, control or slide: `<id>-<name>.jsx`.
+- Folders: mastheads, the shell, and a theme or font set that carries a font.
+- Never a second file for an id, never a new folder in the library: the check fails.
 - The top of every item: its id and name; `Use for`, what it is for; `data:`, the columns it needs.
 - Colours and fonts are theme names (`var(--blue)`), never typed, so every item takes any theme.
 
@@ -66,6 +65,6 @@ For the builder. The main conversation needs this page only to save a visual or 
 
 `node .claude/skills/design-plus/scripts/build-index.js`, from the workspace root.
 
-- Checks every item, then writes the lists, the previews and the gallery. It also keeps the three starters' shared tool files in step.
+- Checks every item, then writes the lists and the gallery. It also keeps the three starters' shared tool files in step.
 - Some items only: `--only CT-05,HC-12`, comma-separated; it writes nothing.
-- One item, drawn from its sample: `node design-library/support/item.js check <id>`. A picture of it: `shot <id>`; `--react` for the React form of an item that has both. The first draw installs the tool's packages once (internet).
+- One item, drawn from its sample: `node design-library/support/item.js check <id>`. A picture of it: `shot <id>`. The first draw installs the tool's packages once (internet).

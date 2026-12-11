@@ -26,7 +26,7 @@ function DecisionPaths({ ask, children }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="DE-05">
       <Kicker>Recommendation</Kicker>
       <Headline>We recommend adding <Fig v={42} f="$," />M to reserves now and raising commercial auto rates 6%</Headline>
       <DecisionPaths ask={<>

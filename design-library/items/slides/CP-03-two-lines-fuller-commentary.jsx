@@ -47,7 +47,7 @@ export const sample = [
 export default function Preview() {
   const last = sample[sample.length - 1];
   return (
-    <Slide>
+    <Slide layout="CP-03">
       <Kicker>Against benchmark</Kicker>
       <Headline>Our medical cost trend has run above the industry benchmark for three years</Headline>
       <LinesCommentary chart={<Chart option={twoLines} rows={sample} />}>

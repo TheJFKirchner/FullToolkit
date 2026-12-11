@@ -43,7 +43,7 @@ const stacked = (rows, h) => ({
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="BD-06">
       <Kicker>Medical cost</Kicker>
       <Headline>Unit cost explains 70% of the <Fig v={35} f="$," /> rise in medical cost per member per month</Headline>
       <StatsOverBars stats={<>

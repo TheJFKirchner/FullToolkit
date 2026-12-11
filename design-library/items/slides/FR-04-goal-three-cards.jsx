@@ -23,7 +23,7 @@ function Card({ title, callout = false, children }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="FR-04">
       <Headline>We set out to cut the share of new customers who cancel in their first 90 days</Headline>
       <GoalCards>
         <Card title="The problem"><Fig v={0.051} f=".1%" /> of new customers cancelled each month, most before finishing setup.</Card>

@@ -2,6 +2,7 @@
 // Use for supporting measures as tiles against plan: the value, a bar to the plan tick and last year, a status top bar and note.
 // data: label (text, one); value (text, one); status (text, one); actual-bar (number, one); plan-bar (number, one); last-bar (number, optional); verdict (text, one); plan (text, one)
 // recipe: One card per measure; the bars as % of one scale per card (actual width, plan and last-year tick positions); status: good or bad against plan; verdict: the gap in words
+// frames: any
 // Copy PlanTiles into a section file and draw it with the figure's rows: <PlanTiles rows={data} />. Its column names are its
 // props (the defaults below name the sample's). Its look: tool/items.css, under [data-lib="HC-01"].
 
@@ -10,6 +11,14 @@ export const sample = [
  {"measure": "Measure B", "figure": "$62K", "status": "bad", "actual_bar": 70, "plan_bar": 60, "last_bar": 64, "verdict": "$6K over plan", "plan": "Plan $56K"},
  {"measure": "Measure C", "figure": "18 days", "status": "good", "actual_bar": 45, "plan_bar": 55, "last_bar": 50, "verdict": "2 days faster than plan", "plan": "Plan 20 days"},
 ];
+
+export const css = `
+.foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+/* last-year tick: full bar height in muted grey with a paper edge (the plan tick stays taller and darker), so it reads on the bar and the track in every theme */
+.lib-tick .l { top: 0; width: 3px; height: 18px; margin-left: -1.5px; background: var(--muted); box-shadow: 0 0 0 1.5px var(--paper); }
+.lib-tick .p { margin-left: -1.5px; box-shadow: 0 0 0 1.5px var(--paper); }
+`;
+export const basisLine = "Sample values. Bar = actual, tall tick = plan, short tick = last year.";
 
 // last-year tick: lastBar null for none; each bar is a % of one scale per card
 function PlanTiles({ rows, label = "measure", value = "figure", status = "status", actualBar = "actual_bar", planBar = "plan_bar", lastBar = "last_bar", verdict = "verdict", plan = "plan" }) {

@@ -50,7 +50,7 @@ const fits = (rows, h) => ({
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="CH-03">
       <Kicker>Fitting period</Kicker>
       <Headline>Collision repair costs now grow <Fig v={0.044} f=".1%" /> a year, down from <Fig v={0.085} f=".1%" /> over the full five years</Headline>
       <FitCommentary chart={<Chart option={fits} rows={sample} />}>

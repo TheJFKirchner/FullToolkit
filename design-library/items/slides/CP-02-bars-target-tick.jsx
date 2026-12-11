@@ -54,7 +54,7 @@ export const sample = [
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="CP-02">
       <Kicker>Against plan</Kicker>
       <Headline>Commercial auto was the only line to miss its expected loss ratio in 2025</Headline>
       <TargetTickCommentary chart={<Chart option={targetBars} rows={sample} />}>

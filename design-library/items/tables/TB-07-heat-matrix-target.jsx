@@ -4,6 +4,7 @@
 // recipe: period: one column per period, as a fraction; overall: the premium-weighted figure; against: overall minus target in points with its arrow; status: bad above target, good below; total-period: the total row, one column per period; target: the target ratio as a fraction, on the first row
 // Copy HeatMatrix into a section file and draw it with the figure's rows: <HeatMatrix rows={data} />. Its column names are its props (the defaults below name the sample's).
 // Its look: tool/items.css, under [data-lib="TB-07"]; the shading uses the theme's good and bad colours; the CSV button: tool/runtime.js.
+// frames: any
 import { format, title as titleOf } from "../../tool/index.js";
 
 export const sample = [
@@ -13,6 +14,21 @@ export const sample = [
  {"group": "Product D", "premium": 1500, "Q1": 0.86, "Q2": 0.84, "Q3": 0.89, "Q4": 0.92, "overall": 0.878, "against": "▲ +2.8 pts", "status": "bad"},
  {"group": "Product E", "premium": 1000, "Q1": 0.76, "Q2": 0.78, "Q3": 0.75, "Q4": 0.79, "overall": 0.77, "against": "▼ −8.0 pts", "status": "good"},
 ];
+
+export const basisLine = "Incurred claims with three months' run-out, completed / earned premium &middot; year and total weighted by premium &middot; sample values";
+
+export const css = `
+.tw { overflow-x: auto; }
+.hmx { min-width: 760px; }
+.hmx th, .hmx td { white-space: nowrap; }
+.hmx .yr { border-left: 1.5px solid var(--tbl-rule-strong); }
+.hmx td.hm { border: 1px solid var(--tbl-rule); }
+.hmx td.hm.yr { border-left: 1.5px solid var(--tbl-rule-strong); }
+.hmx tbody tr:hover td.hm, .hmx tr.on td.hm { box-shadow: inset 0 2px 0 var(--blue), inset 0 -2px 0 var(--blue); }
+.scale { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 8px; font-size: var(--card-note-size, 12px); color: var(--card-muted, var(--muted)); }
+.scale .steps { display: inline-flex; }
+.scale .steps span { width: 30px; height: 14px; border: 1px solid var(--tbl-rule); margin-right: -1px; }
+`;
 
 // lead: the index of the row to mark as the lead row; period: the period columns; total_period: the total row's, in the same order
 function HeatMatrix({ rows, lead = 1, label = "group", premium = "premium", period = ["Q1", "Q2", "Q3", "Q4"], overall = "overall", against = "against", status = "status",

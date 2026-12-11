@@ -30,7 +30,7 @@ function Audience({ who, title, note, figure, figureNote, primary = false }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="DE-03">
       <Kicker>What it means</Kicker>
       <Headline>Pricing, finance and claims each have one change to make before year end</Headline>
       <AudienceRows>

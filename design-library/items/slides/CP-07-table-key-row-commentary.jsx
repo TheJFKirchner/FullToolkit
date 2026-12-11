@@ -39,7 +39,7 @@ export const sample = [
 export default function Preview() {
   const cols = [{ key: "line", label: "$m" }, { key: "plan", label: "Plan", f: ",.1" }, { key: "actual", label: "Actual", f: ",.1" }];
   return (
-    <Slide>
+    <Slide layout="CP-07">
       <Kicker>Against plan</Kicker>
       <Headline>Claims ran <Fig v={sample[1].actual - sample[1].plan} f="$,.1" />m over plan</Headline>
       <TableCommentary table={<DataTable rows={sample} columns={cols} keyRow={1} />}>

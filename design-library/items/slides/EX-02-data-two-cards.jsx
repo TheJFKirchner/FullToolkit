@@ -23,7 +23,7 @@ function DataCards({ used, checks }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="EX-02">
       <Kicker>Data and validation</Kicker>
       <Headline>Two sources cover every customer who joined from April to October</Headline>
       <DataCards

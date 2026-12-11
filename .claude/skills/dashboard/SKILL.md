@@ -22,7 +22,7 @@ Tabs, filters and charts on live data. A React page (built by Vite) with a small
   sections/<tab>/S<n>-<name>.jsx    one file per section: title, chart, cards or table, sentences, commentary link
   commentary/             the commentary skill's
   theme/theme.css, fonts.css        the look: colours, fonts, rounding
-  tool/, package.json, vite.config.js, app.yaml, requirements.txt     the tool; never edit
+  tool/, package.json, vite.config.js, app.yaml, requirements.txt     the tool
 ```
 
 - A section: one thing a reader sees. A row of hero cards; a chart and its sentences; a table and its commentary.
@@ -35,7 +35,7 @@ Tabs, filters and charts on live data. A React page (built by Vite) with a small
 - Every number is worked out in Python, by a figure in a table file. A section only shows: no sum, sort, filter or average in JSX. Nothing is typed.
 - A section file holds no CSS. The look is `theme/` and the tool's.
 - Edit only what your brief covers. You name the tables, figures and sections; your reply says what you added and where.
-- Never edit `tool/`, `data/`, or a `"purpose"` line already in the map.
+- Never edit `data/`, or a `"purpose"` line already in the map. `tool/`: only the page top, the page frame or the tabs, and only when the brief asks.
 - After any change: `python tool/check.py`. Each problem names the file and the fix: do it, check again.
 - Stop every server you start.
 

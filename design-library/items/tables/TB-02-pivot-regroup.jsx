@@ -4,6 +4,7 @@
 // recipe: One row per combination of the three dimensions; PMPM is recomputed from paid and member months, never added
 // Copy PivotRegroup into a section file and draw it with the figure's rows: <PivotRegroup rows={data} />. Its column names are its props (the defaults below name the sample's).
 // The reader's picks (rows, columns, value) are its React state. Its look: tool/items.css, under [data-lib="TB-02"]; the CSV button: tool/runtime.js.
+// frames: any
 import { useState } from "react";
 import { title as titleOf } from "../../tool/index.js";
 
@@ -33,6 +34,19 @@ export const sample = [
  {"segment": "Product C", "zone": "Region South", "period": "Q3", "paid": 1495, "volume": 3000},
  {"segment": "Product C", "zone": "Region South", "period": "Q4", "paid": 1540, "volume": 3000},
 ];
+
+export const basisLine = "Incurred Q1 to Q4, paid with three months' run-out &middot; PMPM = paid / member months of the same cells &middot; sample values";
+
+export const css = `
+.tw { overflow-x: auto; }
+.pv { min-width: 640px; }
+.pv th, .pv td { white-space: nowrap; }
+.pv td.tot, .pv th.tot { border-left: 1.5px solid var(--tbl-rule-strong); }
+.pv td.tot { font-weight: 700; background: var(--tbl-tint); }
+.picks { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 6px; }
+.pick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--card-note-size, 13px); font-weight: 600; color: var(--card-ink, var(--navy)); }
+.pick select { font: inherit; font-size: 14px; font-weight: 500; min-height: 36px; padding: 4px 8px; border: 1.5px solid var(--tbl-rule-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); cursor: pointer; }
+`;
 
 const fx = (v, d) => Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const measures = {

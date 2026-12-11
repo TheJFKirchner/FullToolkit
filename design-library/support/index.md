@@ -1,6 +1,6 @@
 # Design library index
 
-One list per type, in `support/index/`. Each line of a list: id | type | name | purpose | the drawing library it uses (`ECharts`, or `HTML/CSS` for none), `React form` when a dashboard or deck copies its `<id>-<name>.jsx` (`React form only`: it is that file alone) and, when it shows data, the columns it needs.
+One list per type, in `support/index/`. Each line of a list: id | type | name | purpose | the drawing library it uses (`ECharts`, or `HTML/CSS` for none), and, when it shows data, the columns it needs.
 Paths are from the library folder. How to use an item: the `design-plus` skill (`.claude/skills/design-plus/SKILL.md`).
 
 | Type | List | Items | Items folder |

@@ -4,7 +4,7 @@
 // recipe: basis: a^b raises b; walk-left, walk-width, current-bar: % of the walk scale (width 0: a tick); direction: up or dn; the figures (title, caption, required, action, scale) on the first row
 // Copy RateWalk into a section file and draw it with the figure's rows: <RateWalk rows={data} />. Its column names are its props (the defaults below name the sample's); factor null: no factor column values.
 // Its look: tool/items.css, under [data-lib="TB-05"]; the CSV button: tool/runtime.js.
-
+// frames: any
 export const sample = [
  {"title": "Required premium is 5.3% above current; trend adds $36.54", "caption": "Renewal rate build-up, $ PMPM; each factor or step applies to the running total above it, rounded to the cent", "step": "Experience claims", "basis": "Incurred 12 months, completed", "factor": null, "change": null, "running": 400, "walk_left": 16.67, "walk_width": 0, "direction": "up", "required_change": "+89.85", "required": 489.85, "action_basis": "Against current premium, $465.00", "action_change": "+24.85", "action": "+5.3%", "current_bar": 70.83, "scale_low": "$380", "scale_high": "$500"},
  {"step": "Trend", "basis": "6.0% a year, 18 months: 1.06^1.5", "factor": "1.09134", "change": "+36.54", "running": 436.54, "walk_left": 16.67, "walk_width": 30.45, "direction": "up"},
@@ -13,6 +13,26 @@ export const sample = [
  {"step": "Credibility blend", "basis": "80% experience, 20% manual at $450.00", "factor": null, "change": "+4.60", "running": 431.59, "walk_left": 39.16, "walk_width": 3.83, "direction": "up"},
  {"step": "Retention", "basis": "Admin and margin, 13.5% of claims", "factor": "1.13500", "change": "+58.26", "running": 489.85, "walk_left": 42.99, "walk_width": 48.55, "direction": "up"},
 ];
+
+export const basisLine = "Trend from experience midpoint to rating midpoint &middot; walk: blue raises, teal lowers, dark tick total, grey tick current &middot; sample values";
+
+export const css = `
+.rw { min-width: 820px; }
+.rw th, .rw td { white-space: nowrap; }
+.rw td.basis { color: var(--card-muted, var(--muted)); }
+.rw td.run { font-weight: 600; }
+.rw .wk { text-align: left; width: 150px; padding-right: 2px; }
+.walk { position: relative; overflow: hidden; display: block; width: 150px; height: 16px; background: var(--tbl-rule); }
+.walk i { position: absolute; top: 2px; height: 12px; background: var(--blue); }
+.walk i.dn { background: var(--teal); }
+.walk b { position: absolute; top: -3px; width: 3px; height: 22px; background: var(--card-ink, var(--navy)); }
+.walk b.cur { background: var(--card-muted, var(--muted)); }
+.rw tr.res td { border-top: 1px solid var(--tbl-rule-strong); }
+.rw tr.res td:first-child { box-shadow: inset 4px 0 0 var(--blue); }
+.rw tr.res td.basis { font-weight: 400; }
+.rw tr.res td.act { font: var(--heading-weight) 1.5em var(--heading-font); }
+.axis { display: flex; justify-content: space-between; width: 150px; margin-top: 2px; letter-spacing: 0; text-transform: none; color: var(--card-muted, var(--muted)); font-weight: 600; }
+`;
 
 // a basis written a^b shows b raised
 function Sup({ t }) {

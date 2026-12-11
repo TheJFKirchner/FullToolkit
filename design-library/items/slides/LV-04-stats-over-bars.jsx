@@ -71,7 +71,7 @@ export const sample = [
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="LV-04">
       <Kicker>Reserve position</Kicker>
       <Headline>Carried reserves are $36m above our central estimate, down from $47m in June</Headline>
       <StatsOverBars

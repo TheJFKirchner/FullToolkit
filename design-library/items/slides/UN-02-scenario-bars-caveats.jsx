@@ -55,7 +55,7 @@ export const sample = [
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="UN-02">
       <Kicker>Risks and caveats</Kicker>
       <Headline>The shortfall could be $32M or $64M, and every scenario needs an increase</Headline>
       <ScenarioCaveats chart={<Chart option={scenarioBars} rows={sample} />}>

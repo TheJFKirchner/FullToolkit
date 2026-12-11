@@ -27,7 +27,7 @@ function Finding({ n, title, note, figure }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="DE-02">
       <Kicker>Takeaways</Kicker>
       <Headline>Two liability lines create the <Fig v={42} f="$," />M gap, and property offsets a little of it</Headline>
       <Findings>

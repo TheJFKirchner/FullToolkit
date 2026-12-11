@@ -9,6 +9,16 @@ export const sample = [
  {"figure": 0.059, "figure_2": 0.074, "figure_3": 100000, "figure_4": 0.4, "figure_5": 0.08},
 ];
 
+export const css = `
+.na { max-width: 42rem; }
+.na .na-head { margin: 0 0 12px; font: var(--heading-weight) 18px/1.3 var(--heading-font); color: var(--navy); }
+.na ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.na li { position: relative; padding: 0 0 0 20px; font-size: 15px; line-height: 1.55; color: var(--ink); }
+.na li::before { content: ""; position: absolute; left: 1px; top: .62em; width: 6px; height: 6px; background: var(--blue); border-radius: 1px; }
+.na li b { color: var(--navy); }
+.na .fg { font-weight: 700; color: var(--navy); white-space: nowrap; font-variant-numeric: tabular-nums; }
+`;
+
 function FindingsList({ headline, children }) {
   return (
     <section className="na" data-lib="LY-13">

@@ -53,7 +53,7 @@ const waterfall = (rows, h) => {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="BD-01">
       <Kicker>Loss ratio bridge</Kicker>
       <Headline>Catastrophe claims added <Fig v={11.5} f=",.1" /> points to the commercial property loss ratio in 2025</Headline>
       <WaterfallCallout chart={<Chart option={waterfall} rows={sample} />}>

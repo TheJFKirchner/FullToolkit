@@ -4,6 +4,7 @@
 // recipe: paid-bar, excess-bar: % of the bar scale (excess: above the pooling point); pool: the pooling point as % of the same scale; the figures (title, totals) on the first row
 // Copy LargeClaims into a section file and draw it with the figure's rows: <LargeClaims rows={data} pool={...} />. Its column
 // names are its props (the defaults below name the sample's). Its look: tool/items.css, under [data-lib="TB-06"].
+// frames: any
 import { format } from "../../tool/index.js";
 
 export const sample = [
@@ -15,6 +16,26 @@ export const sample = [
  {"rank": "6", "group": "Claimant 06", "category": "Renal", "paid": 280, "paid_bar": 23.33, "excess_bar": 2.5, "share": "2.8%", "cumulative": "37.3%", "above": 30},
  {"rank": "7", "group": "Claimant 07", "category": "Musculoskeletal", "paid": 220, "paid_bar": 18.33, "excess_bar": 0, "share": "2.2%", "cumulative": "39.5%", "above": 0},
 ];
+
+export const basisLine = "Incurred 12 months, paid with three months' run-out &middot; share of all paid claims, 2,000 claimants &middot; sample values";
+
+export const css = `
+.lc { min-width: 800px; }
+.lc th, .lc td { white-space: nowrap; }
+.lc td.rk { color: var(--card-muted, var(--muted)); font-weight: 600; width: 36px; }
+.lc td.cat, .lc .dash { color: var(--card-muted, var(--muted)); }
+.lc .amt { text-align: left; }
+.lc .v { display: inline-block; min-width: 50px; text-align: right; font-weight: 600; }
+.pbar { position: relative; display: inline-block; vertical-align: middle; width: 170px; height: 12px; margin-right: 10px; background: var(--tbl-rule); }
+.pbar.blank { visibility: hidden; }
+.pbar i { position: absolute; top: 0; left: 0; height: 12px; background: var(--neutral); }
+.pbar i.ex { background: var(--blue); }
+.pbar s { position: absolute; top: -4px; left: 20.83%; width: 2px; height: 20px; background: var(--card-ink, var(--navy)); }
+.lc tr.pool td { padding-top: 4px; padding-bottom: 4px; font-size: var(--card-label-size, 11px); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; border-top: 2px dashed var(--tbl-rule-strong); text-align: left; }
+.lc tr.pool td, .lc tr.sub td { background: transparent; }
+.lc tr.sub td { font-weight: 600; border-top: 1px solid var(--tbl-rule); }
+.sw { display: inline-block; width: 12px; height: 12px; margin: 0 4px -1px 0; background: var(--blue); }
+`;
 
 function LargeClaims({ rows, pool = 20.83, title = "title", rank = "rank", label = "group", category = "category", paid = "paid",
   paid_bar = "paid_bar", excess_bar = "excess_bar", share = "share", cumulative = "cumulative", above = "above",

@@ -17,7 +17,7 @@ function AskActions({ ask, children }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="DE-06">
       <Kicker>Next steps</Kicker>
       <Headline>We ask you to approve the rollout to the two remaining regions in Q1</Headline>
       <AskActions ask={<>

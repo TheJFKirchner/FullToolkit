@@ -21,12 +21,14 @@ function HeroQuote({ figure, quote, source, children }) {
   );
 }
 
+export const sample = { measure_a: 42 };
+
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="LV-03">
       <Kicker>To remember</Kicker>
       <Headline>Commercial auto claims cost more than our prices assumed, and $42M closes the gap</Headline>
-      <HeroQuote figure={<Fig v={42} f="${v}M" />}
+      <HeroQuote figure={<Fig v={sample.measure_a} f="${v}M" />}
         quote="Approve the increase today, and the 6% rate filing fixes the cause from January."
         source="Decision for the audit committee, 21 November 2026">
         <Text className="stat-label text-lg">added to reserves in Q4 2026</Text>

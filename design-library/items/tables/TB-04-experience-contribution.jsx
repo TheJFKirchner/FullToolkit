@@ -4,6 +4,7 @@
 // recipe: trend-state, total-flag: over or under the assumed trend; bar-left, bar-width: % of the bar scale (the zero line sits at 16.67%); the figures (title, caption, totals) on the first row
 // Copy ExperienceContribution into a section file and draw it with the figure's rows: <ExperienceContribution rows={data} />. Its column names are its props (the defaults below name the sample's).
 // Its look: tool/items.css, under [data-lib="TB-04"]; the CSV button: tool/runtime.js.
+// frames: any
 import { title as titleOf } from "../../tool/index.js";
 
 export const sample = [
@@ -13,6 +14,24 @@ export const sample = [
  {"service_category": "Pharmacy", "prior": 80, "current": 88, "trend": "+10.0%", "vs_trend": "over", "utilisation": "+3.0%", "unit_cost": "+6.8%", "contribution": "+1.9 pts", "bar_left": 16.67, "bar_width": 63.5},
  {"service_category": "Other", "prior": 20, "current": 19, "trend": "−5.0%", "vs_trend": "under", "utilisation": "−3.0%", "unit_cost": "−2.1%", "contribution": "−0.2 pts", "bar_left": 8.7, "bar_width": 7.97},
 ];
+
+export const basisLine = "Incurred, three months' run-out, completed &middot; trend = (1 + utilisation) &times; (1 + unit cost) &minus; 1 &middot; total utilisation weighted by prior PMPM, unit cost includes mix &middot; sample values";
+
+export const css = `
+.tw { overflow-x: auto; }
+.ex { min-width: 780px; white-space: nowrap; }
+.ex thead tr:first-child th { border-bottom: 1px solid var(--tbl-rule); text-align: center; }
+.ex thead tr:first-child th.left { text-align: left; }
+.ex .gap { border-left: 1.5px solid var(--tbl-rule); }
+.ex .cb { text-align: left; width: 230px; }
+.cbar { position: relative; display: inline-block; vertical-align: middle; width: 150px; height: 14px; margin-right: 10px; background: var(--tbl-rule); }
+.cbar.blank { visibility: hidden; }
+.cbar i { position: absolute; top: 0; height: 14px; background: var(--blue); }
+.cbar i.neg { background: var(--teal); }
+.cbar s { position: absolute; top: -4px; left: 16.67%; width: 2px; height: 22px; background: var(--card-ink, var(--navy)); }
+.cpts { display: inline-block; min-width: 64px; text-align: right; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 4px; font-size: var(--card-note-size, 13px); color: var(--card-muted, var(--muted)); }
+`;
 
 const tone = { over: "lib-bad", under: "lib-good" };
 

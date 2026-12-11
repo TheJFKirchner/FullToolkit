@@ -64,7 +64,7 @@ export const sample = [
 export default function Preview() {
   const top = sample[0];
   return (
-    <Slide>
+    <Slide layout="CP-05">
       <Kicker>Side by side</Kicker>
       <Headline>Commercial auto moved furthest, from a <Fig v={top["2024"]} f=".0%" /> combined ratio to <Fig v={top["2025"]} f=".0%" /></Headline>
       <DumbbellCallout chart={<Chart option={dumbbell} rows={sample} />}>

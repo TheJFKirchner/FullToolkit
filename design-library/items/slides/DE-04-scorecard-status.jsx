@@ -43,7 +43,7 @@ export const sample = [
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="DE-04">
       <Kicker>Status by line</Kicker>
       <Headline>Commercial auto is the only line that needs action this quarter</Headline>
       <Scorecard table={<PlainTable rows={sample} title="Loss ratio by line" caption="Loss ratio against plan, January to September 2026" label="line"

@@ -2,6 +2,7 @@
 // Use for a figure with its change on last year and a small this-year-against-last-year line under it in the same card; best used on a dashboard when the latest month's PMPM or utilisation needs its path shown, not just its level.
 // data: label (text, one); value (text, one); change (text, one); compare (text, optional); status (text, one); basis (text, optional); point (text, one); line-now (number, one); line-before (number, one); unit (text, optional)
 // recipe: One card per measure, its first row carrying the card's columns; point, line-now, line-before: one row per point of the card's small chart (this year, last year); unit: the card's number format for its chart ("$,")
+// frames: any
 // Copy FigureTrend into a section file and draw it with the figure's rows: <FigureTrend rows={data} />. Its column names are its
 // props (the defaults below name the sample's). Its look: tool/items.css, under [data-lib="HC-08"].
 import { useMemo } from "react";
@@ -21,6 +22,16 @@ export const sample = [
  {"measure": "Inpatient admissions per 1,000, June", "step": "May", "now": 62, "before": 64},
  {"measure": "Inpatient admissions per 1,000, June", "step": "Jun", "now": 61, "before": 64},
 ];
+
+export const css = `
+.fit > [data-visual] { flex: 1; min-height: 0; display: flex; }
+.visual-out { flex: 1; display: flex; }
+.lib-cards { flex: 1; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.lib-card { display: flex; flex-direction: column; }
+.lib-card .chart { flex: 1; min-height: 170px; margin-top: 10px; }
+.cardbasis { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); }
+`;
+export const basisLine = "Sample values";
 
 // one card per measure: its first row carries the card's columns; every row of the measure is one point of the chart
 // unit: each card's own number format for its chart (null: fmt for every card)

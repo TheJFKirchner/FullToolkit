@@ -25,15 +25,17 @@ function Stat({ figure, label, note, isKey = false }) {
   );
 }
 
+export const sample = { a: 0.031, b: 0.91, c: 9 };
+
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="LV-01">
       <Kicker>Results</Kicker>
       <Headline>The change beat its target in the first four months</Headline>
       <StatsThree callout="All three moved in the first full month after launch and have held since.">
-        <Stat isKey figure={<Fig v={0.031} f=".1%" />} label="early churn in October" note="Target was 3.5%; it was 5.1% before" />
-        <Stat figure={<Fig v={0.91} f=".0%" />} label="of new West customers kept" note="Best region; the lowest was 79%" />
-        <Stat figure={<Fig v={9} f="{v} days" />} label="to finish setup" note="Down from 14 on the old checklist" />
+        <Stat isKey figure={<Fig v={sample.a} f=".1%" />} label="early churn in October" note="Target was 3.5%; it was 5.1% before" />
+        <Stat figure={<Fig v={sample.b} f=".0%" />} label="of new West customers kept" note="Best region; the lowest was 79%" />
+        <Stat figure={<Fig v={sample.c} f="{v} days" />} label="to finish setup" note="Down from 14 on the old checklist" />
       </StatsThree>
       <Footnote>Customers who joined April to October 2026. Customer accounts and product event data. Sample values.</Footnote>
     </Slide>

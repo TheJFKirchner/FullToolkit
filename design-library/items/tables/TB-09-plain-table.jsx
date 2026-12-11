@@ -4,6 +4,7 @@
 // Copy PlainTable into a section file and draw it with the figure's rows: <PlainTable rows={data} title="..." caption="..." />.
 // Its column names are its props (the defaults below name the sample's); fmt may be a map {"column": "spec"}.
 // Its look: .lib-card--table and .lib-table classes, in the dashboard's tool/items.css; the CSV button: tool/runtime.js.
+// frames: any
 import { format, title as titleOf } from "../../tool/index.js";
 
 export const sample = [
@@ -13,6 +14,8 @@ export const sample = [
  {"group": "Group D", "measure_a": 35, "measure_b": 70},
  {"group": "Group E", "measure_a": 55, "measure_b": 110},
 ];
+
+export const basisLine = "Sample values";
 
 // title: what the table shows; caption: the measure and the period; heads: {"column": "header words"} (else the column's name)
 function PlainTable({ rows, title = "Heading: what the table shows", caption = "Caption: the measure and the period", label = "group", value = ["measure_a", "measure_b"], fmt = ",", heads = {}, csv = "table" }) {

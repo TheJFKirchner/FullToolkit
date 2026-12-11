@@ -151,7 +151,7 @@ ${RUNTIME}
   });
   /* Any item that opts into motion (body or one element marked data-animate) gets the Replay control, in a strip
      of its own above the content (never on it). In the index grid (#grid) the strip is left out: cards are clicked. */
-  var strip = 0, grid = /(^|[#&])grid(&|$)/.test(location.hash);
+  var strip = 0, grid = /(^|[#&])grid(&|$)/.test((window.__itemHash || location.hash));
   /* Card frames (hero cards): a frame's css sits in style#card-frame-live and data-card-frame="<name>" goes on every top-level
      .lib-card, again after every redraw. A name the card's header (frames:) does not list shows the first frame. A font set's css
      goes in style#fontset-live and its :root variables on the page after the theme's, so it wins. Both come as a message
@@ -199,11 +199,11 @@ ${RUNTIME}
     }
     return waitFor(s);
   }
-  var lf = (location.hash.match(/(?:^#|&)frame=([^&]+)/) || [])[1], ls = (location.hash.match(/(?:^#|&)fontset=([^&]+)/) || [])[1];
+  var lf = ((window.__itemHash || location.hash).match(/(?:^#|&)frame=([^&]+)/) || [])[1], ls = ((window.__itemHash || location.hash).match(/(?:^#|&)fontset=([^&]+)/) || [])[1];
   if (lf) { try { frameWant = decodeURIComponent(lf); } catch (e) { /* keep the default */ } }
   if (ls && !ownFonts) { try { setFonts(decodeURIComponent(ls)); } catch (e) { /* keep the theme's font */ } }
   if (window.MutationObserver) new MutationObserver(function () { if (putFrame()) fit(); }).observe(body, { childList: true, subtree: true });
-  var linked = (location.hash.match(/(?:^#|&)theme=([^&]+)/) || [])[1];
+  var linked = ((window.__itemHash || location.hash).match(/(?:^#|&)theme=([^&]+)/) || [])[1];
   if (linked && !body.hasAttribute('data-own-theme')) {
     try { var lt = JSON.parse(decodeURIComponent(linked)); Object.keys(lt.css || {}).forEach(function (k) { if (!(ownFonts && /font/.test(k))) root.style.setProperty(k, lt.css[k]); }); if (lt.series) root.style.setProperty('--series', lt.series.join(' ')); if (!ownFonts) faces(lt.fonts); } catch (e) { /* a theme id, not tokens: keep the default */ }
   }

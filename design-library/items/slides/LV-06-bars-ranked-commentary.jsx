@@ -55,7 +55,7 @@ export const sample = [
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="LV-06">
       <Kicker>Trend by coverage</Kicker>
       <Headline>Bodily injury is rising 7.5% a year and accounts for half of the total trend</Headline>
       <RankedCommentary chart={<Chart option={rankedBars} rows={sample} />}>

@@ -88,8 +88,6 @@ Which one, and which of its files: the `design-plus` skill's main page.
 
 - A chart (`items/charts/<id>.visual.js`): its own block, `const <name> = (() => { ... })();`. Paste the file inside as it is; drop `const file` and the `export const` lines; `export default` becomes `return`. Set its column consts to the figure's columns. Two charts in a section: two blocks, two names.
 - A hero card, a table, a text box (`items/<kind>/<id>.jsx`): copy the component function. Pass the columns as props.
-- No `.jsx` beside the item yet: write the section's own from the item's `.visual.js`, keeping its `class` names and a `data-lib="<id>"` on its outer element. Say so in your reply.
-
 ## Then
 
 - Your reply: each section's id, tab and place, its figure, the library pieces used, and anything you wrote a purpose for.

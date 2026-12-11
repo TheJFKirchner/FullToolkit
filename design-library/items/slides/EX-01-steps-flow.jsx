@@ -24,7 +24,7 @@ function StepsFlow({ children }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="EX-01">
       <Kicker>Approach</Kicker>
       <Headline>We compared matched groups of customers on the old and new setup</Headline>
       <StepsFlow>

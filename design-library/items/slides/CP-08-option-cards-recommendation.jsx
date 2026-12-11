@@ -34,7 +34,7 @@ function OptionCards({ a, b, children }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="CP-08">
       <Kicker>Options</Kicker>
       <Headline>Raising the reinsurance retention to $5m is worth <Fig v={2.5} f="$,.1" />m a year on average</Headline>
       <OptionCards

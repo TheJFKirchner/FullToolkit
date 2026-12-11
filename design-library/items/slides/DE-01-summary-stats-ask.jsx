@@ -27,7 +27,7 @@ function StatsAsk({ ask, children }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="DE-01">
       <Kicker>Executive summary</Kicker>
       <Headline>Reserves are <Fig v={42} f="$," />M short, and commercial auto explains most of it</Headline>
       <StatsAsk ask={<>

@@ -60,7 +60,7 @@ const bars = (rows, h) => {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="CH-04">
       <Kicker>Excluded period</Kicker>
       <Headline>Leaving out 2020 turns a rising frequency trend into a falling one</Headline>
       <OutlierCallout chart={<Chart option={bars} rows={sample} />}>

@@ -25,7 +25,7 @@ function AskTimeline({ ask, children }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="DE-07">
       <Kicker>Next steps</Kicker>
       <Headline>The increase is booked by 31 December if the committee approves on 21 November</Headline>
       <AskTimeline ask={<>

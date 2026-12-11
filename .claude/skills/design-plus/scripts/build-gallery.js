@@ -5,12 +5,18 @@
  * Called by build-index.js after its checks. No dependencies, no browser.
  *
  *   node build-gallery.js [--out <file>]     by itself: writes the page (default <library>/gallery.html); nothing else is touched
- *   require('./build-gallery.js')({ S, items, order })   ->  { file, bytes }
+ *   require('./build-gallery.js')({ S, items, order, react })   ->  { file, bytes }
  *     S      build-parts.js (library folder, tokens, theme fonts, item.js as S.I)
- *     items  every item to show, in library order (type, then id): { file, rel, text, h }. A folder item (themes, shells, mastheads,
- *            controls, slides, layouts, text boxes) is its preview (previews/<id>-<name>.html): rel and text are the preview's; folderRel names the item;
- *            a theme also carries theme ({ css, series }) and fonts (its theme-fonts.css).
+ *     items  every item to show, in library order (type, then id): { file, rel, text, h }. A piece (themes, shells, mastheads,
+ *            navs, motions ...) carries its page as text (pieces.js previewOf) and folderRel names the item; a theme also carries
+ *            theme ({ css, series }) and fonts (its theme-fonts.css). A .jsx item has react: true.
  *     order  the type names, in the order the index lists them
+ *     react  { dashboard, deck }: the one page each that draws every .jsx item of that kind (support/react-draw.js buildAll), or null
+ *
+ * Every picture is inside the page: no previews folder, no server. Each card's iframe and the pop-up's take their item's page as
+ * srcdoc: a .visual.js item's page (build-parts.js previewPage, its engine loaded from support/item-engine.js), a piece's page, or
+ * for a .jsx item the one page of its kind with window.__ITEM set to its id. Links in a page ("../support/...") are rewritten to
+ * the library folder, the gallery's own (item.js pageAt). The engine reads #grid and #theme= from window.__itemHash there.
  *
  * The page is a frame around true items: every card runs its item live (an iframe, in the chosen theme), but only
  * the cards on or near the screen, and only a few at once:
@@ -56,7 +62,7 @@ function visualOf(i) {
   return out.join('\n');
 }
 
-module.exports = function buildGallery({ S, items, order, out }) {
+module.exports = function buildGallery({ S, items, order, out, react }) {
   const I = S.I;
   /* A theme's embedded font is held once (themes that share a font share one copy) and sent with its tokens. */
   const FONTS = {};
@@ -71,11 +77,14 @@ module.exports = function buildGallery({ S, items, order, out }) {
   const frames = items.filter(i => i.h.type === 'card-frame').map(cssOf('card-frame', 'frame.css'));
   const fontsets = items.filter(i => i.h.type === 'font-set').map(cssOf('font-set', 'fonts.css'));
   const moves = i => i.h.type === 'animation' || /\bdata-animate\b/.test(i.text.replace(/<script id="item-engine">[\s\S]*?<\/script>/, ''));
-  /* the ids with a React form beside them (a dashboard or deck copies the .jsx); a React-only item is the .jsx alone */
-  const forms = new Set((I.reactItems ? I.reactItems() : []).filter(r => r.react === 'form').map(r => (path.basename(r.original).match(/^([A-Z]{2}-\d{2,})-/) || [])[1]));
+  /* each item's page, as the gallery opens it (links from the library folder); the engine from support/item-engine.js, not inline */
+  const inline = `<script id="item-engine">\n${S.ENGINE}\n</script>`;
+  const docOf = i => i.react ? null : I.pageAt(i.src !== undefined ? S.previewPage(i).split(inline).join('<script src="../support/item-engine.js"></script>') : i.text, '');
+  const DOCS = items.map(docOf);
+  const REACT = { dashboard: (react && react.dashboard) || null, deck: (react && react.deck) || null };
   const data = items.map(i => {
-    const o = { id: i.h.id, name: i.h.name, type: i.h.type, from: i.h.from || '', purpose: i.h.purpose || '', rel: i.src !== undefined || i.react ? `previews/${I.previewName(i.h)}` : i.rel, src: i.src !== undefined ? i.rel : i.react ? i.rel : '', folder: i.react ? '' : i.itemRel || '', library: I.libraryOf(i) };
-    if (i.react) o.react = 'only'; else if (forms.has(i.h.id)) o.react = 'form';
+    const o = { id: i.h.id, name: i.h.name, type: i.h.type, from: i.h.from || '', purpose: i.h.purpose || '', src: i.src !== undefined || i.react ? i.rel : '', folder: i.react ? '' : i.itemRel || '', library: I.libraryOf(i) };
+    if (i.react) o.react = i.h.type === 'slide' ? 'deck' : 'dashboard';
     if (moves(i)) o.moves = 1;
     if (i.h.data) { o.data = i.h.data; o.slots = (I.parseNote(i.h.data) || []).filter(s => !s.bad); }
     if (i.h.recipe) o.recipe = i.h.recipe;
@@ -84,11 +93,11 @@ module.exports = function buildGallery({ S, items, order, out }) {
     if (i.h.fits) o.fits = i.h.fits;
     if (i.h.acts) o.acts = i.h.acts;
     if ((i.h.type === 'hero card' || i.h.type === 'table') && i.h.frames) o.frames = i.h.frames;
-    if (i.h.type === 'slide') o.spots = I.spotsOf(I.blockOf(i.text));
+    if (i.h.type === 'slide' && !i.react) o.spots = I.spotsOf(I.blockOf(i.text));
     return o;
   });
   const libs = [...new Set(data.map(d => d.library))].sort((a, b) => (a === I.PLAIN_LIBRARY) - (b === I.PLAIN_LIBRARY) || a.localeCompare(b));
-  const html = page({ themes, frames, fontsets, FONTS, data, order, libs, plain: I.PLAIN_LIBRARY });
+  const html = page({ themes, frames, fontsets, FONTS, data, order, libs, plain: I.PLAIN_LIBRARY, DOCS, REACT });
   const file = out || path.join(S.LIB, 'gallery.html');
   fs.writeFileSync(file, html);
   return { file, bytes: Buffer.byteLength(html) };
@@ -108,7 +117,7 @@ const ICON = {
   empty: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 8.5l5 5M13.5 8.5l-5 5"/></svg>'
 };
 
-function page({ themes, frames, fontsets, FONTS, data, order, libs, plain }) {
+function page({ themes, frames, fontsets, FONTS, data, order, libs, plain, DOCS, REACT }) {
   return `<!doctype html>
 <html lang="en" data-mode="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Design library</title>
@@ -415,7 +424,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     <div class="ptools">
       <button type="button" class="btn" id="p-replay" aria-label="Replay the motion" hidden>${ICON.replay}<span class="wide" aria-hidden="true">Replay</span></button>
       <button type="button" class="btn" id="p-copy" aria-label="Copy the id">${ICON.copy}<span class="wide" id="p-copy-t">Copy id</span></button>
-      <a class="btn" id="p-open" href="#" target="_blank" rel="noopener">${ICON.open}<span class="wide">Open by itself</span><span class="sr"> (new tab)</span></a>
+      <button type="button" class="btn" id="p-open">${ICON.open}<span class="wide">Open by itself</span><span class="sr"> (new tab)</span></button>
       <span class="sep" aria-hidden="true"></span>
       <button type="button" class="btn icon" id="p-prev" aria-label="Previous item">${ICON.left}</button>
       <button type="button" class="btn icon" id="p-next" aria-label="Next item">${ICON.right}</button>
@@ -440,8 +449,22 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
   var ORDER = ${js(order)};
   var LIBS = ${js(libs)};
   var PLAIN = ${js(plain)};
+  /* every item's page (DOCS, by item), and the one page per kind that draws every .jsx item (REACT) */
+  var DOCS = ${js(DOCS)};
+  var REACT = ${js(REACT)};
 
   var $ = function (s) { return document.querySelector(s); };
+  /* an item's page, with what its engine reads put first: hash (#grid in a card or the pop-up; #theme=... when opened by itself)
+     and, for a .jsx item, its id (the one page of its kind draws that item) */
+  function docOf(it, hash) {
+    var d = it.react ? REACT[it.react] : DOCS[it.i];
+    if (!d) d = '<!doctype html><html><head></head><body style="font:15px system-ui;padding:24px">' + esc(it.id) + ': no picture (the library check named why).</body></html>';
+    var pre = '<script>window.__itemHash = ' + JSON.stringify(hash) + ';' + (it.react ? ' window.__ITEM = ' + JSON.stringify(it.id) + ';' : '') + '<\\/script>';
+    var k = d.search(/<head[^>]*>/i);
+    if (k === -1) return pre + d;
+    k = d.indexOf('>', k) + 1;
+    return d.slice(0, k) + pre + d.slice(k);
+  }
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function nice(n) { n = String(n || '').replace(/-/g, ' '); return n.charAt(0).toUpperCase() + n.slice(1); }
@@ -506,7 +529,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     var el = document.createElement('div');
     el.className = 'card'; el.setAttribute('role', 'listitem'); el.setAttribute('data-i', it.i);
     el.innerHTML = '<div class="pv"><div class="ph" aria-hidden="true"><b>' + esc(it.id) + '</b><span>' + esc(it.type) + '</span></div></div>' +
-      '<div class="meta"><div class="mrow"><span class="id">' + esc(it.id) + '</span><span class="type">' + esc(it.type) + '</span>' + (it.moves ? '<span class="motion" title="Moves">&#9654; moves</span>' : '') + (it.react ? '<span class="motion react" title="' + (it.react === 'only' ? 'React form only: its .jsx is the item' : 'Has a React form: a dashboard or deck copies its .jsx') + '">' + (it.react === 'only' ? 'React only' : 'React') + '</span>' : '') +
+      '<div class="meta"><div class="mrow"><span class="id">' + esc(it.id) + '</span><span class="type">' + esc(it.type) + '</span>' + (it.moves ? '<span class="motion" title="Moves">&#9654; moves</span>' : '') +
       '<span class="lib ' + libClass(it.library) + '">' + esc(it.library) + '</span></div>' +
       '<p class="nm" title="' + esc(it.name) + '">' + esc(nice(it.name)) + '</p><p class="pu">' + esc(it.purpose) + '</p></div>' +
       '<button type="button" class="hit" aria-label="' + esc('Open ' + it.id + ', ' + nice(it.name) + ', ' + it.type + ', ' + it.library) + '"></button>';
@@ -574,7 +597,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
       finish();
     });
     timer = setTimeout(finish, 8000);
-    f.src = it.rel + '#grid';
+    f.srcdoc = docOf(it, '#grid');
     it.frame = f; it.pv.appendChild(f); live.push(it);
   }
   function unmount(it) {
@@ -703,7 +726,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     tbtn.title = t.id + ' ' + t.name + ': ' + t.purpose; tbtn.setAttribute('aria-label', 'Item theme: ' + t.id + ' ' + nice(t.name));
     Array.prototype.forEach.call(tlist.children, function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === t.id)); });
     ITEMS.forEach(function (it) { if (it.frame) sendTheme(it.frame); });   /* every live card */
-    if (dlg.open) { if (frame) sendTheme(frame); $('#p-open').href = cur().rel + link(t); }
+    if (dlg.open && frame) sendTheme(frame);
   }
   function link(t) {
     var ty = cur() && cur().type, fs = wornSet(ty, cur() && cur().id);   /* a card frame or a font set is opened on its own frame or fonts */
@@ -762,7 +785,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     $('#frame-btn').hidden = !FRAMES.length || !heroes;
     $('#fontset-btn').hidden = !FONTSETS.length;
     ITEMS.forEach(function (it) { if (it.frame) sendTheme(it.frame); });
-    if (dlg.open) { if (frame) sendTheme(frame); $('#p-open').href = cur().rel + link(theme()); }
+    if (dlg.open && frame) sendTheme(frame);
   }
   pickMenu('frames', 'frame-btn', 'frame-list', FRAMES, 'frame', '');
   pickMenu('fontsets', 'fontset-btn', 'fontset-list', FONTSETS, 'fontset', 'Theme pairing');
@@ -796,12 +819,10 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
       '<dt>Library</dt><dd><span class="lib ' + libClass(it.library) + '" style="margin-left:0">' + esc(it.library) + '</span></dd>' +
       '<dt>Type</dt><dd>' + esc(it.type) + '</dd>' +
       (it.visual ? '<dt>Form</dt><dd>Visual script, drawn from its sample rows</dd>' : '') +
-      (it.react === 'form' ? '<dt>React form</dt><dd>' + esc(it.id) + '-' + esc(it.name) + '.jsx beside it: what a dashboard or deck copies</dd>' : '') +
-      (it.react === 'only' ? '<dt>React form</dt><dd>Only: the item is ' + esc(it.src) + ' (its picture: node support/item.js shot ' + esc(it.id) + ')</dd>' : '') +
       (it.fits ? '<dt>Fits</dt><dd>' + esc(it.fits) + '</dd>' : '') +
       (it.acts ? '<dt>Acts on</dt><dd>' + esc(it.acts) + '</dd>' : '') +
       '<dt>Name</dt><dd><code>' + esc(it.name) + '</code></dd>' +
-      '<dt>' + (it.folder && it.folder.slice(-1) === '/' ? 'Folder' : 'File') + '</dt><dd><code>' + esc(it.folder || it.src || it.rel) + '</code></dd></dl></section>';
+      '<dt>' + (it.folder && it.folder.slice(-1) === '/' ? 'Folder' : 'File') + '</dt><dd><code>' + esc(it.folder || it.src) + '</code></dd></dl></section>';
     if (it.moves && reduce.matches) h += '<p class="note">Motion is reduced on this device: previews show their end state; opening an item or pressing Replay plays it.</p>';
     h += '<p class="hint"><kbd>&larr;</kbd> <kbd>&rarr;</kbd> previous / next &middot; <kbd>Esc</kbd> close</p>';
     return h;
@@ -814,7 +835,6 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     var pl = $('#p-lib'); pl.className = 'lib ' + libClass(it.library); pl.textContent = it.library;
     $('#p-replay').hidden = !it.moves;
     $('#p-copy-t').textContent = 'Copy id';
-    $('#p-open').href = it.rel + link(theme());   /* opens in the theme the pop-up shows, font included */
     $('#p-prev').disabled = $('#p-next').disabled = list.length < 2;
     var fill = function () { side.innerHTML = details(it); side.scrollTop = 0; side.classList.remove('swap'); };
     if (first || reduce.matches) fill(); else { side.classList.add('swap'); setTimeout(fill, 160); }
@@ -833,7 +853,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
       if (it.moves) send(frame, { replay: true, explicit: true });   /* opening it is the request: plays even under reduced motion */
       whenIdle(function () { if (my === token) stage.classList.add('ready'); });   /* it has drawn in the theme before it fades in */
     };
-    frame.src = it.rel + '#grid';
+    frame.srcdoc = docOf(it, '#grid');
     stage.appendChild(frame);
   }
   function drop() {   /* back to the placeholder */
@@ -888,6 +908,13 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
   $('#p-prev').addEventListener('click', function () { step(-1); });
   $('#p-next').addEventListener('click', function () { step(1); });
   $('#p-close').addEventListener('click', close);
+  /* Open by itself: the item's page in a new tab, in the theme the pop-up shows (font included); written into the tab, so its
+     links resolve from this page's folder */
+  $('#p-open').addEventListener('click', function () {
+    var w = window.open('', '_blank');
+    if (!w) { toast('The browser blocked the new tab'); return; }
+    w.document.open(); w.document.write(docOf(cur(), link(theme()))); w.document.close();
+  });
   $('#p-replay').addEventListener('click', function () { send(frame, { replay: true, explicit: true }); });
   var toastEl = $('#toast'), tt;
   function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { toastEl.classList.remove('on'); }, 1600); }
@@ -945,11 +972,11 @@ if (require.main === module) {
   const order = Object.keys(S.TYPES);
   const rank = id => { const g = S.GROUPS.indexOf(id.split('-')[0]); return (g === -1 ? 99 : g) * 1000 + Number(id.split('-')[1]); };
   const I = S.I;
-  /* a folder item is its preview, previews/<id>-<name>.html (written by build-index.js; drawn here from its files if it is not there yet) */
-  const piece = p => { const text = fs.existsSync(p.file) ? fs.readFileSync(p.file, 'utf8') : I.previewOf(p);
+  /* a piece's page, drawn from its files; .jsx items show "no picture" (they are drawn by build-index.js only) */
+  const piece = p => { const text = I.previewOf(p);
     return { file: p.file, rel: p.rel, folderRel: p.folderRel, itemRel: p.itemRel, text, h: p.h, piece: p,
       theme: p.kind === 'theme' ? I.parseThemeCss(p.read('theme.css')) : null, fonts: p.kind === 'theme' && p.has('theme-fonts.css') ? p.read('theme-fonts.css') : '' }; };
-  const all = I.visualItems().filter(i => i.h.id).concat(I.pieces(true).map(piece));
+  const all = I.visualItems().filter(i => i.h.id).concat(I.pieces(true).map(piece), I.jsxItems().filter(r => r.h.id));
   const items = order.flatMap(t => all.filter(i => i.h.type === t).sort((a, b) => rank(a.h.id) - rank(b.h.id) || a.h.id.localeCompare(b.h.id)));
   const k = process.argv.indexOf('--out');
   const g = module.exports({ S, items, order, out: k !== -1 && process.argv[k + 1] ? path.resolve(process.argv[k + 1]) : undefined });

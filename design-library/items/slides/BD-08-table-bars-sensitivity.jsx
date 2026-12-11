@@ -89,7 +89,7 @@ const bars = (rows, h) => {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="BD-08">
       <Kicker>Sensitivity</Kicker>
       <Headline>Each point of trend moves the indication by about 2.6 points, or <Fig v={10000000} f="$short" /></Headline>
       <SensitivityPair

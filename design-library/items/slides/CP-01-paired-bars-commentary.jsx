@@ -55,7 +55,7 @@ export const sample = [
 export default function Preview() {
   const top = sample[0];
   return (
-    <Slide>
+    <Slide layout="CP-01">
       <Kicker>Movement since June</Kicker>
       <Headline>Commercial auto claims came in <Fig v={top.actual - top.expected} f="$," />m above what we expected for the quarter</Headline>
       <PairedBarsCommentary chart={<Chart option={pairedBars} rows={sample} />}>

@@ -57,7 +57,7 @@ export const sample = [
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="LV-05">
       <Kicker>Results</Kicker>
       <Headline>The West region kept the most new customers after the change</Headline>
       <BarsCommentary chart={<Chart option={highlightBars} rows={sample} />}>

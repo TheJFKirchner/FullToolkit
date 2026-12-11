@@ -54,7 +54,7 @@ const line = (rows, h) => {
 export default function Preview() {
   const last = sample[sample.length - 1];
   return (
-    <Slide>
+    <Slide layout="CH-02">
       <Kicker>Results</Kicker>
       <Headline>Churn fell in the first month after launch and stayed down</Headline>
       <StatCallout figure={

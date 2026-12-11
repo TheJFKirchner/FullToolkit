@@ -5,7 +5,7 @@
  * holding all three, split by splitOneFile), one <spot>.visual.js per box and sample.json (a text box: text.visual.js alone, its
  * styles inside it as export const css)
  * (shape: .claude/skills/design-plus/references/add-an-item.md). The checks are in that skill's build-index.js (pieceProblems).
- * preview.html in each folder is written by the build from these files; it loads the shared engine, tokens and kit styles from support/.
+ * previewOf(p) is the page the gallery and item.js shot draw from these files; it loads the shared engine, tokens and kit styles from support/.
  */
 const fs = require('fs');
 const path = require('path');
@@ -146,7 +146,7 @@ module.exports = function (I) {
     const visuals = /\.visual\.js$/.test(base) ? [visualFile('text', role, text, h.id)] : [];
     const kind = type === 'layout' ? 'text' : type;
     const oneName = ONE_FILE[type], one = oneName ? splitOneFile(text) : null;
-    return { dir: path.dirname(file), folder, typeDir, rel: `previews/${folder}.html`, folderRel: `items/${typeDir}/${base}`, itemRel: `items/${typeDir}/${base}`, file: path.join(LIB, 'previews', `${folder}.html`),
+    return { dir: path.dirname(file), folder, typeDir, rel: `items/${typeDir}/${base}`, folderRel: `items/${typeDir}/${base}`, itemRel: `items/${typeDir}/${base}`, file,
       h, md: null, kind, names, read: n => (n === role ? text : null), part: ext => (one ? one[ext] : null), oneFile: oneName || null, has: n => n === role,
       pathOf: n => (n === role ? file : null), single: true, ext: m[3], sample: withRows(sample, visuals), sampleError, visuals, places: parsePlaces(h.places), isPiece: true };
   }
@@ -165,7 +165,7 @@ module.exports = function (I) {
     const oneName = ONE_FILE[h.type], one = oneName && names.includes(oneName) ? splitOneFile(read(oneName)) : null;
     /* part('html' | 'css' | 'js'): a control's or nav's markup, styles and behaviour, from its one file */
     const part = ext => (one ? one[ext] : null);
-    return { dir, folder, typeDir, rel: `previews/${folder}.html`, folderRel: `items/${typeDir}/${folder}`, itemRel: `items/${typeDir}/${folder}/`, file: path.join(LIB, 'previews', `${folder}.html`),
+    return { dir, folder, typeDir, rel: `items/${typeDir}/${folder}`, folderRel: `items/${typeDir}/${folder}`, itemRel: `items/${typeDir}/${folder}/`, file: dir,
       h, md, kind, names, read, part, oneFile: oneName || null, has: n => names.includes(n), pathOf: n => (names.includes(n) ? path.join(dir, n) : null), single: false,
       sample: withRows(sample, visuals), sampleError, visuals, places: parsePlaces(h.places), isPiece: true };
   }
@@ -368,7 +368,8 @@ ${grab(/<script type="application\/json" data-rows>[\s\S]*?<\/script>/)}
 ` : '';
   }
 
-  /* a file's path as a preview links it: previews/ sits in the library folder */
+  /* a file's path as a preview links it: written as if from a folder one below the library ("../items/..."); item.js pageAt rewrites
+     those links for where the page is opened (gallery.html, or a temporary folder). No preview is written in the library. */
   const fromPreviews = f => path.relative(path.join(LIB, 'previews'), f).split(path.sep).join('/');
 
   function previewOf(p) {

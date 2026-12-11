@@ -47,7 +47,7 @@ const donut = (rows, h) => ({
 export default function Preview() {
   const total = 31;
   return (
-    <Slide>
+    <Slide layout="BD-07">
       <Kicker>Reserve review</Kicker>
       <Headline>General liability accounts for <Fig v={sample[0].measure_a} f="${v}m" /> of the <Fig v={total} f="${v}m" /> reserve increase</Headline>
       <HeroDonut figure={<Fig v={sample[0].measure_a / total} f=".0%" />} chart={<Chart option={donut} rows={sample} />}>

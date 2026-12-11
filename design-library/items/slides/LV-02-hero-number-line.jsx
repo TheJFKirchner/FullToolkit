@@ -34,7 +34,7 @@ const line = (rows, h) => ({
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="LV-02">
       <Kicker>The one number</Kicker>
       <Headline>The average claim costs 9% more each year</Headline>
       <HeroNumberLine figure={<Fig v={0.09} f=".0%" />} chart={<Chart option={line} rows={sample} />}>

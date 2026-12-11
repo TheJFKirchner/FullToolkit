@@ -1,6 +1,7 @@
 // HC-20 ring-gauge, copied from the design library (the dashboard's JSX form). Edit freely.
 // Use for showing how far a figure has come toward its target: a ring filled to the share, the figure inside it, the label and target beside.
 // data: label (text, one); value (number, one); target (number, one); note (text, optional)
+// frames: any
 // Copy RingGauge into a section file and draw it with the figure's rows: <RingGauge rows={data} />. Its column names are its
 // props (the defaults below name the sample's). Its look: .lib-card classes, in the dashboard's tool/items.css.
 import { format } from "../../tool/index.js";
@@ -10,6 +11,19 @@ export const sample = [
  {"measure": "Measure B", "figure": 91000, "goal": 80000},
  {"measure": "Measure C", "figure": 24000, "goal": 60000},
 ];
+
+export const css = `
+.rg { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.rg-ring { position: relative; flex: none; width: calc(var(--card-figure-size, 44px) * 2.8); aspect-ratio: 1; }
+.rg-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.rg-ring circle { fill: none; stroke-width: 10; }
+.rg-ring .t { stroke: var(--track); }
+.rg-ring .f { stroke: var(--blue); } .rg-ring .f.good { stroke: var(--good); }
+.rg-ring .lib-card-figure { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--card-figure-size, 44px) * .5); }
+.rg-text { flex: 1 1 8em; min-width: 0; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.rg-text .lib-card-delta { white-space: normal; }
+`;
+export const basisLine = "Sample values";
 
 // note: a text column for a line under the target (null: none)
 function RingGauge({ rows, label = "measure", value = "figure", target = "goal", note = null, fmt = "$short" }) {

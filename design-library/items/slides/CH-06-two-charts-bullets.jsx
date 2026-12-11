@@ -63,7 +63,7 @@ const lineSeverity = makeLine("$,");   // severity
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="CH-06">
       <Kicker>Frequency and severity</Kicker>
       <Headline>Cost per claim rose <Fig v={0.071} f=".1%" /> a year while frequency fell <Fig v={0.01} f=".1%" /></Headline>
       <TwoCharts titleA="Frequency: claims per 100 cars" chartA={<Chart option={line} rows={sample} />}

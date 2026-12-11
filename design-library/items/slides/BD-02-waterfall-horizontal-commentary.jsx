@@ -53,7 +53,7 @@ const waterfall = (rows, h) => {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="BD-02">
       <Kicker>Rate indication</Kicker>
       <Headline>The indicated rate change rose from <Fig v={sample[0].total / 100} f=".1%" /> to <Fig v={sample[5].total / 100} f=".1%" />, and loss trend is the largest part</Headline>
       <WaterfallCommentary chart={<Chart option={waterfall} rows={sample} />}>

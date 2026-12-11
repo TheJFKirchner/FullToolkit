@@ -57,7 +57,7 @@ const ranked = (rows, h) => {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="BK-01">
       <Kicker>Appendix</Kicker>
       <Headline>The reasons customers leave barely moved, and setup time is still first</Headline>
       <AnswerBars question="Question: did customers leave for other reasons instead?" answer="No." chart={<Chart option={ranked} rows={sample} />}>

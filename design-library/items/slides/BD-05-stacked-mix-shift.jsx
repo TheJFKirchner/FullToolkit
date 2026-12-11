@@ -43,7 +43,7 @@ const stacked = (rows, h) => ({
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="BD-05">
       <Kicker>Book of business</Kicker>
       <Headline>Commercial lines grew from <Fig v={sample[0].commercial} f=".0%" /> to <Fig v={sample[1].commercial} f=".0%" /> of written premium in four years</Headline>
       <MixShift chart={<Chart option={stacked} rows={sample} />} callout={<Text>Commercial claims take longer to settle, so more of the reserve now rests on long-range estimates.</Text>}>

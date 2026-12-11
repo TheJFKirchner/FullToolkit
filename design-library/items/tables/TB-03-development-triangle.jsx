@@ -4,6 +4,7 @@
 // recipe: One row per incurral period; lag: one column per development month, cumulative paid, empty after the latest diagonal; factors: the age-to-age and completion rows as text, one row each, the same lag columns, drawn as <DevelopmentTriangle rows={data} factors={factors} />; the totals on the first row
 // Copy DevelopmentTriangle into a section file and draw it with the figure's rows. Its column names are its props (the defaults below name the sample's).
 // Its look: tool/items.css, under [data-lib="TB-03"]; the CSV button: tool/runtime.js.
+// frames: any
 import { format, title as titleOf } from "../../tool/index.js";
 
 export const sample = [
@@ -14,6 +15,24 @@ export const sample = [
  {"incurred": "May", "lag_0": 560, "lag_1": 870, "lag_2": null, "lag_3": null, "lag_4": null, "lag_5": null, "ultimate": 1024, "ibnr": 154},
  {"incurred": "Jun", "lag_0": 540, "lag_1": null, "lag_2": null, "lag_3": null, "lag_4": null, "lag_5": null, "ultimate": 982, "ibnr": 442},
 ];
+
+export const basisLine = "Paid through Jun &middot; volume-weighted factors, no tail after lag 5 &middot; ultimate = paid to date / completion &middot; sample values";
+
+export const css = `
+.tw { overflow-x: auto; }
+.tri { min-width: 760px; }
+.tri th, .tri td { white-space: nowrap; }
+.tri thead tr:first-child th { border-bottom: 1px solid var(--tbl-rule); }
+.tri thead th.grp { text-align: center; }
+.tri th.res, .tri td.res { border-left: 1.5px solid var(--tbl-rule-strong); }
+.tri td.dg { font-weight: 700; box-shadow: inset 0 0 0 2px var(--blue); }
+.tri td.nil { color: transparent; }
+.tri tfoot tr.fac td { font-weight: 600; color: var(--card-muted, var(--muted)); background: transparent; border-top: 1px solid var(--tbl-rule); }
+.tri tfoot tr.fac:first-child td { border-top: 2px solid var(--tbl-rule-strong); }
+.tri tr.on td:last-child { font-weight: 700; }
+.tri tfoot tr.tot td.sum { font-weight: 600; color: var(--card-muted, var(--muted)); }
+.lib-panel .sw { display: inline-block; width: 12px; height: 12px; margin: 0 4px -1px 0; box-shadow: inset 0 0 0 2px var(--blue); }
+`;
 
 // the factor rows under the triangle: text, the same lag columns
 export const sampleFactors = [

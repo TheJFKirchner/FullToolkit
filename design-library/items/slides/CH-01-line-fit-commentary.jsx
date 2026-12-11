@@ -30,7 +30,7 @@ const line = (rows, h) => ({
 export default function Preview() {
   const last = sample[sample.length - 1];
   return (
-    <Slide>
+    <Slide layout="CH-01">
       <Kicker>Loss cost trend</Kicker>
       <Headline>Loss cost per car has risen about 6% a year for three years</Headline>
       <ChartCommentary chart={<Chart option={line} rows={sample} />}>

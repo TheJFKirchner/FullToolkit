@@ -48,7 +48,7 @@ export const sample = [
 export default function Preview() {
   const last = sample[sample.length - 1];
   return (
-    <Slide>
+    <Slide layout="CP-04">
       <Kicker>Estimates</Kicker>
       <Headline>We selected the blended method's <Fig v={last.blended_method} f="$,.1" />m because the paid method still swings each quarter</Headline>
       <ChoiceCards chart={<Chart option={twoLines} rows={sample} />}

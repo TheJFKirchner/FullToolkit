@@ -23,7 +23,7 @@ reports/<name>/
   sections/main/S<n>-<name>.jsx     one file per section (a report with tabs: a folder per tab)
   commentary/             the commentary skill's
   theme/                  the look
-  tool/, package.json, vite.config.js      the tool; never edit
+  tool/, package.json, vite.config.js      the tool
 ```
 
 ## How it differs from a dashboard

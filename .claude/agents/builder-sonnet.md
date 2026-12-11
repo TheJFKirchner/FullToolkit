@@ -29,7 +29,7 @@ Open the one that matches your item before anything else. A skill's main page is
 ## Building
 
 1. Read your page ("Your page"), then the files named. Read further only when they do not answer your question.
-   - Never read a tool's own source (anything in an output's `tool/` folder, a skill's scripts) to work out how it behaves. A page that does not cover what you need: do the plainest thing the page does describe, and report `missing:` with what you did.
+   - Never read a tool's own source (anything in an output's `tool/` folder, a skill's scripts) to work out how it behaves. A `tool/` file a skill page sends you to: allowed. A page that does not cover what you need: do the plainest thing the page does describe, and report `missing:` with what you did.
 2. Build what the brief asks, no more. A choice the brief does not settle: take the plainest option (a `decision:` line when it matters, below); one that would change what gets built: stop and report it as `not done:`.
 3. Follow the workspace `CLAUDE.md`: the project layout (the project's map first, its table only as the default), the Scripts section (one script per purpose; a rerun project's script takes the period as an argument) and "Refresh steps".
    - A script, data asset, report, deck or dashboard built, or its steps or settings changed: write or correct its `refresh-steps.md`. Always, whether or not the brief asks.

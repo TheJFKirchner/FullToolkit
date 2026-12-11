@@ -17,7 +17,7 @@ function StatementQuote({ source, children }) {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="FR-05">
       <StatementQuote source={<>Exit survey answer, August. "Setup took too long" is still <Fig v={0.38} f=".0%" /> of the reasons customers give for leaving.</>}>
         "I gave up on day six. Nobody told me which step came next."
       </StatementQuote>

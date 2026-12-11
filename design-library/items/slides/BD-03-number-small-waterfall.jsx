@@ -50,7 +50,7 @@ const waterfall = (rows, h) => {
 
 export default function Preview() {
   return (
-    <Slide>
+    <Slide layout="BD-03">
       <Kicker>Effect on the indication</Kicker>
       <Headline>Moving the trend from 4.0% to 6.0% roughly doubles the rate indication</Headline>
       <NumberWaterfall figure={

@@ -98,7 +98,7 @@ A rerun (a new period, new inputs, one changed Choice, corrected inputs): read `
 ### When a builder reports
 
 - `files:` against "done when". Not met, or `not done:`: the same builder, with what is missing.
-- A script, data asset, report, deck or dashboard built, or its steps or settings changed, and no `rerun-steps.md` in `files:`: ask the same builder.
+- A script, data asset, report, deck or dashboard built, or its steps or settings changed, and no `refresh-steps.md` in `files:`: ask the same builder.
 - `answers:` covers every "Answers wanted" name, or lists `no figure:`. Neither: ask the same builder.
 - `concern:`: to the user at once, one line each.
 - Built differs from what was signed off: ask the user.

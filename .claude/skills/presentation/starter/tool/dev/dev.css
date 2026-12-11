@@ -1,0 +1,37 @@
+/* Dev mode's looks: its layer (#dev-root) and the marks it puts on the page's text. Only in dev mode. */
+#dev-root { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 50; font: 12px/1.4 system-ui, "Segoe UI", sans-serif; }
+#dev-root button { font: inherit; cursor: pointer; }
+.dev-label { position: absolute; transform: translateX(-100%); padding: 1px 7px; color: #fff; background: #3b3f8f; border: 0; border-radius: 9px; white-space: nowrap; }
+.dev-label.on, .dev-label:hover { background: #1d2066; }
+.dev-tag { position: absolute; transform: translateX(-100%); padding: 0 6px; color: #3b3f8f; background: #eceefe; border: 1px solid #b9bdf0; border-radius: 8px; white-space: nowrap; pointer-events: none; }
+.dev-card-at { position: absolute; transform: translateX(-100%); padding-top: 4px; }
+.dev-card { width: 440px; max-width: 90vw; padding: 10px 12px; color: #1f2430; background: #fff; border: 1px solid #b9bdf0; border-radius: 6px; box-shadow: 0 6px 24px rgba(20, 20, 60, .18); }
+.dev-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.dev-card-head button { border: 0; background: none; font-size: 16px; }
+.dev-card code { font: 11px Consolas, ui-monospace, monospace; background: #f2f3fb; padding: 0 3px; border-radius: 3px; }
+.dev-h { margin-top: 6px; font-weight: 700; color: #3b3f8f; }
+.dev-dim { color: #6b7080; }
+.dev-figs { margin: 2px 0; padding-left: 18px; }
+.dev-parts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.dev-parts button { padding: 1px 7px; background: #eceefe; border: 1px solid #b9bdf0; border-radius: 8px; }
+.dev-part-name { position: absolute; padding: 1px 6px; color: #fff; background: rgba(29, 32, 102, .85); border-radius: 4px; pointer-events: none; white-space: nowrap; }
+.dev-tick { position: absolute; width: 20px; height: 20px; padding: 0; line-height: 18px; color: #6b7080; background: #fff; border: 1px solid #c3c6d4; border-radius: 50%; }
+.dev-tick.on { color: #fff; background: #e07b00; border-color: #e07b00; }
+.dev-corner { position: fixed; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; align-items: center; max-width: 70vw; }
+.dev-corner > button, .dev-corner > span { padding: 4px 10px; background: #fff; border: 1px solid #b9bdf0; border-radius: 12px; box-shadow: 0 2px 8px rgba(20, 20, 60, .12); }
+.dev-count { color: #a3261b; }
+.dev-count.all { color: #1d7a34; }
+.dev-note { max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.dev-refused { color: #a3261b; }
+.dev-editor { position: absolute; padding: 6px; background: #fff; border: 2px solid #3b3f8f; border-radius: 6px; box-shadow: 0 6px 24px rgba(20, 20, 60, .2); }
+.dev-edit-text { min-height: 1.6em; padding: 4px; font: 14px/1.5 var(--body-font, system-ui); color: #1f2430; outline: none; white-space: pre-wrap; }
+.dev-chip { display: inline-block; padding: 0 5px; margin: 0 1px; color: #0f5323; background: #bfe6c8; border-radius: 3px; cursor: grab; user-select: all; }
+.dev-edit-bar { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+html[data-dev-marks] [data-dev-mark="formula"] { background-color: rgba(46, 160, 67, .13); }
+html[data-dev-marks] [data-dev-mark="written"] { background-color: rgba(220, 53, 69, .10); }
+html[data-dev-marks] [data-dev-mark] [data-fig-name] { background-color: rgba(46, 160, 67, .38); border-radius: 2px; }
+html[data-dev-marks] [data-dev-checked] { box-shadow: inset 3px 0 0 #e07b00; }
+html[data-dev] [data-dev-edit="1"], html[data-dev] [data-piece] li { cursor: text; }
+html[data-dev] [data-dev-flash] { outline: 3px solid #e07b00; outline-offset: 2px; }
+::highlight(dev-typed) { background-color: rgba(220, 53, 69, .45); }
+.dev-tag.dev-piece { pointer-events: auto; cursor: default; }

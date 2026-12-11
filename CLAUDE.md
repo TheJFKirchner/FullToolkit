@@ -32,13 +32,14 @@ Read by every session and subagent in this repo. How the main conversation behav
 - `design-library/` and `brain/`: beside that `.claude` folder.
 - These are the working copies: edit them here.
 - A finished project holds no link back to `design-library/`: pieces are copied from it by hand and edited in the project. A project's shared drawing code is refreshed only when asked.
-- A project is small visual files that draw data, `page-map.json` (title, theme, fonts, card frame, order, tabs, controls, motion), and reusable pieces copied in once.
+- A report, a deck and a dashboard are written the same way: one map (`report.json`, `deck.json`, `dashboard.json`), one JSX file per section or slide with a permanent id (`S4`), one Python file per data table holding its figures, and a `tool/` folder copied in once. A section copies between a report and a dashboard unchanged.
+- Every number is worked out in Python, in a table file. A section or slide only shows.
 
 ### Needed before first use (once per machine)
-- Reports: Python with pandas and duckdb; pyarrow for `.parquet` inputs; openpyxl for `.xlsx` inputs and Excel exports.
-- Dashboards: Python 3.10+ with fastapi, uvicorn, duckdb, pyarrow, pandas. No Node.js.
-- Decks, design library: Node.js.
-- Screenshots: Chrome or Edge (hidden Edge writes no picture on some machines; Chrome then). Opening a report, deck or library item: internet (charts load from a CDN).
+- Reports, decks, dashboards: Python 3.10+ (each output's `requirements.txt`) and Node.js. `npm install` once in each output's folder.
+- Excel: openpyxl for `.xlsx` inputs and Excel exports.
+- The checks and pictures: Chrome or Edge.
+- A built report or deck opens with no internet. Looking through the design library's gallery: internet.
 - Agents: a sign-in that allows the `sonnet` and `haiku` models.
 - No environment variables anywhere; settings live in each output's own files.
 
@@ -47,15 +48,15 @@ Read by every session and subagent in this repo. How the main conversation behav
 - The table: the default for a new project, and for a kind of thing the map has no row for yet.
 - A new thing goes where the map puts that kind of thing. No row for it: the default below, and the folder gets a map row.
 - Inside a report, deck or dashboard folder nothing is moved or renamed: its tool reads those files by name.
-- A deck's folder sits in a folder named `decks`: its tool finds the project from that. A report and a dashboard may sit anywhere in the project.
-- A file or folder that a report, deck or dashboard reads or sits in is moved or renamed: run each such output's build and check afterwards, and fix every path they report. Correct the map and the rerun steps in the same change.
+- A report, a deck and a dashboard may sit anywhere in the project. A deck names the outputs it borrows figures from by their place: move one, and that deck's map changes with it.
+- A file or folder that a report, deck or dashboard reads or sits in is moved or renamed: run each such output's check afterwards, and fix every path it reports. Correct the map and the refresh steps in the same change.
 - Folders appear only when they hold a file.
 
 | Folder | Holds |
 | --- | --- |
 | `inputs/` | Files handed over, unchanged, even when one output uses them. A replacement keeps the name; add `Replaced <date>: <what changed>` to the map's `inputs/` row, which also states the data's window |
 | `reports/`, `decks/` | One folder per report, per deck |
-| `dashboard/` | One dashboard. Its own `Exports/` holds only its offline HTML files |
+| `dashboard/` | One dashboard. Its own `data/` holds the tables its refresh writes |
 | `exports/` | Files handed out to people: Excel files and other tables. Nothing a script or another output reads |
 | `data/` | Every table a script or query writes for something else to read: query results (parquet), a data asset, the tables a deck, report or dashboard is filled from |
 | `pipeline/` | Every script and query of a data asset, always here |
@@ -76,17 +77,17 @@ Read by every session and subagent in this repo. How the main conversation behav
 - The script is the record of its figures. A figure a page or a note needs is one more metric in the kept script; no script is written just to record something.
 - Line 1 of every script and query: a comment saying what it is for, 15 words at most. Reads, writes and how to run go on the lines under it.
 
-### Rerun steps
-- `rerun-steps.md`: how to run a thing again. One in every report, deck and dashboard folder; one at the project's top level for its scripts and data assets.
+### Refresh steps
+- `refresh-steps.md`: how to run a thing again. One in every report, deck and dashboard folder; one at the project's top level for its scripts and data assets.
 - Written at the first build, by whoever builds the thing. A change that alters a step, a setting or what is supplied: correct the file in the same change.
 - One screen at most. Commands exactly as run. No figures, no findings.
 
 ```markdown
-# Rerun steps: <name>
+# Refresh steps: <name>
 
 - Supply: <what a person provides each run: a file and where it goes, the period or version>
 - Settings: <each named value, where it is set, what it is now; or none>
-- First: <what is rerun before this, linked to its rerun steps; or none>
+- First: <what is rerun before this, linked to its refresh steps; or none>
 
 1. <what the step does>: `<command>`, from `<folder>`. Writes <what>.
 2. ...
@@ -97,7 +98,7 @@ Read by every session and subagent in this repo. How the main conversation behav
 
 - The top-level file: one numbered list per purpose (the monthly analytics, a data asset), in the order they depend on each other.
 - A file never lists what is run after it: First lines and the map give the order.
-- A version (a period, a "data as of" value): a Supply value, never typed into Settings. Setting it is a step (a report or deck: `"version"` in its `page-map.json`).
+- A version (a period, a "data as of" value): a Supply value, never typed into Settings. Setting it is a step (a report or deck: `"version"` in its map; a period: `--set` on the refresh command).
 - Every step is a command a builder can run as written. Never "open it and look": the look is the thing's check command.
 - A step only a person can do: starts "By hand:".
 - Commentary the agent writes: its own step, "Regenerate the commentary", placed after the steps that refresh what it reads. The main conversation does that step.

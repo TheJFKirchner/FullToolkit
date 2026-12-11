@@ -71,8 +71,11 @@ module.exports = function buildGallery({ S, items, order, out }) {
   const frames = items.filter(i => i.h.type === 'card-frame').map(cssOf('card-frame', 'frame.css'));
   const fontsets = items.filter(i => i.h.type === 'font-set').map(cssOf('font-set', 'fonts.css'));
   const moves = i => i.h.type === 'animation' || /\bdata-animate\b/.test(i.text.replace(/<script id="item-engine">[\s\S]*?<\/script>/, ''));
+  /* the ids with a React form beside them (a dashboard or deck copies the .jsx); a React-only item is the .jsx alone */
+  const forms = new Set((I.reactItems ? I.reactItems() : []).filter(r => r.react === 'form').map(r => (path.basename(r.original).match(/^([A-Z]{2}-\d{2,})-/) || [])[1]));
   const data = items.map(i => {
-    const o = { id: i.h.id, name: i.h.name, type: i.h.type, from: i.h.from || '', purpose: i.h.purpose || '', rel: i.src !== undefined ? `previews/${I.previewName(i.h)}` : i.rel, src: i.src !== undefined ? i.rel : '', folder: i.itemRel || '', library: I.libraryOf(i) };
+    const o = { id: i.h.id, name: i.h.name, type: i.h.type, from: i.h.from || '', purpose: i.h.purpose || '', rel: i.src !== undefined || i.react ? `previews/${I.previewName(i.h)}` : i.rel, src: i.src !== undefined ? i.rel : i.react ? i.rel : '', folder: i.react ? '' : i.itemRel || '', library: I.libraryOf(i) };
+    if (i.react) o.react = 'only'; else if (forms.has(i.h.id)) o.react = 'form';
     if (moves(i)) o.moves = 1;
     if (i.h.data) { o.data = i.h.data; o.slots = (I.parseNote(i.h.data) || []).filter(s => !s.bad); }
     if (i.h.recipe) o.recipe = i.h.recipe;
@@ -503,7 +506,7 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
     var el = document.createElement('div');
     el.className = 'card'; el.setAttribute('role', 'listitem'); el.setAttribute('data-i', it.i);
     el.innerHTML = '<div class="pv"><div class="ph" aria-hidden="true"><b>' + esc(it.id) + '</b><span>' + esc(it.type) + '</span></div></div>' +
-      '<div class="meta"><div class="mrow"><span class="id">' + esc(it.id) + '</span><span class="type">' + esc(it.type) + '</span>' + (it.moves ? '<span class="motion" title="Moves">&#9654; moves</span>' : '') +
+      '<div class="meta"><div class="mrow"><span class="id">' + esc(it.id) + '</span><span class="type">' + esc(it.type) + '</span>' + (it.moves ? '<span class="motion" title="Moves">&#9654; moves</span>' : '') + (it.react ? '<span class="motion react" title="' + (it.react === 'only' ? 'React form only: its .jsx is the item' : 'Has a React form: a dashboard or deck copies its .jsx') + '">' + (it.react === 'only' ? 'React only' : 'React') + '</span>' : '') +
       '<span class="lib ' + libClass(it.library) + '">' + esc(it.library) + '</span></div>' +
       '<p class="nm" title="' + esc(it.name) + '">' + esc(nice(it.name)) + '</p><p class="pu">' + esc(it.purpose) + '</p></div>' +
       '<button type="button" class="hit" aria-label="' + esc('Open ' + it.id + ', ' + nice(it.name) + ', ' + it.type + ', ' + it.library) + '"></button>';
@@ -793,10 +796,12 @@ dialog.pop.closing .panel { animation: pop-out .15s var(--ease) forwards; }
       '<dt>Library</dt><dd><span class="lib ' + libClass(it.library) + '" style="margin-left:0">' + esc(it.library) + '</span></dd>' +
       '<dt>Type</dt><dd>' + esc(it.type) + '</dd>' +
       (it.visual ? '<dt>Form</dt><dd>Visual script, drawn from its sample rows</dd>' : '') +
+      (it.react === 'form' ? '<dt>React form</dt><dd>' + esc(it.id) + '-' + esc(it.name) + '.jsx beside it: what a dashboard or deck copies</dd>' : '') +
+      (it.react === 'only' ? '<dt>React form</dt><dd>Only: the item is ' + esc(it.src) + ' (its picture: node support/item.js shot ' + esc(it.id) + ')</dd>' : '') +
       (it.fits ? '<dt>Fits</dt><dd>' + esc(it.fits) + '</dd>' : '') +
       (it.acts ? '<dt>Acts on</dt><dd>' + esc(it.acts) + '</dd>' : '') +
       '<dt>Name</dt><dd><code>' + esc(it.name) + '</code></dd>' +
-      '<dt>' + (it.folder && /\/$/.test(it.folder) ? 'Folder' : 'File') + '</dt><dd><code>' + esc(it.folder || it.src || it.rel) + '</code></dd></dl></section>';
+      '<dt>' + (it.folder && it.folder.slice(-1) === '/' ? 'Folder' : 'File') + '</dt><dd><code>' + esc(it.folder || it.src || it.rel) + '</code></dd></dl></section>';
     if (it.moves && reduce.matches) h += '<p class="note">Motion is reduced on this device: previews show their end state; opening an item or pressing Replay plays it.</p>';
     h += '<p class="hint"><kbd>&larr;</kbd> <kbd>&rarr;</kbd> previous / next &middot; <kbd>Esc</kbd> close</p>';
     return h;

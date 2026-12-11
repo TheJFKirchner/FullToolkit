@@ -1,6 +1,6 @@
 # Writing a picture
 
-The code of a chart, table or hero card: the same in a report, a deck, a dashboard and the library. Where a block sits in a project: `<lib>/support/topics.md`, "A pictures file".
+The code of a library chart, and of the original form of a table, hero card or text box. A chart pastes into a section or slide unchanged (the `dashboard` skill's `references/add-a-section.md`, "A library piece"). A table, hero card or text box in a report, deck or dashboard is its React form, `<id>-<name>.jsx`.
 
 ## The rule
 

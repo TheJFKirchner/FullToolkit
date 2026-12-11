@@ -1,0 +1,12 @@
+[
+  {
+    "id": "C1",
+    "writer": "agent",
+    "about": "What the reader should take from the line: an example piece; replace it.",
+    "sample": "The largest month was December, about a tenth above the average month.",
+    "reads": ["python tool/figure.py example.by_month"],
+    "commentary": "",
+    "source": "",
+    "note": ""
+  }
+]

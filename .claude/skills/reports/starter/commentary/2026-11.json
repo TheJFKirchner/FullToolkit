@@ -1,0 +1,15 @@
+{
+  "written_for": {"deliverable": "Report", "version": "2026-11", "identified_by": "report.json \"version\" 2026-11"},
+  "items": [
+    {
+      "id": "C1",
+      "writer": "agent",
+      "about": "What the reader should take from the line: an example piece; replace it.",
+      "reads": ["python tool/figure.py example.by_month"],
+      "commentary": ["An example piece of commentary: replace it with what the figures mean."],
+      "source": "example.by_month, all months",
+      "note": "",
+      "generated": "2026-12-11T09:00"
+    }
+  ]
+}

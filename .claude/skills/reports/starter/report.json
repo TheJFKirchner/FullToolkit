@@ -1,0 +1,14 @@
+{
+  "title": "Report",
+  "description": "",
+  "source": "",
+  "data": "data",
+  "version": "2026-11",
+  "settings": {
+    "groups": 3
+  },
+  "sections": [
+    {"id": "S1", "figure": "example.summary", "purpose": "An example answer at the top: the total and the largest month. Replace it."},
+    {"id": "S2", "figure": "example.by_month", "purpose": "An example section: a measure by month and its largest month. Replace it."}
+  ]
+}

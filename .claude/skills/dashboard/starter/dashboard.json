@@ -1,0 +1,17 @@
+{
+  "title": "Dashboard",
+  "description": "",
+  "source": "",
+  "data": "data",
+  "settings": {
+    "groups": 3
+  },
+  "filters": [
+    {"name": "group", "label": "Group", "column": "group", "control": "dropdown", "all": "All groups"}
+  ],
+  "tabs": [
+    {"id": "main", "label": "Overview", "sections": [
+      {"id": "S1", "figure": "example.by_month", "purpose": "An example section: a measure by month and its largest month. Replace it."}
+    ]}
+  ]
+}

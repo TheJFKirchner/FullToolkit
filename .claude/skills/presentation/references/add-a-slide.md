@@ -1,104 +1,94 @@
-# Add a slide
+# Add a slide, or a new deck
 
-Goes with `deck-basics.md` and `<lib>/support/topics.md`.
+A slide is a line in the map and one JSX file. Its figure is borrowed, or the deck's own.
 
 ## A new deck
 
-1. Copy the folder `<skill>/starter-deck/` to `decks/<name>/`.
-2. In `slides/page-map.json`: the title, and the `purpose` lines from your brief, word for word.
-3. Build. The first build brings the drawing code into `support/engine/`.
-4. The slides' names and their groups: yours to choose, unless your brief names them. The table each reads: from your brief.
+1. Copy `.claude/skills/presentation/starter/` whole, to `decks/<name>/`.
+2. Edit `deck.json`; replace `slides/main/*` with your own.
+3. `tables/`: your own table files, or delete the folder when every figure is borrowed. No commentary asked for: delete the example files in `commentary/`.
+4. `npm install`, then `python refresh.py`.
+5. Write `refresh-steps.md` (the workspace's "Refresh steps"). An output it borrows from is a `First:` line.
 
-## Data first
+- A long deck gets a divider slide per section. A short one needs no introduction. The last slide asks for what the deck is for.
 
-- A slide's table: your brief names it, as the map writes it (`deck-basics.md`, "The map"): a report's or a dashboard's table, or a file in `data/`.
-- It goes in the map's `draws`, never in the visual.
-- The table, a column or a figure is missing and your brief does not cover it: the slide goes in with a `MANUAL:` line saying so. Never add it yourself in a report or a dashboard.
+## The map
 
-## Design the slide
+`deck.json`:
 
-Start from the slide's purpose line. Its job decides its form.
+```json
+{
+  "title": "Claims readout",
+  "sections": { "trend": "Paid trend" },
+  "settings": { "claims_file": "../../inputs/claims.csv", "year": "2026" },
+  "slides": [
+    { "id": "S1", "section": "opening", "purpose": "Title.", "bar": false },
+    { "id": "S3", "section": "trend", "purpose": "How paid moves month by month.",
+      "figure": "monthly.trend", "from": "../../dashboard", "filters": { "claim_type": "facility" } },
+    { "id": "S5", "section": "trend", "purpose": "The three largest months this year.",
+      "figure": "paid.top_months" }
+  ]
+}
+```
 
-| The slide's job | Form |
-| --- | --- |
-| One number matters | A big figure with a small label (a hero card) |
-| A few numbers side by side | A row of figure cards |
-| A trend over time | A line; the headline says the turn |
-| One group against the rest | Bars, one kept in colour |
-| A ranking or a split | Bars, largest first |
-| The detail behind a claim | A table, the row that matters marked |
-| Steps, a flow, before and after | Boxes joined by arrows, of the deck's own design; no figures |
-| A claim, a question, an ask | One sentence, large |
-| A new section | A divider slide |
+- `title`: the bottom bar; 30 characters at most. `sections`: a folder's name in the bar.
+- A slide's line: its `id` (the next number never used; `python tool/status.py` lists them), its `section`, its `purpose` (your brief's line, as given; none given: one of your own, and say so).
+- Its place in the list is its place in the deck. `"bar": false`: no bottom bar (a title, a closing).
+- A slide with no figure (a statement, a diagram): no `figure` line.
+- A path (`from`, an input file in `settings`) is written from the deck's folder.
 
-- Every slide holds a visual, a figure or a diagram. A headline and bullets alone is the last resort.
-- Beside a visual: three bullets at most.
-- Vary the form. Never the same form three slides running.
-- The same on every slide: where the headline sits, how chart labels look.
-- Presented live: fewer words. Sent to be read: the words carry the argument.
-- No movement unless the brief asks for it.
-- Never: a decorative line or bar, centred body text, text shrunk to fit. Too much for one slide: two slides.
+## Its figure
+
+- First choice: one a report or dashboard in the project already has, so the slide and that output never disagree. `"figure"` names it, `"from"` is that output's folder, `"filters"` the choices it is shown at (a dashboard only).
+  - See what it returns, in that output's folder: `python tool/figure.py monthly.trend --filter claim_type=facility`.
+  - Never edit the other output unless your brief says so. It lacks what the slide needs: the deck's own figure.
+- The deck's own: a function in `tables/<table>.py`, written as a dashboard's is: the `dashboard` skill's `references/data.md`. No `from`, no `filters`.
+- A figure returns everything the slide shows: the chart's rows and each value its words name.
+
+## Its file
+
+`slides/<section>/S<n>-<short-name>.jsx`:
+
+```jsx
+// S5: the three largest months this year. Figure: paid.top_months.
+import { Slide, Kicker, Headline, Body, Bullets, Footnote, Notes, Chart, Fig } from "../../tool/index.js";
+
+const monthBars = (() => {
+  // CT-34 plain-bars, copied from the design library
+  const label = "month"; const value = ["paid"]; const format = "$short";
+  return (rows, h) => ({ /* the library chart, pasted unchanged */ });
+})();
+
+export default function S5({ data }) {
+  return (
+    <Slide>
+      <Kicker>Paid trend</Kicker>
+      <Headline>Three months carried <Fig v={data.share} f=".0%" /> of this year's paid</Headline>
+      <Body>
+        <Chart option={monthBars} rows={data.rows} />
+        <Bullets><li>The largest was <Fig v={data.rows[0].month} f="month" />.</li></Bullets>
+      </Body>
+      <Footnote>Comes from claims data, January to September 2026; paid claims only.</Footnote>
+      <Notes>Pause on the largest month.</Notes>
+    </Slide>
+  );
+}
+```
+
+- Line 1: the id, what it shows, its figure.
+- Every number in the words is a `<Fig>` of a value the figure returned. The formats: the `dashboard` skill's `references/add-a-section.md`.
+- `<Footnote>`: one line: what data, what period, what was left out. `<Notes>`: the speaker's note; never shown on the slide.
+- A slide with a visual says what it shows in its bullets or text.
+- `<Commentary id>`: only when your brief asks for commentary.
 
 ## A library piece
 
-- Finding it and copying its code: the `design-plus` skill.
-- A chart, table, hero card or animated chart: the text of the deck's `support/tool/plain-slide.html` as a new block in the group's words file, with `id="<name>"`, `data-visual="<name>"` and `data-item` the piece's id (a table: `data-spot="table"`). The piece's code: a block named `<name>` in the group's visuals file (`deck-basics.md`, "A visuals file").
-- A text box (LY-10 to LY-15): the same, from `support/tool/plain-text-slide.html`. Its table is one row of figures. Rewrite its sentences.
-- A library slide: its `<section>` as a new block in the group's words file, `id` the slide's name; a `slide.css`: its rules into `slides/slides.css`. Each chart a spot names (`data-item`): that chart's code as a block named `<name>` (a second: `<name>.<spot>`), the spot's `data-visual` naming the block.
-- Then the map: the name in `slides`; `"<name>": "<its table>"` under `draws`. Write the words from what `node deck.js show <name>` prints. Build, check.
-- Two visuals on one slide: prefer two slides.
-- Nothing fits, or the brief asks for the deck's own: "Your own design", below.
+Which one: the `design-plus` skill's main page, "Which visual". Your brief names one: that one, always.
 
-## Where a slide goes
+- A slide (`items/slides/<id>-<name>.jsx`): copy its layout function into the slide file, and write the slide's words inside it. Not its `sample` or `Preview`.
+- A chart, a hero card, a table, a text box: as in a dashboard: the `dashboard` skill's `references/add-a-section.md`, "A library piece".
 
-- Its group: the section of the deck your brief gives; it gives none: the group of the slide it follows. Its words: a block in `slides/<group>.html`, at its place in deck order. Its visual: a block in `slides/<group>.visual.js`. A group's first slide: make the two files.
-- Never a file for one slide.
-- Your brief names a library piece: copy that piece, always. A library slide's chart that the group already draws: a `same as` block for it.
-- It names none, and the group already holds the picture wanted on other columns: a `same as` block (`<lib>/support/topics.md`, "The same picture on other columns").
+## Then
 
-## Your own design
-
-### A slide with no visual (boxes, steps, a quote, a diagram)
-
-- Its block: a `<!-- note: ... -->` line, then `<section id="<name>">` holding a `headline` spot and your own markup. No `chart`, `table` or `figure` spot.
-- A text slide (a headline and bullets): a `headline` spot and a `bullets` spot. Nothing to copy.
-- Styles: `slides/slides.css`, every rule starting `#<name>`. Never a `style=` of your own in the block.
-- Colours and fonts by name from the deck's `support/theme.css` (`var(--navy)`, `var(--heading-font)`). Spacing: the settings at the top of `support/styles.css`.
-- Map line, build, check.
-
-### A visual of your own
-
-- The slide: `plain-slide.html`, as above. The visual: a block named `<name>` in the group's visuals file, line 1 `// own`.
-- The table first: every figure it shows (an average, a share, a fitted line) is a column the table already has.
-- The header: `const file = "rows";`, one const per column the body reads, `const format`. Values are JSON on one line.
-- The body returns one of:
-  - an ECharts option (echarts.apache.org/en/option.html);
-  - a draw function `(el) => { ... }` for D3, Chart.js, Plotly, Vega-Lite or hand SVG, with a `// loads: <url>` line for the library (`<lib>/support/item.js`, LIBRARIES);
-  - HTML from `` h.html`...` `` with the kit classes (a table, cards).
-- Helpers: `h.fmt(format)`, `h.format(v, spec)`, `h.title(column)`, `h.first(rows, column)`, `h.unique(rows, column)`, `h.theme`. More, and the number formats and style classes: the `design-plus` skill's `references/writing-a-picture.md`.
-- No tooltip (the runtime adds it). No figure typed in the script's text.
-
-Bars with a dashed line at the overall average (`overall_avg` is a column of the table; the map's `draws` names it, `"data/avg_paid_by_lob.csv"`):
-
-```js
-// ==== avg-paid-by-lob ====
-// own
-// note: Average paid per claim by line of business, with the overall average as a dashed line.
-const file    = "rows";
-const label   = "line_of_business";
-const value   = "avg_paid";
-const overall = "overall_avg";
-const format  = "$,";
-
-export default (rows, h) => ({
-  grid:   { left: 8, right: 30, top: 30, bottom: 8, containLabel: true },
-  xAxis:  { type: "category", data: rows.map(r => r[label]) },
-  yAxis:  { type: "value", axisLabel: { formatter: h.fmt(format) } },
-  series: [{
-    type: "bar", name: h.title(value), itemStyle: { color: "var(--chart-muted)" },
-    label: { show: true, position: "top", formatter: h.fmt(format) },
-    data: rows.map(r => r[value]),
-    markLine: { symbol: "none", lineStyle: { type: "dashed", color: "var(--navy)" }, data: [{ yAxis: h.first(rows, overall) }] },
-  }],
-});
-```
+- `python tool/check.py`. A slide that runs off or into the footnote is a problem: cut words, or split the slide. `white space`: a layout made for less content, never words added to fill.
+- Your reply: each slide's id, section and place, its figure and where it comes from, the library pieces used.

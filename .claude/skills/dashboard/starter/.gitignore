@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.build/
+__pycache__/
+# The data folder: Parquet files python refresh.py writes. Rebuilt from the inputs, often large, so kept out of git.
+# A dashboard that must carry its data (a deploy that uploads this folder) deletes the two lines below.
+data/*.parquet
+data/*.parquet.tmp

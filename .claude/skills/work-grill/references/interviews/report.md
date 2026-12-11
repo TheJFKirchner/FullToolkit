@@ -4,8 +4,8 @@ The whole interview for a report, new or changed. The `reports` skill is not nee
 
 ## Read first
 
-- The report exists: `page-map.json` in its folder (the project's map names the folder). It lists each section in order, the table it draws and its one-line purpose.
-- Nothing else. No reference page, no script, no visual file.
+- The report exists: `report.json` in its folder (the project's map names the folder). It lists each section in order with its id, the figure it shows and its one-line purpose.
+- Nothing else. No reference page, no script, no section file.
 
 ## Clear requests
 
@@ -15,7 +15,7 @@ The whole interview for a report, new or changed. The `reports` skill is not nee
 ## Ask only what is not obvious
 
 - Where it goes: which section, and where in the order.
-- What it ties to: a reader input, another section on the page.
+- A reader must be able to filter it: that is a dashboard, not a report. Say so.
 - Which piece is meant, when the request could name two.
 - What it draws on, when the request does not say: a script's figures, a loaded file, a file handed over.
 - Its words: say the default, never ask it. Text goes with it, filled from the data, no commentary.
@@ -43,5 +43,5 @@ Not for a change to what is already there.
 - The skill the builder uses: `reports`; and `design-plus` when a library piece is wanted.
 - What is wanted and where it goes. The storyline as agreed, word for word.
 - A library visual the user named: its id, nothing more. None named: the builder picks.
-- Never section ids, file names, or how to build it: the builder names them and reports what it added and where.
+- An existing section: its id. Never a new section's id, a file name, or how to build it: the builder names them and reports what it added and where.
 - A change to the data, then the sections, then the look: in that order, one builder at a time.

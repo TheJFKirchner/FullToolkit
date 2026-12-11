@@ -57,7 +57,7 @@ The `## Map` section of the project's `CLAUDE.md`. Create the file as `# <plan t
 - Project plan: [plan.md](plan.md)
 - Project log: [project-log.md](project-log.md)
 - Every file: [index.md](index.md)
-- Rerun steps: [rerun-steps.md](rerun-steps.md)
+- Refresh steps: [refresh-steps.md](refresh-steps.md)
 
 | Folder or key file | Holds |
 | --- | --- |
@@ -65,14 +65,14 @@ The `## Map` section of the project's `CLAUDE.md`. Create the file as `# <plan t
 | `analytics/` | Scripts: the monthly analytics. Goal 1 |
 | [analytics/monthly.py](analytics/monthly.py) | The monthly analytics: every figure the report and the export show |
 | `exports/` | Excel hand-outs: sales, one row per month. Goal 1 |
-| `reports/sales-review/` | The sales review report. Goal 1. Rerun: [rerun-steps.md](reports/sales-review/rerun-steps.md) |
+| `reports/sales-review/` | The sales review report. Goal 1. Rerun: [refresh-steps.md](reports/sales-review/refresh-steps.md) |
 ```
 
 - Lines above the table: each only once its file exists. A rerun project adds `- Latest version: <period>`.
-- The run order is not on the map: it is in the rerun steps (workspace `CLAUDE.md`, "Rerun steps").
+- The run order is not on the map: it is in the refresh steps (workspace `CLAUDE.md`, "Refresh steps").
 - A folder's row: what it holds, in a line, and its goal.
 - A key file's row: the file as a link.
-- Each report, deck and dashboard folder: its own row, ending `Rerun:` and a link to its `rerun-steps.md`.
+- Each report, deck and dashboard folder: its own row, ending `Rerun:` and a link to its `refresh-steps.md`.
 - A new folder gets its row when its first file is made.
 - The map is where a new thing's place is looked up: a row for every kind of thing the project keeps (inputs, queries, prep, scripts, tables, each output).
 - `inputs/` row: each file's source, the date it came, the window it covers.

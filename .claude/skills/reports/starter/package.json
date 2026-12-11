@@ -1,0 +1,19 @@
+{
+  "name": "page",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "report": "vite build --mode report",
+    "start": "python tool/start.py"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "echarts": "^6.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.2",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

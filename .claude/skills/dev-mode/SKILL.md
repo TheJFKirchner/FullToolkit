@@ -1,57 +1,67 @@
 ---
 name: dev-mode
-description: Entry point for dev mode, the author's view of a report, deck or dashboard. Use for "dev mode", "open X in dev mode", "show me the labels", a piece named by a dev label (S5, S5.chart, T1, F1, C1, A), a pasted reference line (`S5 · paid-by-month, report claims-review, file reports/claims-review/words/paid.json#s5_paid_by_month`), or questions about the red, green or orange marks or checked text. Not for building or changing an output's content (that is reports, presentation, dashboard) beyond finding what a label names.
+description: Entry point for dev mode, the author's view of a report, deck or dashboard. Use for "dev mode", "open X in dev mode", "show me the labels", a piece named by a dev label (S5, S5.chart, F1, C1), a pasted reference line (`S5 · paid-by-month, dashboard claims, file sections/overview/S5-paid-by-month.jsx, figure monthly.trend in tables/monthly.py`), or questions about the red, green or orange marks or checked text. Not for building or changing an output's content (that is reports, presentation, dashboard) beyond finding what a label names.
 ---
-- Author's view of an output: labels, marked text, source cards, reword by clicking
-- The file that gets sent carries none of it; the code lives in each tool
 
-| Output | Start | Read |
+# Dev mode
+
+The author's view of a report, deck or dashboard: labels, source cards, marked text, checked ticks, reword by clicking. The three work the same way. What a reader gets carries none of it.
+
+## Start
+
+Run in the output's folder.
+
+- `python tool/start.py --dev`: prints the address; Ctrl+C stops it. A person's command: it does not return. To let the user see it: start it and give the printed address.
+- A picture of the dev view: `python tool/shot.py --dev`.
+- `python tool/status.py` prints the same labels with each piece's file and figure.
+- Which output: the map's name. `dashboard.json`, `report.json`, `deck.json`.
+
+## Labels
+
+| Label | Piece | Its file |
 | --- | --- | --- |
-| Report | `python run.py dev` | `references/report.md` |
-| Deck | `node deck.js dev`, from the deck's folder | `references/deck.md` |
-| Dashboard | `python server.py --dev` (`?dev=1`) | `references/dashboard.md` |
+| `S5 · status-by-month` | a section or a slide | `sections/<tab>/S5-status-by-month.jsx`; a slide: `slides/<section>/S5-....jsx`. Its numbers: the figure its map line names |
+| `F1 · month` | a dashboard's filter, in map order | its line in the map |
+| `C1` | a commentary piece | the commentary words file on screen |
 
-Which output: `server.py` = dashboard; `slides/` = deck; `run.py` and no `server.py` = report; else ask. `page-map.json` is in all three: it does not tell them apart.
+- The label is the piece's permanent id. A slide's number on screen is its place in the map: match on the id.
+- Parts, named on hover: `S5.title`, `.chart` (a second: `.chart2`), `.cards`, `.table`, `.textbox`, `.text`, `.bullets`, `.commentary`; on a slide also `.kicker`, `.headline`, `.footnote`. All are in the piece's file.
+- Click a label: copies one line and pins its card: `S5 · status-by-month, dashboard <folder>, file <path>, figure monthly.status_mix in <table file>`. The card's buttons copy the same line for a part. A pasted line names the file: open it.
+- The card: Data (the data file and when it changed, the figure). Pinned, under Details: File, Figure, Library items, Filters it follows and does not, Figures (each figure in its words: name, format, value now), Purpose, Built.
 
-| Label | Piece |
-| --- | --- |
-| S | section or slide |
-| T | report text |
-| F | control or filter |
-| C | generated commentary |
-| A | report answer box |
+## Marks
+
+Per title, sentence block, bullet or commentary line.
 
 | Look | Means |
 | --- | --- |
-| green | formula sentence |
-| red | written |
-| stronger red | typed figure |
+| light green | holds a figure from the data; the figure itself is darker, and hover names it and its format |
+| light red | written, no figure. Every commentary line |
+| red number | typed into the words. Years are not marked |
 | orange | checked |
-| stronger green | calculated figure |
-| green corner count | every one of that kind checked |
 
-- Labels: always shown on every piece in dev mode; hover adds the part names and the source card
-- Marks apply to every text, a report's text boxes included
-- One rule for ticks: anything a person wrote gets one, wherever it sits (section, text box, title, note). Only a sentence whose figures all come from the data has none
-- A note's tick: kept against its id and exact words (reworded: unchecked again); a note used in two places is ticked once for both; counted as written, not as commentary
-- Generated commentary goes back to red each time it is regenerated
-- A note (`[[C1]]`, from the commentary words file of the version on the page): marked as written; hover shows `C1: <source>`; a click edits the note in that file, and no other version's
-- Source card on hover: Data; the rest under Details on the pinned card (click the label)
+- Not marked: text a card or table takes from its figure, axis names, legends, table headings.
+- Corner: "Dev marks: on / off", and the counts ("5 written (1 checked)"): click jumps to the next unchecked; green when all are.
 
-- Parts: `<label>.<part>` (`S5.chart`). A pasted reference line names the file: open it
-- `S5.chart` is the picture's block, written `file#name` (a report or a dashboard: `visuals/<topic>.visual.js#<id>`; a deck: `slides/<group>.visual.js#<slide>`): its header names the data and columns, its run checks show on the source card
-- A block that starts `// same as: <id>` draws that other block's picture on its own columns: a change to one of them only is the tool's own skill's change page
-- A figure typed in a visual script is marked stronger red (static check); every other figure in a visual comes from rows
-- Bare label: `python run.py list`, a deck's `node deck.js list`, a dashboard's `python run.py status`
-- A deck slide's number is its place in `page-map.json`'s `slides`: it changes when the map does. Match on the name when they disagree, and say so
+## Checked ticks
 
-Editing
-- Reports, decks: titles, bullets, text. Dashboards: notes, and a section's headline, note lines and basis. Figures locked, saved back as placeholders
-- Figure, chart or layout change: ask by label, make it through the tool's own skill. Moving, adding or dropping a piece, tab, control or motion is an edit to `page-map.json`
+- Hover written or typed text, click its tick. Click again to uncheck.
+- Kept in `dev-checked.json` in the output's folder: never edit or delete; keep it when the output moves.
+- New data keeps a tick; changed words lose it. A renamed file starts unchecked.
+- A commentary tick is kept per words file: one made on October's words does not carry to November's. Regenerated commentary is unchecked again.
+- A damaged file: nothing shows checked and it is never overwritten. Fix or delete it.
 
-Rules
-- Before changing a piece named by label, say in one line what it is now
-- `dev-checked.json` in an output's folder (a deck: in `slides/`): the author's record of checked text; never edit or delete; keep it when the output moves
-- A note's tick is kept per version: one made on October's words does not carry to November's. A deck with a `version` line keeps its ticks in `slides/dev-checked.<version>.json`
-- Dev mode records nothing in project logs
-- Browser windows for looking run hidden unless the user asks; to view it themselves, start the command and give the printed address
+## Reword by clicking
+
+- Click a title or headline, a sentence block, a bullet or a commentary line. Save: the button or Ctrl+Enter. Cancel: Esc.
+- A figure is a locked chip: delete it or drag it; it saves back as the same figure.
+- A save writes only that text in the piece's file, or that one piece in the commentary words file on screen.
+- Refused: the file changed since the page loaded (reload); a figure the text did not hold; a title with a quote mark; text that holds code.
+- A figure, a chart, the layout, or text that holds code: ask by label; the change is the output's own skill's.
+
+## Rules
+
+- Before changing a piece named by label, say in one line what it is now.
+- Dev mode records nothing in project logs.
+- A deck's build steps are off in dev mode: every part shows.
+- Browser windows for looking run hidden unless the user asks.

@@ -1,65 +1,98 @@
-# Add a section
+# Add a section, a tab, or a new dashboard
 
-Goes with `dashboard-basics.md` and `<lib>/support/topics.md`.
+A section is three things: a figure in a table file, one JSX file, one line in the map.
 
 ## A new dashboard
 
-1. Copy the folder `<skill>/starter-plain/` to the project's dashboard folder. It is the tool with empty settings: no data, no sections.
-2. The data: fill `TABLES` in `load.py`, and `TABLE` and `DATE_COLUMN` in `masthead.py`; then load (`dashboard-basics.md`, "The data"). `python run.py status` lists the loaded tables and their columns.
-3. `page-map.json`: the title, the tabs, the filters, and the `purpose` lines from your brief, word for word. `dashboard.config.json`: `dataSource`, the source named under the page top.
-4. Each filter kind's control (`dashboard-basics.md`, "Filters").
-5. The topics, tables and section ids: yours to name, unless your brief names them.
+1. Copy `.claude/skills/dashboard/starter/` whole, to the folder your brief names.
+2. Edit `dashboard.json`; replace `tables/example.py` and `sections/main/S1-example.jsx` with your own.
+3. `theme/`: `change-the-look.md`. Filters: `filters.md`. No commentary asked for: delete the example files in `commentary/`.
+4. `npm install`, then `python refresh.py`.
+5. Write `refresh-steps.md` (the workspace's "Refresh steps").
 
-- Folders the starter does not have, made when first needed: `calculations/`, `words/`, `visuals/`, `controls/`, `prepare/`.
+## The map
 
-## Design the section
+`dashboard.json`:
 
-Start from the section's purpose line. Its job decides its form.
+```json
+{
+  "title": "Claims dashboard",
+  "description": "Paid claims by month, type and member",
+  "source": "Comes from claims data, October 2024 to September 2026",
+  "settings": { "claims_file": "../inputs/claims.csv" },
+  "filters": [ { "name": "month", "label": "Month", "control": "period", "all": "All months" } ],
+  "tabs": [
+    { "id": "overview", "label": "Overview", "sections": [
+      { "id": "S2", "figure": "monthly.trend", "purpose": "How paid moves month by month." }
+    ] }
+  ]
+}
+```
 
-| The section's job | Form |
+- A section's line: its `id`, the `figure` it shows (`<table>.<function>`), its `purpose`.
+- `id`: the next number never used in this dashboard. `python tool/status.py` lists them.
+- `purpose`: your brief's line, as given. None given: one line of your own, and say so.
+- Its place in the list is its place on the tab. A new tab: a new entry in `tabs`, and a folder of its `id` under `sections/`.
+
+## Its figure
+
+- In a table file, in Python: `data.md`. Use a table that exists when one has the columns.
+- Return everything the section shows: the chart's rows, and each value its sentences name (a top three, a median, a change).
+
+## Its file
+
+`sections/<tab id>/S<n>-<short-name>.jsx`:
+
+```jsx
+// S2: paid by month, with a sentence naming the largest month. Figure: monthly.trend.
+import { Section, Chart, Text, Fig, Commentary } from "../../tool/index.js";
+
+const paidLine = (() => {
+  // CT-35 plain-line, copied from the design library
+  const label = "month"; const value = ["paid"]; const format = "$short";
+  return (rows, h) => ({ /* the library chart, pasted unchanged */ });
+})();
+
+export default function S2({ data }) {
+  const top = data.top3[0];
+  return (
+    <Section title="Paid by month">
+      <Chart option={paidLine} rows={data.rows} />
+      <Text>The largest month was <Fig v={top.month} f="month" /> at <Fig v={top.paid} f="$short.1" />.</Text>
+      <Commentary id="C1" />
+    </Section>
+  );
+}
+```
+
+- Line 1: the id, what it shows, its figure.
+- `data` is what the figure returned: a table as a list of rows, a dict as an object.
+- Every number in a sentence is a `<Fig>` of a value the figure returned. Never typed, never worked out here. The check notes a `.sort(`, `.filter(` or `.reduce(`.
+- `<Commentary id>`: only when your brief asks for commentary. The piece itself: the `commentary` skill.
+
+`<Fig f="...">` formats; `+` before any of them shows the sign:
+
+| Format | Gives |
 | --- | --- |
-| Open a tab | A summary band: three or four figures in one row (figure tiles, HC-15; with a sentence, LY-12), with `"hero"` under the map's `kind` |
-| One number matters | A hero card |
-| A trend over time | A line by month; the headline says the turn |
-| A ranking or a split | Bars, largest first |
-| One group against the rest | Bars, one kept in colour |
-| The rows behind a figure | A table |
-| A caveat on the data | A callout text box |
-
-- Each tab opens with a summary, then goes from the widest view to the detail.
-- A headline that holds under every filter. A section that cannot: its table ignores that filter.
-- Figures and small charts side by side in a row; one wide chart alone.
-- Vary the form down a tab. Never the same form three sections running.
-- No movement unless the brief asks for it.
-- Never: a chart with more than 20 bars or 8 lines, a decorative line or bar, a figure with no label.
+| `,` `,.2` | 1,234.5 · 1,234.50 |
+| `$,` `$,.2` | $1,235 · $1,234.50 |
+| `short` `short.1` | 1.2K · 7.0M |
+| `$short` `$short.1` | $660K · $660.0K |
+| `.1%` | 5.2%, from 0.052 |
+| `month` | Sep 26, from 2026-09 |
+| `text` | as it is |
+| `{v} days` `{v.1} points` | 12 days · 4.1 points |
 
 ## A library piece
 
-- Finding it and copying its code: the `design-plus` skill.
-- A chart, table, hero card or text box lands as the section's block ("Its picture"), with `const file = "rows";` and your `// note:` lines in place of its `// Use for` line.
-- Then: its entry in `words/<topic>.json` (headline, note, basis); the map: the id in its tab's `sections`, `"<id>": "<topic>.<table>"` under `draws`; `python run.py check`, then `status`.
-- A text box: its table returns one row of figures. Rewrite its sentences; figures stay `h.format(h.first(rows, figure), format)`.
-- A chart with a `// loads:` line needs internet. A map chart: also copy `<lib>/support/maps/<map>.js` and its licence to `lib/maps/`.
-- Nothing fits, or the brief asks for the dashboard's own: "Your own visual", below.
+Which one: the `design-plus` skill's main page, "Which visual". Your brief names one: that one, always.
 
-## Its table
+- A chart (`items/charts/<id>.visual.js`): its own block, `const <name> = (() => { ... })();`. Paste the file inside as it is; drop `const file` and the `export const` lines; `export default` becomes `return`. Set its column consts to the figure's columns. Two charts in a section: two blocks, two names.
+- A hero card, a table, a text box (`items/<kind>/<id>.jsx`): copy the component function, not its `sample` or `Preview`. Pass the columns as props.
+- No `.jsx` beside the item yet: write the section's own from the item's `.visual.js`, keeping its `class` names and a `data-lib="<id>"` on its outer element. Say so in your reply.
+- A copy is the section's own: edit it freely. Nothing links back to the library.
 
-- Named `<topic>.<table>`. Your brief names one: that one. Otherwise yours: a table the topic already has before a new one.
-- In the topic's `TABLES` already: draw it. A column or figure it lacks: add it there. Never a second table for the same rows.
-- Not there: add its function to `calculations/<topic>.py` and its name to `TABLES` (`<lib>/support/topics.md`, "Tables").
-- No file for the topic yet: make `calculations/<topic>.py`, `words/<topic>.json` and `visuals/<topic>.visual.js`.
+## Then
 
-## Its picture
-
-- A block under the section's id in `visuals/<topic>.visual.js`, at the end of the file. Never a file for one section.
-- Your brief names a library piece: copy that piece, always.
-- It names none, and the file already holds the picture wanted on other columns: a `same as` block (`<lib>/support/topics.md`, "The same picture on other columns").
-
-## Your own visual
-
-- Its block in `visuals/<topic>.visual.js`: the marker line, line 1 `// own`, then `// note:` lines.
-- It needs a `const file = "rows";` line, one const per column the body reads, `const format`, and one `export default (rows, h) => ...`.
-- The body returns one of: an ECharts option (echarts.apache.org/en/option.html); a draw function `(el) => { ... }` with a `// loads: <url>` line for its library; HTML from `` h.html`...` `` with the kit classes (`lib-panel`, `lib-cards`, `lib-card`, `lib-lab`, `lib-big`, `lib-table`).
-- Helpers: `h.fmt(format)`, `h.format(v, spec)`, `h.title(column)`, `h.first(rows, column)`, `h.unique(rows, column)`, `h.theme`. More, and the number formats and style classes: the `design-plus` skill's `references/writing-a-picture.md`.
-- A reference line, an average, a share: a column its table returns. The visual never works it out.
-- No tooltip (the runtime adds it). No figure typed in the script's text.
+- `python tool/check.py`.
+- Your reply: each section's id, tab and place, its figure, the library pieces used, and anything you wrote a purpose for.

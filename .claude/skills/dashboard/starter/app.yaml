@@ -1,0 +1,3 @@
+# Databricks Apps: after pip install -r requirements.txt, npm install and npm run build, it runs this command.
+# Databricks puts the app's port where $DATABRICKS_APP_PORT stands (the only value it fills in); the app listens on all addresses.
+command: ["python", "tool/serve.py", "--host", "0.0.0.0", "--port", "$DATABRICKS_APP_PORT"]

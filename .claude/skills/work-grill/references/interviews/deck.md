@@ -4,8 +4,8 @@ The whole interview for a slide deck, new or changed. The `presentation` skill i
 
 ## Read first
 
-- The deck exists: `slides/page-map.json` in its folder (the project's map names the folder). It lists the slides in order, each one's section of the deck, the table it draws and its one-line purpose.
-- A slide will show figures from the project's report or dashboard: that output's `page-map.json` too, for the tables it already has.
+- The deck exists: `deck.json` in its folder (the project's map names the folder). It lists the slides in order with their ids, each one's section of the deck, the figure it shows and where that figure comes from, and its one-line purpose.
+- A slide will show figures from the project's report or dashboard: that output's map too (`report.json`, `dashboard.json`), for the figures it already has.
 - Nothing else. No reference page, no script, no slide file.
 
 ## Clear requests
@@ -16,9 +16,9 @@ The whole interview for a slide deck, new or changed. The `presentation` skill i
 ## Ask only what is not obvious
 
 - Where it goes: which section of the deck, and where in the order.
-- Which piece is meant, when the request could name two.
-- What each new slide shows, and the table it reads, when the request does not say.
-- Its words: say the default, never ask it. Text goes with it, filled from the data, no commentary.
+- Which piece is meant, when the request could name two. A slide named by its id (`S5`) is clear.
+- What each new slide shows, when the request does not say.
+- Its words: say the default, never ask it. Text goes with it, its figures worked out from the data, no commentary.
   - Ask only what it should highlight, when the request does not say.
   - The request mentions commentary or a judgement: the `commentary` skill. Ask who writes it (agent or user) and what it is about.
 
@@ -34,10 +34,10 @@ Not for a change to what is already there.
 
 ## Say, never ask
 
-- A deck works nothing out. Every chart, table and figure comes from a table that exists already.
-- First choice for a slide's table: one the project's report or dashboard already has, so the slide and that output can never disagree. A dashboard's table: also the filter choices the slide shows it at.
-- A table or a number that does not exist yet: its own brief item, in the report, the dashboard or the project's script, before the deck's.
-- A wrong number is never fixed in the deck: the report, dashboard or script it reads is fixed, then the deck is built again.
+- Every chart, table and figure is worked out from the data. Nothing is typed.
+- First choice for a slide's figure: one the project's report or dashboard already has, so the slide and that output can never disagree. A dashboard's figure: also the filter choices the slide shows it at.
+- A figure nobody has yet (the three largest months, a share): the builder adds it to the deck's own table file. No other output is changed for a deck unless the user asks.
+- A wrong number is never fixed in a slide: it is fixed where it is worked out, then the deck is built again.
 - A long deck gets a divider slide per section. A short one needs no introduction.
 - Told "just do it": list what you assumed.
 
@@ -45,7 +45,7 @@ Not for a change to what is already there.
 
 - The skill the builder uses: `presentation`; and `design-plus` when a library piece is wanted.
 - What is wanted and where it goes. The storyline as agreed, word for word. Live or read.
-- Per new slide: what it shows and the table it reads.
+- Per new slide: what it shows, and the output it borrows from when there is one.
 - A library slide or visual the user named: its id, nothing more. None named: the builder picks.
-- Never slide names, file names, or how to build it: the builder names them and reports what it added and where.
+- An existing slide: its id. Never a new slide's id, a file name, or how to build it: the builder names them and reports what it added and where.
 - One builder at a time.

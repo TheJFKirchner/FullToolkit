@@ -1,46 +1,35 @@
 # Look and motion
 
-Goes with `deck-basics.md`. Each is a file copied from `<lib>/items/` and one map line. The lists: `<lib>/support/index/` (`themes.md`, `font-sets.md`, `card-frames.md`, `motion.md`, `effects.md`).
+## The look
 
-| Piece | Copy | Map line |
-| --- | --- | --- |
-| Theme (TH) | `themes/<id>-<name>.css` to `support/theme.css`. A theme with its own font is a folder: its `theme.css`, with its `theme-fonts.css` and licence `.txt` | `"theme": "support/theme.css"` |
-| Font set (FS) | `font-sets/<id>-<name>.css` to `support/fonts.css`. One with its own font is a folder: its `fonts.css` and licence `.txt` | `"fonts": "support/fonts.css"` |
-| Card frame (CF) | `card-frames/<id>-<name>.css` to `support/card-frame.css` | `"card_frame": "support/card-frame.css"` |
-| Chart motion (MO) | `motion/<id>-<name>.js` to `support/motion/<name>.js` | `"motion": { "<slide>": "<name>" }` |
-| Effect between slides (FX) | `effects/<id>-<name>.css` to `support/motion/<name>.css` | `"transition": "<name>"` for the deck, or `"transitions": { "<slide>": "<name>" }` |
-| Parts appearing on a click | `effects/FX-02-fade-in.css` to `support/motion/fade-in.css` | `"builds": { "<slide>": ["chart", "bullets"] }` |
+- Theme and fonts: copy a library theme's CSS over `theme/theme.css`, a font set's over `theme/fonts.css`. Which one: the `design-plus` skill's main page; the brief names one: that one.
+- One colour or size for this deck: the value in `theme/theme.css`. Never in a slide, never in `tool/`.
+- A slide's layout is its own: the layout function in its file. `<Slide className="section-divider">`: a title layout. `<Headline as="h1">`: a large title.
 
-## Look
+## Between slides
 
-- Theme: edit a colour in the deck's copy freely; every visual follows.
-- A hero card's file never sets a font, a border, a fill or a text size: change the font set or the card frame.
-- One slide's card in another frame: copy it as `support/card-frame-<name>.css`; `"card_frames": { "<slide>": "support/card-frame-<name>.css" }`.
-- A visual that does not suit the deck's frame: `"card_frames": { "<slide>": "standard" }`. The check says when.
-- The deck's title: `"title"` in the map.
+In the map:
 
-Spacing and sizes, in `support/styles.css`:
+- `"transition"`: `none`, `fade`, `slide`, `convex`, `concave`, `zoom`. On a slide's line: that slide only.
+- `"speed"`: `default`, `fast`, `slow`.
+- A library effect: copy `items/effects/<id>-<name>.css` to `theme/motion/<name>.css`, then `"transition": "<name>"`.
 
-| Setting | Spaces |
-| --- | --- |
-| `--slide-padding`, `--slide-padding-top`, `--slide-padding-bottom` | slide edges (bottom leaves room for the bar) |
-| `--content-gap` | headline to body |
-| `--split-gap` | chart to commentary |
-| `--text-size`, `--h2-size`, `--footnote-size` | body, headlines, footnotes (pt) |
-| `--acronyms: "LOB SNF"` | the deck's own acronyms in names built from columns |
+## Build steps
 
-## Motion
+Parts of a slide shown one click at a time.
 
-Only when the brief asks for it.
+- On the slide's line: `"builds": ["chart", "bullets"]`: those parts, in that order. A part is `kicker`, `headline`, `chart`, `cards`, `table`, `text`, `bullets`, `commentary` or `footnote`; a second of a kind: `chart2`. The check refuses any other name.
+- `"build": "fade-in"` in the map: the effect file `theme/motion/fade-in.css` runs every build step. Left out: a plain fade.
 
-- A chart motion moves a visual the slide already has, when the slide is shown and on Replay: draw-in (line, area), grow (bars, columns, meter bars), count-up (hero card, big figure, table total), focus (all but one in grey: `{ "kind": "focus", "on": "West" }`). One of two visuals on a slide: `"<slide>.<spot>"`.
-- Between slides, built in, no file: `none`, `fade`, `slide`. No `transition` line: `slide`.
-- `builds`: the slide's spots in the order they appear, one click each. A spot not listed is there from the start.
-- Print, pictures, the check, dev mode and reduced motion show every part, with no effect.
-- An effect of the deck's own: `support/motion/<name>.css`, its rules starting `[data-transition="<name>"]`.
-- An animated chart (AN) is a chart, not a motion: a slide job.
+## Motion in a chart
 
-## The shared drawing code
+- Copy `items/motion/<id>-<name>.js` to `theme/motion/<name>.js`.
+- On the slide's line: `"motion": { "chart": "draw-in" }`. One that takes a setting: `{ "chart": { "kind": "focus", "on": "Facility" } }`.
+- The library's motions: draw-in, grow, count-up, focus.
+- Motion earns its place when it shows the point (a line that draws to its peak). Never on every slide.
 
-- `list` says when `support/engine/` differs from the library's.
-- Refresh it only when asked, or when a copied piece does not draw right: delete `support/engine/`, then build.
+## Then
+
+- `python tool/check.py`: it counts the build steps and motions against the map, and names a motion or effect whose file is missing.
+- Pictures and the check show every part, with no transition.
+- Your reply: what changed and which library item it came from.

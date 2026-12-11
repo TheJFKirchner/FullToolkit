@@ -43,22 +43,15 @@ const themeOf = I.themeOf;
 const fontsOf = I.fontsOf;
 const tokensBlock = I.tokensBlock;
 
-/* The deck stylesheet without its colour and font tokens (those come from the theme). */
+/* The deck stylesheet without its colour and font tokens (those come from the theme), for the previews of slide items.
+   Its master is the library's own support/deck.css (the old deck tool's base-styles.css it was first written from is gone):
+   the build reads it and writes it back unchanged but for its first comment line. */
 function deckCss(theme) {
-  // the presentation skill's stylesheet, first that exists: beside this skill (both in .claude/skills), beside the library
-  // in an installed workspace (.claude), the repo's working copy (the library lives in Toolkit Update/), the bundle's copy (claude, no dot)
-  const ref = ['skills', 'presentation', 'references', 'base-styles.css'];
-  const skillCss = [path.join(SKILL, '..', ...ref.slice(1)), path.join(LIB, '..', '.claude', ...ref), path.join(LIB, '..', '..', '.claude', ...ref), path.join(LIB, '..', 'claude', ...ref)].find(p => fs.existsSync(p));
-  if (!skillCss) {
-    // a copy of the library without the skill beside it: reuse the stylesheet a slide item already carries
-    const one = I.items().find(i => i.h.type === 'slide');
-    if (!one) throw new Error('no presentation skill beside the library and no slide item to take the stylesheet from');
-    return one.text.match(/<style id="deck-css">\n([\s\S]*?)\n<\/style>/)[1];
-  }
-  const base = fs.readFileSync(skillCss, 'utf8').split('\r\n').join('\n');   // a git checkout may give CRLF
-  return base.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^:root \{[\s\S]*?^\}/m, block =>
-    block.split('\n').filter(l => !Object.keys(theme.css).some(k => l.trim().startsWith(k + ':'))).join('\n'))
-    .replace(/\n\s*\n+/g, '\n').trim();
+  const f = path.join(LIB, 'support', 'deck.css');
+  if (!fs.existsSync(f)) throw new Error('support/deck.css is missing: the slide previews\' stylesheet; restore it from git');
+  const base = fs.readFileSync(f, 'utf8').split('\r\n').join('\n').replace(/^\/\*[^\n]*\*\/\n/, '');   // without its first comment line
+  return base.replace(/^:root \{[\s\S]*?^\}/m, block =>
+    block.split('\n').filter(l => !Object.keys(theme.css).some(k => l.trim().startsWith(k + ':'))).join('\n')).trim();
 }
 
 /* ---------- the shared lines every item carries: fit, theme, charts, and motion when asked ---------- */

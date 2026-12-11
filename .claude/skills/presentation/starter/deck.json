@@ -1,0 +1,15 @@
+{
+  "title": "Deck",
+  "data": "data",
+  "settings": {
+    "groups": 3
+  },
+  "sections": {"main": "Overview"},
+  "transition": "slide",
+  "build": "fade-in",
+  "slides": [
+    {"id": "S1", "section": "main", "bar": false, "purpose": "The title slide: what the deck covers and when. Replace it."},
+    {"id": "S2", "section": "main", "figure": "example.by_month", "purpose": "An example slide: a measure by month and its largest month. Replace it.",
+     "motion": {"chart": "draw-in"}, "builds": ["bullets"]}
+  ]
+}

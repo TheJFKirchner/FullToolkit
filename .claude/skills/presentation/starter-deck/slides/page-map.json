@@ -1,9 +1,0 @@
-{
-  "title": "WORD: the deck's title",
-  "theme": "support/theme.css",
-  "fonts": "support/fonts.css",
-  "fonts_from": "theme",
-  "slides": [],
-  "draws": {},
-  "purpose": {}
-}

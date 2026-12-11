@@ -1,0 +1,74 @@
+/* The page's frame: masthead, tab row, filter band, sections, commentary, tags. Theme tokens only (theme/theme.css).
+   In the "base" layer, so theme/theme.css (unlayered) always wins. Never edited per dashboard: a look changes in theme/. */
+@layer base {
+:root {
+  --page-width: 1200px;
+  --section-gap: 18px;
+  --section-pad: 18px;
+  --chart-height: 340px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--wash, var(--paper)); color: var(--ink); font-family: var(--body-font, system-ui, sans-serif); font-size: 14px; line-height: 1.5; }
+.page { padding-bottom: 48px; }
+.page-col { max-width: calc(var(--page-width) + 64px); margin: 0 auto; padding-left: 32px; padding-right: 32px; }
+@media (max-width: 640px) { .page-col { padding-left: 16px; padding-right: 16px; } }
+.page-loading, .page-error { max-width: var(--page-width); margin: 0 auto; padding: 24px 32px; color: var(--muted); }
+.page-error { color: var(--bad); white-space: pre-wrap; }
+h1, h2 { color: var(--navy); font-family: var(--heading-font, inherit); }
+
+.masthead { background: var(--paper); border-bottom: 1px solid var(--rule); }
+.masthead-in { display: flex; justify-content: space-between; align-items: center; gap: 8px 28px; min-height: 60px; padding-top: 8px; padding-bottom: 8px; flex-wrap: wrap; }
+.masthead h1 { margin: 0; font-size: 19px; font-weight: var(--heading-weight, 600); line-height: 1.2; }
+.masthead .description { margin: 0; color: var(--muted); font-size: 14px; }
+.masthead .meta-line { display: flex; gap: 14px; margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.masthead .meta-line b { font-weight: 600; color: var(--ink); }
+
+.tab-bar { position: sticky; top: 0; z-index: 20; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.tab-list { display: flex; gap: 4px; overflow-x: auto; }
+.tab-list button { flex: none; min-height: 50px; margin-bottom: -1px; padding: 14px 16px 11px; font: inherit; font-size: 15px; font-weight: 600; border: 0; background: none; cursor: pointer; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; }
+.tab-list button:hover { color: var(--navy); background: var(--tint, var(--wash)); }
+.tab-list button[aria-selected="true"] { color: var(--navy); border-bottom-color: var(--blue); }
+
+.filter-band { background: var(--paper); border-bottom: 1px solid var(--rule); }
+.filter-band > .page-col { padding-top: 14px; padding-bottom: 14px; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 24px; }
+.filter-row > .filter { flex: none; max-width: 100%; min-width: 0; }
+.filter-chips { margin-top: 12px; }
+
+.tab-panel { padding-top: 28px; }
+.sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section-gap); }
+.section { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--rule); border-top: 3px solid var(--blue); border-radius: var(--radius, 2px); padding: var(--section-pad); }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
+.section-head h2 { margin: 0; font-size: 1.15em; font-weight: 600; line-height: 1.3; max-width: 62em; text-wrap: balance; }
+.section-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.section-loading { min-height: 120px; display: grid; place-items: center; color: var(--muted); }
+.section-error { padding: 10px 12px; border-left: 3px solid var(--bad); background: var(--wash); color: var(--ink); white-space: pre-wrap; }
+.section.refreshing > .section-body { opacity: .55; transition: opacity .15s; }
+.section-text { margin: 0; max-width: 85ch; }
+.bullets { margin: 0; padding-left: 20px; max-width: 85ch; }
+.bullets li { text-wrap: pretty; }
+.fig { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* a filter this section's table does not have, while it is set: a small tag on the card's top edge */
+.scope-tags { position: absolute; top: 0; left: 12px; z-index: 2; display: flex; gap: 6px; transform: translateY(-50%); }
+.scope-tag { font-size: 11px; line-height: 16px; color: var(--muted); background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; padding: 0 6px; white-space: nowrap; }
+
+.chart { position: relative; height: var(--chart-height); min-width: 0; }
+.chart-failed { padding: 12px; font-size: 14px; color: var(--bad); border: 1.5px dashed var(--bad); border-radius: var(--radius); }
+
+.commentary { margin: 0; padding: 8px 12px; background: var(--wash); border-left: 3px solid var(--navy); }
+.commentary ul { margin: 0; padding-left: 18px; }
+.commentary li { margin: 2px 0; }
+
+.page-foot { margin-top: 48px; padding: 16px 0 28px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--muted); }
+
+@media print {
+  .tab-bar, .filter-band { display: none; }
+  .section { break-inside: avoid; }
+}
+} /* @layer base */
+
+/* ---- the period switch's frame in a filter band (its label over the switch, as the other controls) ---- */
+.cl-period { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
+.cl-period .lib-seg button { min-width: 44px; }
+.cl-period-row { display: flex; flex-wrap: wrap; gap: 8px; }

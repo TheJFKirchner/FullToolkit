@@ -1,0 +1,200 @@
+/* controls.css: the filter controls' looks, each control's own css from the library, unchanged. Written by build-index.js; do not edit. */
+
+/* ---- CL-01 ---- */
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.lib-chips { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .lib-chips { --cl-h: 44px; } }
+.sh-controls .lib-chips { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.lib-chips:focus-visible, .lib-chips :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.lib-chips:disabled, .lib-chips :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .lib-chips, .lib-chips * { transition: none !important; } }
+.lib-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lib-chip { display: inline-flex; align-items: stretch; gap: 0; min-height: var(--cl-h); box-sizing: border-box; padding: 0 0 0 12px; font-size: 14px; font-weight: 600; line-height: calc(var(--cl-h) - 3px); white-space: nowrap; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); overflow: visible; }
+.lib-chip button { display: grid; place-items: center; width: calc(var(--cl-h) - 4px); height: auto; margin-left: 10px; padding: 0; font: inherit; color: inherit; background: transparent; border: 0; border-left: 1px solid color-mix(in srgb, var(--cl-line) 40%, transparent); border-radius: 0; cursor: pointer; transition: background .12s, color .12s; }
+.lib-chip button:hover, .lib-chip button:active { background: var(--cl-on); color: var(--cl-on-fg); }
+.lib-chip:has(button:disabled) { opacity: .45; } .lib-chip button:disabled { opacity: 1; background: transparent; color: inherit; }
+
+/* ---- CL-02 ---- */
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.lib-seg { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .lib-seg { --cl-h: 44px; } }
+.sh-controls .lib-seg { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.lib-seg:focus-visible, .lib-seg :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.lib-seg:disabled, .lib-seg :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .lib-seg, .lib-seg * { transition: none !important; } }
+.lib-seg { display: inline-flex; flex-wrap: nowrap; max-width: 100%; }
+.lib-seg button { position: relative; min-height: var(--cl-h); padding: 0 16px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: 0; cursor: pointer; transition: background .12s, color .12s; }
+.lib-seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); } .lib-seg button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.lib-seg button + button { margin-left: -1.5px; }
+.lib-seg button:hover { background: var(--cl-soft); }
+.lib-seg button[aria-pressed="true"] { background: var(--cl-on); color: var(--cl-on-fg); cursor: default; }
+.lib-seg button:focus-visible { z-index: 1; }
+
+/* ---- CL-03 ---- */
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.lib-gate { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .lib-gate { --cl-h: 44px; } }
+.sh-controls .lib-gate { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.lib-gate:focus-visible, .lib-gate :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.lib-gate:disabled, .lib-gate :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .lib-gate, .lib-gate * { transition: none !important; } }
+.lib-gate { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; font-size: 14px; color: var(--cl-text); }
+.cl-label { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-muted); }
+.lib-gate .cl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; min-height: var(--cl-h); }
+.lib-gate label { display: inline-flex; align-items: center; gap: 10px; min-height: var(--cl-h); font-weight: 600; color: var(--cl-fg); }
+.lib-gate input[type="range"] { width: 160px; height: var(--cl-h); margin: 0; accent-color: var(--cl-ring); cursor: pointer; border-radius: var(--radius); }
+.lib-gate output { min-width: 3ch; font-weight: 700; color: var(--cl-fg); font-variant-numeric: tabular-nums; }
+.lib-gate .cl-shown { font-size: 13px; color: var(--cl-muted); }
+.lib-gate label:has(input:disabled) { opacity: .45; } .lib-gate input:disabled { opacity: 1; }
+
+/* ---- CL-04 ---- */
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.lib-btnrow { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .lib-btnrow { --cl-h: 44px; } }
+.sh-controls .lib-btnrow { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.lib-btnrow:focus-visible, .lib-btnrow :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.lib-btnrow:disabled, .lib-btnrow :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .lib-btnrow, .lib-btnrow * { transition: none !important; } }
+.lib-btnrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.lib-btnrow .lib-btn, .lib-btnrow .lib-mini { min-height: var(--cl-h); box-sizing: border-box; margin: 0; padding: 0 18px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; border: 1.5px solid var(--cl-line); border-radius: var(--radius); cursor: pointer; transition: background .12s, color .12s, border-color .12s; }
+.lib-btnrow .lib-btn.pri { color: var(--cl-on-fg); background: var(--cl-on); border-color: var(--cl-on); }
+.lib-btnrow .lib-btn.pri:hover { background: color-mix(in srgb, var(--cl-on) 82%, var(--cl-on-fg)); border-color: color-mix(in srgb, var(--cl-on) 82%, var(--cl-on-fg)); }
+.lib-btnrow .lib-btn.sec, .lib-btnrow .lib-mini { color: var(--cl-fg); background: var(--cl-bg); }
+.lib-btnrow .lib-btn.sec:hover, .lib-btnrow .lib-mini:hover { color: var(--cl-fg); background: var(--cl-soft); }
+.lib-btnrow .lib-mini { padding: 0 12px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.lib-btnrow button:active { transform: translateY(1px); }
+
+/* ---- CL-05 ---- */
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.cl-select { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .cl-select { --cl-h: 44px; } }
+.sh-controls .cl-select { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.cl-select:focus-visible, .cl-select :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.cl-select:disabled, .cl-select :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .cl-select, .cl-select * { transition: none !important; } }
+.cl-select { position: relative; display: flex; flex-direction: column; gap: 6px; width: 220px; max-width: 100%; }
+.cl-label { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-muted); }
+.cl-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: var(--cl-h); box-sizing: border-box; padding: 0 12px 0 14px; font: inherit; font-size: 14px; font-weight: 600; text-align: left; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); cursor: pointer; transition: background .12s; }
+.cl-trigger:hover, .cl-trigger[aria-expanded="true"] { background: var(--cl-soft); }
+.cl-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-chev { flex: none; width: 12px; height: 8px; transition: transform .15s; }
+.cl-trigger[aria-expanded="true"] .cl-chev { transform: rotate(180deg); }
+/* the list is always on paper, on the band too: it takes the plain colours back */
+.cl-pop { --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); position: absolute; z-index: 30; top: 100%; left: 0; min-width: 100%; box-sizing: border-box; margin: 6px 0 0; background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-radius: var(--radius); box-shadow: 3px 3px 0 var(--shadow); }
+.cl-pop[hidden] { display: none; }
+.cl-list { max-height: 264px; overflow-y: auto; padding: 4px 0; list-style: none; }
+.cl-list [role="option"] { position: relative; display: flex; align-items: center; min-height: var(--cl-h); box-sizing: border-box; padding: 0 14px 0 38px; font-size: 14px; cursor: pointer; }
+.cl-list [role="option"].is-active { color: var(--navy); background: var(--tint); box-shadow: inset 3px 0 0 var(--navy); }
+.cl-list [role="option"][aria-selected="true"] { font-weight: 600; color: var(--navy); }
+.cl-list [role="option"][aria-selected="true"]::before { content: ""; position: absolute; left: 17px; top: 50%; width: 5px; height: 10px; margin-top: -7px; border: solid var(--navy); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+/* ---- CL-06 ---- */
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.cl-multi { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .cl-multi { --cl-h: 44px; } }
+.sh-controls .cl-multi { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.cl-multi:focus-visible, .cl-multi :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.cl-multi:disabled, .cl-multi :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .cl-multi, .cl-multi * { transition: none !important; } }
+.cl-multi { position: relative; display: flex; flex-direction: column; gap: 6px; width: 220px; max-width: 100%; }
+.cl-label { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-muted); }
+.cl-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: var(--cl-h); box-sizing: border-box; padding: 0 12px 0 14px; font: inherit; font-size: 14px; font-weight: 600; text-align: left; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); cursor: pointer; transition: background .12s; }
+.cl-trigger:hover, .cl-trigger[aria-expanded="true"] { background: var(--cl-soft); }
+.cl-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-chev { flex: none; width: 12px; height: 8px; transition: transform .15s; }
+.cl-trigger[aria-expanded="true"] .cl-chev { transform: rotate(180deg); }
+/* the list is always on paper, on the band too: it takes the plain colours back */
+.cl-pop { --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); position: absolute; z-index: 30; top: 100%; left: 0; min-width: 100%; box-sizing: border-box; margin: 6px 0 0; background: var(--paper); color: var(--ink); border: 1.5px solid var(--navy); border-radius: var(--radius); box-shadow: 3px 3px 0 var(--shadow); }
+.cl-pop[hidden] { display: none; }
+.cl-opts { max-height: 240px; overflow-y: auto; padding: 4px 0; }
+.cl-check { display: flex; align-items: center; gap: 12px; min-height: var(--cl-h); padding: 0 14px; font-size: 14px; cursor: pointer; }
+.cl-check:hover { background: var(--tint); }
+.cl-check input { flex: none; display: grid; place-content: center; width: 20px; height: 20px; margin: 0; background: var(--paper); border: 1.5px solid var(--navy); border-radius: var(--radius); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.cl-check input::after { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: 0; }
+.cl-check input:checked { background: var(--navy); }
+.cl-check input:checked::after { opacity: 1; }
+.cl-check input:checked + span { font-weight: 600; color: var(--navy); }
+.cl-popfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 4px 4px 14px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); }
+.cl-clear { min-height: var(--cl-h); padding: 0 12px; font: inherit; font-size: 13px; font-weight: 700; color: var(--navy); background: transparent; border: 0; border-radius: var(--radius); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cl-clear:hover { background: var(--tint); }
+
+/* ---- CL-07 ---- */
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.cl-dates { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .cl-dates { --cl-h: 44px; } }
+.sh-controls .cl-dates { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.cl-dates:focus-visible, .cl-dates :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.cl-dates:disabled, .cl-dates :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .cl-dates, .cl-dates * { transition: none !important; } }
+.cl-dates { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
+.cl-label { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-muted); }
+.cl-dates .cl-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.cl-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl-quick button { min-height: var(--cl-h); padding: 0 12px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); cursor: pointer; transition: background .12s, color .12s; }
+.cl-quick button:hover { background: var(--cl-soft); }
+.cl-quick button[aria-pressed="true"] { color: var(--cl-on-fg); background: var(--cl-on); }
+.cl-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.cl-field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--cl-muted); }
+.cl-field input { min-height: var(--cl-h); box-sizing: border-box; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); }
+.cl-field input:hover { background: var(--cl-soft); }
+.cl-field input[aria-invalid="true"] { border-style: dashed; border-width: 2px; }
+.cl-err { margin: 0; font-size: 13px; font-weight: 600; color: var(--bad); }
+.sh-controls .cl-err { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.cl-err:not(:empty)::before { content: "! "; font-weight: 700; }
+.cl-err:empty { display: none; }
+
+/* ---- CL-08 ---- */
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.cl-switch { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .cl-switch { --cl-h: 44px; } }
+.sh-controls .cl-switch { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.cl-switch:focus-visible, .cl-switch :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.cl-switch:disabled, .cl-switch :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .cl-switch, .cl-switch * { transition: none !important; } }
+.cl-switches { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.cl-switch { display: inline-flex; align-items: center; gap: 10px; min-height: var(--cl-h); padding: 0 8px 0 4px; font: inherit; font-size: 14px; font-weight: 600; text-align: left; color: var(--cl-text); background: transparent; border: 0; border-radius: var(--radius); cursor: pointer; }
+.cl-track { position: relative; flex: none; width: 44px; height: 24px; box-sizing: border-box; background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); transition: background .15s, box-shadow .15s; }
+.cl-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; background: var(--cl-fg); border-radius: var(--radius); transition: transform .15s, background .15s; }
+.cl-switch[aria-checked="true"] .cl-track { background: var(--cl-on); }
+.cl-switch[aria-checked="true"] .cl-track::after { background: var(--cl-on-fg); transform: translateX(20px); }
+.cl-switch:hover .cl-track { box-shadow: 0 0 0 4px var(--cl-soft); }
+.cl-state { min-width: 2.2em; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-muted); }
+
+/* ---- CL-09 ---- */
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.cl-search { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .cl-search { --cl-h: 44px; } }
+.sh-controls .cl-search { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.cl-search:focus-visible, .cl-search :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.cl-search:disabled, .cl-search :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .cl-search, .cl-search * { transition: none !important; } }
+.cl-search { display: flex; flex-direction: column; gap: 6px; width: 260px; max-width: 100%; }
+.cl-label { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-muted); }
+.cl-box { position: relative; display: flex; align-items: center; }
+.cl-mag { position: absolute; left: 13px; width: 16px; height: 16px; color: var(--cl-fg); pointer-events: none; }
+.cl-box input { width: 100%; min-height: var(--cl-h); box-sizing: border-box; padding: 0 calc(var(--cl-h) + 2px) 0 38px; font: inherit; font-size: 14px; color: var(--cl-text); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); transition: background .12s; }
+.cl-box input:hover { background: var(--cl-soft); }
+.cl-box input::placeholder { color: var(--cl-muted); opacity: 1; }
+.cl-box input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.cl-x { position: absolute; right: 2px; top: 2px; bottom: 2px; display: grid; place-items: center; width: calc(var(--cl-h) - 4px); padding: 0; color: var(--cl-fg); background: transparent; border: 0; border-radius: var(--radius); cursor: pointer; }
+.cl-x:hover { color: var(--cl-on-fg); background: var(--cl-on); }
+.cl-x[hidden] { display: none; }
+.cl-box:has(input:disabled) .cl-mag { opacity: .45; }
+
+/* ---- CL-10 ---- */
+/* shared by every control: one height, one radius, one focus ring. On a band: --controls-ink and --controls-bg, set on .sh-controls in page/settings.css. Theme tokens only. */
+.cl-disclosure { --cl-h: 40px; --cl-text: var(--ink); --cl-fg: var(--navy); --cl-bg: var(--paper); --cl-line: var(--navy); --cl-soft: var(--tint); --cl-on: var(--navy); --cl-on-fg: var(--paper); --cl-muted: var(--muted); --cl-ring: var(--blue); --cl-gap: var(--paper); }
+@media (pointer: coarse) { .cl-disclosure { --cl-h: 44px; } }
+.sh-controls .cl-disclosure { --cl-text: var(--controls-ink, var(--ink)); --cl-fg: var(--controls-ink, var(--navy)); --cl-bg: var(--controls-bg, var(--paper)); --cl-line: var(--controls-ink, var(--navy)); --cl-soft: color-mix(in srgb, var(--controls-ink, var(--navy)) 14%, var(--controls-bg, var(--paper))); --cl-on: var(--controls-ink, var(--navy)); --cl-on-fg: var(--controls-bg, var(--paper)); --cl-muted: color-mix(in srgb, var(--controls-ink, var(--muted)) 86%, var(--controls-bg, var(--paper))); --cl-ring: var(--controls-ink, var(--blue)); --cl-gap: var(--controls-bg, var(--paper)); }
+.cl-disclosure:focus-visible, .cl-disclosure :focus-visible { outline: 2px solid var(--cl-gap); outline-offset: 0; box-shadow: 0 0 0 4px var(--cl-ring); }
+.cl-disclosure:disabled, .cl-disclosure :disabled { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .cl-disclosure, .cl-disclosure * { transition: none !important; } }
+.cl-disclosure { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-height: var(--cl-h); box-sizing: border-box; padding: 0 14px 0 12px; font: inherit; font-size: 14px; font-weight: 600; text-align: left; color: var(--cl-fg); background: var(--cl-bg); border: 1.5px solid var(--cl-line); border-radius: var(--radius); cursor: pointer; transition: background .12s; }
+.cl-disclosure:hover { background: var(--cl-soft); }
+.cl-disclosure:active { transform: translateY(1px); }
+.cl-disclosure .cl-chev { flex: none; width: 12px; height: 8px; transform: rotate(-90deg); transition: transform .18s ease; }
+.cl-disclosure[aria-expanded="true"] .cl-chev { transform: rotate(0deg); }
+.cl-disclosure[aria-expanded="true"] { background: var(--cl-soft); }
+.cl-disclosure .cl-text { min-width: 0; }
+.cl-disclosure .cl-hint { flex: none; padding-left: 10px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--cl-muted); border-left: 1px solid color-mix(in srgb, var(--cl-line) 40%, transparent); }
+@media print { .cl-disclosure { display: none; } }

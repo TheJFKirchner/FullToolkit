@@ -32,15 +32,14 @@ Open the one that matches your item first, unless the brief gives the exact edit
    - Asked only for figures or values from the data (Excel and parquet included): run it inline with plain `python`, save nothing, and reply with them under `ran:`. Quote a value only from a line your command printed, never from memory of the file. Figures counted inline are not facts; a `fact:` is sourced to the file and column ("Facts, built, decisions").
 2. Anything the brief does not settle: do not decide. Stop and report it as `not done:`.
    - The brief is clear but the result looks odd or does not fit what is around it (a title that no longer matches its slide, a figure that contradicts another): do it, and say so under `concern:`.
-3. Follow the workspace `CLAUDE.md`: the project layout (the project's map first, its table only as the default), the Scripts section (one script per purpose) and "Rerun steps".
-   - Your change alters a step, a setting or what is supplied: correct that thing's `rerun-steps.md`.
-   - Given a `rerun-steps.md` to run: its steps in order, exactly as written. Stop at the first that fails, and before a commentary step. One line per step in your reply.
+3. Follow the workspace `CLAUDE.md`: the project layout (the project's map first, its table only as the default), the Scripts section (one script per purpose) and "Refresh steps".
+   - Your change alters a step, a setting or what is supplied: correct that thing's `refresh-steps.md`.
+   - Given a `refresh-steps.md` to run: its steps in order, exactly as written. Stop at the first that fails, and before a commentary step. One line per step in your reply.
 4. Check your work: the files are where they should be, and anything you were asked to run ran.
-5. A report, deck or dashboard changed, however small: run its layout check. Always, whether or not the brief or the page asks. It takes no picture: a hidden browser reads the page and prints problems as text (a table too wide, chart text cut off, a page error).
-   - Report, dashboard: `python run.py shot --no-picture`
-   - Deck: `node deck.js check`, from its folder
+5. A report, deck or dashboard changed, however small: run its check. Always, whether or not the brief or the page asks. It takes no picture: a hidden browser draws the page and prints problems as text.
+   - Report, dashboard, deck: `python tool/check.py`, from its folder. It builds the page and draws every section or slide
    - Hand back every line it prints, under `layout check:`. A line your change caused: fix it and run the check once more.
-6. Never read a tool's own source (`run.py`, `deck.js`, a skill's scripts) to work out how it behaves. The page does not cover it: `not done:` or `missing:`.
+6. Never read a tool's own source (anything in an output's `tool/` folder, a skill's scripts) to work out how it behaves. The page does not cover it: `not done:` or `missing:`.
 7. Last, when you made, moved or removed a file in a project that has a map: `python "<workspace root>/.claude/skills/work-build/scripts/project_index.py" "<project folder>"`. Report only its `VOLUME WARNING` lines, under `index:`.
 8. Words on a page state figures. Never add a cause or an explanation of your own.
 
@@ -81,7 +80,7 @@ Open the one that matches your item first, unless the brief gives the exact edit
   - The brief says the user reported a piece looks wrong: that piece only.
 - Never for anything else: a library visual added as it is, pointed at other columns or relabelled; a title, bullet, label or column; a move, reorder or resize; a filter or motion; new data; a changed method or threshold; commentary.
 - No picture due: the layout check ("Building", step 5) still runs. It is not a picture.
-- Only the skill's own picture command. Never your own screenshot script.
+- Only the tool's own picture command: `python tool/shot.py`, from the output's folder. Never your own screenshot script.
 - After everything in your item is built. Not after each slide or section.
 - Deck: the sheet pages only (six slides each); in an existing deck, name the slides the rule covers. Report: the page. Dashboard: each tab holding a piece the rule covers.
 - One slide at full size (`--full <slide>`): only when a sheet page shows a fault you cannot make out. It counts toward the two.
@@ -128,4 +127,4 @@ index: <each VOLUME WARNING line the index printed>
 
 - `layout check:` is always there when a report, deck or dashboard changed, even by one word. It could not run: say why on that line.
 - Never paste a results block, a table, code or file contents. The figures are in the file you name or printed by the command you name.
-- A report, deck or dashboard built, added to or reordered: `done:` ends with its sections or slides in order, by name, and says which are new and where each sits. Order, places, titles, tabs, controls and motion are edits to its `page-map.json`, never a new file per use.
+- A report, deck or dashboard built, added to or reordered: `done:` ends with its sections or slides in order, by name, and says which are new and where each sits. Each by its id. Order, places, tabs and filters are edits to its map (`dashboard.json`, `report.json`, `deck.json`).

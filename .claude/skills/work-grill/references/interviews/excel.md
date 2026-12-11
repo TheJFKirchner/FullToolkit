@@ -4,7 +4,7 @@ The whole interview for an Excel workbook that is made or changed. The `excel-wo
 
 ## Read first
 
-- The workbook is made by a project script: that script's line in the project's `index.md`, and the top-level `rerun-steps.md`.
+- The workbook is made by a project script: that script's line in the project's `index.md`, and the top-level `refresh-steps.md`.
 - Nothing else. Never the workbook itself.
 
 ## Clear requests

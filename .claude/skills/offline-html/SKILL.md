@@ -27,7 +27,7 @@ All of it is one script; you run it and read what it prints.
 ## Rules
 
 - Send the `-offline.html` copy. Keep working on the source; pack again after each rebuild.
-- A deck's source is three files (`presentation.html`, `styles.css`, `theme.css`); its packed copy is one. `page-map.json` is never sent.
+- A report or deck built by the toolkit is already one file that needs no internet: nothing to pack. This skill is for any other HTML page.
 - A `NOT PACKED` line or a failed test: say so to the user with the line. Never call the copy ready.
 - `while running` and `frame` lines cannot be packed (live data, an embedded page). Tell the user what will be missing offline.
 - A picture of the offline page: `test <file> --picture <path>`, with the path in the temporary folder, never in the project. Once at most.

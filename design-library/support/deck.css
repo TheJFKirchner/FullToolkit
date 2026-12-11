@@ -1,4 +1,4 @@
-/* deck.css: the deck styles, for the preview.html of every slide. Written by build-index.js from the presentation skill's base-styles.css; do not edit. */
+/* deck.css: the deck styles, for the preview.html of every slide. The master copy: edit it here; build-index.js keeps it as it is. */
 :root {
   --section-divider-bg: var(--paper);
   --divider-text: var(--navy);

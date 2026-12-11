@@ -20,6 +20,10 @@
  *   node support/item.js files <id> [--json]   a folder item's files a tool copies (all but item.md, sample.json, preview.html), as paths from the library folder
  *   node support/item.js shot <id> [--out <file.png>] [--theme <TH id>] [--browser <path>]
  *                                              a headless Chrome or Edge picture of the item, to look at (a folder item: its preview.html, written by build-index.js)
+ *   A React-only item (items/<hero-cards|tables|layout|controls|slides>/<id>-<name>.jsx with no item of that id beside it): check
+ *   runs its file's checks, then draws it from its sample with the starter's tool (support/react-draw.js; a slide in the deck
+ *   frame) and names any drawing error; shot pictures it. Both write previews/<id>-<name>.html, the gallery's picture of it.
+ *   shot <id> --react: the React form of an item that has both.
  *   node support/item.js theme <TH id> [--json] [--fonts]
  *                                              the theme's tokens as a :root block (--fonts adds its embedded font)
  *
@@ -131,6 +135,57 @@ function items() {
 }
 /* The charts, tables, hero cards and animations only: the one-file items the build still writes. */
 const visualItems = () => items().filter(i => !FOLDER_DIRS.includes(TYPES[i.h.type]));
+/* ---------- React forms: <id>-<name>.jsx in a hero card, table, text box, control or slide folder ----------
+   Beside an item file or folder of the same id it is that item's form for a dashboard or deck. Alone it is a React-only item:
+   its top comment lines are its header (line 1 "// <id> <name>, copied from the design library ...", "// Use for ...",
+   "// data: ..."), it exports its made-up sample and a default Preview, and its outer element carries data-lib="<id>".
+   reactItems(): every .jsx as { file, rel, itemRel, jsx, text: '', h, react: 'only' | 'form', original }. */
+const REACT_DIRS = { 'hero-cards': 'hero card', tables: 'table', layout: 'layout', controls: 'control', slides: 'slide' };
+const JSX_LINE_ONE = /^\/\/ ([A-Z]{2}-\d{2,}) (\S+), copied from the design library\b/;
+function originalOf(dir, jsx) {
+  const id = (jsx.match(/^([A-Z]{2}-\d{2,})-/) || [])[1];
+  if (!id) return null;
+  const names = fs.readdirSync(dir);
+  const f = names.find(n => n !== jsx && n.startsWith(id + '-') && /(\.visual\.js|\.js)$/.test(n))
+    || names.find(n => n.startsWith(id + '-') && fs.statSync(path.join(dir, n)).isDirectory());
+  return f ? path.join(dir, f) : null;
+}
+function reactHeader(text, type) {
+  const h = { type };
+  const lines = text.split('\r\n').join('\n').split('\n');
+  for (let i = 0; i < lines.length && /^\/\//.test(lines[i]); i++) {
+    const t = lines[i].replace(/^\/\/\s?/, '').trim(); let m;
+    if (i === 0 && (m = JSX_LINE_ONE.exec(lines[i]))) { h.id = m[1]; h.name = m[2]; }
+    else if (/^Use for\b/.test(t) && !h.purpose) h.purpose = t;
+    else if ((m = /^data:\s*(.*)$/.exec(t)) && h.data === undefined) h.data = m[1].trim();
+  }
+  return h;
+}
+function reactItems() {
+  const out = [];
+  Object.entries(REACT_DIRS).forEach(([dir, type]) => {
+    const d = path.join(LIB, 'items', dir);
+    if (!fs.existsSync(d)) return;
+    fs.readdirSync(d).filter(f => /\.jsx$/.test(f)).sort().forEach(f => {
+      const file = path.join(d, f), jsx = fs.readFileSync(file, 'utf8').split('\r\n').join('\n'), original = originalOf(d, f);
+      out.push({ file, rel: `items/${dir}/${f}`, itemRel: `items/${dir}/${f}`, jsx, text: '', h: reactHeader(jsx, type), react: original ? 'form' : 'only', original });
+    });
+  });
+  return out;
+}
+const reactOnly = () => reactItems().filter(r => r.react === 'only');
+const reactOf = id => reactOnly().find(r => r.h.id === id) || null;
+/* the React form a project copies for an item id (its own or a React-only item's), or null */
+const reactFormOf = id => reactItems().find(r => r.h.id === id || (r.original && path.basename(r.original).startsWith(id + '-'))) || null;
+/* draws a React form (react-draw.js): { html, error } — error null when it drew with no page error */
+function drawReact(r, opts = {}) {
+  const D = require('./react-draw.js');
+  const html = D.build(LIB, r.file, r.h.type === 'slide' ? 'deck' : 'dashboard');
+  const out = opts.html || path.join(require('os').tmpdir(), `${r.h.id}-react.html`);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, html);
+  return { html: out, error: D.drawError(out, browsers(opts.browser)) };
+}
 function themeOf(id = DEFAULT_THEME) {   // { css, series } from the theme folder's theme.css
   return P.pieceTheme(id);
 }
@@ -309,6 +364,7 @@ function mapsOf(block) {
 const mapFile = name => path.join(MAPS_DIR, name + '.js');
 const PLAIN_LIBRARY = 'HTML/CSS';
 function libraryOf(it) {
+  if (it.react) return /<Chart\b|from ["']echarts["']/.test(it.jsx) ? 'ECharts' : PLAIN_LIBRARY;   // a React-only item: ECharts when it draws a <Chart>
   const own = [blockOf(it.text), (it.text.match(/<style id="item-css">([\s\S]*?)<\/style>/) || [])[1] || '', (it.text.match(/<script id="item-js">([\s\S]*?)<\/script>/) || [])[1] || ''].join('\n');
   const srcs = [...it.text.matchAll(/<script\b[^>]*\bsrc\s*=\s*"([^"]*)"/g)].map(m => m[1]);
   const hits = LIBRARIES.filter(l => (l.uses || []).some(r => r.test(own)) || (l.loads || []).some(r => srcs.some(s => r.test(s)))).map(l => l.name);
@@ -771,7 +827,7 @@ function text(c) {
 /* ---------- the lists that describe this library (in support/), and who refers to whom ---------- */
 const listWords = f => { const p = path.join(LIB, 'support', f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n').filter(l => !l.startsWith('#')).join(' ').split(/\s+/).filter(Boolean) : []; };
 const retiredIds = () => listWords('retired-ids.txt');
-const presentIds = () => new Set(visualItems().map(i => i.h.id).concat(P.pieces(true).map(p => p.h.id)).filter(Boolean));
+const presentIds = () => new Set(visualItems().map(i => i.h.id).concat(P.pieces(true).map(p => p.h.id), reactOnly().map(r => r.h.id)).filter(Boolean));
 /* Every reference one item makes to another: a box's data-item (slide, masthead, text box), a boxes: line, a theme's fonts:, a hero card's
    frames: or suggested frame: (a card frame by name), a motion's on_item. [{ from, to, how }]; `to` is an id, or a frame name no card frame has. */
 function referencesOf() {
@@ -815,18 +871,28 @@ function usersOf(id) {
 function checkItems(ids) {
   const bx = process.argv.indexOf('--build'), bi = bx !== -1 ? path.resolve(process.argv[bx + 1] || '') : path.join(LIB, '..', '.claude', 'skills', 'design-plus', 'scripts', 'build-index.js');   // --build <build-index.js>: for a library copy with no skill beside it
   const pcs = ids.map(id => P.pieceOf(id)).filter(Boolean), out = [], warnings = [];
-  const its = ids.filter(id => !P.pieceOf(id)).map(get);   // a folder item is checked on its folder; the rest on their file
-  const missing = ids.filter(id => !P.pieceOf(id) && !items().some(i => i.h.id === id));
+  const rs = ids.map(reactOf).filter(Boolean);   // a React-only item: its file's checks, then drawn (react-draw.js)
+  const its = ids.filter(id => !P.pieceOf(id) && !reactOf(id)).map(get);   // a folder item is checked on its folder; the rest on their file
+  const missing = ids.filter(id => !P.pieceOf(id) && !reactOf(id) && !items().some(i => i.h.id === id));
   if (missing.length) throw new Error(`no item ${missing.join(', ')}`);
+  const drawn = () => rs.forEach(r => {   // drawn as a project shows it; the picture the gallery shows is written on the way
+    try {
+      const d = drawReact(r, { html: path.join(PREVIEWS, previewName(r.h)), browser: process.argv.includes('--browser') ? process.argv[process.argv.indexOf('--browser') + 1] : undefined });
+      if (d.error) out.push(`${r.rel}: drawn from its sample, it shows an error: ${d.error}`);
+    } catch (e) { out.push(`${r.rel}: ${e.message}`); }
+  });
   if (fs.existsSync(bi)) {   // the build's own per-item checks, run on this library
     if (!process.argv.includes('--library')) process.argv.push('--library', LIB);
-    const B = require(bi), others = visualItems().filter(i => !ids.includes(i.h.id)).concat(P.pieces().filter(p => !ids.includes(p.h.id))), ctx = B.context(others);
+    const B = require(bi), others = visualItems().filter(i => !ids.includes(i.h.id)).concat(P.pieces().filter(p => !ids.includes(p.h.id)), reactOnly().filter(r => !ids.includes(r.h.id))), ctx = B.context(others);
     ctx.warnings = warnings;
     its.forEach(it => out.push(...B.itemProblems(it, ctx)));
     pcs.forEach(p => out.push(...B.pieceProblems(p, ctx)));
+    rs.forEach(r => out.push(...B.reactProblems(r, ctx)));
+    if (!out.length) drawn();
     out.push(...referenceProblems(ids));
-    return { problems: out, warnings, how: 'the build\'s checks' };
+    return { problems: out, warnings, how: rs.length ? 'the build\'s checks, and drawn in a hidden browser' : 'the build\'s checks' };
   }
+  drawn();
   pcs.forEach(p => P.runPiece(p).forEach(r => r.run.checks.filter(c => !/^warning: /.test(c)).forEach(c => out.push(`${p.folderRel}: ${r.label}: ${c}`))));
   const retired = retiredIds(), all = visualItems().concat(P.pieces());
   its.concat(pcs).forEach(it => {   // the build's header rules that need no skill folder
@@ -923,6 +989,23 @@ function cli() {
       process.exit(1);
     }
     if (args[0] === 'fill') stop('fill is gone: every chart, table, hero card and animation is a visual script. node support/item.js script <id> --file <source> --col <slot>=<column> ...');
+    if (args[0] === 'shot' && (reactOf(args[1]) || args.includes('--react'))) {   // a React form: built with the starter's tool, drawn, pictured
+      const r = reactOf(args[1]) || reactFormOf(args[1]), os = require('os'), { spawnSync } = require('child_process');
+      if (!r) stop(`${args[1]} has no React form (<id>-<name>.jsx)`);
+      const out = path.resolve(opt('--out') || path.join(os.tmpdir(), `${args[1]}${r.react === 'form' ? '-react' : ''}.png`));
+      const html = r.react === 'only' ? path.join(PREVIEWS, previewName(r.h)) : path.join(os.tmpdir(), `${args[1]}-react.html`);
+      const d = drawReact(r, { html, browser: opt('--browser') });
+      if (d.error) stop(`${r.rel}: drawn from its sample, it shows an error: ${d.error}`);
+      const size = r.h.type === 'slide' ? '1280,720' : r.h.type === 'control' ? '900,360' : '1280,800';
+      let why = '';
+      for (const exe of browsers(opt('--browser'))) {
+        try { fs.unlinkSync(out); } catch (e) { /* none yet */ }
+        const s = spawnSync(exe, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-prefers-reduced-motion', '--window-position=-2400,-2400', `--window-size=${size}`, '--virtual-time-budget=6000', `--screenshot=${out}`, 'file:///' + html.split(path.sep).join('/').replace(/^\//, '')], { encoding: 'utf8', timeout: 60000 });
+        if (fs.existsSync(out) && fs.statSync(out).size > 0) return console.log(`Wrote ${out}${r.react === 'only' ? ` and ${path.relative(LIB, html).split(path.sep).join('/')} (the gallery's picture)` : ''}. Read it to look at the item's React form.`);
+        why = `${path.basename(exe)}: ${(s.stderr || (s.error && s.error.message) || '').split('\n').slice(-2).join(' ').trim()}`;
+      }
+      stop(`no picture written (${why})`);
+    }
     if (args[0] === 'shot') {   // a picture of the item as the library draws it, to look at (Chrome or Edge, headless)
       const pc = P.pieceOf(args[1]), it = pc ? { h: pc.h, file: pc.file, text: '' } : get(args[1]), os = require('os'), { spawnSync } = require('child_process');
       if (pc && !fs.existsSync(pc.file)) stop(`${pc.rel} is not written yet: run build-index.js`);
@@ -960,7 +1043,8 @@ module.exports = { PREVIEWS, previewName, BASIS, CHART_TITLE, splitVisual, visua
   markSpots, slideProblems, printed,
   LIBRARY_URLS, scriptsOf, mapsOf, mapFile, MAPS_DIR, browsers,
   CORE, isVisual, visualParts, mapsOfScript, loadRows, columnsOf, ROW_LIMIT, sampleWords, sampleTexts, themeTokens, guessFormat, scriptOf, runOne, summary, visualProblems, VISUAL_LIMIT, checkItems,
-  boxesOf, holdsBoxes, boxCopy, boxProblems, scriptBase, retiredIds, presentIds, referencesOf, referenceProblems, usersOf };
+  boxesOf, holdsBoxes, boxCopy, boxProblems, scriptBase, retiredIds, presentIds, referencesOf, referenceProblems, usersOf,
+  REACT_DIRS, JSX_LINE_ONE, originalOf, reactItems, reactOnly, reactOf, reactFormOf, drawReact };
 /* folder items (themes, shells, mastheads, controls, slides, layouts, text boxes): support/pieces.js */
 const P = require('./pieces.js')(module.exports);
 Object.assign(module.exports, P);

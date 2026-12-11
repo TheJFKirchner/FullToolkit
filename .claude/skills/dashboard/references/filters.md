@@ -42,18 +42,14 @@ A line in the map's `filters`:
 
 ## A figure under a filter
 
-- A figure gets rows already narrowed. It never reads the filter itself.
 - It must hold for any choice: one month, one status, no rows at all. The check runs every figure under each value and names the one that fails:
   `tables/monthly.py denial_rate() failed with status=['pending'] (S6): KeyError`.
 - One point, or no rows: the section still draws. Write the sentence so it reads right ("No paid claims in this selection").
 
 ## Commentary that follows a filter
 
-- `"commentary": "month"` in the map: the page shows `commentary/<value>.json` for the month chosen. No file for a value, or the filter on all: no commentary.
-- No such line: `commentary/commentary.json`.
-- The words and the files: the `commentary` skill.
+- The `commentary` skill's `references/dashboards.md`.
 
 ## Then
 
-- `python tool/check.py`.
 - Your reply: the filter, its column and control, which sections follow it and which do not.

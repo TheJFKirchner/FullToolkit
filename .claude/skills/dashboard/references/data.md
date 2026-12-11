@@ -40,7 +40,6 @@ def trend(rows):                                # a figure: rows are already nar
 
 ## Refresh
 
-- `python refresh.py`: runs every `build()`, writes `data/`, prints what the data now covers, then runs the check.
 - A table whose build fails keeps its old file; the others are written; the command exits 1 and names the file and line.
 - A running dashboard picks up new data by itself.
 - New data, a changed setting or a new input: correct `refresh-steps.md` in the same change (the workspace's "Refresh steps").

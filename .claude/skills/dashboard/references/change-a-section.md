@@ -30,10 +30,8 @@
 
 - Reorder on a tab: move its line in the map.
 - To another tab: move its line, and move its file to that tab's folder. The id and the file name stay.
-- Remove: delete its line and its file. Its id is never used again. A figure nothing reads any more: delete it; a table no figure needs: delete its file and its Parquet file.
-- Never renumber.
+- Remove: delete its line and its file. A figure nothing reads any more: delete it; a table no figure needs: delete its file and its Parquet file.
 
 ## Then
 
-- `python tool/check.py`.
 - Your reply: what the piece was, what it is now, and every other section the change reached.

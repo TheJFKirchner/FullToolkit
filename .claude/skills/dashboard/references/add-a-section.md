@@ -37,7 +37,6 @@ A section is three things: a figure in a table file, one JSX file, one line in t
 ## Its figure
 
 - In a table file, in Python: `data.md`. Use a table that exists when one has the columns.
-- Return everything the section shows: the chart's rows, and each value its sentences name (a top three, a median, a change).
 
 ## Its file
 
@@ -67,8 +66,8 @@ export default function S2({ data }) {
 
 - Line 1: the id, what it shows, its figure.
 - `data` is what the figure returned: a table as a list of rows, a dict as an object.
-- Every number in a sentence is a `<Fig>` of a value the figure returned. Never typed, never worked out here. The check notes a `.sort(`, `.filter(` or `.reduce(`.
-- `<Commentary id>`: only when your brief asks for commentary. The piece itself: the `commentary` skill.
+- A number in a sentence: a `<Fig>` of a value the figure returned. The check notes a `.sort(`, `.filter(` or `.reduce(` in a section.
+- `<Commentary id>`: only when your brief asks for commentary.
 
 `<Fig f="...">` formats; `+` before any of them shows the sign:
 
@@ -85,14 +84,12 @@ export default function S2({ data }) {
 
 ## A library piece
 
-Which one: the `design-plus` skill's main page, "Which visual". Your brief names one: that one, always.
+Which one, and which of its files: the `design-plus` skill's main page.
 
 - A chart (`items/charts/<id>.visual.js`): its own block, `const <name> = (() => { ... })();`. Paste the file inside as it is; drop `const file` and the `export const` lines; `export default` becomes `return`. Set its column consts to the figure's columns. Two charts in a section: two blocks, two names.
-- A hero card, a table, a text box (`items/<kind>/<id>.jsx`): copy the component function, not its `sample` or `Preview`. Pass the columns as props.
+- A hero card, a table, a text box (`items/<kind>/<id>.jsx`): copy the component function. Pass the columns as props.
 - No `.jsx` beside the item yet: write the section's own from the item's `.visual.js`, keeping its `class` names and a `data-lib="<id>"` on its outer element. Say so in your reply.
-- A copy is the section's own: edit it freely. Nothing links back to the library.
 
 ## Then
 
-- `python tool/check.py`.
 - Your reply: each section's id, tab and place, its figure, the library pieces used, and anything you wrote a purpose for.

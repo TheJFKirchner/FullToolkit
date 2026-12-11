@@ -18,5 +18,4 @@ Only when asked. Copy `tool/`, `package.json`, `vite.config.js`, `app.yaml`, `re
 
 ## Then
 
-- `python tool/check.py`.
 - Your reply: what changed and which library item it came from.

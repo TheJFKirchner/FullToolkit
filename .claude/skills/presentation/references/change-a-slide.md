@@ -28,8 +28,7 @@
 
 - Reorder: move its line in the map.
 - To another section: change its `section`, and move its file to that section's folder. The id and the file name stay.
-- Remove: delete its line and its file. Its id is never used again. A figure of the deck's own that nothing reads: delete it.
-- Never renumber.
+- Remove: delete its line and its file. A figure of the deck's own that nothing reads: delete it.
 
 ## New data
 
@@ -39,5 +38,4 @@
 
 ## Then
 
-- `python tool/check.py`.
 - Your reply: what the slide was, what it is now, and any headline figure that moved.

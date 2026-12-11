@@ -41,9 +41,8 @@ A slide is a line in the map and one JSX file. Its figure is borrowed, or the de
 
 - First choice: one a report or dashboard in the project already has, so the slide and that output never disagree. `"figure"` names it, `"from"` is that output's folder, `"filters"` the choices it is shown at (a dashboard only).
   - See what it returns, in that output's folder: `python tool/figure.py monthly.trend --filter claim_type=facility`.
-  - Never edit the other output unless your brief says so. It lacks what the slide needs: the deck's own figure.
+  - It lacks what the slide needs: the deck's own figure.
 - The deck's own: a function in `tables/<table>.py`, written as a dashboard's is: the `dashboard` skill's `references/data.md`. No `from`, no `filters`.
-- A figure returns everything the slide shows: the chart's rows and each value its words name.
 
 ## Its file
 
@@ -76,19 +75,19 @@ export default function S5({ data }) {
 ```
 
 - Line 1: the id, what it shows, its figure.
-- Every number in the words is a `<Fig>` of a value the figure returned. The formats: the `dashboard` skill's `references/add-a-section.md`.
-- `<Footnote>`: one line: what data, what period, what was left out. `<Notes>`: the speaker's note; never shown on the slide.
+- The `<Fig>` formats: the `dashboard` skill's `references/add-a-section.md`.
+- `<Footnote>`: the source note. `<Notes>`: the speaker's note; never shown on the slide.
 - A slide with a visual says what it shows in its bullets or text.
 - `<Commentary id>`: only when your brief asks for commentary.
 
 ## A library piece
 
-Which one: the `design-plus` skill's main page, "Which visual". Your brief names one: that one, always.
+Which one, and which of its files: the `design-plus` skill's main page.
 
-- A slide (`items/slides/<id>-<name>.jsx`): copy its layout function into the slide file, and write the slide's words inside it. Not its `sample` or `Preview`.
+- A slide (`items/slides/<id>-<name>.jsx`): copy its layout function into the slide file, and write the slide's words inside it.
 - A chart, a hero card, a table, a text box: as in a dashboard: the `dashboard` skill's `references/add-a-section.md`, "A library piece".
 
 ## Then
 
-- `python tool/check.py`. A slide that runs off or into the footnote is a problem: cut words, or split the slide. `white space`: a layout made for less content, never words added to fill.
+- A slide that runs off or into the footnote is a problem: cut words, or split the slide. `white space`: a layout made for less content, never words added to fill.
 - Your reply: each slide's id, section and place, its figure and where it comes from, the library pieces used.

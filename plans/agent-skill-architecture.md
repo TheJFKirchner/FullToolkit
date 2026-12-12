@@ -6,16 +6,29 @@ For a Claude Code session to read before changing how skills, agents and intervi
 
 ## 0. How to use this file
 
-- Read sections 1 to 4 for the design and why.
-- Section 5 is the audit: what this repo already does, and the gaps.
-- Section 6 is the proposals. Each stands alone: what changes, which files, how to test, what could go wrong.
-- Section 7 is James's decisions. Nothing in section 6 is built until he has answered the ones it depends on.
-- Section 10 is the suggested first prompt.
-- Working rules for whoever builds this:
-  - Plan first. Show James the plan. Build on a branch.
-  - A change to a deliverable skill: review its interview page in the same change (each skill's main page already says so).
-  - When a proposal is built: one new file in `Features/`, one new row in `Features/README.md`. Never edit an older `Features/` file: they are history, and they name old paths on purpose.
-  - Do not run `plans/orchestration-test.md` or the export tests unless James asks. They take long and cost real money.
+One file on one topic: how the main conversation, the skills and the sub-agents divide the work. It has two halves, and the second matters more.
+
+- Structure: where knowledge lives and who can see it. Sections 1 to 4 give the design and why; section 5.1 to 5.3 audits this repo against it; section 7 proposes changes. Finding: the structure is mostly right already.
+- Wording: what the pages tell main and the builders to read, run and hand over. Section 5.4 is the audit; section 6 is the proposals. This is where the slow builders, the unwanted tests and main's uncertain reading come from. Do section 6 first.
+
+Where things are:
+
+- Sections 1 to 4: the design and the reasoning.
+- Section 5: the audit. 5.4 names the exact lines behind each thing James sees going wrong.
+- Section 6: proposals W0 to W6, wording, checks and the handoff.
+- Section 7: proposals P1 to P6, structure.
+- Section 8: James's decisions, each with a default. Nothing is built until he has answered the ones it depends on.
+- Section 11: the suggested first prompt.
+
+Working rules for whoever builds this:
+
+- Plan first. Show James the plan. Build on a branch.
+- Measure before and after (W0). A change to wording that cannot be shown to help is a guess.
+- A rule that is said in several places is changed in all of them in one change, or the old wording survives in the copy that was missed. Search for it; do not trust the lists here to be complete.
+- A change to a deliverable skill: review its interview page in the same change (each skill's main page already says so).
+- When a proposal is built: one new file in `Features/`, one new row in `Features/README.md`. Never edit an older `Features/` file: they are history, and they name old paths and old rules on purpose.
+- Do not run `plans/orchestration-test.md` or the export tests unless James asks. They take long and cost real money.
+- The sample outputs are only on James's computer (`Toolkit Samples/`, beside this repo). Anything that needs a real dashboard, report or deck is run there.
 
 ## 1. The question this answers
 
@@ -61,7 +74,7 @@ Short answers, each expanded below:
 - Main's entry point: the interview page. Questions, defaults, what the brief must say.
 - Builder's entry point: the domain's map. Rules that always hold, one job-to-page table, what done means.
 - They share vocabulary and nothing else: the names of jobs, pieces, controls, skills. If the interview page offers something, the builder's pages must have a section for it under the same name.
-- Drift between the two is the main risk of this design. Section 6, proposal P3 is the guard.
+- Drift between the two is the main risk of this design. Section 7, proposal P3 is the guard.
 
 ### 2.4 The handoff is the contract
 
@@ -285,9 +298,339 @@ Sizes, for scale (frontmatter `description` only, characters):
 - All 17 skills together: 6,137. Two already carry `disable-model-invocation: true` (`ask-cosmo`, `cosmo-setup`), so their descriptions should already be out of context.
 - So G1 is worth a few hundred tokens a session. The token saving is small. The point of fixing G1 is behaviour: main cannot wander into builder knowledge if it is not offered.
 
-## 6. Proposals
+### 5.4 Audit: slow builders, unwanted tests, and what main reads
 
-In suggested order. Each is independent unless it says otherwise.
+Added after James described what actually goes wrong (same day, after reading the first version of this file):
+
+- "Builder actions are taking a lot longer."
+- "Doing tests I do not want them to do."
+- "The main agent is sort of sitting 50/50 on what it reads vs what it does not."
+
+These are wording problems, not structure problems. Each traces to lines that exist today. Line numbers are as of 2026-12-12 and will move.
+
+Extra files read for this part: the rest of `work-build`'s main page, `builder-haiku` in full, `work-build/references/builder-analysis.md`, the header and options of `starter/tool/check.py` in the three deliverable skills, and a search of every skill page, reference page, agent file and the output style for lines that order a check, a picture or a run.
+
+#### Why builders are slow and run tests nobody asked for
+
+The builders do what their pages say. The pages say "always".
+
+| Where | The line | What it costs |
+| --- | --- | --- |
+| `builder-sonnet.md` step 6 (line 38), `builder-haiku.md` step 5 (line 39) | "A report, deck or dashboard changed, however small: run its check. Always, whether or not the brief or the page asks." | The brief cannot turn it down or off |
+| Same step (lines 39 to 40, 40 to 41) | "`python tool/check.py` ... A line your change caused: fix it and run the check once more." | Often two full runs |
+| `builder-sonnet.md` Tests (line 66), `builder-haiku.md` (line 69) | "The layout check ... is never skipped, even for a one-word change." | Says it a second time |
+| Both builders, Pictures (lines 79 and 82) | "No picture due: the layout check ... still runs." | A third time |
+| `dashboard/SKILL.md` Always (line 39), `presentation/SKILL.md` (line 40); `reports` takes the dashboard's Always whole | "After any change: `python tool/check.py`. Each problem names the file and the fix: do it, check again." | A fourth time, and "check again" has no limit |
+| `main-agent-instructions.md` (line 37) | "brief the builder to edit it and run the check" | Main asks for it too |
+| Both builders, reply format | "`layout check:` is always there when a report, deck or dashboard changed, even by one word." | A builder that skipped it cannot give a valid reply |
+
+What that one command does, from the first lines of `starter/tool/check.py`:
+
+- The map against the files.
+- The commentary.
+- Every figure under every filter value.
+- The page built.
+- The page drawn in a hidden browser.
+- Dev mode drawn in a hidden browser, a second pass.
+- A report or deck: the build writes the one file, which is then opened from disk with the network blocked.
+
+It already takes two options that nothing tells a builder to use:
+
+- `--no-page`: skips the build and both browser passes.
+- `--no-dev`: skips the dev-mode pass only.
+
+So a reworded title on a dashboard with several filters pays for every figure under every filter value, a full build and two browser passes, possibly twice. Nobody has timed it: the sample outputs are only on James's computer.
+
+Other work a builder always does, for the record:
+
+| Where | What | Asked for by |
+| --- | --- | --- |
+| `builder-sonnet.md` step 5 | "Run what you built and read its output. Fix what fails." | Itself |
+| `builder-sonnet.md` step 3 | Write or correct `refresh-steps.md`, "Always, whether or not the brief asks" | Itself |
+| Both builders, step 7 | Run the project index when a file was made, moved or removed | Itself |
+| `builder-analysis.md`, "A table for a deck, report or dashboard" | Run the script before and after an added table; the results block must read the same | The page |
+| `builder-analysis.md`, Method | "An earlier period to compare against: run the script for that period" | The page |
+| Both builders, Pictures | Up to two pictures, in four named cases | Itself; "wins over a picture step on any page" |
+| Both builders, Tests | A test over a minute: twice at most | A cap, not a cause |
+
+And what a builder reads before it does anything:
+
+- Its own file: 128 lines (`builder-sonnet`), 130 (`builder-haiku`). The two differ in about ten lines.
+- `CLAUDE.md`: 111 lines, loaded for every sub-agent. Most of it is project layout, scripts and refresh steps.
+- The skill's main page: 69 to 79 lines.
+- One reference page: 22 to 93 lines.
+- Sometimes `design-plus`'s main page, `braincite.md`, wiki pages one link deep, `project-log.md`, the project's `index.md`.
+
+Several sections of the builder file apply only to some items (Pictures, Words on a page, Facts) and are read for every item.
+
+Nothing tells a builder it may not invent a test. "Tests" caps how often a long one runs. It never says "run only what the brief names".
+
+#### Why main is 50/50 on what it reads
+
+Its rules are one short list of what it reads, one shorter list of what it never opens, and several soft lines in between.
+
+| Where | The line | The problem |
+| --- | --- | --- |
+| `main-agent-instructions.md` Limits (line 13) | "Never open a script, data, or a wiki page" | Three kinds named. A section's JSX file, a theme, a `tool/` file, a skill's reference page, a `README`: is each a "script"? Not said here |
+| Limits (line 14) | "You read: a project's map, plan, `project-log.md`, `index.md`, `braincite.md`, any `refresh-steps.md`, a deliverable's map ... and its `commentary/` files, and sub-agent replies." | Project files only. It names no toolkit page, yet main must read several to work at all |
+| Work | "The main pages of the `reports`, `presentation` and `dashboard` skills are maps ...: open one only when you need that map." | "Only when you need" is a judgement made fresh every time |
+| Work (line 39) | "Its current state only when the map, plan or `index.md` shows it" | Fine, but it is a third place that speaks to what main may look at |
+| Work | "The user asks whether something is so and the plan and project log do not show it: one lookup before answering." | Does not say a lookup is always a sub-agent |
+| `design-plus/SKILL.md` (line 10) | "For the builder. The main conversation needs this page only to save a visual or change the library itself." | One page, two readers |
+| `excel-work/SKILL.md` (lines 13 to 14, 43) | "You ask first ... then hand over." Then, lower down: "For the builder: ..." | One page, two readers, split halfway down |
+| `dashboard`, `reports`, `presentation` main pages (lines 10 to 11) | A note to main ("What is asked before one is made or changed ...") on a page that is otherwise the builder's | A page main is told not to open carries a line for main |
+
+Toolkit pages main reads today that no list names: `work-new-project`, `work-grill`'s main page, its one interview page and `references/project-plan.md`; `work-build`'s main page and its `references/brief-rerun.md` and `references/project-update.md`; the `commentary`, `dev-mode`, `excel-work` and brain skills' main pages. Whether each of those sends main on to a further page was not checked.
+
+So there are three groups: read, never open, and everything else. "Everything else" is large, and that is where the 50/50 comes from.
+
+#### The handoff: said in several places, never as one form
+
+| What | Said where | How they differ |
+| --- | --- | --- |
+| What a builder is given | The brief table in `work-build`; "Each builder is told" in `work-build`; the first line of each builder file | Three lists of different fields. No one form. Main writes the message fresh each time |
+| How many builders at once | `work-build`, "The build" step 1: "launch every builder that waits on nothing". Output style (lines 66 to 67): "One builder at a time on a project." | They contradict |
+| A small change | Output style line 27: skips the interview, goes to `work-build` ("a reworded bullet, a label, an added column, a layout"). Line 31: "no interview, and no `work-build`" for "a small change to an existing report, dashboard or deck" | A reworded bullet on a deck fits both. The second path has no form for what the builder is told |
+| Which builder | Output style's sub-agent table; `work-build`'s Builder rule; each agent's `description` | Three wordings of one line between two agents |
+| "Names the skill, what and where, never how" | Output style; `work-build`; each interview page; each builder file | The same rule four times. Any one can drift |
+
+### 5.5 More gaps, from 5.4
+
+| # | Gap | Proposal |
+| --- | --- | --- |
+| G7 | The full check runs on every change and the brief cannot set it | W1 |
+| G8 | Nothing limits a builder to the runs the brief names | W2 |
+| G9 | Main has no closed list of what it reads; several pages speak to two readers | W3 |
+| G10 | The handoff has no single form | W4 |
+| G11 | Rules that contradict or are said in several places | W5 |
+| G12 | A builder reads several hundred lines before acting, some of it not for its item | W6 |
+
+## 6. Proposals: wording, checks and the handoff. Do these first
+
+These answer what James said is going wrong (section 5.4). They change words and one form. No file moves.
+
+Before any of them: a baseline. Without it nobody can say whether the change helped.
+
+### W0. Measure first
+
+On James's computer, in `Toolkit Samples/sample-project/` (the only place the sample outputs exist).
+
+1. Time the check itself, three ways, on the sample dashboard, report and deck. From each output's folder:
+   - `python tool/check.py`
+   - `python tool/check.py --no-dev`
+   - `python tool/check.py --no-page`
+   - A report and a deck also: `python tool/build.py` (confirm the deck's tool takes it; the `reports` main page lists it as "the file only").
+2. Time two fixed builder jobs, start to reply, with the toolkit as it is:
+   - Small: "reword the title of `S<n>`" on the dashboard, and the same on a deck slide.
+   - Medium: "add a section showing <one figure the data already has>" to the dashboard.
+3. For each job record: wall time, the number of tool calls, every command the builder ran, every file it read.
+4. Keep the numbers. They go in the `Features/` file when W1 is built, beside the same jobs timed afterwards.
+
+If the full check turns out to take a few seconds, W1 matters less and the time is going somewhere else: the list of commands and files from step 3 will show where.
+
+### W1. The brief sets the check. The builder never raises it (G7)
+
+One new field in the handoff: `Check:`. Four levels, named for what they run.
+
+| Level | Command, from the output's folder | Runs | Does not run |
+| --- | --- | --- | --- |
+| `none` | nothing | nothing | everything |
+| `map` | `python tool/check.py --no-page` | the map against the files, the commentary, every figure under every filter value | the build, both browser passes |
+| `page` | `python tool/check.py --no-dev` | the above, the build, the page drawn | the dev-mode pass |
+| `full` | `python tool/check.py` | everything | nothing |
+
+A report or deck is one file written by the build. After any change to one, the file must be rewritten or the person opens a stale file. So for a report or deck:
+
+- `none` and `map` still end with `python tool/build.py`.
+- Confirm against each tool before writing this into a page. If the deck's build does not stand alone, the lowest level for a deck is `page`.
+
+Suggested defaults (decision DW1). One table, in one place: `work-build`'s main page. Main picks from it; the user can override in a word ("no checks", "full check").
+
+| The item | Check |
+| --- | --- |
+| A line in the map only: move, reorder, drop a piece | `map` |
+| Words, a label, a title, a column shown or hidden: one section or slide file | `page` |
+| A figure changed, a new section or slide, a new table, a filter, new data, a rerun | `full` |
+| The look: theme, fonts, the page top | `full` |
+| A new report, deck or dashboard | `full` |
+| The user said to skip checks | `none` |
+
+- `page` for a words change, not `map`: a broken JSX file is only caught by the build. If W0 shows the build is the slow part, James may prefer `map` and accept that risk (decision DW1).
+- A fix after a failed check: one more run at the same level. Never a third. Still failing: `not done:` with the lines printed.
+- The builder never runs a higher level than the brief names. It thinks more is needed: `concern:`, one line.
+- The builder's reply line becomes `check: <level> -> <each line printed, or "none">`, or `check: not run (brief)`.
+
+Lines to change. Every one of them, or the old rule survives in whichever was missed:
+
+- `.claude/agents/builder-sonnet.md`: Building step 6; Tests, "The layout check ... is never skipped"; Pictures, "No picture due: the layout check ... still runs"; Reply, the `layout check:` line and the rule under the block that it is always there.
+- `.claude/agents/builder-haiku.md`: the same four places (step 5 there), and step 1, "The one thing you always add: the layout check".
+- `.claude/skills/dashboard/SKILL.md`, Always: "After any change: `python tool/check.py` ... do it, check again."
+- `.claude/skills/presentation/SKILL.md`, Always: the same line.
+- `.claude/skills/reports/SKILL.md`: it takes the dashboard's Always whole. Check it reads right once that line changes.
+- `.claude/skills/*/references/*.md`: search each for a check step of its own. `presentation/references/look-and-motion.md` has one. The dashboard's reference pages were not read.
+- `.claude/output-styles/main-agent-instructions.md`: "brief the builder to edit it and run the check" (two places: moving or dropping a piece; a file moved or renamed).
+- `.claude/skills/work-build/SKILL.md`: the brief table or "Each builder is told" gains `Check`; "When a builder reports" accepts `check: not run (brief)`.
+- `CLAUDE.md`, Project layout: "run each such output's check afterwards" for a moved or renamed file. Keep: a move really can break paths. Say `full`.
+
+Suggested replacement for the builders' step:
+
+```markdown
+6. A report, deck or dashboard changed: run the check your brief names, from the output's folder. No other.
+   - `Check: none`: run nothing.
+   - `Check: map`: `python tool/check.py --no-page`
+   - `Check: page`: `python tool/check.py --no-dev`
+   - `Check: full`: `python tool/check.py`
+   - No `Check:` in the brief: `page`.
+   - A line your change caused: fix it, run the same check once more. Still there: `not done:` with the line.
+   - You think the change needs more than the brief's check: `concern:`. Do not run it.
+```
+
+Suggested replacement for the deliverable pages' Always line:
+
+```markdown
+- After a change: the check your brief names (`none`, `map`, `page`, `full`; the commands are below). Each problem names the file and the fix: do it, run the same check once more.
+```
+
+Test: W0's two jobs again. Compare time, tool calls and commands run. Then one item at `full` to confirm the full check still runs when asked.
+
+Risk:
+
+- A fault the lower level cannot see reaches James. That is the trade being made on purpose. The Features file should say which level each kind of change gets and what each level can miss.
+- Dev mode breaks unseen, since only `full` draws it. If James works in dev mode daily, he may want the dev pass kept for words changes (decision DW1).
+
+### W2. A builder runs only what the brief names (G8)
+
+One rule, near the top of both builder files, in place of the scattered always-lines:
+
+```markdown
+## What you run
+
+Only these. Nothing else: no test of your own, no second script, no server, no picture, no extra run "to be sure".
+
+1. What the brief's "done when" names.
+2. The check the brief names ("Building", step 6).
+3. A picture, only if the brief says `Picture: <piece>`.
+4. The project index, when you made, moved or removed a file in a project that has a map.
+
+Something you believe should be run and is not named: `concern:`, one line. Do not run it.
+```
+
+Then go through the always-work in section 5.4 and decide each (decision DW2):
+
+| Today | Suggested | Why |
+| --- | --- | --- |
+| Sonnet step 5: "Run what you built and read its output" | Keep for a script or a data asset: it is how "done when" is met. Drop for an output: the check covers it | A script nobody ran is not done. An output is run by its check |
+| Write or correct `refresh-steps.md`, always | Keep | A file write, no run. Cheap, and its absence is costly later |
+| The project index | Keep | One command. W0 will show if it is slow |
+| `builder-analysis.md`: run the script before and after an added table | Keep, but only when the item edits a kept script | It guards "add only". Two script runs. James may drop it if scripts are slow (DW2) |
+| `builder-analysis.md`: run the script for an earlier period to compare | Only when the brief's Answers wanted name a comparison | Otherwise it is a run nobody asked for |
+| Pictures, in four named cases, decided by the builder | Decided by the brief: `Picture: no` by default; main names the piece when one is wanted | Today the output style says "a brief never asks for one" and the builder decides. That is a test the builder chooses. Flip it |
+| Tests: over a minute, twice at most | Keep as a cap | Not a cause |
+
+The Pictures change reverses a rule James set on purpose ("the builder decides by its own Pictures rule; a brief never asks for one"). If he wants it kept, leave Pictures as it is and drop line 3 above (decision DW3).
+
+Lines to change: both builder files (Building, Tests, Pictures); `main-agent-instructions.md`, the "Pictures:" line under Sub-agents; `work-build/references/builder-analysis.md`, the two lines above.
+
+### W3. A closed list of what main reads (G9)
+
+Replace the first two Limits lines in `main-agent-instructions.md` with two lists and one rule. Draft:
+
+```markdown
+## Limits
+
+- You read only what is on these two lists. Anything else: a `reader` (one question, the path), or a builder for a value inside a data file. Not sure whether a file is on a list: it is not.
+- Project files: the map (`## Map` in the project's `CLAUDE.md`), `plan.md`, `project-log.md`, `index.md`, `braincite.md`, any `refresh-steps.md`, an output's map (`dashboard.json`, `report.json`, `deck.json`), its `commentary/` files, and sub-agent replies.
+- Toolkit pages: a skill named in the table under "Work", when its row applies; the one interview page for the work in hand; a page one of those sends you to by name. Never a page whose first line says `Reader: builder`.
+- Never, whatever the reason: a script, a query, a section or slide file, a table file, a theme, anything in a `tool/` folder, a data file, a wiki page, a skill's reference page marked for the builder.
+- You never write code, not even a one-line fix. Note the path; hand it over.
+```
+
+Then remove or reword every soft line so the list is the only rule:
+
+- "The main pages of the `reports`, `presentation` and `dashboard` skills are maps ...: open one only when you need that map." Delete. Main needs something from a builder's map: a `reader` (decision D8).
+- "The user asks whether something is so ...: one lookup before answering." Add: "a lookup is a `reader` or a builder, never your own read."
+- "Its current state only when the map, plan or `index.md` shows it": keep. It is consistent with the list.
+
+One reader per page. First line under the title of every skill main page and every reference page:
+
+- `Reader: main` or `Reader: builder`. Brain pages: whichever agent the skill names.
+- A page that speaks to both is split, or the other reader's lines move to that reader's page:
+  - `design-plus/SKILL.md`: the builder's. The line about the main conversation moves to the output style's sub-agent table, where the `design-librarian` row already is.
+  - `excel-work/SKILL.md`: the top (what to ask, then hand over) is main's. "For the builder: what a made workbook can hold" moves to a reference page, or to `references/make-a-workbook.md`.
+  - `dashboard`, `reports`, `presentation` main pages: the line "What is asked before one is made or changed: `work-grill`'s ... A change to this skill: review that page in the same change" is for whoever edits the skill, not for a builder at work. Move it to an HTML comment at the top, or to `README.md`. A builder should not read it on every job.
+- The check in P3 can confirm every page has the line and that no page main is sent to is marked for the builder.
+
+Still to do before writing the toolkit list: read each skill main page that main loads (`commentary`, `dev-mode`, `excel-work`, `offline-html`, the brain skills, `work-new-project`) and note every further page it sends main to. That closes the list. It was not done for this file.
+
+With P1's flag, the three deliverable skills are no longer offered to main at all, so the rule does not rest on words alone.
+
+Not recommended yet: a permission rule or hook that blocks main from reading paths. It may also block sub-agents, and that is untested. Words and the flag first; a hard block only if main still strays.
+
+Test: a new session, five requests that tempt a read. "What does S3's chart use for its x axis?" "Is the paid filter applied before the trend?" "What does the monthly script do with denied claims?" "Change the title of S2." "What themes can a dashboard have?" Pass: main opens nothing off the lists, and sends a `reader` where it needs an answer.
+
+### W4. One handoff form (G10)
+
+One form, in one place: `work-build`'s main page, replacing "Each builder is told". Every launch of a builder uses it, including a small change that never loads `work-build` (the output style then carries the short form, or points to this one: see W5).
+
+```markdown
+### The handoff
+
+What a builder is sent. Every field, in this order. Nothing to say: `-`. Nothing outside the form but `Notes:`.
+
+Item: <the brief row's Item, word for word>
+Done when: <word for word>
+Skill: <reports | presentation | dashboard | design-plus | excel-work | none: analysis>
+Edit: <the one file or folder it may change>
+Outputs to: <folder, or ->
+Read: <paths, from the project's index.md>
+Check: <none | map | page | full>
+Picture: <no | the piece>
+Goal: <one or two sentences>
+Choices: <only those that bear on this item>
+Answers wanted: <names, or ->
+Data: <each file: path, columns, and the values of each column the Choices cut by>
+Project log: <path, or ->
+Wiki: <the paths of braincite.md and both wikis, or ->
+Period: <rerun projects only, else ->
+Notes: <anything else the user saw and agreed>
+```
+
+- Paths, not contents. The exceptions stay as `work-build` has them: what the user signed off, a lookup's answer in a line, the data's columns and values.
+- Never how to build it. Never the reply format.
+- A short handoff for a small change: Item, Done when, Skill, Edit, Check. The rest `-`.
+
+Then make the other two descriptions point here and say nothing of their own:
+
+- Each builder file's first line: "You are sent a handoff: the form in `work-build`. Its fields are your whole brief." It keeps no list of fields.
+- The brief table the user sees stays: it is a different thing for a different reader. Add `Check` as a column so James sees and can change the level before saying yes.
+- If P2 is built, `Skill:` becomes `Read first: <path>`.
+
+Test: read three handoffs from a run. Same fields, same order, none missing.
+
+### W5. Say each rule once, and settle the two that contradict (G11)
+
+| Rule | Keep it in | Change elsewhere | Needs James |
+| --- | --- | --- | --- |
+| How many builders at once | The output style: "One builder at a time on a project" | `work-build`, "The build" step 1: "launch every builder that waits on nothing" becomes "launch the first item's builder" | DW4: or does he want items on different outputs to run together? That would be faster, and is what `work-build` says today |
+| A small change | The output style, one bullet: a small change to anything that exists goes straight to one builder with the short handoff; no interview, no `work-build` | Remove "A small change: a reworded bullet, a label, an added column, a layout, a table's grain" from the list that goes to `work-build`. `work-build`'s "Short" row then covers only a follow-up to work agreed this session | DW5: confirm. A changed table grain is listed as small today and is not really small: it changes what a figure means |
+| Which builder | `work-build`'s Builder rule | The output style's sub-agent table uses the same words, or one row: "a builder: `work-build`'s Builder rule". The two agent `description` lines stay (the Agent tool reads them) but use the same words | - |
+| "Names the skill; what and where; never how" | The handoff (W4) | Delete from the output style, the interview pages' "The brief" sections and the builder files, or cut each to a pointer | - |
+| The check | W1's table in `work-build` | Everywhere listed under W1 | DW1 |
+
+Before deleting a repeated line, check it is word for word the same rule. Where two copies differ, show James both: one of them may be the newer decision.
+
+### W6. Less for a builder to read before it acts (G12). After W0
+
+Only if W0's list of files read shows this is where the time goes.
+
+- `builder-sonnet` and `builder-haiku` share all but about ten lines. Shared sections that apply only to an output (Pictures, Words on a page) could live on one page the deliverable maps point to, read only for an output item. The builder files then hold: what you run, limits, the reply.
+- After W1 and W2, Tests and Pictures shrink to a few lines anyway. Measure again before moving anything.
+- `CLAUDE.md` is loaded for every sub-agent. `design-advisor` already sets `omitClaudeMd: true`. `reader` answers one question from files it is pointed at: it may not need the project layout, scripts and refresh rules. Try `omitClaudeMd: true` on `reader`, and check it still finds a project's `index.md` (its own file tells it to).
+- Do not trim rules to save lines. A rule a builder needs and does not have costs a whole second run.
+
+## 7. Proposals: structure
+
+After section 6, except P3, which can be built at any time. Each is independent unless it says otherwise.
 
 ### P1. Take the builder-only skills off main's list (G1)
 
@@ -359,7 +702,7 @@ Change:
 - Rows with no interview page stay in the builder files or get a home: "Analysis, a script, a data pull, a data asset" -> `work-build/references/builder-analysis.md`; the two `excel-work` reference pages.
 - The fallback "It names no skill: pick from this table" becomes: no page named and the item is analysis -> the analysis page; anything else -> `not done:`.
 
-Result: a new kind of deliverable touches its own skill folder, one interview page, and the lists in section 8. No agent file.
+Result: a new kind of deliverable touches its own skill folder, one interview page, and the lists in section 9. No agent file.
 
 Files:
 
@@ -443,7 +786,7 @@ Measure before deciding:
 - A general reviewer would cost a second sub-agent run per item. It would earn that only for faults the checks cannot see: a title that says more than the figures show, a section that does not answer its stated purpose, a brief item quietly narrowed.
 - Suggested: no change now. If the orchestration test's feedback report or real use shows that kind of fault getting through, that is the evidence for one. It would be read-only, given the brief row, the "done when" and the files changed, and it would reply in the builder's own line format.
 
-## 7. Decisions for James
+## 8. Decisions for James
 
 | # | Decision | Default if not answered |
 | --- | --- | --- |
@@ -455,8 +798,17 @@ Measure before deciding:
 | D6 | P5: has the round trip happened often enough to matter | Skip |
 | D7 | P6: any sign of faults the checks miss | No change |
 | D8 | After P1: when main truly needs something from a builder's map, does it read the file by path or send a `reader` | A `reader` |
+| DW1 | W1: the check level for each kind of change. In particular: is a words change `page` (catches a broken section file) or `map` (faster, can miss one)? Is the dev-mode pass wanted on words changes? | The table in W1 |
+| DW2 | W2: which of the always-work stays: running a new script, the before-and-after run on an added table, the earlier-period run | As the W2 table suggests |
+| DW3 | W2: pictures. Does the brief decide (new), or the builder by its own rule (today)? | The brief decides; `Picture: no` unless main names a piece |
+| DW4 | W5: one builder at a time on a project, or builders on different outputs together | One at a time |
+| DW5 | W5: one path for a small change, straight to a builder with the short handoff. Is a changed table grain still "small"? | One path; a grain change is not small |
+| DW6 | W3: the list of toolkit pages main may read, once each skill main page has been read for where it sends main | The draft in W3 |
+| DW7 | W6: build it, or stop after W1 and W2 if the times are good | Stop if the times are good |
 
-## 8. Adding a new kind of deliverable: what is touched today
+The one question James was asked in chat and has not answered: which runs he wants gone by default (the full check on small changes, the pictures, builders rerunning scripts). DW1 to DW3 are that question. The defaults above are a best guess at his answer: confirm them before building.
+
+## 9. Adding a new kind of deliverable: what is touched today
 
 From the files read. A list to check, not a guarantee.
 
@@ -475,7 +827,7 @@ From the files read. A list to check, not a guarantee.
 
 Eight to ten files for one new kind. P2 and P3 exist to make that list shorter and safer.
 
-## 9. Turning an existing fat skill into this shape
+## 10. Turning an existing fat skill into this shape
 
 For a skill written elsewhere (James's work repo, an older toolkit) that still holds everything in one `SKILL.md`. The deliverable skills in this repo have already been through this.
 
@@ -505,13 +857,20 @@ Signs the split is wrong:
 - The same sentence is on both: one of them is a copy. Keep the one whose reader acts on it.
 - A builder reads three pages for a one-line change: the job table is not specific enough, or the brief did not say which job (see P4).
 
-## 10. Suggested first prompt for Claude Code
+## 11. Suggested first prompt for Claude Code
 
-> Read `plans/agent-skill-architecture.md`. Do not build anything yet. First, check its section 5 against the repo as it is now and tell me anything that is wrong or out of date. Then re-read the two Claude Code docs pages it links and tell me if anything in its section 3 has changed. Then show me a plan for P3 (the check script) and P1 Option A (the flag on dashboard, reports and presentation), with my decisions D1, D2, D4 and D8 as questions. Work on a new branch.
+> Read `plans/agent-skill-architecture.md`. Do not change anything yet. First, check its section 5.4 against the repo as it is now: for each line it quotes, tell me if it is still there and anything it missed, and search for every other place that orders a check, a picture or a run. Then do W0: time the check three ways and time the two builder jobs on the sample project, and show me the numbers with the commands each builder ran and the files it read. Then show me a plan for W1 to W5 with my decisions DW1 to DW6 as questions. Work on a new branch.
 
-Why these two first: P3 changes no behaviour and shows what is already broken. P1 Option A is three lines and answers the question James started with. P2, P4 and P5 wait on evidence.
+Order after that:
 
-## 11. What was said in the chat, for the record
+1. W1 and W2 together: the check level and "run only what the brief names". These are the slow builders and the unwanted tests.
+2. W4, then W5: the handoff form, then the rules said twice. W1 adds a field to the handoff, so W4 follows naturally.
+3. W3: main's closed reading list. With it, P1 Option A (the flag), since both are about what main can see.
+4. P3: the link check, which by then can also check the `Reader:` lines.
+5. Time the two jobs again. Write the `Features/` file with both sets of numbers.
+6. W6, P2, P4, P5, P6: only on evidence.
+
+## 12. What was said in the chat, for the record
 
 In order. So a later reader can see how the design was reached and where this file departs from it.
 
@@ -525,3 +884,6 @@ In order. So a later reader can see how the design was reached and where this fi
 7. The chat suggested a required `job` field in the handoff. Downgraded here to "measure first" (P4), because this repo's maps are short and its "never how" rule is deliberate.
 8. The chat suggested "can build / cannot build / defaults" menus on main's page. Narrowed here to limits only (P5), because this repo's interview pages deliberately avoid offering alternatives.
 9. The chat suggested a general reviewer. Left as an open question here (P6), because this repo's checks may already cover it.
+10. James, after reading the first version of this file: the structure is not the real problem. "Builder actions are taking a lot longer, doing tests I do not want them to do, and the main agent is sort of sitting 50/50 on what it reads vs what it does not." That is section 5.4 and section 6. The first version missed it because it audited where files live and not what they tell their readers to do.
+11. What was found on a second read: the full check is ordered on every change, in six places, in words the brief cannot override; nothing tells a builder to run only what it is asked; main's reading rule is two short lists with a large unnamed middle; what a builder is sent is described three ways and has no form; two rules contradict (builders at once; the path for a small change).
+12. Not answered in chat: which runs James wants gone by default. Section 8, DW1 to DW3.

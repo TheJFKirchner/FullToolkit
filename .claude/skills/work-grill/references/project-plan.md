@@ -39,6 +39,7 @@ A new project. Show the plan; on yes write `plan.md`, the map and the interview'
 - Who set it: `(<name>, <date>)`. The user, no name: `(the requester, <date>)`. Relayed, no name: ask once, else `(who: not given)`.
 - Unconfirmed: ends `(assumed)`.
 - A threshold or filter: only when it ends up in a kept table's column or a hand-out's figure. One line, rewritten in place.
+- A Choice that changes from a period on: keep both lines, `since <period>` and `until <period>`.
 - A quick-check number: only inside the reason it explains, `(quick check, <month year>)`.
 - What an output leads with: `- lead with the like-for-like figure`.
 - Not Choices: the request restated, how files are organised, a layout or order, a default nobody would do differently, scope.

@@ -22,7 +22,7 @@ No `refresh-steps.md`: a run plan, "A changed Choice or corrected inputs" below,
 
 ## A changed Choice or corrected inputs
 
-Tier 1: an Updates line in the saved brief, and a run plan (`SKILL.md`). The change goes above the table.
+Tier 1: an Updates line in the saved brief, and its steps (`SKILL.md`). The change goes above them.
 
 Steps, in order:
 

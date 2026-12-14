@@ -21,7 +21,7 @@ Each is a folder in `.claude/skills/`. Skills are for the main conversation. Wha
 | [report](.claude/skills/report) | The interview for a report, new or changed |
 | [deck](.claude/skills/deck) | The interview for a slide deck, new or changed |
 | [excel](.claude/skills/excel) | The interview for an Excel workbook: one made or changed, or one someone handed over to be understood |
-| [work-build](.claude/skills/work-build) | Shows the brief and its run plan (each step, which worker does it, what it changes and what it runs) for one yes, saves the brief in the project's `docs/` folder, then sends each step to a builder sub-agent and checks what comes back. A tiny change skips it: the main conversation sends one builder directly |
+| [work-build](.claude/skills/work-build) | Shows the brief with its numbered steps for one yes, saves the brief in the project's `docs/` folder, then sends each step to a builder sub-agent and tells you what was made. A tiny change skips it: the main conversation sends one builder directly |
 | [commentary](.claude/skills/commentary) | Written commentary on a report, deck or dashboard. Its page is the interview for a piece; the steps (add a piece, a new version, regenerate, audit) are on a second page opened only when one is run. A later version never overwrites an earlier one |
 | [live-mode](.claude/skills/live-mode) | On the user's ask, the main conversation builds in place of a builder sub-agent, reading the reference pages itself. Changes only who builds; stays on until the user says "live mode off" |
 | [new-database](.claude/skills/new-database) | Adds a database: its connection file and its page in the personal wiki. You start it yourself with `/new-database`, and fill in the sign-in settings by hand |

@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation map</title>
+<!--
+  DOCUMENTATION MAP TEMPLATE: one standalone page, no internet needed.
+  scripts/docmap.py copies this file and replaces only the JSON inside the map-data block; never edit a built page.
+  The sample data below is only there so the template opens on its own.
+
+  Everything shown comes from the JSON data block near the end (the script tag whose id is map-data).
+  Do not quote that tag in this comment: the filling script must find exactly one such tag outside comments.
+  Its shape:
+  {
+    "title":    string, the page title
+    "audience": string, who the page is for ("For ...")
+    "date":     string, shown as written
+    "intro":    [string, ...]  three or four plain sentences on how the project works
+    "stages":   [{"heading": string, "columns": number}, ...]  left to right; "columns" (default 1)
+                is how many flow columns the stage spans, so a middle stage can span several
+    "kinds":    {"<kind id>": {"label": string,
+                               "shape": "rounded" | "pill" | "hexagon" | "cylinder" | "folded-sheet" |
+                                        "wavy-sheet" | "grid" | "screen" | "slide",
+                               "colour": "fill-1" ... "fill-8" (the look's own palette) or any CSS colour}}
+    "boxes":    [{"id": string, "name": string (up to about five words), "kind": kind id,
+                  "column": number (0 = leftmost, counted across all stages), "order": number (top to bottom),
+                  "about": one plain sentence for the hover card,
+                  "stack": number (optional; 2 or more draws the shape as a stack with that count),
+                  "feeds": string (optional; the "what feeds this" paragraph, shown for outputs)}]
+    "links":    [{"from": box id, "to": box id}]  always left to right
+  }
+  A box in the last stage counts as an output.
+  URL switch: ?select=<box id> opens the page with that box already clicked.
+
+  When the columns cannot fit beside the side panel, the panel moves under the flow; past that the flow scrolls sideways
+  inside its own frame. Look: "Soft" (light sky background, gentle shadows, rounded corners).
+-->
+<style>
+/* LOOK START */
+/* Look B: Soft. Gentle depth, rounder corners, friendlier headings, sky accent (darkened where it carries text or lines). */
+:root {
+  --bg: #F0F9FF; --card: #FFFFFF; --text: #0C4A6E; --text-2: #475569; --line: #BAE6FD; --muted: #E8F2F8;
+  --trail: #0369A1; --trail-halo: rgba(14, 165, 233, .22); --focus: #0284C7; --chip: #E8F2F8;
+  --link-idle: #8DB8CF; --link-w: 1.5px; --trail-w: 2.5px;
+  --shape-stroke: #8CC3DE; --shape-stroke-w: 1.25px; --shape-stroke-hover: #0284C7;
+  --r: 12; --r-card: 18px; --r-focus: 14px;
+  --card-shadow: 0 1px 2px rgba(12, 74, 110, .05), 0 10px 28px -10px rgba(12, 74, 110, .16);
+  --tip-shadow: 0 2px 4px rgba(12, 74, 110, .06), 0 16px 36px -10px rgba(12, 74, 110, .30);
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --title-size: 36px; --title-weight: 750; --title-track: -0.02em; --head-weight: 700; --box-weight: 600;
+  --box-w: 176px; --box-h: 64px;
+  /* Suggested kind fills: soft pastels that sit on the pale sky background, all carry #0C4A6E text well above 4.5:1 */
+  --fill-1: #DCEFFC;  /* sky */
+  --fill-2: #DDF5E6;  /* mint */
+  --fill-3: #FDF1CF;  /* butter */
+  --fill-4: #E9E4FB;  /* lavender */
+  --fill-5: #FCE3E3;  /* blush */
+  --fill-6: #D5F3EF;  /* aqua */
+  --fill-7: #FDE8D6;  /* peach */
+  --fill-8: #E4E9FB;  /* periwinkle */
+}
+.page .top { align-items: center; background: var(--card); border-radius: 22px; padding: 28px 32px; box-shadow: var(--card-shadow); }
+.eyebrow { display: inline-block; padding: 3px 12px; border-radius: 999px; background: #E0F2FE; color: #075985; font-size: 12.5px; font-weight: 650; }
+h1 { font-family: var(--font-display); }
+.flow-wrap { background: var(--card); border-radius: 22px; padding-top: 10px; }
+.stage { background: var(--muted); border-radius: 16px; }
+.stage h2 { padding: 0 12px 0 14px; color: var(--text); font-size: 13.5px; }
+.stage.narrow h2 { font-size: 12.5px; padding: 0 8px 0 10px; }
+.stage h2::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #0EA5E9; margin-right: 8px; vertical-align: 1px; }
+.sep { display: none; }
+.card-title { font-size: 15px; font-weight: 700; color: var(--text); }
+.panel h2 { font-family: var(--font-display); }
+.box svg.shape { filter: drop-shadow(0 1px 1px rgba(12, 74, 110, .07)) drop-shadow(0 4px 8px rgba(12, 74, 110, .09)); }
+.box:hover { transform: translateY(-2px); }
+.box.lit:not(.sel) .sh.main { stroke: #38A3D6; stroke-width: 1.5px; }
+.box.sel .sh.main, .box.sel .sh.deco { stroke: var(--trail); stroke-width: 2.25px; }
+.box.sel svg.shape { filter: drop-shadow(0 0 6px rgba(14, 165, 233, .45)) drop-shadow(0 6px 12px rgba(12, 74, 110, .12)); }
+.clear { background: #E0F2FE; border-color: transparent; border-radius: 999px; }
+.clear:hover { background: #BAE6FD; border-color: transparent; }
+/* LOOK END */
+
+/* ---------- Shared: layout and behaviour, the same in every look ---------- */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.5; overflow-x: hidden; }
+.page { max-width: 1640px; margin: 0 auto; padding: 32px 40px 40px; }
+
+.top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 64px; align-items: end; }
+.eyebrow { margin: 0 0 10px; }
+h1 { margin: 0; font-size: var(--title-size); line-height: 1.12; font-weight: var(--title-weight); letter-spacing: var(--title-track); text-wrap: balance; }
+.meta { margin: 12px 0 0; color: var(--text-2); font-size: 14px; }
+.meta span + span::before { content: "\00B7"; margin: 0 8px; }
+.intro p { margin: 0 0 6px; color: var(--text-2); font-size: 15px; max-width: 70ch; }
+.intro p:first-child { color: var(--text); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; margin-top: 24px; align-items: start; }
+.flow-wrap { min-width: 0; padding: 4px 20px 12px; box-shadow: var(--card-shadow); }
+.flow-scroll { overflow-x: auto; overflow-y: hidden; }
+.flow { position: relative; }
+.flow svg.links { position: absolute; left: 0; top: 0; z-index: 1; overflow: visible; pointer-events: none; }
+.stage { position: absolute; top: 0; z-index: 0; }
+.stage h2 { margin: 12px 0 0; font-size: 13px; font-weight: var(--head-weight); line-height: 1.3; text-wrap: balance; }
+.layout.stacked { grid-template-columns: minmax(0, 1fr); }
+.layout.stacked .rail { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+.sep { position: absolute; width: 1px; }
+
+.box { position: absolute; z-index: 2; width: var(--box-w); height: var(--box-h); padding: 0; margin: 0; border: 0; background: none;
+  font: inherit; color: var(--text); cursor: pointer; text-align: center; transition: opacity .22s ease, transform .2s ease; }
+.box svg.shape { position: absolute; left: 0; top: 0; overflow: visible; }
+.box .label { position: absolute; display: flex; align-items: center; justify-content: center; }
+.box .label span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 13.5px; line-height: 1.25; font-weight: var(--box-weight); }
+.box:focus { outline: none; }
+.box:focus-visible { outline: 2px solid var(--focus); outline-offset: 5px; border-radius: var(--r-focus); }
+.sh { fill: var(--fill); stroke: var(--shape-stroke); stroke-width: var(--shape-stroke-w); vector-effect: non-scaling-stroke;
+  transition: stroke .2s ease, stroke-width .2s ease; }
+.sh.deco { fill: none; }
+.box:hover .sh.main, .box:hover .sh.deco { stroke: var(--shape-stroke-hover); }
+.badge circle { fill: var(--text); }
+.badge text { fill: #FFFFFF; font-size: 11px; font-weight: 700; font-family: var(--font); }
+
+.link .ln { fill: none; stroke: var(--link-idle); stroke-width: var(--link-w); transition: stroke .2s ease, stroke-width .2s ease; }
+.link .halo { fill: none; stroke: transparent; stroke-width: 9px; transition: stroke .2s ease; }
+.link { transition: opacity .22s ease; }
+.link.lit .ln { stroke: var(--trail); stroke-width: var(--trail-w); }
+.link.lit .halo { stroke: var(--trail-halo); }
+.ah { fill: var(--link-idle); }
+.ah-lit { fill: var(--trail); }
+.has-sel .link:not(.lit) { opacity: .14; }
+.has-sel .box:not(.lit) { opacity: .3; }
+
+.rail { display: grid; gap: 16px; min-width: 0; }
+.card { background: var(--card); border-radius: var(--r-card); box-shadow: var(--card-shadow); padding: 18px 20px; }
+.card-title { margin: 0 0 12px; }
+.key { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.key li { display: flex; align-items: center; gap: 12px; font-size: 13.5px; line-height: 1.3; }
+.key svg.mini { width: 50px; height: 28px; flex: none; overflow: visible; }
+.key .note { color: var(--text-2); }
+
+.panel h2 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: var(--title-weight); }
+.panel h3 { margin: 16px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .08em; }
+.panel p { margin: 6px 0 0; font-size: 14px; color: var(--text); }
+.panel .hint { color: var(--text-2); }
+.chip { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; padding: 2px 10px 2px 7px; border-radius: 999px;
+  background: var(--chip); font-size: 12.5px; color: var(--text); }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--shape-stroke); background: var(--fill); flex: none; }
+.clear { margin-top: 16px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--trail); background: transparent;
+  border: 1px solid var(--line); border-radius: var(--r-focus); cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
+.clear:hover { border-color: var(--trail); }
+.clear:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.panel.floating { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; border-radius: 18px 18px 0 0;
+  max-height: 40vh; overflow: auto; padding: 14px max(24px, calc((100vw - 1560px) / 2)) 16px;
+  border-top: 1px solid var(--line); box-shadow: 0 -2px 6px rgba(12, 74, 110, .06), 0 -16px 40px -16px rgba(12, 74, 110, .30);
+  column-count: 2; column-gap: 40px; column-fill: balance; }
+.panel.floating > * { break-inside: avoid; }
+.panel.floating > h3 { break-after: avoid; }
+@media (max-width: 760px) { .panel.floating { column-count: 1; } }
+.tip { position: fixed; z-index: 50; max-width: 290px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-card); box-shadow: var(--tip-shadow); pointer-events: none; opacity: 0; visibility: hidden;
+  transition: opacity .15s ease, visibility .15s ease; left: 0; top: 0; }
+.tip.on { opacity: 1; visibility: visible; }
+.tip .tip-name { font-weight: 650; font-size: 14.5px; line-height: 1.3; }
+.tip .chip { margin-top: 6px; }
+.tip p { margin: 8px 0 0; font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
+
+.no-anim, .no-anim * { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .box:hover { transform: none !important; }
+}
+@media (max-width: 1040px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .rail { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+}
+@media (max-width: 760px) {
+  .page { padding: 20px 16px 28px; }
+  .top { grid-template-columns: minmax(0, 1fr); }
+  h1 { font-size: calc(var(--title-size) * .75); }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div>
+      <p class="eyebrow">Documentation map</p>
+      <h1 id="title"></h1>
+      <p class="meta"><span id="audience"></span><span id="date"></span></p>
+    </div>
+    <div class="intro" id="intro"></div>
+  </header>
+
+  <main class="layout">
+    <section class="flow-wrap" aria-label="How the pieces link together">
+      <div class="flow-scroll" id="flowScroll">
+        <div class="flow" id="flow"></div>
+      </div>
+    </section>
+    <aside class="rail">
+      <section class="card panel" id="panel" aria-live="polite"></section>
+      <section class="card" aria-labelledby="keyTitle">
+        <h2 class="card-title" id="keyTitle">Key</h2>
+        <ul class="key" id="key"></ul>
+      </section>
+    </aside>
+  </main>
+</div>
+<div class="tip" id="tip" role="tooltip" aria-hidden="true"></div>
+
+<script type="application/json" id="map-data">
+{
+  "title": "Claims cost project: how the pieces fit together",
+  "audience": "For the finance director and the claims leadership team",
+  "date": "14 December 2026",
+  "intro": [
+    "This project shows what the company spends on members' health claims, and why that spend moves from month to month.",
+    "It starts from records the company already keeps on claims, members and payments, plus two files handed over by colleagues and partners.",
+    "From these it builds a small set of tidy data files, each answering one plain question, such as what was paid each month.",
+    "Everything people see, the dashboard, the quarterly report, the board slides and the provider workbook, is drawn from those same files, so they always agree."
+  ],
+  "stages": [
+    {"heading": "Where the data comes from", "columns": 1},
+    {"heading": "What is built from it", "columns": 2},
+    {"heading": "What people see", "columns": 1}
+  ],
+  "kinds": {
+    "handed":    {"label": "File handed over", "shape": "folded-sheet", "colour": "fill-3"},
+    "table":     {"label": "Database table", "shape": "cylinder", "colour": "fill-1"},
+    "built":     {"label": "Data file the project builds", "shape": "rounded", "colour": "fill-2"},
+    "dashboard": {"label": "Dashboard", "shape": "screen", "colour": "fill-4"},
+    "report":    {"label": "Report", "shape": "wavy-sheet", "colour": "fill-6"},
+    "deck":      {"label": "Slide deck", "shape": "slide", "colour": "fill-5"},
+    "excel":     {"label": "Excel file", "shape": "grid", "colour": "fill-7"}
+  },
+  "boxes": [
+    {"id": "plan-benefits", "name": "Plan benefits sheet", "kind": "handed", "column": 0, "order": 1,
+     "about": "A spreadsheet from the product team listing what each health plan covers and what members pay themselves."},
+    {"id": "members", "name": "Member records", "kind": "table", "column": 0, "order": 2,
+     "about": "The company's own record of every member, the plan they are on and when their cover started."},
+    {"id": "claims", "name": "Claims records", "kind": "table", "column": 0, "order": 3,
+     "about": "Every claim sent in by a doctor or hospital, with what was asked for and what was decided."},
+    {"id": "payments", "name": "Payments ledger", "kind": "table", "column": 0, "order": 4,
+     "about": "The finance team's record of every payment actually made on a claim."},
+    {"id": "providers", "name": "Provider list from partners", "kind": "handed", "column": 0, "order": 5,
+     "about": "A list from our network partners of the hospitals and clinics we work with, and the group each belongs to."},
+
+    {"id": "members-plans", "name": "Members and their plans", "kind": "built", "column": 1, "order": 1,
+     "about": "One tidy list of members matched to the plan and benefits they had in each month."},
+    {"id": "paid-month", "name": "Claims paid, by month", "kind": "built", "column": 1, "order": 2,
+     "about": "What was paid out on claims in each month, split by type of care."},
+    {"id": "snapshots", "name": "Monthly claims snapshots", "kind": "built", "column": 1, "order": 3, "stack": 12,
+     "about": "A picture of every open and closed claim as it stood at each month end, one file per month for the past year."},
+
+    {"id": "cost-member", "name": "Cost per member, by plan", "kind": "built", "column": 2, "order": 1,
+     "about": "What claims cost for each member on each plan, so plans of different sizes can be compared fairly."},
+    {"id": "provider-cost", "name": "Provider cost summary", "kind": "built", "column": 2, "order": 2,
+     "about": "What was paid to each hospital and clinic group, set against the year before."},
+
+    {"id": "dashboard", "name": "Claims cost dashboard", "kind": "dashboard", "column": 3, "order": 1,
+     "about": "An interactive screen where managers look at claims cost by month, by plan and by type of care.",
+     "feeds": "The dashboard draws on three data files the project builds: claims paid by month, cost per member by plan, and the monthly claims snapshots. Behind those sit the claims records, the payments ledger, the member records and the plan benefits sheet."},
+    {"id": "report", "name": "Quarterly cost report", "kind": "report", "column": 3, "order": 2,
+     "about": "A written report each quarter explaining where claims cost went up or down, and why.",
+     "feeds": "The report draws on cost per member by plan, the provider cost summary and the monthly claims snapshots. Between them these reach back to every source on the left: claims, payments, members, plan benefits and the partners' provider list."},
+    {"id": "slides", "name": "Board update slides", "kind": "deck", "column": 3, "order": 3,
+     "about": "A short slide deck for the board with the headline cost trends.",
+     "feeds": "The slides use one data file, cost per member by plan, which is built from claims paid by month and from members and their plans. That keeps the board's view in step with the dashboard and the report."},
+    {"id": "workbook", "name": "Provider cost workbook", "kind": "excel", "column": 3, "order": 4,
+     "about": "An Excel file for the provider relations team, with costs for each hospital and clinic group.",
+     "feeds": "The workbook takes the provider cost summary, and also takes the partners' provider list directly, so every group is named the way partners know it. The summary itself comes from claims paid by month, the payments ledger and that same list."}
+  ],
+  "links": [
+    {"from": "claims", "to": "paid-month"},
+    {"from": "payments", "to": "paid-month"},
+    {"from": "claims", "to": "snapshots"},
+    {"from": "members", "to": "members-plans"},
+    {"from": "plan-benefits", "to": "members-plans"},
+    {"from": "paid-month", "to": "cost-member"},
+    {"from": "members-plans", "to": "cost-member"},
+    {"from": "providers", "to": "provider-cost"},
+    {"from": "paid-month", "to": "provider-cost"},
+    {"from": "payments", "to": "provider-cost"},
+    {"from": "snapshots", "to": "dashboard"},
+    {"from": "cost-member", "to": "dashboard"},
+    {"from": "paid-month", "to": "dashboard"},
+    {"from": "cost-member", "to": "report"},
+    {"from": "snapshots", "to": "report"},
+    {"from": "provider-cost", "to": "report"},
+    {"from": "cost-member", "to": "slides"},
+    {"from": "provider-cost", "to": "workbook"},
+    {"from": "providers", "to": "workbook"}
+  ]
+}
+</script>
+
+<script>
+(function () {
+  'use strict';
+  const data = JSON.parse(document.getElementById('map-data').textContent);
+  const $ = (id) => document.getElementById(id);
+  const rootCss = getComputedStyle(document.documentElement);
+  const cssNum = (name, fallback) => { const v = parseFloat(rootCss.getPropertyValue(name)); return isNaN(v) ? fallback : v; };
+  const W = cssNum('--box-w', 176), H = cssNum('--box-h', 64), RAD = cssNum('--r', 4);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fillOf = (c) => (/^fill-\d+$/.test(c || '') ? 'var(--' + c + ')' : (c || '#FFFFFF'));
+
+  /* ---------- Header ---------- */
+  document.title = data.title + ' | Documentation map';
+  $('title').textContent = data.title;
+  $('audience').textContent = data.audience || '';
+  $('date').textContent = data.date || '';
+  (data.intro || []).forEach((s) => { const p = document.createElement('p'); p.textContent = s; $('intro').appendChild(p); });
+
+  /* ---------- Model ---------- */
+  const kinds = data.kinds || {};
+  const kindOf = (b) => kinds[b.kind] || { label: b.kind || 'Item', shape: 'rounded', colour: '#FFFFFF' };
+  const boxes = data.boxes || [];
+  const byId = {}; boxes.forEach((b) => { byId[b.id] = b; });
+  const links = (data.links || []).filter((l) => byId[l.from] && byId[l.to] && l.from !== l.to);
+  const stages = data.stages || [];
+  const stageCols = []; let colCount = 0;
+  stages.forEach((s) => { const n = Math.max(1, s.columns || 1); const cs = []; for (let i = 0; i < n; i++) cs.push(colCount++); stageCols.push(cs); });
+  const nCols = Math.max(colCount, ...boxes.map((b) => (b.column || 0) + 1), 1);
+  const cols = Array.from({ length: nCols }, () => []);
+  boxes.forEach((b) => cols[b.column || 0].push(b));
+  cols.forEach((c) => c.sort((a, b) => (a.order || 0) - (b.order || 0)));
+  const lastStageCols = new Set(stageCols.length ? stageCols[stageCols.length - 1] : [nCols - 1]);
+  const isOutput = (b) => lastStageCols.has(b.column || 0);
+  const ins = {}, outs = {};
+  boxes.forEach((b) => { ins[b.id] = []; outs[b.id] = []; });
+  links.forEach((l) => { outs[l.from].push(l); ins[l.to].push(l); });
+
+  /* ---------- Shapes (named by form, never by meaning) ---------- */
+  function rr(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    if (!r) return `M${x},${y}H${x + w}V${y + h}H${x}Z`;
+    return `M${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h - r}A${r},${r} 0 0 1 ${x + w - r},${y + h}` +
+           `H${x + r}A${r},${r} 0 0 1 ${x},${y + h - r}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}Z`;
+  }
+  // d: filled outline; deco: extra unfilled strokes; ins: text inset [top, right, bottom, left]; cy: where lines meet the shape.
+  function geom(shape, w, h, r) {
+    const R = Math.min(r, 10);
+    switch (shape) {
+      case 'pill': return { d: rr(0, 0, w, h, h / 2), deco: [], ins: [6, 20, 6, 20], cy: h / 2 };
+      case 'hexagon': { const k = 16; return { d: `M${k},0H${w - k}L${w},${h / 2}L${w - k},${h}H${k}L0,${h / 2}Z`, deco: [], ins: [6, 22, 6, 22], cy: h / 2 }; }
+      case 'cylinder': { const e = 7; return { d: `M0,${e}A${w / 2},${e} 0 0 1 ${w},${e}V${h - e}A${w / 2},${e} 0 0 1 0,${h - e}Z`,
+        deco: [`M0,${e}A${w / 2},${e} 0 0 0 ${w},${e}`], ins: [2 * e + 1, 12, e, 12], cy: h / 2 + e / 2 }; }
+      case 'folded-sheet': { const f = 14, q = Math.min(R, 8);
+        return { d: `M${q},0H${w - f}L${w},${f}V${h - q}Q${w},${h} ${w - q},${h}H${q}Q0,${h} 0,${h - q}V${q}Q0,0 ${q},0Z`,
+          deco: [`M${w - f},0V${f}H${w}`], ins: [6, 16, 6, 12], cy: h / 2 }; }
+      case 'wavy-sheet': { const q = Math.min(R, 8);
+        return { d: `M${q},0H${w - q}Q${w},0 ${w},${q}V${h - 7}C${w * 0.7},${h - 19} ${w * 0.3},${h + 5} 0,${h - 7}V${q}Q0,0 ${q},0Z`,
+          deco: [], ins: [5, 12, 13, 12], cy: (h - 7) / 2 }; }
+      case 'grid': { const t = 14, c = 18;
+        return { d: rr(0, 0, w, h, Math.min(R, 6)),
+          deco: [`M0,${t}H${w}`, `M${c},${t}V${h}`, `M${w * 0.4},0V${t}`, `M${w * 0.6},0V${t}`, `M${w * 0.8},0V${t}`, `M${c},0V${t}`],
+          ins: [t, 10, 3, c + 4], cy: t + (h - t) / 2 }; }
+      case 'screen': { const hb = h - 13;
+        return { d: rr(0, 0, w, hb, Math.min(R, 9)) + `M${w / 2 - 8},${hb}L${w / 2 - 11},${h - 3}H${w / 2 + 11}L${w / 2 + 8},${hb}Z` + rr(w / 2 - 24, h - 3, 48, 3, 1.5),
+          deco: [], ins: [4, 12, 17, 12], cy: hb / 2 }; }
+      case 'slide': { const t = 8;
+        return { d: rr(0, t, w, h - t, Math.min(R, 4)), deco: [`M-8,3.5H${w + 8}`, `M16,3.5V${t}`, `M${w - 16},3.5V${t}`],
+          ins: [t + 3, 12, 3, 12], cy: t + (h - t) / 2 }; }
+      default: return { d: rr(0, 0, w, h, R), deco: [], ins: [6, 12, 6, 12], cy: h / 2 };
+    }
+  }
+  function edgeInset(shape, dy) {
+    const a = Math.abs(dy);
+    if (shape === 'hexagon') return 16 * a / (H / 2);
+    if (shape === 'pill') { const r = H / 2; return r - Math.sqrt(Math.max(0, r * r - a * a)); }
+    return 0;
+  }
+  function shapeSvg(shape, stack, mini) {
+    // Key icons are drawn at a smaller natural size so the folds, caps and stands stay readable.
+    const w = mini ? 84 : W, h = mini ? 46 : H;
+    const g = geom(shape, w, h, RAD);
+    let s = '';
+    const copies = stack > 1 ? Math.min(2, stack - 1) : 0;
+    for (let i = copies; i >= 1; i--) s += `<path class="sh copy" transform="translate(${6 * i},${-6 * i})" d="${g.d}"/>`;
+    s += `<path class="sh main" d="${g.d}"/>`;
+    g.deco.forEach((d) => { s += `<path class="sh deco" d="${d}"/>`; });
+    if (stack > 1) {
+      s += mini ? `<g class="badge"><circle cx="${w - 2}" cy="0" r="8"/></g>`
+                : `<g class="badge"><circle cx="${w - 4}" cy="2" r="11"/><text x="${w - 4}" y="2" dy="0.36em" text-anchor="middle">${esc(stack)}</text></g>`;
+    }
+    return mini ? `<svg class="mini" viewBox="-10 -14 ${w + 22} ${h + 18}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${s}</svg>`
+                : `<svg class="shape" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}</svg>`;
+  }
+
+  /* ---------- Build elements once ---------- */
+  const flow = $('flow');
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('class', 'links'); svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = '<defs>' +
+    '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path class="ah" d="M0,1L9,5L0,9Z"/></marker>' +
+    '<marker id="ah-lit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path class="ah-lit" d="M0,1L9,5L0,9Z"/></marker>' +
+    '</defs><g class="link-layer"></g>';
+  flow.appendChild(svg);
+  const linkLayer = svg.querySelector('.link-layer');
+
+  const stageEls = stages.map((s) => {
+    const el = document.createElement('div'); el.className = 'stage';
+    const h = document.createElement('h2'); h.textContent = s.heading || ''; el.appendChild(h);
+    flow.appendChild(el); return el;
+  });
+  const sepEls = stages.slice(1).map(() => { const el = document.createElement('div'); el.className = 'sep'; flow.appendChild(el); return el; });
+
+  const linkEls = links.map((l) => {
+    const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'link');
+    const halo = document.createElementNS(SVGNS, 'path'); halo.setAttribute('class', 'halo');
+    const ln = document.createElementNS(SVGNS, 'path'); ln.setAttribute('class', 'ln'); ln.setAttribute('marker-end', 'url(#ah)');
+    g.appendChild(halo); g.appendChild(ln); linkLayer.appendChild(g);
+    return { l, g, halo, ln };
+  });
+
+  const boxEls = {};
+  boxes.forEach((b) => {
+    const k = kindOf(b);
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'box'; el.dataset.id = b.id;
+    el.style.setProperty('--fill', fillOf(k.colour));
+    el.setAttribute('aria-pressed', 'false');
+    el.setAttribute('aria-label', `${b.name}. ${k.label}.${b.stack > 1 ? ' ' + b.stack + ' alike, shown as one.' : ''} ${b.about || ''}`);
+    const g = geom(k.shape, W, H, RAD);
+    el.innerHTML = shapeSvg(k.shape, b.stack) +
+      `<span class="label" style="top:${g.ins[0]}px;right:${g.ins[1]}px;bottom:${g.ins[2]}px;left:${g.ins[3]}px"><span></span></span>`;
+    el.querySelector('.label span').textContent = b.name;
+    flow.appendChild(el);
+    boxEls[b.id] = el;
+    el.addEventListener('mouseenter', () => showTip(b));
+    el.addEventListener('mouseleave', () => { if (document.activeElement !== el || !el.matches(':focus-visible')) hideTip(); });
+    el.addEventListener('focus', () => showTip(b));
+    el.addEventListener('blur', hideTip);
+    el.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') showTip(b); });
+    el.addEventListener('click', () => select(state.sel === b.id ? null : b.id));
+  });
+
+  /* ---------- Key: only the kinds in use ---------- */
+  const used = [];
+  boxes.forEach((b) => { if (!used.includes(b.kind)) used.push(b.kind); });
+  const keyEl = $('key');
+  used.forEach((id) => {
+    const k = kindOf({ kind: id });
+    const li = document.createElement('li');
+    li.style.setProperty('--fill', fillOf(k.colour));
+    li.innerHTML = shapeSvg(k.shape, 0, true) + '<span></span>';
+    li.querySelector('span').textContent = k.label;
+    keyEl.appendChild(li);
+  });
+  if (boxes.some((b) => b.stack > 1)) {
+    const li = document.createElement('li');
+    li.style.setProperty('--fill', 'var(--card)');
+    li.innerHTML = shapeSvg('rounded', 3, true) + '<span class="note">Several alike, shown as one; the badge says how many</span>';
+    keyEl.appendChild(li);
+  }
+
+  /* ---------- Layout and line routing ---------- */
+  const scrollEl = $('flowScroll');
+  const pos = {};
+  let colX = [];
+  const layoutEl = document.querySelector('.layout');
+  // The side panel moves under the flow when the columns would not fit beside it at their closest spacing.
+  function placeRail() {
+    const pageW = layoutEl.clientWidth;
+    const need = (W + 60) * (nCols - 1) + W + 2 * 28 + 42;
+    layoutEl.classList.toggle('stacked', need > pageW - 324);
+  }
+  function layout() {
+    const avail = scrollEl.clientWidth;
+    // Once the panel has moved under the flow, columns may sit closer so a deep flow still fits the window.
+    const tight = layoutEl.classList.contains('stacked');
+    const padX = tight ? 20 : 28, headH = 58, padTop = 26, padBottom = 22, gapV = 30;
+    const minPitch = W + (tight ? 40 : 60), maxPitch = W + 190;
+    let pitch = nCols > 1 ? Math.max(minPitch, Math.min(maxPitch, (avail - 2 * padX - W) / (nCols - 1))) : 0;
+    const contentW = pitch * (nCols - 1) + W;
+    const totalW = Math.max(avail, contentW + 2 * padX);
+    const offX = Math.max(padX, (totalW - contentW) / 2);
+    colX = Array.from({ length: nCols }, (_, c) => offX + c * pitch);
+
+    const maxRows = Math.max(1, ...cols.map((c) => c.length));
+    const tallest = maxRows * H + (maxRows - 1) * gapV;
+    const bodyTop = headH + padTop;
+    cols.forEach((c, ci) => {
+      const n = c.length;
+      const step = n > 1 ? Math.min((tallest - H) / (n - 1), (H + gapV) * 1.6) : 0;
+      const span = (n - 1) * step + H;
+      const y0 = bodyTop + (tallest - span) / 2;
+      c.forEach((b, i) => {
+        const k = kindOf(b);
+        const g = geom(k.shape, W, H, RAD);
+        pos[b.id] = { x: colX[ci], y: y0 + i * step, col: ci, shape: k.shape, cy: g.cy };
+        const el = boxEls[b.id];
+        el.style.left = colX[ci] + 'px'; el.style.top = pos[b.id].y + 'px';
+      });
+    });
+    const flowH = bodyTop + tallest + padBottom;
+    flow.style.width = totalW + 'px'; flow.style.height = flowH + 'px';
+    svg.setAttribute('width', totalW); svg.setAttribute('height', flowH);
+
+    const bp = Math.max(8, Math.min(24, (pitch - W) / 2 - 6));
+    stageEls.forEach((el, i) => {
+      const cs = stageCols[i]; if (!cs.length) return;
+      const left = colX[cs[0]] - bp, right = colX[cs[cs.length - 1]] + W + bp;
+      Object.assign(el.style, { left: left + 'px', width: (right - left) + 'px', height: flowH + 'px' });
+      el.classList.toggle('narrow', right - left < 250);
+    });
+    sepEls.forEach((el, i) => {
+      const a = stageCols[i], b = stageCols[i + 1];
+      const x = (colX[a[a.length - 1]] + W + colX[b[0]]) / 2;
+      Object.assign(el.style, { left: Math.round(x) + 'px', top: '12px', height: (flowH - 24) + 'px' });
+    });
+
+    route(bodyTop, flowH, headH);
+  }
+
+  function route(bodyTop, flowH, headH) {
+    // Free vertical gaps in each column, so long lines can pass between boxes instead of through them.
+    const gapsByCol = cols.map((c) => {
+      const gaps = []; let cur = headH + 6;
+      c.forEach((b) => { const p = pos[b.id]; gaps.push([cur, p.y - (b.stack > 1 ? 12 : 0)]); cur = p.y + H; });
+      gaps.push([cur, flowH - 4]);
+      return gaps;
+    });
+    const plans = linkEls.map((le) => {
+      const A = pos[le.l.from], B = pos[le.l.to];
+      const ya = A.y + A.cy, yb = B.y + B.cy, xa = A.x + W, xb = B.x;
+      const via = [];
+      for (let k = A.col + 1; k < B.col; k++) {
+        const xm = colX[k] + W / 2;
+        const target = ya + (yb - ya) * ((xm - xa) / Math.max(1, xb - xa));
+        let best = null;
+        gapsByCol[k].forEach((g, gi) => {
+          const lo = g[0] + 10, hi = g[1] - 10; if (hi < lo) return;
+          const y = Math.max(lo, Math.min(hi, target)); const d = Math.abs(y - target);
+          if (!best || d < best.d) best = { d, y, gi, k, lo, hi, target };
+        });
+        via.push(best || { y: target, gi: -1, k, lo: -1e9, hi: 1e9, target });
+      }
+      return { le, A, B, via, ya, yb };
+    });
+    // Lines sharing one gap sit side by side rather than on top of each other.
+    const groups = {};
+    plans.forEach((p) => p.via.forEach((v) => { (groups[v.k + ':' + v.gi] = groups[v.k + ':' + v.gi] || []).push(v); }));
+    Object.values(groups).forEach((vs) => {
+      vs.sort((a, b) => a.target - b.target);
+      const n = vs.length;
+      vs.forEach((v, i) => { v.y = Math.max(v.lo, Math.min(v.hi, v.y + (i - (n - 1) / 2) * 7)); });
+    });
+    // Spread several lines leaving or entering one box along its edge.
+    const outY = {}, inY = {};
+    boxes.forEach((b) => {
+      const o = plans.filter((q) => q.le.l.from === b.id).sort((q, r) => (q.via.length ? q.via[0].y : q.yb) - (r.via.length ? r.via[0].y : r.yb));
+      const so = o.length > 1 ? Math.min(9, (H * 0.45) / (o.length - 1)) : 0;
+      o.forEach((q, i) => { outY[q.le.l.from + '>' + q.le.l.to] = (i - (o.length - 1) / 2) * so; });
+      const n = plans.filter((q) => q.le.l.to === b.id).sort((q, r) => (q.via.length ? q.via[q.via.length - 1].y : q.ya) - (r.via.length ? r.via[r.via.length - 1].y : r.ya));
+      const si = n.length > 1 ? Math.min(9, (H * 0.45) / (n.length - 1)) : 0;
+      n.forEach((q, i) => { inY[q.le.l.from + '>' + q.le.l.to] = (i - (n.length - 1) / 2) * si; });
+    });
+    plans.forEach((q) => {
+      const key = q.le.l.from + '>' + q.le.l.to;
+      const dyA = outY[key] || 0, dyB = inY[key] || 0;
+      const pts = [[q.A.x + W - edgeInset(q.A.shape, dyA), q.A.y + q.A.cy + dyA]];
+      q.via.forEach((v) => { pts.push([colX[v.k] - 8, v.y]); pts.push([colX[v.k] + W + 8, v.y]); });
+      pts.push([q.B.x + edgeInset(q.B.shape, dyB) - 1, q.B.y + q.B.cy + dyB]);
+      let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+      for (let i = 1; i < pts.length; i++) {
+        const [x1, y1] = pts[i - 1], [x2, y2] = pts[i];
+        if (Math.abs(y2 - y1) < 0.5) { d += `L${x2.toFixed(1)},${y2.toFixed(1)}`; continue; }
+        const dx = Math.max(24, (x2 - x1) * 0.5);
+        d += `C${(x1 + dx).toFixed(1)},${y1.toFixed(1)} ${(x2 - dx).toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
+      }
+      q.le.ln.setAttribute('d', d); q.le.halo.setAttribute('d', d);
+    });
+  }
+
+  /* ---------- Hover card ---------- */
+  const tip = $('tip');
+  function chip(k) { return `<span class="chip"><span class="sw" style="--fill:${fillOf(k.colour)}"></span>${esc(k.label)}</span>`; }
+  function showTip(b) {
+    const k = kindOf(b), el = boxEls[b.id];
+    tip.innerHTML = `<div class="tip-name">${esc(b.name)}</div>${chip(k)}<p>${esc(b.about)}</p>`;
+    const r = el.getBoundingClientRect();
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let top = r.top - th - 12; if (top < 8) top = r.bottom + 12;
+    const left = Math.max(8, Math.min(window.innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+    tip.classList.add('on');
+  }
+  function hideTip() { tip.classList.remove('on'); }
+
+  /* ---------- Selection: light the trail ---------- */
+  const panel = $('panel');
+  const state = { sel: null };
+  const names = (ids) => ids.map((id) => byId[id].name).join('; ');
+  function renderPanel() {
+    if (!state.sel) {
+      panel.innerHTML = '<p class="card-title">Follow a trail</p>' +
+        '<p class="hint">Point at any box for a short description. Click a box to light up everything that feeds it and everything it feeds.</p>' +
+        '<p class="hint">Click empty space or press Esc to clear.</p>';
+      return;
+    }
+    const b = byId[state.sel], k = kindOf(b);
+    let html = `<p class="card-title">Selected</p><h2>${esc(b.name)}</h2>${chip(k)}<p>${esc(b.about)}</p>`;
+    if (isOutput(b)) {
+      html += `<h3>What feeds this</h3><p>${esc(b.feeds || ('Fed by ' + names(ins[b.id].map((l) => l.from)) + '.'))}</p>`;
+    } else {
+      const from = ins[b.id].map((l) => l.from), to = outs[b.id].map((l) => l.to);
+      html += `<h3>Comes from</h3><p>${from.length ? esc(names(from)) : 'Nothing inside this project: this is where data comes in.'}</p>`;
+      html += `<h3>Goes into</h3><p>${to.length ? esc(names(to)) : 'Nothing yet.'}</p>`;
+    }
+    html += '<button type="button" class="clear">Clear selection</button>';
+    panel.innerHTML = html;
+    panel.querySelector('.clear').addEventListener('click', () => { const id = state.sel; select(null); if (boxEls[id]) boxEls[id].focus(); });
+  }
+  function select(id) {
+    state.sel = id && byId[id] ? id : null;
+    const up = new Set(), down = new Set();
+    if (state.sel) {
+      const walk = (x, edges, pick, set) => edges[x].forEach((l) => { const n = pick(l); if (!set.has(n)) { set.add(n); walk(n, edges, pick, set); } });
+      walk(state.sel, ins, (l) => l.from, up);
+      walk(state.sel, outs, (l) => l.to, down);
+    }
+    const lit = new Set([state.sel, ...up, ...down]);
+    flow.classList.toggle('has-sel', !!state.sel);
+    boxes.forEach((b) => {
+      const el = boxEls[b.id];
+      el.classList.toggle('lit', !!state.sel && lit.has(b.id));
+      el.classList.toggle('sel', b.id === state.sel);
+      el.setAttribute('aria-pressed', b.id === state.sel ? 'true' : 'false');
+    });
+    linkEls.forEach((le) => {
+      const { from, to } = le.l;
+      const on = !!state.sel && ((up.has(from) && (to === state.sel || up.has(to))) || ((from === state.sel || down.has(from)) && down.has(to)));
+      le.g.classList.toggle('lit', on);
+      le.ln.setAttribute('marker-end', on ? 'url(#ah-lit)' : 'url(#ah)');
+      if (on) linkLayer.appendChild(le.g);
+    });
+    renderPanel();
+    floatPanel();
+  }
+
+  // When the side panel sits under the flow, an open panel becomes a bar along the bottom of the window.
+  // The page gets as much padding at its foot as the bar is tall, so every box can be scrolled clear of it,
+  // and the clicked box is scrolled into view above the bar.
+  const railEl = document.querySelector('.rail'), wrapEl = document.querySelector('.flow-wrap');
+  function floatPanel() {
+    const below = railEl.getBoundingClientRect().top >= wrapEl.getBoundingClientRect().bottom - 1;
+    const on = !!state.sel && below;
+    panel.classList.toggle('floating', on);
+    document.body.style.paddingBottom = on ? (panel.offsetHeight + 16) + 'px' : '';
+    if (on) {
+      const r = boxEls[state.sel].getBoundingClientRect(), barTop = window.innerHeight - panel.offsetHeight;
+      if (r.bottom > barTop - 12) window.scrollBy({ top: r.bottom - barTop + 24, behavior: 'auto' });
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.box') || e.target.closest('.rail')) return;
+    if (state.sel) select(null);
+    hideTip();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideTip(); if (state.sel) select(null); } });
+  scrollEl.addEventListener('scroll', hideTip, { passive: true });
+  window.addEventListener('scroll', hideTip, { passive: true });
+
+  /* ---------- Start ---------- */
+  document.body.classList.add('no-anim');
+  placeRail();
+  layout();
+  // React to width only: the floating panel changes the page's height, which must not set this off again.
+  let railW = layoutEl.clientWidth;
+  new ResizeObserver(() => { const w = layoutEl.clientWidth; if (Math.abs(w - railW) > 0.5) { railW = w; placeRail(); floatPanel(); } }).observe(layoutEl);
+  const want = new URLSearchParams(location.search).get('select');
+  select(want && byId[want] ? want : null);
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('no-anim')));
+  let lastW = scrollEl.clientWidth;
+  new ResizeObserver(() => { const w = scrollEl.clientWidth; if (Math.abs(w - lastW) > 0.5) { lastW = w; hideTip(); layout(); } }).observe(scrollEl);
+})();
+</script>
+</body>
+</html>

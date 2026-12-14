@@ -123,7 +123,7 @@ A link is `[[name]]`, where `name` is the page's file name without `.md`.
 
 - Link only to pages listed in either index or created in this run. Never link a page to itself.
 - A plain `[[name]]` means the team page when both wikis have a page of that name. That is fine; never try to point at the personal one instead.
-- Never link to a session document, `unfiled.md` or anything else in `raw/`. Name a session document only in a source.
+- Never link to a session document, `unfiled.md` or anything else in `raw/`. Name a session document only in a source. The one exception: a project page's Sessions list.
 
 Three rules:
 
@@ -143,7 +143,7 @@ A connection line (rule 2, rule 3 and the project page's connections section) sa
 
 ## Project page
 
-A project's page is separate from its folder and its plan. It is made once, and after that only updates change it. Only from a session document whose `project` is not `none`, and only from its `## Project page` and `## Project update` sections: never from the Goal, the Findings or the Summary. In a split run, only when you were told to write the project pages.
+A project's page is separate from its folder and its plan. It is made once, and after that only updates change it. Only from a session document whose `project` is not `none`, and only from its `## Project page` and `## Project update` sections: never from the Goal, the Findings or the Summary, the Sessions line apart. In a split run, only when you were told to write the project pages.
 
 The page is `<project>.md`, wherever the personal index lists it.
 
@@ -158,8 +158,12 @@ The page is `<project>.md`, wherever the personal index lists it.
    - It names a new output or deliverable: add that under the outputs heading too.
    - It changes a goal, the audience or a deadline: revise that heading's text as well.
    - No page for the project, and no `## Project page` section in this run: `not filed (no project page)`.
-3. Never a session log, a folder path, a file name or a result. The link rules apply, the mention step included.
-4. It follows the wiki's rules like any personal page: sources, tags, length. Near the length limit: fold the oldest updates into one line, `- Earlier: <summary>`.
+3. **Sessions**: every session document in this run whose project has a page, new or old.
+   - Add one line at the top of the page's `## Sessions` section: `- YYYY-MM-DD: [[<document name>]]: <what it covered>`. The date is the document's `date`.
+   - What it covered: from its Goal, ten words at most. Not a sentence: `added yearly comparison to report`.
+   - Already listed: leave it. No `## Sessions` heading on the page: add it above the connections section.
+4. Never a folder path, a file name or a result. The Sessions list is the page's only record of sessions. The link rules apply, the mention step included.
+5. It follows the wiki's rules like any personal page: sources, tags, length. Near the length limit: fold the oldest updates into one line, `- Earlier: <summary>`.
 
 ## Writing
 

@@ -22,6 +22,10 @@ Mistakes people make querying it.
 
 Load schedule, history kept and other exact details. Column definitions live in the table's data dictionary file, never on this page.
 
+## Queries
+
+Saved queries that read this table: a link to each, and what it is for.
+
 ## How it fits
 
 Its database, its hub, the tables it joins to and the reports that use it.

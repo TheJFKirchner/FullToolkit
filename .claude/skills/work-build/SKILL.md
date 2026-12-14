@@ -1,112 +1,115 @@
 ---
 name: work-build
-description: The brief and the build. Opened when an interview ends, or for a request the main agent instructions say skips the interview. Shows the user the brief, then assigns each item to a builder sub-agent and checks what comes back.
+description: The run plan and the build. Opened when an interview ends, or for a change to a saved brief. Shows the user exactly what will be done, in what order and by which worker, waits for yes, then sends each step out and checks what comes back.
 ---
 
-# Work: brief and build
+# Work: run plan and build
 
-Brief -> yes -> build -> done. You assign and check; sub-agents read, write and run.
+Brief -> run plan -> yes -> build -> done. You assign and check. Workers read, write and run.
 
-## Which brief
+## Where you came from
 
-| You came from | Brief | Wait for yes |
-| --- | --- | --- |
-| An interview | Full | Yes |
-| A follow-up or a small change | Short | No |
-| A new period or new inputs, nothing else changing | None: `references/brief-rerun.md`, "A plain rerun" | No |
-| A changed Choice or corrected inputs | Full; rows from `references/brief-rerun.md` | Yes |
+| You have | Do |
+| --- | --- |
+| Tier 2, anything new: a brief the interview just settled | Show the brief and its run plan. Wait for yes. Save the brief |
+| Tier 1, a change to a saved brief | Add an Updates line to that brief. Show a short run plan. Wait for yes |
+| A new period or new inputs, nothing else changing | `references/brief-rerun.md`, "A plain rerun". No run plan |
 
-- Short: ask only what is a real decision for the user.
-- A follow-up that changes a Choice: update the plan, say so.
-- A grain change: ask only what the new grain leaves open. Correct any Choice that names the old grain.
-- A new period or a changed Choice: read the map, plan and `project-log.md`; state the period or the change in one line. Ask only when it is unclear what changed since last time.
-- A Choice that changes from a period on: keep both lines, `since <period>` and `until <period>`.
-- A `Rerun: no` project given new (not corrected) data, or an `in place` one that starts handing something out each rebuild: ask first whether its Rerun changes.
+Tier 0, a tiny change, never comes here: the main agent instructions send it straight to a builder.
 
-## 1. The brief
+## The brief
 
-One request. Shown in the conversation; never saved. Each row becomes one sub-agent's instructions.
+What we want. Written when the interview ends.
 
 ```markdown
-## Brief: <the request, in a few words>
+# Brief: <the request, in a few words>
 
+- Date: <YYYY-MM-DD>
 - Goal: <what we want, one or two sentences>
 - For: <who uses it>. Done when: <how we know it worked>
 - Reads: <data and files, by path>
 - Wiki: <the `braincite.md` entries that bear on it, or none>
-- Metrics: <analysis only: each measure or method the answers rest on, with its wiki page, or "no page: <the definition to be used>">
-- Choices: <what the interview settled: periods, thresholds, assumptions; Open: <question>>
+- Metrics: <analysis only: each measure, with its wiki page, or "no page: <the definition>">
+- Choices: <what the interview settled; Open: <question>>
 - Out of scope: <what this does not do>
-- Answers wanted: <analysis only: one short name per figure the goals need, across every cut the Choices name>
+- Answers wanted: <analysis only: one short name per figure the goals need>
 
-| # | Item | Builder | Edits | Outputs to | Done when |
+## Run plan
+
+<the table below, as approved>
+
+## Updates
+
+- <YYYY-MM-DD>: <what changed, one line>
+```
+
+- Saved on the yes, as `docs/<YYYY-MM-DD>-<short-name>.md` in the project. The project's `index.md` lists it.
+- `## Updates` appears with its first line. A tier 1 change adds one line there, and corrects the brief above it when a Choice changed.
+- To find a brief later: the project's `docs/` folder.
+- A file handed over with no project: show the brief, save nothing.
+- Answers wanted: each goal's figure, for every group and every "with and without" the Choices name, and the counts behind them.
+- Metrics: every measure the answers rest on, with its page from `braincite.md`. No page: the definition, which the user confirms with the brief.
+
+## The run plan
+
+What will actually be done. Shown under the brief. One yes covers both.
+
+```markdown
+| # | Step | Worker | Changes | Runs and checks | Done when |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Monthly paid-claims script | `builder-sonnet` | `analytics/monthly.py` | `exports/` | `python analytics/monthly.py` runs and writes `exports/monthly.xlsx` with one row per month; every answer wanted is in its results block |
-| 2 | Rename the export's columns to the plan's wording | `builder-haiku` | `analytics/monthly.py` | `exports/` | The export's header row matches the list in Choices |
+| 1 | Monthly paid-claims script | `builder-sonnet` | `analytics/monthly.py` | The script, once | It writes `exports/monthly.xlsx`, one row per month; every answer wanted is printed |
+| 2 | Add the trend section to the report | `builder-sonnet` | `reports/claims-review/` | Check: one piece | The section is on the page after S2 |
 
 - Order: 1, then 2.
 ```
 
-A rerun (a new period, new inputs, one changed Choice, corrected inputs): read `references/brief-rerun.md` first.
+- One step: one thing a worker can finish alone. Split by purpose.
+- Worker: `builder-sonnet`.
+- Changes: the one file or folder the step may change. Two steps never change the same file: make them one step, or give an order.
+- Runs and checks: everything the worker will run, so the user sees it before saying yes. A report, deck or dashboard gets a check level, and a picture only when one is due: the main agent instructions, "What a builder is sent". A refresh or a full check is its own line in the plan, so the yes covers it.
+- Done when: something the worker can run or check and report. Never "looks right".
+- A plain sum or count by one column: the output works it out. Anything more (a ratio, growth, two files joined): its own step, with a script first.
+- An output built from a project script: its step may also add to that script, "add only".
 
-### Rules
+## A change to a saved brief
 
-- One item: one thing a sub-agent can finish alone. Split by purpose, not by step.
-- Builder: a rebuild with no change expected, a copy, or one named value changed in a script is `builder-haiku`. Unsure: `builder-sonnet`.
-- Edits: the one file or folder the item may change. Two items never edit the same file: make them one item, or give an order.
-- Outputs to: the folder what it runs writes into. `-`: it writes nothing. A folder that does not exist yet: the builder creates it.
-- Done when: something the builder can run or check and report. Never "looks right".
-- Order: say which items wait on which.
-- A plain sum, count or average by one column: the output works it out itself. Anything more (a ratio, growth against another period, two files joined): its own row with a script first.
-- An output built from a project script: Edits also names that script, "add only". The builder adds any table shape a chart needs: no lookup about shapes first.
-- A file handed over with no project: the output goes in the folder the session is open in, or where the user says. No map, `index.md`, logs or `braincite.md`. It grows into ongoing work: offer a project plan.
-- Metrics: every measure and method the Answers wanted rest on, each with its page from `braincite.md`. No page: `no page` and the definition to be used; the user confirms it with the brief.
-- Answers wanted: the goals crossed with the cuts.
-  - Each goal's figure, for every population and every "with and without" the Choices name.
-  - The counts behind them: how many, in which group, in each period.
-  - Each gets a short name (`trend_east_no_hcc`, `hcc_count_west_current`); the script prints it under that name.
-  - A group the Choices single out (a new division, an excluded block, a group shown separately) is a population with its own answers.
-  - Each count an interview lookup found that is a takeaway.
-  - A cut the Choices name with no answer listed: a gap in the brief.
+- A changed Choice: correct `plan.md` and the brief, and say so.
+- A Choice that changes from a period on: keep both lines, `since <period>` and `until <period>`.
+- New data for a project whose plan says `Rerun: no`: ask first whether its Rerun changes.
+- Corrected inputs, or a changed Choice on a project that is rerun: steps from `references/brief-rerun.md`.
 
-### Short brief
+## The build
 
-- The one row, and a line of the choices you took.
-- The other lines only where they differ from the plan.
-- Anything more the builder needs: under the table as "Notes", so the user sees what the builder gets.
+1. On the yes, ONE message: save the brief; write `plan.md`, `project-log.md`, the map and the session document, whichever are due; launch the first step's worker.
+2. A worker reports: one line to the user, then the next step's worker. One worker at a time on a project.
+3. All reported, ONE message: the map (a new folder or a key file only), the session document, `plan.md` when a Choice changed.
+4. Reply to the user.
 
-## 2. The build: three messages
+- Each worker is sent the handoff form in the main agent instructions, and nothing else.
+- Never run the project index yourself: the worker that changed files refreshes it.
 
-1. On the yes, ONE message: write `plan.md`, `project-log.md`, the map and the session document, whichever are due; launch every builder that waits on nothing.
-2. Builders reported, ONE message: edit the map (a new folder or a key file only), the session document, and `plan.md` (a Choice changed, or a Notes line is due).
-3. Reply to the user.
+### When a worker reports
 
-- Never run the project index yourself: the builder that changed files refreshes it.
-
-### Each builder is told
-
-- The item and its "done when", word for word.
-- What it may edit, where outputs go, the paths to read first: from the project's `index.md`, or the profile for a new project.
-- The Goal, Choices and "Answers wanted" that bear on it.
-- The skill it uses, by name (`reports`, `presentation`, `dashboard`, `design-plus`, `excel-work`). Never how to build it: the builder reads the skill's reference pages itself.
-- Its data: each file's path and columns, and the values of each column the Choices cut by.
-- The path of `project-log.md`, when there is one (one written in the same message counts).
-- A rerun project: the period to run.
-- Paths, not contents. Exceptions: what the user signed off, a lookup's answer in a line, the data's columns and values.
-- Never the reply format: the builder has it.
-
-### When a builder reports
-
-- `files:` against "done when". Not met, or `not done:`: the same builder, with what is missing.
-- A script, data asset, report, deck or dashboard built, or its steps or settings changed, and no `refresh-steps.md` in `files:`: ask the same builder.
-- `answers:` covers every "Answers wanted" name, or lists `no figure:`. Neither: ask the same builder.
+- `files:` against "done when". Not met, or `not done:`: the same worker, with what is missing.
+- A script, report, deck or dashboard built, or its steps changed, and no `refresh-steps.md` in `files:`: ask the same worker.
+- `answers:` covers every "Answers wanted" name, or lists `no figure:`. Neither: ask the same worker.
 - `concern:`: to the user at once, one line each.
-- Built differs from what was signed off: ask the user.
-- `missing:` that is a decision: to the user as a question, with what the builder did meanwhile.
+- Built differs from what was approved: ask the user.
+- `missing:` that is a decision: to the user as a question, with what the worker did meanwhile.
 - `index:` with a volume warning: tell the user, then merge or cut project log rows.
 
 ## Done
 
-- Every row's "done when" met.
-- Tell the user what was made and where, with the figures asked for and where each comes from.
-- A really large change (a goal, the method, a deliverable): optionally offer a project wiki update, `references/project-update.md`.
+- Every step's "done when" met.
+- Tell the user what was made and where, with the figures asked for and where each comes from. Keep it short.
+- A really large change (a goal, the method, a deliverable): optionally offer a project update, below.
+
+## A project update
+
+Optional. A line for the project's wiki page.
+
+1. Draft one sentence per change: what changed, and why.
+   - Right: "After executive feedback, removed the regional cut and raised the threshold to 15%."
+   - Wrong: "Built a bar chart." "Trend was 9.4%."
+2. Show the draft. The user keeps, edits or drops each line.
+3. On yes: under `## Project update` in the session document, `- YYYY-MM-DD: <the sentence>`. No page or topic.

@@ -7,6 +7,7 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Team wiki: `test-wiki/team`
 - Personal wiki: `test-wiki/personal`
 - Wiki templates: `test-wiki/team/templates`
+- Wiki pages link with wiki links only: `[[name]]`. Session documents and saved queries too.
 
 ## Sample projects
 - Not in this repo. On the author's own computer they sit in the folder `Toolkit Samples`, beside this repo's folder. No other computer and no cloud session has them.
@@ -29,7 +30,10 @@ Read by every session and subagent in this repo. How the main conversation behav
 
 ### Installed
 - Skills: `.claude/skills/`. Agents: `.claude/agents/`. Both at the root of this repo.
+- Reference: `.claude/reference/`. How reports, decks, dashboards, design library items, Excel files and scripts are built. A builder's own page names the page to open first. The main conversation opens it only in live mode.
+- Never open a file that holds fonts (`fonts.css`, `theme-fonts.css`, any `.css` in a font set). They hold whole fonts and are huge. Copy them.
 - `design-library/` and `brain/`: beside that `.claude` folder.
+- `connection-code/`: beside them. The one way to a database: `python connection-code/run_sql.py`. A table is queried only once it is onboarded (`new-table`): it has a data dictionary with its PHI columns confirmed.
 - These are the working copies: edit them here.
 - A finished project holds no link back to `design-library/`: pieces are copied from it by hand and edited in the project. A project's shared drawing code is refreshed only when asked.
 - A report, a deck and a dashboard are written the same way: one map (`report.json`, `deck.json`, `dashboard.json`), one JSX file per section or slide with a permanent id (`S4`), one Python file per data table holding its figures, and a `tool/` folder copied in once. A section copies between a report and a dashboard unchanged.
@@ -38,10 +42,11 @@ Read by every session and subagent in this repo. How the main conversation behav
 ### Needed before first use (once per machine)
 - Reports, decks, dashboards: Python 3.10+ (each output's `requirements.txt`) and Node.js. `npm install` once in each output's folder.
 - Excel: openpyxl for `.xlsx` inputs and Excel exports.
+- SQL: `sqlglot` (`pip install sqlglot`), and each database's own connector library.
 - The checks and pictures: Chrome or Edge.
 - A built report or deck opens with no internet. Looking through the design library's gallery: internet.
 - Agents: a sign-in that allows the `sonnet` and `haiku` models.
-- No environment variables anywhere; settings live in each output's own files.
+- No environment variables, with one exception: a database's sign-in settings, in `connection-code/.env`. Never committed, never opened by an agent; the user fills it in by hand. Every other setting lives in its output's own files.
 
 ### Project layout
 - A project's own map (the `## Map` in its `CLAUDE.md`) says where its things are and where a new one goes. The map wins over the table below.
@@ -49,12 +54,13 @@ Read by every session and subagent in this repo. How the main conversation behav
 - A new thing goes where the map puts that kind of thing. No row for it: the default below, and the folder gets a map row.
 - Inside a report, deck or dashboard folder nothing is moved or renamed: its tool reads those files by name.
 - A report, a deck and a dashboard may sit anywhere in the project. A deck names the outputs it borrows figures from by their place: move one, and that deck's map changes with it.
-- A file or folder that a report, deck or dashboard reads or sits in is moved or renamed: run each such output's check afterwards, and fix every path it reports. Correct the map and the refresh steps in the same change.
+- A file or folder that a report, deck or dashboard reads or sits in is moved or renamed: run each such output's check afterwards, and fix every path it reports. Correct the map and each `refresh-steps.md` (how to run a thing again) in the same change.
 - Folders appear only when they hold a file.
 
 | Folder | Holds |
 | --- | --- |
 | `inputs/` | Files handed over, unchanged, even when one output uses them. A replacement keeps the name; add `Replaced <date>: <what changed>` to the map's `inputs/` row, which also states the data's window |
+| `docs/` | Saved briefs: one file per interview, with its run plan and updates |
 | `reports/`, `decks/` | One folder per report, per deck |
 | `dashboard/` | One dashboard. Its own `data/` holds the tables its refresh writes |
 | `exports/` | Files handed out to people: Excel files and other tables. Nothing a script or another output reads |
@@ -77,35 +83,7 @@ Read by every session and subagent in this repo. How the main conversation behav
 - The script is the record of its figures. A figure a page or a note needs is one more metric in the kept script; no script is written just to record something.
 - Line 1 of every script and query: a comment saying what it is for, 15 words at most. Reads, writes and how to run go on the lines under it.
 
-### Refresh steps
-- `refresh-steps.md`: how to run a thing again. One in every report, deck and dashboard folder; one at the project's top level for its scripts and data assets.
-- Written at the first build, by whoever builds the thing. A change that alters a step, a setting or what is supplied: correct the file in the same change.
-- One screen at most. Commands exactly as run. No figures, no findings.
-
-```markdown
-# Refresh steps: <name>
-
-- Supply: <what a person provides each run: a file and where it goes, the period or version>
-- Settings: <each named value, where it is set, what it is now; or none>
-- First: <what is rerun before this, linked to its refresh steps; or none>
-
-1. <what the step does>: `<command>`, from `<folder>`. Writes <what>.
-2. ...
-
-- Updates: <what a rerun changes>
-- Stays: <what it never changes: hand-written words, earlier versions>
-```
-
-- The top-level file: one numbered list per purpose (the monthly analytics, a data asset), in the order they depend on each other.
-- A file never lists what is run after it: First lines and the map give the order.
-- A version (a period, a "data as of" value): a Supply value, never typed into Settings. Setting it is a step (a report or deck: `"version"` in its map; a period: `--set` on the refresh command).
-- Every step is a command a builder can run as written. Never "open it and look": the look is the thing's check command.
-- A step only a person can do: starts "By hand:".
-- Commentary the agent writes: its own step, "Regenerate the commentary", placed after the steps that refresh what it reads. The main conversation does that step.
-- A rerun project's deliverable: the last step copies what is handed out into `versions/<period>/`.
-- A check only where the command does not show it worked: end the step `Check: <what to look at>`.
-
 ### Project index
-- `index.md` in a project folder lists every file with what it is: a script's line 1, a table's columns, a page's title.
+- `index.md` in a project folder lists every file with what it is: a script's line 1, a table's columns, a page's title. A report, deck or dashboard is one line that names its map.
 - Make or refresh it: `python .claude/skills/work-build/scripts/project_index.py "<project folder>"`. Never edit it by hand.
-- Looking for a file in a project: read `index.md`. Do not search the folders.
+- Looking for a file in a project: read `index.md`. Do not search the folders. Inside a report, deck or dashboard: its map, or `python tool/status.py`.

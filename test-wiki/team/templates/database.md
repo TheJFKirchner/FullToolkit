@@ -14,6 +14,10 @@ What the database covers, in plain words, and who uses it.
 
 Its name as the system writes it, and where it lives (server, schema).
 
+## How to query
+
+Its connection file in `connection-code/connections/`, named as this page is, and the kind of SQL it speaks. Queries run only through `connection-code/run_sql.py`.
+
 ## Tables
 
 One line per table people use: a link to its page and what it is for. Never what one row is, or its keys.

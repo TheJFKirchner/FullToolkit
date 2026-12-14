@@ -987,8 +987,8 @@ window.ItemEngineInside = true;
     }
     return out;
   }
-  function putCss(box, text) {
-    var css = core.cssOf(text);
+  function putCss(box, text, raw) {
+    var css = raw != null ? String(raw) : core.cssOf(text);
     if (css === (box._css || '')) return;
     box._css = css;
     if (!box._scope) { box._scope = 'vs' + (++scopeN); box.setAttribute('data-vscope', box._scope); }
@@ -1000,14 +1000,27 @@ window.ItemEngineInside = true;
   function failed(box, msg) { var h = holderFor(box, 'html'); h.className = 'visual-out visual-failed'; h.textContent = 'This chart failed: ' + msg; }
   /* Draws one visual box. text and files replace the box's own script and rows (a dashboard passes them on every data change);
      with neither, the box's script tags are read. A box with no script yet (an empty deck spot) draws nothing. Returns the run. */
+  /* text may also be a pasted chart function (rows, h) => draw function or HTML (a React page's <Chart>, tool/Chart.jsx):
+     its rows are files.rows, its own css its .css property (scoped as a script's). */
+  function runFn(box) {
+    var rows = (box._files || {}).rows || [], hh = core.helpers(drawTheme(box)), r = { out: null, header: null, checks: [], error: null, charts: [] };
+    try { r.out = box._fn(rows, hh); if (r.out instanceof core.Html) r.out = r.out.s; if (core.kindOf(r.out) === 'html') r.charts = hh._charts; }
+    catch (e) { r.error = e && e.message ? e.message : String(e); }
+    return r;
+  }
+  function rowsTable(rows) {
+    var head = rows && rows[0] && typeof rows[0] === 'object' ? Object.keys(rows[0]) : [];
+    return { head: head.map(core.title), rows: (rows || []).map(function (r) { return head.map(function (c) { var v = r[c]; return typeof v === 'number' ? comma(v) : v == null ? '' : String(v); }); }) };
+  }
   function drawVisual(box, text, files, animate, name) {
     if (!box) return null;
-    if (typeof text === 'string') box._text = text;
+    if (typeof text === 'function') { box._fn = text; box._text = null; }
+    else if (typeof text === 'string') { box._text = text; box._fn = null; }
     if (files && typeof files === 'object') box._files = files;
-    var t = box._text != null ? box._text : sourceOf(box);
-    if (t == null || !String(t).trim()) return null;
-    putCss(box, t);
-    var r = core.run(t, box._files || rowsOf(box), drawTheme(box)), kind = r.error ? 'fail' : core.kindOf(r.out);
+    var t = box._fn ? null : box._text != null ? box._text : sourceOf(box);
+    if (!box._fn && (t == null || !String(t).trim())) return null;
+    putCss(box, t, box._fn ? box._fn.css || '' : null);
+    var r = box._fn ? runFn(box) : core.run(t, box._files || rowsOf(box), drawTheme(box)), kind = r.error ? 'fail' : core.kindOf(r.out);
     if (kind === 'option' && !lib()) { r.error = 'ECharts is not loaded on this page'; r.checks.push('the script failed: ' + r.error); kind = 'fail'; }
     try {
       if (kind === 'fail') failed(box, r.error);
@@ -1020,7 +1033,7 @@ window.ItemEngineInside = true;
         if (box.getAttribute('data-motion') === 'count-up' && !(window.__motions && window.__motions['count-up'])) countUp(box);   /* older pages: no count-up motion copied, so the runtime's own */
       } else if (kind === 'draw') {
         r.out(holderFor(box, 'draw'));
-        labelChart(box, null, visualTable(r.header, (box._files || rowsOf(box))[r.header.file]));
+        labelChart(box, null, r.header ? visualTable(r.header, (box._files || rowsOf(box))[r.header.file]) : rowsTable((box._files || {}).rows));
       } else {
         holderFor(box, 'chart');
         drawOption(box, prepare(r.out, box), !!(animate && animate(box)), name || themeName || newTheme());
@@ -1081,6 +1094,8 @@ window.ItemEngineInside = true;
   }
   window.ItemHost = { css: css, theme: theme, prepare: prepare, draw: draw, chart: chart, tableTips: tableTips, drawTheme: drawTheme, maps: maps,
     describe: describe, run: runHere, countUp: countUp, resize: resize,
+    /* a visual's own css put on the page, scoped to el (data-vscope): a React <Chart> with a pasted item's css */
+    boxCss: function (el, text) { putCss(el, null, text || ''); },
     /* one box drawn by itself (a dashboard on each data change): item:draw follows, from the box (it bubbles to window) */
     drawVisual: function (box, text, files, animate) { var r = drawVisual(box, text, files, animate, newTheme()); if (r && box.dispatchEvent) box.dispatchEvent(new CustomEvent('item:draw', { bubbles: true })); return r; },
     /* a box's sources as its script reads them ({ <source>: rows }), for an animation's own script */
@@ -1304,7 +1319,7 @@ window.ItemEngineInside = true;
     body.appendChild(bar);
     body.style.paddingTop = strip + 'px'; body.style.boxSizing = 'border-box';
   }
-  /* The public hook for an item's own script (the design-plus skill's references/use-an-item.md): the chart instance holding an element, and a redraw.
+  /* The public hook for an item's own script (.claude/reference/design-library/index.md): the chart instance holding an element, and a redraw.
      Events on window: item:draw after every redraw (theme, resize), item:replay after every replay (load, Replay, index). */
   window.ItemEngine = {
     motion: function () { return forced || !still; },   /* may motion run now: true unless reduced and no explicit action */

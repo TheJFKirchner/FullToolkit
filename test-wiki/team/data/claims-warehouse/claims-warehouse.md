@@ -14,6 +14,10 @@ tags: [claims, pharmacy, finance]
 
 - Real name `EDW_CLM_PRD01`, in the production enterprise data warehouse, schema `CLM`; older years are in the archive schema. (src: edw-clm-design-note-2025)
 
+## How to query
+
+- Connection file `claims-warehouse`, in `connection-code/connections/`. The sample database is a local file and speaks SQLite. Queries run only through `connection-code/run_sql.py`. (src: claims-warehouse connection file)
+
 ## Tables
 
 - [[claims_header]]: the claim-level source for paid, allowed and claim counts. (src: data-office-load-calendar-2026)

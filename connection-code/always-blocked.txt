@@ -1,0 +1,17 @@
+# Column names that are always blocked, in every database, whatever the data dictionaries say.
+# One name per line; * matches any run of characters; matching ignores case. Lines starting # are notes.
+# These are fields that name a person directly. Member ids, ages, dates of birth, diagnoses and zip codes
+# are not listed: flag them in a table's data dictionary (PHI column: yes) if they should be blocked.
+member_name
+first_name
+last_name
+full_name
+subscriber_name
+patient_name
+street_address
+address_line*
+home_address
+phone*
+email*
+ssn
+social_security*

@@ -1,4 +1,4 @@
-# Every id this library has ever had, written by build-index.js; do not edit. An id here that is neither present nor in retired-ids.txt fails the build.
+# Every id this library has ever had, written by build-index.js; do not edit. An id is recorded once its item passes; one that vanishes is retired by the build.
 AN-01
 AN-02
 AN-03

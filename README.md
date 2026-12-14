@@ -2,28 +2,33 @@
 
 A Claude Code workspace with the analysis toolbox and the brain installed. Open a session in this folder and the skills and agents below load by themselves.
 
-- `.claude/` holds the skills and agents. They are the working copies: edit them here.
-- `CLAUDE.md` tells every session and subagent what is installed, what it needs, the default folder layout for a project (a project's own map in its `CLAUDE.md` decides where things go there), and the form of a `refresh-steps.md`: the small file every report, deck, dashboard and project keeps saying how to run it again.
+- `.claude/` holds the skills, the agents and the reference folder. They are the working copies: edit them here.
+- `CLAUDE.md` tells every session and subagent what is installed, what it needs, and the default folder layout for a project (a project's own map in its `CLAUDE.md` decides where things go there).
 - `.claude/output-styles/main-agent-instructions.md` is the "Main Agent Instructions" output style: how the main conversation keeps the session document and the project log, uses `braincite.md`, and plans work and assigns it to sub-agents. It does not read scripts or write code itself. `.claude/settings.json` turns it on at the start of every session; subagents do not get it.
-- `design-library/` and `brain/` sit beside `.claude/`, where the skills look for them.
+- `.claude/reference/` is what a builder sub-agent reads: how a report, a deck, a dashboard, a design library item, an Excel file and an analysis script are built. The builder's own page names the page to open first, and it opens only the pages its job needs. The main conversation opens it only in live mode.
+- `design-library/` and `brain/` sit beside `.claude/`, where the skills and the reference pages look for them.
+- `connection-code/` sits beside them: the one way to a database. Its single script, `run_sql.py`, runs a query only on a table that has been onboarded, and refuses any query or result that names a column marked as PHI. Sign-in settings live in its `.env` file, which is never committed.
 
 ## Skills
 
-Each is a folder in `.claude/skills/`. The reports, presentation and dashboard skills are read by builders: a front page that says which reference page goes with which job. What the main conversation asks before one is built is in the work-grill skill's interview pages, one per kind of deliverable.
+Each is a folder in `.claude/skills/`. Skills are for the main conversation. What it asks before a report, deck, dashboard or Excel file is built is that thing's own skill, whose page is the interview. How each is built is not in the skill: it is in the reference folder, below.
 
 | Skill | What it does |
 | --- | --- |
 | [work-new-project](.claude/skills/work-new-project) | Starts a new project: profiles the data handed over and searches the wiki, then runs the interview |
-| [work-grill](.claude/skills/work-grill) | The interview for any piece of work: asks in rounds, then settles the plan. Holds the interview and output templates (the dashboard plan has a "Says" column) |
-| [work-build](.claude/skills/work-build) | Shows the brief for sign-off, then assigns each item to a builder sub-agent and checks what comes back. A simple request starts here with a one-row brief |
-| [reports](.claude/skills/reports) | Builds a report: one HTML file that opens with no internet. Written the same way as a dashboard: one map (`report.json`), one JSX file per section, one Python file per data table. Its figures are worked out when it is built. Start from `reports/starter`, copied whole |
-| [commentary](.claude/skills/commentary) | Written commentary on a report, deck or dashboard: what each piece is for, the words of each version kept in their own file, and regenerating them. A later version never overwrites an earlier one |
-| [excel-work](.claude/skills/excel-work) | Reads an Excel workbook into one markdown map that any agent can use in place of the workbook, or makes an Excel hand-out in the house style |
+| [work-grill](.claude/skills/work-grill) | The interview for anything new: asks in rounds, then settles the brief. Once it is clear what is being made, it loads that thing's own skill (below); a deliverable with none uses its fallback page |
+| [dashboard](.claude/skills/dashboard) | The interview for a dashboard, new or changed: what to read first and what to ask |
+| [report](.claude/skills/report) | The interview for a report, new or changed |
+| [deck](.claude/skills/deck) | The interview for a slide deck, new or changed |
+| [excel](.claude/skills/excel) | The interview for an Excel workbook: one made or changed, or one someone handed over to be understood |
+| [work-build](.claude/skills/work-build) | Shows the brief and its run plan (each step, which worker does it, what it changes and what it runs) for one yes, saves the brief in the project's `docs/` folder, then sends each step to a builder sub-agent and checks what comes back. A tiny change skips it: the main conversation sends one builder directly |
+| [commentary](.claude/skills/commentary) | Written commentary on a report, deck or dashboard. Its page is the interview for a piece; the steps (add a piece, a new version, regenerate, audit) are on a second page opened only when one is run. A later version never overwrites an earlier one |
+| [live-mode](.claude/skills/live-mode) | On the user's ask, the main conversation builds in place of a builder sub-agent, reading the reference pages itself. Changes only who builds; stays on until the user says "live mode off" |
+| [new-database](.claude/skills/new-database) | Adds a database: its connection file and its page in the personal wiki. You start it yourself with `/new-database`, and fill in the sign-in settings by hand |
+| [new-table](.claude/skills/new-table) | Onboards a table so it can be queried: makes its data dictionary from the column names and types, never the values, and has you confirm which columns are PHI. You start it yourself with `/new-table` |
+| [new-query](.claude/skills/new-query) | Saves a query to the wiki as a source of truth, with what it is for, what it is tied to and its parameters marked. You start it yourself with `/new-query` |
 | [ask-cosmo](.claude/skills/ask-cosmo) | A casual walk-through for someone new: what to type and what happens when you do. It explains only and starts nothing. You start it yourself with `/ask-cosmo`, alone or with a topic or question |
 | [cosmo-setup](.claude/skills/cosmo-setup) | First-time setup by interview: who you are, what you work on and where your wikis live; also changes an existing setup. You start it yourself with `/cosmo-setup` |
-| [dashboard](.claude/skills/dashboard) | Starts or changes a dashboard: a React page (built by Vite) with a small Python program behind it. One map (`dashboard.json`) lists the tabs, the sections in order with a one-line purpose each, and the filters. Each section is one JSX file with a permanent id; each data table is one Python file that makes its Parquet file and holds every figure worked out from it. A filter narrows the rows and every figure is worked out again, medians and top-N included. `python refresh.py` refreshes the data. Laid out to run as a Databricks App. Start from `dashboard/starter`, copied whole |
-| [presentation](.claude/skills/presentation) | Builds a slide deck (reveal.js): one HTML file that opens with no internet. One map (`deck.json`), one JSX file per slide. A slide borrows its figures from a report or dashboard in the project, or from the deck's own table file. Build steps and motion are lines in the map. Start from `presentation/starter`, copied whole |
-| [design-plus](.claude/skills/design-plus) | The design library's one skill: put a library item into a report, deck or dashboard, save a visual the user likes, write an item by hand, add a theme, rename or retire an item, rebuild the gallery and indexes. The rebuild fails anything oversized, anything holding real-looking data or project words, and any reused id |
 | [dev-mode](.claude/skills/dev-mode) | The only way into dev mode for a report, deck or dashboard: labels on every piece, source cards, marked and checked text, rewording by clicking. One page for all three. Not for building or changing content |
 | [offline-html](.claude/skills/offline-html) | Checks whether any HTML page opens as one file with no internet; if not, packs it into a single-file copy and tests it with the network cut off. Reports and decks built by the toolkit are already one offline file |
 | [create-documentation-map](.claude/skills/create-documentation-map) | Builds or updates a one-page picture of how a project fits together, for a reader who does not know code: where the data comes from, what is built from it, what people see, and the lines between. A script collects, draws and checks; what the project already documents about itself is taken as it stands, and Haiku readers read only the code nothing describes; one HTML file that opens with no internet. Works on any folder. You start it yourself with `/create-documentation-map` |
@@ -31,6 +36,21 @@ Each is a folder in `.claude/skills/`. The reports, presentation and dashboard s
 | [brain-file](.claude/skills/brain-file) | Files session documents into personal wiki pages, links them, updates each project page and marks the documents filed |
 | [brain-ingest](.claude/skills/brain-ingest) | Files the documents waiting in the personal wiki's `raw/` and the hand-written notes in `raw/notes/`. Notes and all but very large documents are read whole by the filer; only a very large document (over about 10,000 words or 20 PDF pages) is first cut down to its facts. A file that cannot be opened stays where it is |
 | [brain-promote](.claude/skills/brain-promote) | Moves a whole personal page to the team wiki, after flagging anything on it that does not belong there |
+| [test-scenarios](.claude/skills/test-scenarios) | For the toolkit's author: hands ordinary jobs to the real builder sub-agents on throwaway copies of the sample project, then reports from each one's saved record how many turns and tokens it took, which pages it read, what it ran and what went wrong. Says what it will run and waits for a yes first |
+
+## Reference
+
+`.claude/reference/` is read by builders, never loaded as a skill. Each page describes how a thing is built, so a builder can work out its own job from it.
+
+| Folder | What it describes |
+| --- | --- |
+| [dashboard](.claude/reference/dashboard) | A dashboard: its files, its map (`dashboard.json`), its filters. `starter/` is the folder a new one is copied from |
+| [report](.claude/reference/report) | A report: one HTML file that opens with no internet. `starter/` is the folder a new one is copied from |
+| [deck](.claude/reference/deck) | A slide deck (reveal.js): slides, build steps and motion. `starter/` is the folder a new one is copied from |
+| [shared](.claude/reference/shared) | What all three have in common: a section file, tables and figures, commentary, the look (theme, fonts, masthead, tabs or rail), the three levels of check (none, one piece, full), and the `refresh-steps.md` file that says how to run a thing again |
+| [design-library](.claude/reference/design-library) | The design library: how it is laid out, how to use an item, how to add one, how a chart is written |
+| [excel](.claude/reference/excel) | Making an Excel hand-out in the house style, and mapping a workbook someone handed over |
+| [analysis](.claude/reference/analysis) | A kept analysis script and a data profile |
 
 ## Agents
 
@@ -38,12 +58,12 @@ Each is one file in `.claude/agents/`.
 
 | Agent | What it does |
 | --- | --- |
-| [builder-sonnet](.claude/agents/builder-sonnet.md) | Builds work with several steps that needs judgement: a script, a data asset, a report section; hands back check lines as printed and writes no claim the figures do not support |
-| [builder-haiku](.claude/agents/builder-haiku.md) | Does mechanical work with a known answer: a rename, a reformat, the same edit across files |
+| [builder-sonnet](.claude/agents/builder-sonnet.md) | Builds work with several steps that needs judgement: a script, a data asset, a section, a slide, a design library item, a rerun. Finds its own way through the reference folder, runs only what its handoff names, and takes the simplest route when the pages do not cover a job |
+| [builder-haiku](.claude/agents/builder-haiku.md) | Looks things up in the data: a figure, or a profile of the files handed over. Changes nothing |
 | [reader](.claude/agents/reader.md) | Answers one question about a script or a project's files in a few bullets; read-only |
 | [commentary-generator](.claude/agents/commentary-generator.md) | Fills one version's commentary words file from the commentary shell, for the commentary skill |
+| [sql-analyst](.claude/agents/sql-analyst.md) | Writes a query from the wiki's table pages and data dictionaries, saves it as a `.sql` file and confirms it runs, without ever seeing a value. Also does the reading and writing for the three skills above |
 | [commentary-auditor](.claude/agents/commentary-auditor.md) | Optional: retraces generated commentary and reports what it believes is wrong; changes nothing |
-| [design-librarian](.claude/agents/design-librarian.md) | Saves visuals the user likes into the design library by hand, following the `design-plus` skill's four steps for adding an item |
 | [design-advisor](.claude/agents/design-advisor.md) | Advises on the visuals for a planned report, deck or dashboard: the library item for each point, other ways to show it, controls that could link the visuals, and a starting point for anything the library lacks, summary and note items, and fit limits (reads the index only; the user decides) |
 | [brain-context-analyst](.claude/agents/brain-context-analyst.md), [brain-extractor](.claude/agents/brain-extractor.md), [brain-filer](.claude/agents/brain-filer.md), [brain-promoter](.claude/agents/brain-promoter.md) | Do the reading and writing for the brain skills |
 
@@ -51,7 +71,7 @@ Each is one file in `.claude/agents/`.
 
 | Folder | What it is |
 | --- | --- |
-| [design-library](design-library) | Shared pieces to copy from (183 items): slides; two slide effects; charts, tables, hero cards and six animated charts; motions added to a visual a project already has; text boxes; mastheads; one frame; controls and nav (tabs or rail); themes with a paired font set; card frames. A finished project holds no link back to the library: a piece is copied once and edited in the project. Every item is one `.jsx` file with its sample rows inside it; only mastheads, the shell and themes or font sets that carry a font are folders. Open `gallery.html` to see everything, with its pictures inside it, search, filters and sorting; `support/` holds the shared code and one list per type; how to use it and how to add to it are in the `design-plus` skill |
+| [design-library](design-library) | Shared pieces to copy from (183 items): slides; two slide effects; charts, tables, hero cards and six animated charts; motions added to a visual a project already has; text boxes; mastheads; one frame; controls and nav (tabs or rail); themes with a paired font set; card frames. A finished project holds no link back to the library: a piece is copied once and edited in the project. Every item is one `.jsx` file with its sample rows inside it; only mastheads, the shell and themes or font sets that carry a font are folders. Open `gallery.html` to see everything, with its pictures inside it, search, filters and sorting; `support/` holds the shared code, the build and one list per type; how to use it and how to add to it are in `.claude/reference/design-library/` |
 | [brain](brain) | Four scripts in `scripts/`: `filing.py`, which prepares and finishes a filing run (it sizes and routes each waiting file and never overwrites a file in `processed/`); `sessions.py`, which finds session documents not yet filed and marks them filed; `wiki_index.py`, which lists every page of one wiki for the brain agents; `wiki_move.py`, which moves wiki pages into folders from an approved list |
 | [cosmo-overview](cosmo-overview) | A small static website introducing Cosmo; open `index.html` in a browser |
 | [test-wiki](test-wiki) | A made-up sample team wiki and personal wiki (pages, templates, rules, raw documents, a session document and a sample project) for trying the brain skills |
@@ -62,7 +82,7 @@ The sample projects (a made-up claims project with a report, a deck and a dashbo
 ## Set up (once per machine)
 
 1. Type `/cosmo-setup`. It asks who you are, what you work on and where your wikis go, writes that to `CLAUDE.local.md` (your own file, never shared), and sets up your brain. Until then the brain skills use the test wiki named in `CLAUDE.md`.
-2. Install what the skills you use need (table below).
+2. Install what you will use needs (table below).
 3. Build the brain index, once per wiki: `python brain/scripts/wiki_index.py "<team wiki>"`, then the same for the personal wiki. Each prints how many pages it listed and writes `brain-work/index.md` in its wiki (git-ignored).
 
 The two wikis must already have:
@@ -78,11 +98,11 @@ The two wikis must already have:
 
 To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"`.
 
-## What each skill needs
+## What each thing needs
 
-| Skill | Needs |
+| For | Needs |
 | --- | --- |
-| reports, dashboard, presentation | Python 3.10+ with the packages in the output's `requirements.txt`; Node.js, and `npm install` once in each output's folder; Edge or Chrome for the checks and pictures |
+| A report, dashboard or deck | Python 3.10+ with the packages in the output's `requirements.txt`; Node.js, and `npm install` once in each output's folder; Edge or Chrome for the checks and pictures |
 | design-library | Node.js to rebuild the gallery and indexes |
 | brain skills | Python |
 | The library's gallery | Internet when opened. A built report or deck needs none |
@@ -91,13 +111,13 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 ## First use
 
 1. "New project": work-new-project profiles the data, then work-grill interviews you and settles the plan.
-2. Ask for some analysis: work-build agrees a brief with you, then a builder runs it and reports the figures.
-3. "Write it up": reports builds a report.
+2. Ask for some analysis: work-grill settles a brief with you, work-build shows the run plan, then a builder runs it and reports the figures.
+3. "Write it up": a builder builds a report, from the report pages in the reference folder.
 4. "Note that": the main conversation adds one line, with where it comes from, to the Notes in the project's plan. Takeaways are otherwise not written down: they live in the report, deck or dashboard that shows them, and the figures stay in the script's output.
-5. "Save that chart": design-librarian copies it into the design library.
+5. "Save that chart": a builder copies it into the design library.
 
 ## Changing the toolkit
 
-- Skills and agents: edit them in `.claude/`.
-- Design library: edit items in `design-library/items/` (one file per item; a folder only for mastheads, the shell and font-carrying themes or font sets), then run `node .claude/skills/design-plus/scripts/build-index.js` from the repo root. Never edit what the build writes (`gallery.html`, `support/index.md`, `support/index/`, `support/host.css`).
+- Skills, agents and reference pages: edit them in `.claude/`. To see how the builders cope with a change: the test-scenarios skill.
+- Design library: edit items in `design-library/items/` (one file per item; a folder only for mastheads, the shell and font-carrying themes or font sets), then run `node design-library/support/build-index.js` from the repo root. To check one item alone first: add `--only <id>`. Never edit what the build writes (`gallery.html`, `support/index.md`, `support/index/`, `support/host.css`).
 - Cosmo site: edit the pages in `cosmo-overview/`, then run `node build-single.mjs` there to rebuild `cosmo.html`.

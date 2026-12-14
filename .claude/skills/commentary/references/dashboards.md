@@ -6,7 +6,7 @@
 - The page shows the commentary of the value chosen. No file for that value, or the filter on all: no commentary. Never another version's words.
 - No such line: `commentary/commentary.json`, shown under every filter choice.
 - `written_for`'s `identified_by`: the filter value the words were written under ("month 2026-09").
-- A new version: the data is refreshed first (the dashboard's refresh steps). Then "A new version" on the skill's front page. Nothing is rebuilt: the page reads the new file.
+- A new version: the data is refreshed first (the dashboard's refresh steps). Then `steps.md`, "A new version". Nothing is rebuilt: the page reads the new file.
 - A `user` piece shows as `[user to write]` until it is filled. Give the user those pieces, with last version's words, in the same reply as the refresh's result.
 
 ## A piece that follows other filters

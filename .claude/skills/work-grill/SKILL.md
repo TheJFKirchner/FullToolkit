@@ -1,6 +1,6 @@
 ---
 name: work-grill
-description: The interview. Use for a work request - new work in an existing project, a new report, deck, dashboard or Excel hand-out, a new kind of content in one, a change to a project's goals ("let's work on X", "can we look at ...", "build a script that ...", "start over on the scope"). Interviews the user and settles the plan; work-build then shows the brief and builds. A new project starts in work-new-project. Not for a request the main agent instructions say skips the interview.
+description: The interview. Use for a work request - new work in an existing project, a new report, deck, dashboard or Excel hand-out, a new section, slide or other content in one, an Excel workbook to understand, a change to a project's goals ("let's work on X", "can we look at ...", "build a script that ...", "start over on the scope"). Interviews the user and settles the brief; work-build then shows the run plan and builds. A new project starts in work-new-project. Not for a tiny change the main agent instructions send straight to a builder.
 ---
 
 # Work: interview
@@ -20,16 +20,21 @@ The wiki search's reply:
 - `no page | <name>`: tell the user; a Gaps line.
 - A default or threshold the lines do not give: one `reader`, sent with the questions.
 
-## Interview templates
+## The skill for what is being made
 
-A row matches, at the start or mid-interview: read it before the next question.
+Strict. The interview shows what is being made, and that thing has a skill of its own: load it before the next question.
 
-| Kind of work | Read |
-| --- | --- |
-| A report, deck, dashboard or Excel hand-out: new, changed, or a new kind of content | Its one page in `references/interviews/`: `report.md`, `deck.md`, `dashboard.md`, `excel.md`. Any other deliverable: `deliverable.md` |
+- The request names the thing: with the first round.
+- Not yet known: ask first. Never a skill loaded on a guess.
+- Never left until the interview has ended.
+- That skill is the whole interview for the thing: what to read first, what to ask. How it is built is the builder's to read, never yours.
+- A deliverable with no skill of its own, once that is clear: `references/deliverable.md`.
 
-- That page is the whole interview: what to read first, what to ask. The deliverable's skill is not needed for it: its main page is a map of the output's files and the builder's reference pages.
-- A new template: one file in `references/interviews/`, one row here.
+## A change to a saved brief (tier 1)
+
+- Read the brief: in the project's `docs/`.
+- Ask only what the change leaves open. One or two questions at most; often none.
+- Then `work-build`.
 
 ## Rounds
 
@@ -69,16 +74,16 @@ A row matches, at the start or mid-interview: read it before the next question.
 
 ## Facts: looked up, never asked
 
-- Whether the data a request needs is on hand (the table, the column, the period): one `reader`, given the question and the project's `index.md`, sent with the questions. Never assumed, never asked of the user. Not there: say so; getting it is its own brief item, first.
+- Whether the data a request needs is on hand (the table, the column, the period): one `reader`, given the question, the project's `index.md` and the output's folder, sent with the questions. Never assumed, never asked of the user. Not there: say so; getting it is its own brief item, first.
 - A figure from the data: the `builder-haiku` gets the project folder, the figures wanted as a list, and "run inline, save nothing".
 - Never wait on a lookup: ask the rest, say what is held and why.
 - Seen in the file itself (grain, a missing field, a fixed past event) and a Choice rests on it: a `project-log.md` row, written with the plan.
 
 ## What it produces
 
-- A new project: `plan.md`, the map and the interview's `project-log.md` rows (`references/project-plan.md`).
-- An existing project's goals or deliverables change: `plan.md` and the map, changed ("A changed plan").
-- Anything else: nothing saved.
+- Every interview: a brief, saved on the user's yes (`work-build`, "The brief").
+- A new project: also `plan.md`, the map and the interview's `project-log.md` rows (`references/project-plan.md`).
+- An existing project's goals or deliverables change: also `plan.md` and the map, changed ("A changed plan").
 
 ## A changed plan
 
@@ -89,5 +94,5 @@ A row matches, at the start or mid-interview: read it before the next question.
 
 ## End
 
-- Load `work-build`.
-- Show the plan, when one is produced, with its first brief. One yes covers both.
+- Load `work-build`. Write the brief in its form.
+- Show the plan, when one is produced, then the brief with its run plan. One yes covers all of it.

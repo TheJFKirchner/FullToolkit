@@ -30,6 +30,10 @@ The key things the project produces: each one named, with what it is for. Added 
 
 Newest first: the date, then what changed in method or content, and why. Never which files changed or what was built that day.
 
+## Sessions
+
+Newest first, one line per session: the date, a link to its session document, a few words on what it covered. Added at filing.
+
 ## How it fits
 
 Links to the wiki pages this project draws on most.

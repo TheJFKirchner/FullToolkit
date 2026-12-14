@@ -1,6 +1,6 @@
 ---
 name: dev-mode
-description: Entry point for dev mode, the author's view of a report, deck or dashboard. Use for "dev mode", "open X in dev mode", "show me the labels", a piece named by a dev label (S5, S5.chart, F1, C1), a pasted reference line (`S5 · paid-by-month, dashboard claims, file sections/overview/S5-paid-by-month.jsx, figure monthly.trend in tables/monthly.py`), or questions about the red, green or orange marks or checked text. Not for building or changing an output's content (that is reports, presentation, dashboard) beyond finding what a label names.
+description: Entry point for dev mode, the author's view of a report, deck or dashboard. Use for "dev mode", "open X in dev mode", "show me the labels", a piece named by a dev label (S5, S5.chart, F1, C1), a pasted reference line (`S5 · paid-by-month, dashboard claims, file sections/overview/S5-paid-by-month.jsx, figure monthly.trend in tables/monthly.py`), or questions about the red, green or orange marks or checked text. Not for building or changing an output's content (that is a builder's job) beyond finding what a label names.
 ---
 
 # Dev mode
@@ -26,7 +26,7 @@ Run in the output's folder.
 
 - The label is the piece's permanent id. A slide's number on screen is its place in the map: match on the id.
 - Parts, named on hover: `S5.title`, `.chart` (a second: `.chart2`), `.cards`, `.table`, `.textbox`, `.text`, `.bullets`, `.commentary`; on a slide also `.kicker`, `.headline`, `.footnote`. All are in the piece's file.
-- Click a label: copies one line and pins its card: `S5 · status-by-month, dashboard <folder>, file <path>, figure monthly.status_mix in <table file>`. The card's buttons copy the same line for a part. A pasted line names the file: open it.
+- Click a label: copies one line and pins its card: `S5 · status-by-month, dashboard <folder>, file <path>, figure monthly.status_mix in <table file>`. The card's buttons copy the same line for a part. A pasted line names the file: give it to a `reader` or a builder; never open it yourself.
 - The card: Data (the data file and when it changed, the figure). Pinned, under Details: File, Figure, Library items, Filters it follows and does not, Figures (each figure in its words: name, format, value now), Purpose, Built.
 
 ## Marks
@@ -57,7 +57,7 @@ Per title, sentence block, bullet or commentary line.
 - A figure is a locked chip: delete it or drag it; it saves back as the same figure.
 - A save writes only that text in the piece's file, or that one piece in the commentary words file on screen.
 - Refused: the file changed since the page loaded (reload); a figure the text did not hold; a title with a quote mark; text that holds code.
-- A figure, a chart, the layout, or text that holds code: ask by label; the change is the output's own skill's.
+- A figure, a chart, the layout, or text that holds code: ask by label; the change is a builder's.
 
 ## Rules
 

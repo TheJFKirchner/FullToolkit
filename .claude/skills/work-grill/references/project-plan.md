@@ -62,6 +62,7 @@ The `## Map` section of the project's `CLAUDE.md`. Create the file as `# <plan t
 | Folder or key file | Holds |
 | --- | --- |
 | `inputs/` | `sales.csv` from finance, 2026-11-18: sales 2025-01 to 2026-10 |
+| `docs/` | Saved briefs: one per interview, each with its run plan and updates |
 | `analytics/` | Scripts: the monthly analytics. Goal 1 |
 | [analytics/monthly.py](analytics/monthly.py) | The monthly analytics: every figure the report and the export show |
 | `exports/` | Excel hand-outs: sales, one row per month. Goal 1 |
@@ -69,7 +70,7 @@ The `## Map` section of the project's `CLAUDE.md`. Create the file as `# <plan t
 ```
 
 - Lines above the table: each only once its file exists. A rerun project adds `- Latest version: <period>`.
-- The run order is not on the map: it is in the refresh steps (workspace `CLAUDE.md`, "Refresh steps").
+- The run order is not on the map: it is in each `refresh-steps.md`, on its First line.
 - A folder's row: what it holds, in a line, and its goal.
 - A key file's row: the file as a link.
 - Each report, deck and dashboard folder: its own row, ending `Rerun:` and a link to its `refresh-steps.md`.

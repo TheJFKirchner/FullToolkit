@@ -5,7 +5,7 @@
  * Used by item.js check <id> (draws it; a drawing error is a problem) and item.js shot <id> (the picture), one item each, and by
  * build-index.js through buildAll: every .jsx item of a kind in one build, the one page the gallery shows them all with.
  *
- * The starter: <library>/../.claude/skills/dashboard/starter (a slide: presentation/starter). A library copy with no skills
+ * The starter: <library>/../.claude/reference/dashboard/starter (a slide: deck/starter). A library copy with no .claude/reference
  * beside it cannot draw a React form; it says so. The first draw copies the starter's package.json, tool/ and theme/ into a
  * kit folder in the system's temp folder and runs npm install there once (about a minute; internet needed); later draws copy
  * tool/ and theme/ again (cheap) and reuse the installed packages. Nothing is written in the library.
@@ -15,7 +15,7 @@ const path = require('path');
 const os = require('os');
 const { spawnSync } = require('child_process');
 
-const STARTER = { dashboard: ['dashboard', 'starter'], deck: ['presentation', 'starter'] };
+const STARTER = { dashboard: ['dashboard', 'starter'], deck: ['deck', 'starter'] };
 
 function copyDir(from, to) {
   fs.mkdirSync(to, { recursive: true });
@@ -28,11 +28,14 @@ function copyDir(from, to) {
 
 /* the kit folder for a dashboard or deck form: the starter's tool, theme and packages, installed once */
 function kit(LIB, kind) {
-  const starter = path.join(LIB, '..', '.claude', 'skills', ...STARTER[kind]);
-  if (!fs.existsSync(path.join(starter, 'tool', 'index.js'))) throw new Error(`a React form is drawn with the ${kind} starter's tool, and there is none beside this library (${path.join('.claude', 'skills', ...STARTER[kind])}): draw it from the toolkit's own library`);
-  const dir = path.join(os.tmpdir(), `design-library-react-${kind}`);
+  const starter = path.join(LIB, '..', '.claude', 'reference', ...STARTER[kind]);
+  if (!fs.existsSync(path.join(starter, 'tool', 'index.js'))) throw new Error(`a React form is drawn with the ${kind} starter's tool, and there is none beside this library (${path.join('.claude', 'reference', ...STARTER[kind])}): draw it from the toolkit's own library`);
+  /* one install per package.json: the folder is named for a hash of it, so a starter that gains a package (d3, chart.js ...)
+     gets a fresh install by itself, and two libraries whose starters differ never reinstall over each other */
+  const pkg = fs.readFileSync(path.join(starter, 'package.json'), 'utf8').split('\r\n').join('\n');
+  const tag = require('crypto').createHash('sha1').update(pkg).digest('hex').slice(0, 10);
+  const dir = path.join(os.tmpdir(), `design-library-react-${kind}-${tag}`);
   fs.mkdirSync(dir, { recursive: true });
-  const pkg = fs.readFileSync(path.join(starter, 'package.json'), 'utf8');
   const stamp = path.join(dir, 'installed-from.json');
   if (!fs.existsSync(path.join(dir, 'node_modules')) || !fs.existsSync(stamp) || fs.readFileSync(stamp, 'utf8') !== pkg) {
     fs.writeFileSync(path.join(dir, 'package.json'), pkg);

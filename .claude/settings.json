@@ -1,3 +1,11 @@
 {
-  "outputStyle": "Main Agent Instructions"
+  "outputStyle": "Main Agent Instructions",
+  "permissions": {
+    "deny": [
+      "Read(/connection-code/.env)",
+      "Edit(/connection-code/.env)",
+      "Bash(type *connection-code*.env*)",
+      "PowerShell(Get-Content *connection-code*.env*)"
+    ]
+  }
 }

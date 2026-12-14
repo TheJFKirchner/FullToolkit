@@ -1,69 +1,70 @@
 ---
 name: dashboard
-description: Make a new dashboard (tabs, filters and charts on live data) or change an existing one. One JSX file per section, one Python file per data table, one map. Also refreshing the data, filters, the look, and running on Databricks Apps.
+description: The interview for a dashboard, new or changed - what to read first and what to ask. Loaded during an interview, once the work is known to be a dashboard. Not for a tiny change, which goes straight to a builder.
 ---
 
-# Dashboard
+# Interview: a dashboard
 
-Tabs, filters and charts on live data. A React page (built by Vite) with a small Python program behind it.
+The whole interview for a dashboard, new or changed. How one is built is the builder's to read, never yours.
 
-- What is asked before one is made or changed: `work-grill`'s `references/interviews/dashboard.md`. A change to this skill: review that page in the same change.
-- Building is a builder's: this page, then the one page for its job.
+## Read first
 
-## A dashboard on disk
+- The dashboard exists: `dashboard.json` in its folder (the project's map names the folder). It lists the tabs, each tab's sections in order with their ids, the figure each shows, each section's one-line purpose, and the filters.
+- How one is built: `.claude/reference/dashboard/index.md`. The builder's page. Yours only in live mode.
+- Nothing else. No script, no section file.
 
-```
-<dashboard>/
-  dashboard.json          the map: tabs, sections in order, each one's purpose and figure, the filters, settings
-  refresh.py              the one command that refreshes the data
-  refresh-steps.md        how to refresh this dashboard
-  tables/<table>.py       one file per way of cutting the data: how its Parquet file is made, and every figure worked out from it
-  data/<table>.parquet    written by the refresh; never edit
-  sections/<tab>/S<n>-<name>.jsx    one file per section: title, chart, cards or table, sentences, commentary link
-  commentary/             the commentary skill's
-  theme/theme.css, fonts.css        the look: colours, fonts, rounding
-  tool/, package.json, vite.config.js, app.yaml, requirements.txt     the tool
-```
+## Clear requests
 
-- A section: one thing a reader sees. A row of hero cards; a chart and its sentences; a table and its commentary.
-- A section's id (`S4`) is permanent: given once, counting up across the dashboard, never changed on a move, never reused. Order is the map's.
-- A table: one way of cutting the data (over time, by state, by provider). Several sections share one. Never one per section, never one for everything.
-- It runs from its own folder: nothing in it reads `.claude` or the design library.
+- The user is specific (these five graphs, this wording, this place): do it.
+- No pushback. No alternatives. No extra options.
 
-## Always
+## Ask only what is not obvious
 
-- Every number is worked out in Python, by a figure in a table file. A section only shows: no sum, sort, filter or average in JSX. Nothing is typed.
-- A section file holds no CSS. The look is `theme/` and the tool's.
-- Edit only what your brief covers. You name the tables, figures and sections; your reply says what you added and where.
-- Never edit `data/`, or a `"purpose"` line already in the map. `tool/`: only the page top, the page frame or the tabs, and only when the brief asks.
-- After any change: `python tool/check.py`. Each problem names the file and the fix: do it, check again.
-- Stop every server you start.
+- Where it goes: which tab, and where in the order.
+- Which piece is meant, when the request could name two. A section named by its id (`S5`) is clear.
+- What it draws on, when the request does not say: data the dashboard already has, a new input, a file handed over.
+- Its words: most visuals should have text with them. Recommend a sentence or two for each one, saying what it shows.
+  - The default is a sentence filled from the data. Say it, never ask it.
+  - Ask only what it should highlight, when the request does not say.
+- "Commentary", as the user says it, is one of two things. Tell which before anything is planned:
+  - The data can fill it: a largest, a rank, a change, a share ("the state with the highest claims is X"). A sentence in the section, filled from the data. The builder writes it. No `commentary` skill.
+  - Only judgement can write it: why it moved, what it means, what to do about it. The `commentary` skill.
+  - Not clear which: ask, recommending the filled sentence.
 
-## The commands
+## How a new section fits the page
 
-Run in the dashboard folder.
+Think about the page as a whole, and say it in the plan. Ask only where there is a real choice.
 
-```
-npm install                          once per dashboard, before anything else
-python refresh.py [--set name=value] runs every table's build, writes data/, then checks; prints what the data covers
-python tool/check.py                 the map against the files, every figure under every filter value, the page builds and draws
-python tool/check.py --no-page       the same, without building or drawing the page
-python tool/status.py                each section (id, tab, file, figure, purpose), each table (rows, filters, figures)
-python tool/start.py                 builds and serves the dashboard; a person's command, it does not return
-```
+- What it sits beside, and what it adds to them. A chart that explains another goes straight after it.
+- Which filters change it, and which do not.
+- How it works with the rest of the page. Today the filter bar is what connects sections. More than that (a click on one chart narrowing another) is new work on the dashboard itself: raise it only if the user asks, never plan it as a given.
 
-## Your page
+## A new dashboard, a new tab, or a new kind of content
 
-One page for your job, in `references/`. Never more, unless that page sends you on.
+Not for a change to what is already there.
 
-| Job | Page |
-| --- | --- |
-| A new dashboard; add a section or a tab | `add-a-section.md` |
-| Reword a section, change its figure or its picture, move or remove it | `change-a-section.md` |
-| A filter: add, change, what follows it | `filters.md` |
-| New data, a new table, a setting, the refresh, Databricks | `data.md` |
-| Theme, fonts, the page top | `change-the-look.md` |
+- The question each tab answers. One question a tab.
+- The storyline: one line per section, what it shows and why it is there. Two sentences at most. Wait for yes.
+- Its units, for example: $ and $K/$M; trends in % to one decimal.
+- How often the data is refreshed, and what the person supplies each time.
 
-- A visual from the design library: the `design-plus` skill's main page (`.claude/skills/design-plus/SKILL.md`), "Which visual".
-- Written words that are not filled from the data: the `commentary` skill, not yours.
-- The author's view (labels, marks, checked text): the `dev-mode` skill.
+## A new filter
+
+- Its column, and its control: one value, several, or a period.
+- Where it opens: on all, or on its latest value.
+- Every filter is on the whole dashboard, and every figure is worked out again under it: totals, averages, medians, a top three.
+- A section whose data lacks the filter's column does not change and says so on the page. Ask whether those sections should follow it: the builder then adds the column to their data.
+- Commentary that changes with a filter (a month, a "data as of" value): which filter. One at most. No commentary shows while that filter is on all.
+
+## Say, never ask
+
+- Every chart, table and figure is worked out from the data. Nothing is typed.
+- An input that does not exist yet (a file, a pull): its own brief item, first.
+- Told "just do it": list what you assumed.
+
+## The brief
+
+- What is wanted and where it goes. The storyline and the filters as agreed, word for word.
+- A library visual the user named: its id, nothing more. None named: the builder picks.
+- An existing section: its id. Never a new section's id, a file name, or how to build it: the builder names them and reports what it added and where.
+- A change to the data, then the sections, then the look: in that order, one builder at a time.

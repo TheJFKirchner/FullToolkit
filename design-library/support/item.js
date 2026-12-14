@@ -60,7 +60,10 @@ function readHeader(text) {
 const BASIS = 'What is measured, the period and the basis. Sample values.';
 const CHART_TITLE = 'Heading: what is measured, the period';
 const HEAD_KEYS = ['data', 'recipe', 'frames', 'fits'];
-const LINE_ONE = /^([A-Z]{2}-\d{2,}) (\S+), copied from the design library\. Edit freely\.$/;
+/* line 1 names the id and the name; what follows them ("copied from the design library. Edit freely." in every item today) is free */
+const LINE_ONE = /^([A-Z]{2}-\d{2,}) ([^\s,]+)(?:[,\s].*)?$/;
+/* line 2 is the purpose, as written (any words), unless it is a "key: value" line; a "Use for ..." line further down also counts */
+const TOP_KEY = /^(data|recipe|frames|fits|loads|maps|from|kind|options|settings|places|acts|sits|boxes|fonts|sample|suggested frame):/;
 function splitVisual(text) {
   const lines = text.split('\r\n').join('\n').split('\n'), head = [], body = [], names = [];
   let i = 0;
@@ -80,9 +83,9 @@ function visualHeader(head, type) {
   const h = {};
   head.forEach((l, i) => {
     const t = l.replace(/^\/\/\s?/, '').trim(); let m;
-    if (i === 0 && (m = LINE_ONE.exec(t))) { h.id = m[1]; h.name = m[2]; if (type) h.type = type; }
-    else if (i === 0 && (m = /^([A-Z]{2}-\d{2,}) (\S+) \(([^)]+)\), from: (.*)$/.exec(t))) { h.id = m[1]; h.name = m[2]; h.type = m[3]; h.from = m[4].trim(); }   // the form before line 1 matched a copy's
-    else if ((m = /^((?:Use for|WRITE)\b.*)$/.exec(t))) h.purpose = m[1].trim();   // line 2: `// Use for <the rest of the sentence>`
+    if (i === 0 && (m = /^([A-Z]{2}-\d{2,}) (\S+) \(([^)]+)\), from: (.*)$/.exec(t))) { h.id = m[1]; h.name = m[2]; h.type = m[3]; h.from = m[4].trim(); }   // the form before line 1 matched a copy's
+    else if (i === 0 && (m = LINE_ONE.exec(t))) { h.id = m[1]; h.name = m[2]; if (type) h.type = type; }
+    else if (!h.purpose && ((i === 1 && t && !TOP_KEY.test(t)) || /^(?:Use for|WRITE)\b/.test(t))) h.purpose = t;   // line 2: the purpose, as written
     else if ((m = /^(\w+):\s*(.*)$/.exec(t)) && HEAD_KEYS.includes(m[1])) h[m[1]] = m[2].trim();
   });
   return h;
@@ -132,11 +135,13 @@ function items() {
       const file = path.join(d, f);
       const text = fs.readFileSync(file, 'utf8').split('\r\n').join('\n');   // a git checkout may give CRLF
       if (!f.endsWith('.visual.js')) return out.push({ file, rel: `${base}/${f}`, text, h: readHeader(text) || {} });
-      const sp = splitVisual(text), h = visualHeader(sp.head, TYPE_OF_DIR[dir]), top = CORE.header(sp.head.join('\n') + '\nconst file = null;');
-      let ex = {}, bad = '';
+      const sp = splitVisual(text), h = visualHeader(sp.head, TYPE_OF_DIR[dir]);
+      let ex = {}, bad = '', top = {}, page = '';
       try { ex = visualExports(text, sp.names); } catch (e) { bad = e.message; }
+      /* a malformed file is read all the same, its fault in bad: the build reports it as this item's problem, never stops */
+      try { top = CORE.header(sp.head.join('\n') + '\nconst file = null;'); page = virtualText(h, visualPage(h, sp.script, ex), h.type === 'animation'); } catch (e) { bad = bad || e.message; }
       // loads, maps: what its own // loads: and // maps: lines say (build-index.js checks them against what it draws)
-      out.push({ file, rel: `${base}/${f}`, src: text, ex, bad, script: sp.script, h, loads: top.loads, maps: top.maps, text: virtualText(h, visualPage(h, sp.script, ex), h.type === 'animation') });
+      out.push({ file, rel: `${base}/${f}`, src: text, ex, bad, script: sp.script, h, loads: top.loads, maps: top.maps, text: page });
     });
   });
   return out;
@@ -150,7 +155,7 @@ const visualItems = () => items().filter(i => !FOLDER_DIRS.includes(TYPES[i.h.ty
    data-lib="<id>" (a slide: <Slide layout="<id>">).
    jsxItems(): every .jsx as { file, rel, itemRel, jsx, text: '', h, react: true }. */
 const REACT_DIRS = { 'hero-cards': 'hero card', tables: 'table', layout: 'layout', controls: 'control', slides: 'slide' };
-const JSX_LINE_ONE = /^\/\/ ([A-Z]{2}-\d{2,}) (\S+), copied from the design library\b/;
+const JSX_LINE_ONE = /^\/\/ ([A-Z]{2}-\d{2,}) ([^\s,]+)(?:[,\s]|$)/;   // line 1 names the id and the name; the words after them are free
 const JSX_KEYS = ['data', 'recipe', 'frames', 'fits', 'kind', 'options', 'settings', 'places', 'acts', 'sits', 'boxes'];
 function reactHeader(text, type) {
   const h = { type };
@@ -158,7 +163,7 @@ function reactHeader(text, type) {
   for (let i = 0; i < lines.length && /^\/\//.test(lines[i]); i++) {
     const t = lines[i].replace(/^\/\/\s?/, '').trim(); let m;
     if (i === 0 && (m = JSX_LINE_ONE.exec(lines[i]))) { h.id = m[1]; h.name = m[2]; }
-    else if (/^Use for\b/.test(t) && !h.purpose) h.purpose = t;
+    else if (!h.purpose && ((i === 1 && t && !TOP_KEY.test(t)) || /^Use for\b/.test(t))) h.purpose = t;   // line 2: the purpose, as written
     else if ((m = /^(\w+):\s*(.*)$/.exec(t)) && JSX_KEYS.includes(m[1]) && h[m[1]] === undefined) h[m[1]] = m[2].trim();
   }
   return h;
@@ -866,9 +871,9 @@ function usersOf(id) {
   const name = x => { const p = P.pieceOf(x); const v = visualItems().find(i => i.h.id === x); const h = p ? p.h : v ? v.h : null; return h ? `${x} ${h.name} (${h.type})` : x; };
   return referencesOf().filter(r => r.to === id).map(r => `${name(r.from)}: ${r.how}`);
 }
-/* the checks build-index runs, for some items only: build-index.js beside the library (the maintenance skill), else this file's own */
+/* the checks build-index runs, for some items only: support/build-index.js in this library, else this file's own */
 function checkItems(ids) {
-  const bx = process.argv.indexOf('--build'), bi = bx !== -1 ? path.resolve(process.argv[bx + 1] || '') : path.join(LIB, '..', '.claude', 'skills', 'design-plus', 'scripts', 'build-index.js');   // --build <build-index.js>: for a library copy with no skill beside it
+  const bx = process.argv.indexOf('--build'), bi = bx !== -1 ? path.resolve(process.argv[bx + 1] || '') : path.join(LIB, 'support', 'build-index.js');   // --build <build-index.js>: for a library copy without its own build-index.js
   const pcs = ids.map(id => P.pieceOf(id)).filter(Boolean), out = [], warnings = [];
   const rs = ids.map(jsxOf).filter(Boolean);   // a .jsx item: its file's checks, then drawn (react-draw.js)
   const its = ids.filter(id => !P.pieceOf(id) && !jsxOf(id)).map(get);   // a folder item is checked on its folder; the rest on their file
@@ -884,11 +889,13 @@ function checkItems(ids) {
     if (!process.argv.includes('--library')) process.argv.push('--library', LIB);
     const B = require(bi), others = visualItems().filter(i => !ids.includes(i.h.id)).concat(P.pieces().filter(p => !ids.includes(p.h.id)), jsxItems().filter(r => !ids.includes(r.h.id))), ctx = B.context(others);
     ctx.warnings = warnings;
-    its.forEach(it => out.push(...B.itemProblems(it, ctx)));
-    pcs.forEach(p => out.push(...B.pieceProblems(p, ctx)));
-    rs.forEach(r => out.push(...B.reactProblems(r, ctx)));
+    /* a check that stops on a malformed item is that item's problem, never a crash */
+    const safe = (x, f) => { try { out.push(...f(x, ctx)); } catch (e) { out.push(`${x.rel || x.folderRel}: the check stopped on this item (${e.message}): look for a file that does not parse or a header line that is cut short`); } };
+    its.forEach(it => safe(it, B.itemProblems));
+    pcs.forEach(p => safe(p, B.pieceProblems));
+    rs.forEach(r => safe(r, B.reactProblems));
     if (!out.length) drawn();
-    out.push(...referenceProblems(ids));
+    try { out.push(...referenceProblems(ids)); } catch (e) { out.push(`the references between items could not be read (${e.message})`); }
     return { problems: out, warnings, how: rs.length ? 'the build\'s checks, and drawn in a hidden browser' : 'the build\'s checks' };
   }
   drawn();
@@ -896,7 +903,7 @@ function checkItems(ids) {
   const retired = retiredIds(), all = visualItems().concat(P.pieces());
   its.concat(pcs).forEach(it => {   // the build's header rules that need no skill folder
     const h = it.h, rel = it.rel || it.folderRel;
-    if (!h.purpose || /^WRITE/i.test(h.purpose)) out.push(`${rel}: no purpose sentence`); else if (!/^Use for( |$)/.test(h.purpose)) out.push(`${rel}: the purpose must start "Use for"`);
+    if (!h.purpose || /^WRITE/i.test(h.purpose)) out.push(`${rel}: no purpose line: add one sentence saying what it shows and when to use it`);
     if (retired.includes(h.id)) out.push(`${rel}: id ${h.id} is retired; ids are never reused`);
     const twin = all.find(o => o !== it && o.h.id !== h.id && o.h.type === h.type && o.h.name === h.name);
     if (twin) out.push(`${rel}: name "${h.name}" also used by ${twin.rel || twin.folderRel}`);
@@ -908,7 +915,7 @@ function checkItems(ids) {
     ps.forEach(p => out.push(`${it.rel}: ${p}`));
   });
   out.push(...referenceProblems(ids));
-  return { problems: out, warnings, how: 'PARTIAL: the skill\'s build-index.js is not beside this library, so only the visual checks ran; add --build <skill>/scripts/build-index.js for the full checks' };
+  return { problems: out, warnings, how: 'PARTIAL: support/build-index.js is not in this library, so only the visual checks ran; add --build <path>/build-index.js for the full checks' };
 }
 function cli() {
   const args = process.argv.slice(2);
@@ -999,8 +1006,8 @@ function cli() {
         page = d.html; h = r.h; size = r.h.type === 'slide' ? '1280,720' : r.h.type === 'control' ? '900,360' : '1280,800';
       } else {   // a .visual.js item or a folder item: the page the gallery shows, written to the temporary folder
         const it = pc ? null : get(args[1]); h = pc ? pc.h : it.h;
-        const bi = path.join(LIB, '..', '.claude', 'skills', 'design-plus', 'scripts', 'build-parts.js');
-        if (!pc && !fs.existsSync(bi)) stop('the picture of a chart, table or animation is drawn with the design-plus skill\'s build-parts.js, and there is none beside this library');
+        const bi = path.join(LIB, 'support', 'build-parts.js');
+        if (!pc && !fs.existsSync(bi)) stop('the picture of a chart, table or animation is drawn with support/build-parts.js, and this library has none');
         if (!pc && !process.argv.includes('--library')) process.argv.push('--library', LIB);
         const html = pc ? P.previewOf(pc) : require(bi).previewPage(it);
         const m = html.match(/\.fit\s*\{[^}]*?width:\s*(\d+)px;\s*height:\s*(\d+)px/);

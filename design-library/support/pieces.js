@@ -4,7 +4,7 @@
  * A folder items/<type folder>/<id>-<name>/ holds item.md, the piece's .html .css .js (a control or nav: one control.js or nav.js
  * holding all three, split by splitOneFile), one <spot>.visual.js per box and sample.json (a text box: text.visual.js alone, its
  * styles inside it as export const css)
- * (shape: .claude/skills/design-plus/references/add-an-item.md). The checks are in that skill's build-index.js (pieceProblems).
+ * (how to add one: .claude/reference/design-library/index.md). The checks are in support/build-index.js (pieceProblems).
  * previewOf(p) is the page the gallery and item.js shot draw from these files; it loads the shared engine, tokens and kit styles from support/.
  */
 const fs = require('fs');

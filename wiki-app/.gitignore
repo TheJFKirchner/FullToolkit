@@ -1,0 +1,12 @@
+# Made on each computer by setup.py, or by running the app.
+.venv/
+__pycache__/
+*.pyc
+# Shortcuts hold this computer's paths.
+*.lnk
+# WikiApp's private folder (settings, note templates), suggested right here on the first start.
+# It belongs to one person: never committed, and a git pull never touches it.
+.wiki/
+# Environment files and local Claude Code settings.
+.env*
+.claude/settings.local.json

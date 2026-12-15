@@ -30,7 +30,7 @@ A folder with `dashboard.config.json`, `page-map.json` or `deck.config.json` is 
 6. A value `build()` added from a setting (a threshold) is read from `settings` in the figure.
 7. A figure that worked round having one table, or a filter that took away rows it needed: make it plain, with a second data file or `KEEPS`.
 8. **The map.** `"data"` points at the project's `data/`, from the output's folder. `"settings"` keeps only what the figures read. A report's period is a setting.
-9. **The tool,** from the starter: `look.md`, "The tool, refreshed from the starter". Then delete `tool/refresh.py`.
+9. **The tool:** copy it over from the starter, never edit it by hand or read it first: `look.md`, "The tool, refreshed from the starter". Then delete `tool/refresh.py`.
 10. **Delete** the output's `tables/`, `data/` and `refresh.py`. Take the `data/` lines, and the comment above them, out of its `.gitignore`.
 11. Correct its `refresh-steps.md` and the project's, or write the project's: `refresh-steps.md`, beside this page.
 12. The commentary shell's `reads` lines: the same figure names still work. A line that runs a file you deleted: correct it.

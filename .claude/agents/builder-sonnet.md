@@ -19,6 +19,7 @@ The reference folder is `.claude/reference/`, from the workspace root. Open the 
 
 | Your job is about | Open first |
 | --- | --- |
+| Migrating anything: a report, deck or dashboard | `shared/migration.md`, before that thing's own page |
 | A dashboard | `dashboard/index.md` |
 | A report | `report/index.md` |
 | A deck | `deck/index.md` |
@@ -27,7 +28,6 @@ The reference folder is `.claude/reference/`, from the workspace root. Open the 
 | A project's data files, their scripts, the refresh | `pipeline/index.md` |
 | A script of its own, a data profile, a data pull | `analysis/scripts.md` |
 | Running a thing again; a `refresh-steps.md` | `shared/refresh-steps.md` |
-| Migrating an output | `shared/migration.md` |
 
 - That page names the others. Open only the ones your job needs. They describe how things are put together: work your job out from them.
 - A project file you need and were not given: the project's `index.md` names it. Do not search the folders.

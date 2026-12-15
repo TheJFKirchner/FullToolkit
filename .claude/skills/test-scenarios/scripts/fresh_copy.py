@@ -29,7 +29,7 @@ INDEX_SCRIPT = REPO / ".claude" / "skills" / "work-build" / "scripts" / "project
 MARKER = ".copied-from.json"
 
 # The sample project's current-form parts; everything else there is an older form.
-SAMPLE_PARTS = ["CLAUDE.md", "plan.md", "inputs", "analytics", "data", "dashboard-jsx",
+SAMPLE_PARTS = ["CLAUDE.md", "plan.md", "inputs", "analytics", "pipeline", "data", "dashboard-jsx",
                 "reports/claims-review-jsx", "decks/claims-readout-jsx",
                 "refresh-steps.md", "project-log.md"]
 SKIP_DIRS = {".build", "dist", "__pycache__"}

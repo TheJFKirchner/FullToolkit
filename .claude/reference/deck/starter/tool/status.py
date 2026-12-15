@@ -1,5 +1,5 @@
 # Lists the slides (number, id, section, file, figure and where it comes from, purpose), the look and motion lines, the
-# commentary pieces and the deck's own tables. Run from the deck folder: python tool/status.py. Reads only; starts nothing.
+# commentary pieces, and the data files and analysis scripts of the deck's own figures. Run from the deck folder: python tool/status.py. Reads only; starts nothing.
 import re
 import sys
 from pathlib import Path
@@ -55,18 +55,27 @@ def main() -> int:
         for p in pieces:
             pid = str(p.get("id", "?"))
             print(f"  {pid:<4} on {placed.get(pid, '(none)'):<6} {p.get('writer', ''):<6} {p.get('about', '')}")
-    print("\nTables (the deck's own)" + ("" if core.table_names() else ": none"))
     d = core.Data()
-    for t in core.table_names():
+    print("\nData files (" + str(core.data_dir(m)) + ")" + ("" if d.used(m) else ": none read by the deck's own figures"))
+    for n in d.used(m):
+        print(f"  {n:<16} {len(d.frame(m, n)):>10,} rows")
+    print("\nAnalysis scripts (the deck's own)" + ("" if core.script_names() else ": none"))
+    for name in core.script_names():
         try:
-            figs = ", ".join(core.figures_of(core.load_table(t)))
+            figs = ", ".join(core.figures_of(core.load_script(m, name)))
         except core.Problem as e:
             figs = f"(does not load: {e})"
+        print(f"  {name:<16} figures: {figs}")
+    own = [s["figure"] for s in core.slides(m) if s["figure"] and not s["from"]]
+    if own:
+        print("\nFigures (the deck's own)")
+    for fig in dict.fromkeys(own):
         try:
-            rows = f"{len(d.frame(m, t)):,} rows"
-        except core.Problem:
-            rows = "no data (python refresh.py)"
-        print(f"  {t:<10} {rows:<14} figures: {figs}")
+            files = d.figure(m, fig)[1]
+        except core.Problem as e:
+            print(f"  {fig:<26} PROBLEM: {e}")
+            continue
+        print(f"  {fig:<26} reads: {', '.join(files) or 'no data file'}")
     print(f"\nWords file in use: commentary/{core.words_name(m)}; files: "
           + (", ".join(p.name for p in sorted(core.COMMENTARY.glob('*.json'))) if core.COMMENTARY.is_dir() else "none"))
     return 0

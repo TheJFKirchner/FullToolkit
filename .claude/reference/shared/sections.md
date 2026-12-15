@@ -30,6 +30,7 @@ export default function S2({ data }) {
 - `data` is what the figure returned. The file shows it and works nothing out: no sum, sort or filter here.
 - A chart sits in its own block at the top. One copied from the design library, or a card or table from it: `../design-library/using-an-item.md`. One you write yourself has the same shape: `../design-library/writing-a-chart.md`.
 - A number in a sentence is a `<Fig>` of a value the figure returned.
+- A figure can find too little to answer from: show what it says in words, in place of the chart.
 - `<Commentary id>` only when your job asks for commentary: `commentary.md`.
 
 ## `<Fig>` formats
@@ -61,7 +62,7 @@ Find it with `python tool/status.py`: each section's id, tab, file and figure. S
 | Change | Where |
 | --- | --- |
 | A title, a sentence, a bullet | the section's file |
-| A number is wrong, or a sentence needs one it lacks | the figure, in its table file |
+| A number is wrong, or a sentence needs one it lacks | the figure, in its analysis script |
 | The chart's kind or look | the chart's block in the section's file |
 | Which figure it shows | its `figure` line in the map, and the names the file reads from `data` |
 | Rows shown, their order, a top N | the figure |

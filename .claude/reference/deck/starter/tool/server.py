@@ -1,6 +1,6 @@
 # The deck's small Python program for dev mode: answers the map, every slide's figure and the commentary while the deck is
 # served from source (python tool/start.py --dev, the check's dev pass). The built file needs no server.
-# Reads deck.json, tables/*.py and the data folder, the borrowed outputs' own tools and data, commentary/*.json.
+# Reads deck.json, analysis/*.py and the project's data folder, the borrowed outputs' own tools and analysis scripts, commentary/*.json.
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
@@ -30,7 +30,7 @@ def page_map():
 
 @app.get("/api/figures")
 def figures():
-    """Every slide's figure: {S1: {data} or {error}}; worked out again only when the map, a table file or the data changed."""
+    """Every slide's figure: {S1: {data} or {error}}; worked out again only when the map, an analysis script or the data changed."""
     try:
         m = core.read_map()
     except core.Problem as e:

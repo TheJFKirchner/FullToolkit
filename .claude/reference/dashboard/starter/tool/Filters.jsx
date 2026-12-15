@@ -1,5 +1,5 @@
 // The filter band: one control per filter in dashboard.json "filters", in order, then a row of chips naming the filters now
-// set (each removable). Each filter narrows the rows of every table that has its column; "control" picks the control:
+// set (each removable). Each filter narrows the rows of every data file that has its column; "control" picks the control:
 // dropdown (one value), buttons (one value, a button each), multi-select (several), period (one period), range (a number
 // column between low and high), date-range (a date column from a start to an end day, with quick ranges), toggle (off:
 // rows whose column holds "leaves_out" are left out), search (text in any of "columns", case ignored).

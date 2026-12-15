@@ -1,6 +1,6 @@
 # Refresh steps
 
-`refresh-steps.md` says how to run a thing again. One in every report, deck and dashboard folder. One at the project's top level for its scripts and data assets.
+`refresh-steps.md` says how to run a thing again. One at the project's top level: its data, then its scripts. One in every report, deck and dashboard folder: what that output needs after the data is refreshed.
 
 ## The file
 
@@ -12,7 +12,7 @@
 - First: <what is rerun before this, linked to its refresh steps; or none>
 
 1. <what the step does>: `<command>`, from `<folder>`. Writes <what>.
-2. Set `"version"` in `report.json` to the period.
+2. Set `"version"` and the `"period"` setting in `report.json` to the period.
 3. ...
 
 - Updates: <what a rerun changes>
@@ -23,11 +23,13 @@
 - A step is one of two things: a command, or one named value to set in a named file. Whoever runs the steps does both.
 - "By hand:" starts a step only a person can do: a file to supply, a sign-off. Never a value a worker can set.
 - Never "open it and look". The look is the thing's check command.
-- A version (a period, a "data as of" value) is a Supply value. Setting it is a step: a value in the map, or `--set` on the refresh command.
+- A version (a period, a "data as of" value) is a Supply value. Setting it is a step: a value in the output's map.
 - Commentary the agent writes is its own step, "Regenerate the commentary", after the steps that refresh what it reads.
 - A check only where the command does not show it worked: end the step `Check: <what to look at>`.
 - A file never lists what is run after it. The First lines and the project's map give the order.
-- The top-level file: one numbered list per purpose (the monthly analytics, a data asset), in the order they depend on each other.
+- The top-level file: one numbered list per purpose, in the order they depend on each other. The data comes first: `python pipeline/refresh.py`, one step for all of it. Its Supply names each file or date the refresh needs.
+- An output that reads the project's data: its First line links the top-level file. Its own steps never refresh the data.
+- A dashboard shows new data by itself. Its steps are only what is left: commentary, a version, a check.
 - A rerun project's deliverable: the last step copies what is handed out into `versions/<period>/`.
 
 ## Writing one

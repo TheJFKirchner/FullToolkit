@@ -32,6 +32,14 @@ The whole interview for a report, new or changed. How one is built is the builde
   - Only judgement can write it: why it moved, what it means, what to do about it. The `commentary` skill.
   - Not clear which: ask, recommending the filled sentence.
 
+## New analysis
+
+For anything the report does not already work out: a comparison, a ranking, a model. Ask only what the request, the plan and the wiki leave open.
+
+- What data it uses. Data the project lacks is its own brief item, first.
+- Its assumptions: a threshold, a method, a model's settings. Each one agreed is a Choice.
+- What it says when there is too little data to answer from.
+
 ## A new report, or a new kind of content in one
 
 Not for a change to what is already there.
@@ -53,4 +61,4 @@ Not for a change to what is already there.
 - What is wanted and where it goes. The storyline as agreed, word for word.
 - A library visual the user named: its id, nothing more. None named: the builder picks.
 - An existing section: its id. Never a new section's id, a file name, or how to build it: the builder names them and reports what it added and where.
-- A change to the data, then the sections, then the look: in that order, one builder at a time.
+- The data, then the analysis and its sections, then the look: in that order, one builder at a time. A change to the data is its own step, with its refresh.

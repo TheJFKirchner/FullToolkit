@@ -6,7 +6,7 @@
 - The page shows the commentary of the value chosen. No file for that value, or the filter on all: no commentary. Never another version's words.
 - No such line: `commentary/commentary.json`, shown under every filter choice.
 - `written_for`'s `identified_by`: the filter value the words were written under ("month 2026-09").
-- A new version: the data is refreshed first (the dashboard's refresh steps). Then `steps.md`, "A new version". Nothing is rebuilt: the page reads the new file.
+- A new version: the data is refreshed first (the project's refresh steps). Then `steps.md`, "A new version". Nothing is rebuilt: the page reads the new file.
 - A `user` piece shows as `[user to write]` until it is filled. Give the user those pieces, with last version's words, in the same reply as the refresh's result.
 
 ## A piece that follows other filters
@@ -27,8 +27,8 @@ For text that must change with a filter that is not the version. Text that stays
 - `section`: the section it sits in, by id.
 - `per`: the filters it follows. One scenario per value, plus "all". More than about 50 scenarios: narrow. Never the version filter.
 - Another filter that reaches the section: cover its values too, or accept the text hides when it is set. Tell the user which.
-- `reads`: `python tool/figure.py <table>.<function>`, run from the dashboard folder: it prints what the section's figure returns. `--filter name=value` narrows it; `--by <filter>` prints it once per value and once for all. Never a data file. Causes and definitions: `plan.md` or `project-log.md`, the only files `reads` may name.
-- A figure the section's figure lacks (a change, a comparison period): a builder adds it to the table file first. The agent may only take a difference, a share or a ratio of what is printed.
+- `reads`: `python tool/figure.py <script>.<function>`, run from the dashboard folder: it prints what the section's figure returns. `--filter name=value` narrows it; `--by <filter>` prints it once per value and once for all. Never a data file. Causes and definitions: `plan.md` or `project-log.md`, the only files `reads` may name.
+- A figure the section's figure lacks (a change, a comparison period): a builder adds it to the analysis script first. The agent may only take a difference, a share or a ratio of what is printed.
 - The section already shows a hand-written piece: ask before an `agent` piece replaces it.
 
 ### The filled items

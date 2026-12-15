@@ -1,6 +1,6 @@
 # Analysis scripts
 
-For analysis that is not a report, deck or dashboard: a profile of the data, a kept script, a data pull.
+For work outside a report, deck or dashboard: a profile of the data, a kept script, a data pull. What an output shows is worked out in its own `analysis/`: `../shared/analysis.md`.
 
 ## A profile
 
@@ -44,12 +44,10 @@ hcc_count_all_current = 2
 - No figure possible: `no figure: <name> - <why>`.
 - A name, once printed, is never reused for something else. Its meaning changes: print the figure under a new name.
 
-## A table for a report, deck or dashboard
+## An output that shows this script's numbers
 
-- Add one function to the script that writes the table to the project's tables folder, built only from numbers the script already works out.
-- Add only. The calculation, the choices, the other outputs and the results block stay as they are.
-- Run the script before and after. The results block must read the same.
-- A number the script does not work out is new analysis: stop and say so.
+- The calculation stays in the script, as functions. The output's analysis script calls them: `../shared/analysis.md`, "Which script".
+- Change no number: run the script before and after. The results block must read the same.
 
 ## A data pull
 
@@ -58,7 +56,7 @@ hcc_count_all_current = 2
 - `<name>` is the database's wiki page name, which is also its connection file's. Never its real name.
 - That line is all there is to know. Never open the script.
 - Never another way to a database. Never open `connection-code/.env`.
-- The result is saved where the project's map puts query results. The script prints the row count and the columns, never a value.
+- A pull an output's data comes from is a step of the refresh: `../pipeline/index.md`. Any other is saved where the project's map puts query results. The script prints the row count and the columns, never a value.
 - `REFUSED:` is final. Stop and report it. Never reword the query to get round it.
 - `--run-anyway`, for a table that is not onboarded: only when the handoff's Notes says the user allowed it for this query. Say so in the query's top lines and in its refresh steps.
 - A query's date range or one filter value: yours to change. A new query, a new join, a field from another table: not yours. `not done:`, for the `sql-analyst`.

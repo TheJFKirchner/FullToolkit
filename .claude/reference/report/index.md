@@ -8,15 +8,15 @@ One HTML file to open or send. It opens with no internet. It is written the same
 reports/<name>/
   <name>.html                      the report: one file, written by the build
   report.json                      the map: sections in order, settings, the version
-  tables/<table>.py                one file per way of cutting the data; holds its figures
-  data/                            written by the refresh
+  analysis/<script>.py             one file per subject; works out what the sections show
   sections/main/S<n>-<name>.jsx    one file per section
   commentary/                      written words that change each version
   theme/                           the look
   tool/                            the code that builds the file and checks it
-  refresh.py                       new data, then the check, then the file
   refresh-steps.md                 how to run it again
 ```
+
+Its data is the project's: `data/`, made by `pipeline/`, shared with every other output.
 
 ## The map
 
@@ -30,7 +30,8 @@ reports/<name>/
 
 - The report is the one file `<name>.html`. Any check or build that builds the page writes it again. Never edit it.
 - The check opens that file with the network off. Every section must draw and nothing may be fetched.
-- A section file, a table file and a library piece are the same as a dashboard's. One copies between the two with no edit; bring its figure and table too.
+- A section file, an analysis script and a library piece are the same as a dashboard's. One copies between the two with no edit; bring its figure too.
+- New data reaches the file only when it is built again.
 
 ## A new report
 
@@ -41,7 +42,8 @@ reports/<name>/
 
 ## A rerun
 
-- The period is a setting: the refresh with `--set period=2026-09`. Never typed into a table file or a sentence.
+- The data is refreshed first, for the whole project (`../pipeline/index.md`).
+- The period is a value in the map's `"settings"`. The figures take that period's rows from the data, which holds every period. Never typed into a script or a sentence.
 - Commentary still written for the earlier period: say so. A new version's words are the main conversation's to arrange.
 
 ## Where next
@@ -49,7 +51,8 @@ reports/<name>/
 | For | Page |
 | --- | --- |
 | A section's file | `../shared/sections.md` |
-| A table file and its figures, settings, new data | `../shared/tables-and-figures.md` |
+| An analysis script and its figures, settings | `../shared/analysis.md` |
+| New data, a new column, the refresh | `../pipeline/index.md` |
 | Theme, fonts, the page top | `../shared/look.md` |
 | A piece from the design library | `../design-library/using-an-item.md` |
 | Commentary | `../shared/commentary.md` |

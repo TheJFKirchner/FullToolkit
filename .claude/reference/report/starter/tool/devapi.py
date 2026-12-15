@@ -4,6 +4,8 @@
 # dev-checked.json. A damaged dev-checked.json is read as nothing checked and is never overwritten.
 import hashlib
 import json
+import os
+import posixpath
 import re
 import secrets
 import subprocess
@@ -51,14 +53,27 @@ def _when(p: Path) -> str:
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(p.stat().st_mtime))
 
 
+PIECE_ID = re.compile(r"^[A-Za-z]+\d+$")
+PIECE_FILE = re.compile(r"^([A-Za-z]+\d+)-")
+
+
 def read_checked():
+    """The ticks: {"sections": {piece id: [words hash, ..]}, "commentary": {words file: {piece id: [words, ..]}}}, and
+    whether the file is damaged. Ticks kept under a section file's path (the older shape) are read by the piece id its file
+    name starts with; the file is written in the new shape at the next tick."""
     if not CHECKED.is_file():
         return {"sections": {}, "commentary": {}}, False
     try:
         d = json.loads(CHECKED.read_text(encoding="utf-8"))
-        if not isinstance(d, dict):
+        if not isinstance(d, dict) or not isinstance(d.get("sections", {}), dict) or not isinstance(d.get("commentary", {}), dict):
             raise ValueError
-        d.setdefault("sections", {})
+        secs = {}
+        for k, v in d.get("sections", {}).items():
+            pid = k if PIECE_ID.match(k) else (PIECE_FILE.match(k.rsplit("/", 1)[-1]) or [None, None])[1]
+            if pid and isinstance(v, list):
+                lst = secs.setdefault(pid, [])
+                lst.extend(x for x in v if isinstance(x, str) and x not in lst)
+        d["sections"] = secs
         d.setdefault("commentary", {})
         return d, False
     except (ValueError, json.JSONDecodeError):
@@ -91,18 +106,18 @@ def info():
         items = list(dict.fromkeys(re.findall(r"^\s*// ([A-Z]{2}-\d{2,} [\w-]+), copied from the design library", text, re.M)
                                    + [x for x in re.findall(r'data-lib="([A-Z]{2}-\d{2,})"', text)
                                       if not re.search(rf"// {x} ", text)]))
-        pq = core.data_dir(m) / f"{s['table']}.parquet"
         try:
-            cols = data.columns(m, s["table"])
+            files = data.figure(m, s["figure"])[1]
+            r = data.reach(m, s["figure"])
         except core.Problem:
-            cols = []
+            files, r = [], {"follows": [], "ignores": [x["name"] for x in fs]}
+        pqs = [core.data_dir(m) / f"{n}.parquet" for n in files]
         out["sections"][s["id"]] = {
             "label": f"{s['id']} · {slug}", "tab": s["tab"], "file": f"{pre}/{f.relative_to(core.ROOT).as_posix()}" if f else None,
-            "figure": s["figure"], "table_file": f"{pre}/tables/{s['table']}.py",
-            "data": [{"file": f"{pre}/{pq.relative_to(core.ROOT).as_posix() if core.ROOT in pq.parents else pq.as_posix()}",
-                      "changed": _when(pq)}] if pq.is_file() else [],
+            "figure": s["figure"], "script_file": f"{pre}/analysis/{s['script']}.py",
+            "data": [{"file": posixpath.normpath(f"{pre}/{Path(os.path.relpath(p, core.ROOT)).as_posix()}"), "changed": _when(p)} for p in pqs],
             "purpose": s["purpose"], "built": _when(f) if f else None, "items": items,
-            "follows": [x["name"] for x in fs if core.follows(x, cols)], "ignores": [x["name"] for x in fs if not core.follows(x, cols)]}
+            "follows": r["follows"], "ignores": r["ignores"]}
     out["checked"], out["damaged"] = read_checked()
     return out
 
@@ -132,7 +147,10 @@ async def check(request: Request):
         lst = d["commentary"].setdefault(str(body["file"]), {}).setdefault(str(body["id"]), [])
         key = str(body["words"])
     else:
-        lst = d["sections"].setdefault(str(body["file"]), [])
+        pid = str(body.get("id") or "")
+        if not PIECE_ID.match(pid):
+            return _refuse("this text has no piece id: reload the page")
+        lst = d["sections"].setdefault(pid, [])
         key = str(body["fp"])
     if on and key not in lst:
         lst.append(key)

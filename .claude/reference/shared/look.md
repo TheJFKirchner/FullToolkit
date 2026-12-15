@@ -38,7 +38,7 @@ For a dashboard or a report.
 5. Only then the check or picture your job names.
 
 - It fills itself from the map: the `title`, the `description`, the day the data was last refreshed, and the period (the map's `version`, or the last value of the period filter).
-- Also allowed in the longer form: `"prepared_by": "Planning and Analysis"`, and `"period": "<table>.<function>"` for a period worked out by a figure.
+- Also allowed in the longer form: `"prepared_by": "Planning and Analysis"`, and `"period": "<script>.<function>"` for a period worked out by a figure.
 - A place with nothing to fill it stays empty.
 - Back to the built-in top: remove the `"masthead"` line.
 
@@ -46,7 +46,7 @@ For a dashboard or a report.
 
 Only when your job asks for it. It brings in fixes to the tool, and styles for library items newer than the output.
 
-- Copy from the output's own starter, file over file: `tool/`, `package.json`, `vite.config.js`, and where the starter has them `requirements.txt`, `refresh.py` and `app.yaml`. Nothing else.
+- Copy from the output's own starter, file over file: `tool/`, `package.json`, `vite.config.js`, and where the starter has them `requirements.txt` and `app.yaml`. Nothing else.
 - Then `npm install`, and the check your job names.
 
 ## Your reply

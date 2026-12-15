@@ -30,8 +30,9 @@
 html[data-dev-marks] [data-dev-mark="formula"] { background-color: rgba(46, 160, 67, .13); }
 html[data-dev-marks] [data-dev-mark="written"] { background-color: rgba(220, 53, 69, .10); }
 html[data-dev-marks] [data-dev-mark] [data-fig-name] { background-color: rgba(46, 160, 67, .38); border-radius: 2px; }
-html[data-dev-marks] [data-dev-checked] { box-shadow: inset 3px 0 0 #e07b00; }
+html[data-dev-marks] [data-dev-mark="written"][data-dev-checked] { background-color: rgba(255, 152, 0, .28); }   /* ticked: light orange; a green text or a title keeps its own */
 html[data-dev] [data-dev-edit="1"], html[data-dev] [data-piece] li { cursor: text; }
 html[data-dev] [data-dev-flash] { outline: 3px solid #e07b00; outline-offset: 2px; }
 ::highlight(dev-typed) { background-color: rgba(220, 53, 69, .45); }
+::highlight(dev-typed-checked) { background-color: rgba(214, 96, 0, .6); }
 .dev-tag.dev-piece { pointer-events: auto; cursor: default; }

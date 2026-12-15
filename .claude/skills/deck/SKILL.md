@@ -31,6 +31,14 @@ The whole interview for a slide deck, new or changed. How one is built is the bu
   - Only judgement can write it: why it moved, what it means, what to do about it. The `commentary` skill.
   - Not clear which: ask, recommending the filled sentence.
 
+## New analysis
+
+For anything the deck, or an output it borrows from, does not already work out: a comparison, a ranking, a model. Ask only what the request, the plan and the wiki leave open.
+
+- What data it uses. Data the project lacks is its own brief item, first.
+- Its assumptions: a threshold, a method, a model's settings. Each one agreed is a Choice.
+- What it says when there is too little data to answer from.
+
 ## A new deck, or a new kind of content in one
 
 Not for a change to what is already there.
@@ -45,7 +53,7 @@ Not for a change to what is already there.
 
 - Every chart, table and figure is worked out from the data. Nothing is typed.
 - First choice for a slide's figure: one the project's report or dashboard already has, so the slide and that output can never disagree. A dashboard's figure: also the filter choices the slide shows it at.
-- A figure nobody has yet (the three largest months, a share): the builder adds it to the deck's own table file. No other output is changed for a deck unless the user asks.
+- A figure nobody has yet (the three largest months, a share): the builder adds it to the deck's own analysis scripts. No other output is changed for a deck unless the user asks.
 - A wrong number is never fixed in a slide: it is fixed where it is worked out, then the deck is built again.
 - A long deck gets a divider slide per section. A short one needs no introduction.
 - Told "just do it": list what you assumed.
@@ -56,4 +64,4 @@ Not for a change to what is already there.
 - Per new slide: what it shows, and the output it borrows from when there is one.
 - A library slide or visual the user named: its id, nothing more. None named: the builder picks.
 - An existing slide: its id. Never a new slide's id, a file name, or how to build it: the builder names them and reports what it added and where.
-- One builder at a time.
+- One builder at a time. A change to the data is its own step, first, with its refresh.

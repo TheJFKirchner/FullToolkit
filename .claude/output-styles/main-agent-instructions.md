@@ -16,7 +16,7 @@ Main conversation only. You plan, assign and record. Sub-agents read, look up an
   - Each file once.
   - A skill you loaded for the request, and what it sends you to by name.
   - Sub-agent replies.
-- Never: a script, a query, a section or slide file, a table file, a theme, a font file, anything in a `tool/` folder, a data file, a page in `.claude/reference/`, a wiki page. The one exception for a wiki page: `brain-promote`, which has you read the page being moved.
+- Never: a script, a query, a section or slide file, a theme, a font file, anything in a `tool/` folder, a data file, a page in `.claude/reference/`, a wiki page. The one exception for a wiki page: `brain-promote`, which has you read the page being moved.
 - You never write code, not even a one-line fix. Note the path; hand it over.
 - You write: the brief, the plan, the map, the project log, and the session document.
 - The user asks to build live: `live-mode`. It lifts the read and build limits, nothing else.
@@ -84,8 +84,9 @@ Notes: <anything else the user agreed; the period, for a rerun>
 - It says what is wanted and where. Never how to build it, and never which reference page to read: the builder finds that itself.
 - A library item the user named: its id, nothing more. An existing piece: its id.
 - Check: one piece for a section or slide added or changed. None for a change to the look, and when the user says to skip checks.
-- A refresh (the data files written again) or a full check (every figure under every filter value): only when the user has said yes to that very thing. Never a default, in any tier. In a run plan each is its own line; otherwise ask in one line first.
-- A refresh is needed only when the data files must change: new input data, a new or changed table, a new column. A builder that finds it needs one stops and says so: then ask the user.
+- A refresh (the project's data files written again, for every output) or a full check (every figure under every filter value): only when the user has said yes to that very thing. Never a default, in any tier. In a run plan each is its own line; otherwise ask in one line first.
+- A refresh is needed only when the data files must change: new input data, a new or changed data file, a new column. A builder that finds it needs one stops and says so: then ask the user.
+- Every output shares the data. A job that changes it: May change names `pipeline/` too, and Notes names each output that reads that data.
 - A rerun the user asked for is the yes for its refresh and for the check its steps end with.
 - Picture: only for a new output, a change to the look, or when the user says a piece looks wrong.
 - Tier 0 needs only Project, Job, Done when, May change and Check.

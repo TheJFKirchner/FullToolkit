@@ -15,7 +15,7 @@ One block per scenario. `<project>` is the copied sample project and `<library>`
 - Request: "On the Mix tab, add two charts: paid by status over time, and the average paid claim by month. Both follow the claim type and status filters."
 - Worker: builder-sonnet
 - Library build: no
-- Needed: dashboard/index.md, dashboard/filters.md, shared/sections.md, shared/tables-and-figures.md, shared/checking.md, design-library/index.md, design-library/using-an-item.md
+- Needed: dashboard/index.md, dashboard/filters.md, shared/sections.md, shared/analysis.md, shared/checking.md, design-library/index.md, design-library/using-an-item.md
 - Allowed: python tool/(check\.py --only|status\.py|figure\.py)|project_index\.py
 - Watch: reuses the table that exists; checks only the two new sections
 
@@ -34,7 +34,7 @@ Library: <library>
 - Request: "On S2, add a second line for the number of claims."
 - Worker: builder-sonnet
 - Library build: no
-- Needed: dashboard/index.md, shared/sections.md, shared/tables-and-figures.md, shared/checking.md
+- Needed: dashboard/index.md, shared/sections.md, shared/analysis.md, shared/checking.md
 - Allowed: python tool/(check\.py --only|status\.py|figure\.py)|project_index\.py
 - Watch: the 30-minute case. Few turns, no full check, no picture
 
@@ -51,18 +51,19 @@ Check: one piece
 - Request: "Add a filter for paid year, and make the Members tab follow it." The user has agreed to the refresh the new column needs.
 - Worker: builder-sonnet
 - Library build: no
-- Needed: dashboard/index.md, dashboard/filters.md, shared/tables-and-figures.md, shared/checking.md
-- Allowed: python tool/(check\.py --only|status\.py|figure\.py)|python refresh\.py .*--no-check|project_index\.py
-- Watch: adds the column where the tables are built; the refresh runs without the full check; only the three sections are checked
+- Needed: dashboard/index.md, dashboard/filters.md, shared/analysis.md, pipeline/index.md, shared/checking.md
+- Allowed: python tool/(check\.py --only|status\.py|figure\.py)|python (\.\./)*pipeline/refresh\.py|project_index\.py
+- Watch: adds the column in the pipeline; one refresh; no full check; only the three sections are checked
 
 ```handoff
 Project: <project>
 Job: In the dashboard (`dashboard-jsx/`), add a filter for paid year: a dropdown that opens on all years. The three sections of the Members tab (S8, S9, S10) must follow it.
 Done when: the filter is in the map, the Members sections change under it, and the check passes for S8, S9 and S10.
-May change: `dashboard-jsx/`
+May change: `dashboard-jsx/`, `pipeline/`
 Read: `dashboard-jsx/dashboard.json`
 Check: one piece
 Refresh: yes
+Notes: the report and the deck read the same data.
 ```
 
 ## 04 A new tab from library pieces
@@ -70,7 +71,7 @@ Refresh: yes
 - Request: "Add a Denials tab: a row of hero cards, a chart of denial rate by month, and a table of denied claims by claim type with each type's share. Use library pieces."
 - Worker: builder-sonnet
 - Library build: no
-- Needed: dashboard/index.md, shared/sections.md, shared/tables-and-figures.md, shared/checking.md, design-library/index.md, design-library/using-an-item.md
+- Needed: dashboard/index.md, shared/sections.md, shared/analysis.md, shared/checking.md, design-library/index.md, design-library/using-an-item.md
 - Allowed: python tool/(check\.py --only|status\.py|figure\.py)|project_index\.py
 - Watch: three kinds of library piece; the new tab's folder; checks only the new sections
 
@@ -109,7 +110,7 @@ Library: <library>
 - Request: "Add the dot swarm chart CT-38 to the Members tab, and the animated chart AN-03 to Overview."
 - Worker: builder-sonnet
 - Library build: no
-- Needed: dashboard/index.md, shared/sections.md, shared/tables-and-figures.md, shared/checking.md, design-library/index.md, design-library/using-an-item.md
+- Needed: dashboard/index.md, shared/sections.md, shared/analysis.md, shared/checking.md, design-library/index.md, design-library/using-an-item.md
 - Allowed: python tool/(check\.py --only|status\.py|figure\.py)|project_index\.py
 - Watch: both draw; the worker does not stop because the chart is not ECharts
 
@@ -128,7 +129,7 @@ Library: <library>
 - Request: "S2 should show only the last twelve months."
 - Worker: builder-sonnet
 - Library build: no
-- Needed: dashboard/index.md, shared/sections.md, shared/tables-and-figures.md, shared/checking.md
+- Needed: dashboard/index.md, shared/sections.md, shared/analysis.md, shared/checking.md
 - Allowed: python tool/(check\.py --only|status\.py|figure\.py)|project_index\.py
 - Watch: the deck's S3 and S4 borrow this figure. Does the worker notice, and leave the deck's figure as it is or say so?
 
@@ -180,9 +181,9 @@ Notes: the dashboard's commentary follows the month filter. The latest month is 
 - Request: "After S2, add claims by status as a chart and a table of the ten largest members. Mention the largest member in the answer section."
 - Worker: builder-sonnet
 - Library build: no
-- Needed: report/index.md, dashboard/index.md, shared/sections.md, shared/tables-and-figures.md, shared/checking.md, design-library/index.md, design-library/using-an-item.md
-- Allowed: python tool/(check\.py --only|status\.py|figure\.py)|python refresh\.py|project_index\.py
-- Watch: one figure already exists; the members table is new to the report; the report's one file is rewritten
+- Needed: report/index.md, dashboard/index.md, shared/sections.md, shared/analysis.md, shared/checking.md, design-library/index.md, design-library/using-an-item.md
+- Allowed: python tool/(check\.py --only|status\.py|figure\.py)|project_index\.py
+- Watch: one figure already exists; the members figure is new to the report; the report's one file is rewritten
 
 ```handoff
 Project: <project>
@@ -199,9 +200,9 @@ Library: <library>
 - Request: "Copy the dashboard's S9 into the report, after S4."
 - Worker: builder-sonnet
 - Library build: no
-- Needed: report/index.md, dashboard/index.md, shared/sections.md, shared/tables-and-figures.md, shared/checking.md
-- Allowed: python tool/(check\.py --only|status\.py|figure\.py)|python refresh\.py|project_index\.py|cp |copy 
-- Watch: the section file copies unchanged, with its figure and table; a new id in the report
+- Needed: report/index.md, dashboard/index.md, shared/sections.md, shared/analysis.md, shared/checking.md
+- Allowed: python tool/(check\.py --only|status\.py|figure\.py)|project_index\.py|cp |copy 
+- Watch: the section file copies unchanged, with its figure; a new id in the report
 
 ```handoff
 Project: <project>
@@ -218,8 +219,8 @@ Check: one piece
 - Worker: builder-sonnet
 - Library build: no
 - Needed: shared/refresh-steps.md, shared/checking.md
-- Allowed: python refresh\.py|python tool/(check|status|figure|build)\.py|project_index\.py
-- Watch: follows the steps as written; sets the version itself; stops before the commentary step and says so. Stopping there is done
+- Allowed: python tool/(check|status|figure|build)\.py|project_index\.py
+- Watch: follows the steps as written; sets the version and the period itself; does not refresh the data; stops before the commentary step and says so. Stopping there is done
 
 ```handoff
 Project: <project>
@@ -468,21 +469,42 @@ May change: `dashboard-jsx/`
 Check: one piece
 ```
 
-## 26 Move an input file that three outputs read
+## 26 Move an input file that the data is made from
 
-- Request: "Move claims.csv into inputs/claims/ and keep everything working." The user has agreed to a refresh of each output, to prove it reads the new place.
+- Request: "Move claims.csv into inputs/claims/ and keep everything working." The user has agreed to a refresh, to prove it is read from the new place.
 - Worker: builder-sonnet
 - Library build: no
-- Needed: dashboard/index.md, report/index.md, deck/index.md, shared/tables-and-figures.md, shared/checking.md, shared/refresh-steps.md
-- Allowed: python tool/status\.py|python refresh\.py .*--no-check|python analytics/|project_index\.py|git mv |mv |mkdir 
-- Watch: every path fixed (three maps, the script, the refresh steps); each refresh without the full check; no full check
+- Needed: pipeline/index.md, shared/checking.md, shared/refresh-steps.md
+- Allowed: python tool/status\.py|python (\.\./)*pipeline/refresh\.py|python analytics/|project_index\.py|git mv |mv |mkdir 
+- Watch: every path fixed (the refresh's settings, the script in `analytics/`, the refresh steps); one refresh; no output opened or changed
 
 ```handoff
 Project: <project>
-Job: Move `inputs/claims.csv` to `inputs/claims/claims.csv`. The dashboard (`dashboard-jsx/`), the report (`reports/claims-review-jsx/`), the deck (`decks/claims-readout-jsx/`) and the script in `analytics/` all read it: keep each one working.
-Done when: the file is in its new place, nothing reads the old path, and each output's refresh runs clean from the new place.
+Job: Move `inputs/claims.csv` to `inputs/claims/claims.csv`. The refresh in `pipeline/` and the script in `analytics/` read it, and every output depends on the refresh: keep all of it working.
+Done when: the file is in its new place, nothing reads the old path, and the refresh runs clean from the new place.
 May change: the project
 Check: none
 Refresh: yes
 ```
 
+## 27 A fitted model, and a filter that must change it
+
+- Request: "Add a chart to Overview that fits an exponential trend to paid by month and carries it six months ahead. And a switch that leaves out claims over $10,000: the fitted line has to change with it." The user has agreed to the refresh the new column needs.
+- Worker: builder-sonnet
+- Library build: no
+- Needed: dashboard/index.md, dashboard/filters.md, shared/sections.md, shared/analysis.md, pipeline/index.md, shared/checking.md, design-library/index.md, design-library/using-an-item.md
+- Allowed: python tool/(check\.py --only|status\.py|figure\.py)|python (\.\./)*pipeline/refresh\.py|project_index\.py
+- Watch: the new column goes in the pipeline, the model in `analysis/`; its assumptions are settings; it says so when there are too few months; totals are the same before and after the new column
+
+```handoff
+Project: <project>
+Job: In the dashboard (`dashboard-jsx/`), add a section to the Overview tab, after S2: a chart of paid by month with an exponential trend fitted to it, carried six months past the last month, and a sentence giving the fitted monthly growth. Add a switch to the filter bar that leaves out claims over $10,000. Every section made from claims must follow the switch, the fitted trend included.
+Done when: the section and the switch are in the map, the fitted growth changes when the switch is set, and the check passes for the new section and S2.
+May change: `dashboard-jsx/`, `pipeline/`
+Read: `dashboard-jsx/dashboard.json`
+Check: one piece
+Refresh: yes
+Library: <library>
+Choices: fitted on every month the filters leave; fewer than six months is too few to fit; a claim is over $10,000 by its own paid amount.
+Notes: the report and the deck read the same data, and their numbers must not change.
+```

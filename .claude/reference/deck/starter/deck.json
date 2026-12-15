@@ -1,9 +1,7 @@
 {
   "title": "Deck",
-  "data": "data",
-  "settings": {
-    "groups": 3
-  },
+  "data": "../../data",
+  "settings": {},
   "sections": {"main": "Overview"},
   "transition": "slide",
   "build": "fade-in",

@@ -5,8 +5,11 @@
 //   its source card, "C1: <source>"); a part's name on hover (S5.chart). Click a section label: copies one line for an agent and pins its card (Data, Details, a copy
 //   button per part). Hover a label: its Data card.
 //   Marks: a sentence with a figure light green, the figure stronger green; a sentence with none light red; a number typed
-//   into words stronger red (years excepted); commentary counts as written. Ticks: hover a written or typed sentence, click
-//   its tick (orange: checked). Kept in dev-checked.json. Corner: the marks switch and the counts.
+//   into words stronger red (years excepted); commentary counts as written. A title or kicker with no figure has no mark and
+//   is not counted as written; a number typed into it is still marked and counted as typed. Ticks: point at a written or
+//   typed text, click its tick at the end of its words (orange: checked); it stays until another such text is pointed at.
+//   Kept in dev-checked.json: a section's by its piece id and words, commentary's by words file, piece id and words.
+//   Corner: the marks switch and the counts.
 //   Reword: click a title, a <Text>, a bullet or a commentary line; Save or Ctrl+Enter, Esc cancels.
 import { createRoot } from "react-dom/client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -62,11 +65,18 @@ function chosenNow(info) {
   return out;
 }
 
+/* where a text's words end: its tick sits there */
+function endOf(el) {
+  const r = document.createRange(); r.selectNodeContents(el);
+  const rs = [...r.getClientRects()].filter((x) => x.width > 0 || x.height > 0);
+  const b = rs.length ? rs[rs.length - 1] : el.getBoundingClientRect();
+  return { x: b.right + scrollX, y: b.top + scrollY + (b.height - 20) / 2 };
+}
 const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, right: r.right + scrollX, bottom: r.bottom + scrollY, shown: r.width > 0 }; };
 function isChecked(c, k) {
   if (!c) return false;
   if (k.kind === "commentary") return !!(((c.commentary || {})[k.file] || {})[k.id] || []).includes(k.words);
-  return ((c.sections || {})[k.file] || []).includes(k.fp);
+  return ((c.sections || {})[k.id] || []).includes(k.fp);
 }
 
 function scan(cfile, checked) {
@@ -78,19 +88,20 @@ function scan(cfile, checked) {
     file: el.dataset.file || cfile, item: el.dataset.item, bullets: el.dataset.bullets === "1" }));
   const sentences = [];
   panel.querySelectorAll("[data-dev-src]").forEach((el) => {
-    const file = el.dataset.devSrc.split("|")[0];
-    sentences.push({ el, r: box(el), kind: el.querySelector("[data-fig-name]") ? "formula" : "written", typed: typedRanges(el),
-      key: { kind: "section", file, fp: el.dataset.devFp }, edit: el.dataset.devEdit === "1", title: el.dataset.devKind === "title" });
+    const id = el.dataset.devId || (el.closest("[data-section]") || {}).id || "";
+    const title = el.dataset.devKind === "title";
+    sentences.push({ el, r: box(el), kind: el.querySelector("[data-fig-name]") ? "formula" : title ? "title" : "written", typed: typedRanges(el),
+      key: { kind: "section", id, fp: el.dataset.devFp }, edit: el.dataset.devEdit === "1", attr: el.dataset.devAttr === "1" });
   });
   pieces.forEach((p) => p.el.querySelectorAll("li").forEach((li, index) => sentences.push({ el: li, r: box(li), kind: "written", typed: typedRanges(li),
     key: { kind: "commentary", file: p.file, id: p.id, words: li.textContent }, edit: !!p.file, index, piece: p.id, item: p.item })));
-  sentences.forEach((s, i) => { s.i = i; s.checked = isChecked(checked, s.key); s.needs = s.kind === "written" || s.typed.length > 0; });
+  sentences.forEach((s, i) => { s.i = i; s.end = s.r.shown ? endOf(s.el) : null; s.checked = isChecked(checked, s.key); s.needs = s.kind === "written" || s.typed.length > 0; });
   return { sections, filters, pieces, sentences };
 }
 
 function lineFor(sec, part) {
   const slug = sec.label.split(" · ")[1];
-  return `${part ? `${part} · ${slug}` : sec.label}, ${window.__devInfo.kind || "dashboard"} ${window.__devInfo.folder}, file ${sec.file}, figure ${sec.figure} in ${sec.table_file}`;
+  return `${part ? `${part} · ${slug}` : sec.label}, ${window.__devInfo.kind || "dashboard"} ${window.__devInfo.folder}, file ${sec.file}, figure ${sec.figure} in ${sec.script_file}`;
 }
 
 function Card({ sid, sec, pinned, onClose }) {
@@ -107,7 +118,7 @@ function Card({ sid, sec, pinned, onClose }) {
         <details open>
           <summary className="dev-h">Details</summary>
           <div>File <code>{sec.file}</code></div>
-          <div>Figure <code>{sec.figure}</code> in <code>{sec.table_file}</code></div>
+          <div>Figure <code>{sec.figure}</code> in <code>{sec.script_file}</code></div>
           <div>Library items: {sec.items.length ? sec.items.join(", ") : "none"}</div>
           <div>Filters it follows: {sec.follows.join(", ") || "none"}; does not: {sec.ignores.join(", ") || "none"}</div>
           <div>Figures:{figs.length ? null : " none"}</div>
@@ -151,7 +162,7 @@ function Editor({ s, info, cfile, onDone }) {
     walk(ref.current);
     const r = s.key.kind === "commentary"
       ? await post("/api/dev/save", { kind: "commentary", file: s.key.file, id: s.piece, item: s.item, index: s.index, old: s.key.words, text: out.map((p) => p.t || "").join("") })
-      : await post("/api/dev/save", { src: s.el.dataset.devSrc, parts: out, title: s.title });
+      : await post("/api/dev/save", { src: s.el.dataset.devSrc, parts: out, title: s.attr });
     if (!r.ok) { setMsg(r.error || "not saved"); window.__devLastRefusal = r.error; return; }
     window.__devLastSave = r.file;
     onDone(true, s.key.kind === "commentary");
@@ -203,25 +214,29 @@ function Dev() {
   }, [info, cfile]);
   useEffect(() => {   /* marks on the page's own text: attributes and highlights only, never new elements in it */
     if (!view) return;
-    const typed = [];
+    const typed = [], typedOk = [];
     view.sentences.forEach((s) => {
-      if (marks) { s.el.setAttribute("data-dev-mark", s.kind); s.typed.forEach((r) => typed.push(r)); if (s.checked) s.el.setAttribute("data-dev-checked", ""); else s.el.removeAttribute("data-dev-checked"); }
+      if (marks) { s.el.setAttribute("data-dev-mark", s.kind); s.typed.forEach((r) => (s.checked ? typedOk : typed).push(r)); if (s.checked) s.el.setAttribute("data-dev-checked", ""); else s.el.removeAttribute("data-dev-checked"); }
       else { s.el.removeAttribute("data-dev-mark"); s.el.removeAttribute("data-dev-checked"); }
       s.el.querySelectorAll("[data-fig-name]").forEach((f) => { f.title = `${f.dataset.figName} · ${f.dataset.figFormat}`; });
     });
-    if (window.CSS && CSS.highlights) { if (typed.length) CSS.highlights.set("dev-typed", new Highlight(...typed)); else CSS.highlights.delete("dev-typed"); }
+    if (window.CSS && CSS.highlights) {
+      if (typed.length) CSS.highlights.set("dev-typed", new Highlight(...typed)); else CSS.highlights.delete("dev-typed");
+      if (typedOk.length) CSS.highlights.set("dev-typed-checked", new Highlight(...typedOk)); else CSS.highlights.delete("dev-typed-checked");
+    }
     document.documentElement.toggleAttribute("data-dev-marks", marks);
     const written = view.sentences.filter((s) => s.kind === "written"), typedS = view.sentences.filter((s) => s.typed.length);
     window.__devState = { sections: view.sections.map((s) => s.id), written: written.length, writtenChecked: written.filter((s) => s.checked).length,
       typed: typedS.length, typedChecked: typedS.filter((s) => s.checked).length, formula: view.sentences.filter((s) => s.kind === "formula").length, marks };
   }, [view, marks]);
-  useEffect(() => {   /* hover: the part under the pointer, the sentence it is in */
+  useEffect(() => {   /* hover: the part under the pointer; the last text pointed at that needs a tick keeps it until another does */
     const move = (e) => {
       if (e.target.closest && e.target.closest("#dev-root")) return;
       const p = e.target.closest ? e.target.closest("[data-part]") : null;
       setHoverPart(p ? { name: p.dataset.part, x: e.pageX + 12, y: e.pageY + 14 } : null);
       const v = viewRef.current, el = e.target.closest ? e.target.closest("[data-dev-src], [data-piece] li") : null;
-      setHoverS(el && v ? (v.sentences.find((s) => s.el === el) || null) : null);
+      const s = el && v ? v.sentences.find((x) => x.el === el) : null;
+      if (s && s.needs) setHoverS(s);
     };
     const click = (e) => {
       if (!viewRef.current || (e.target.closest && e.target.closest("#dev-root, button, a, input, select, [role=option]"))) return;
@@ -279,10 +294,10 @@ function Dev() {
           </div>
         ) : null;
       })}
-      {marks ? view.sentences.filter((s) => s.needs && (s.checked || (hoverS && s.el === hoverS.el)) && s.r.shown).map((s) => (
+      {marks ? view.sentences.filter((s) => s.needs && (s.checked || (hoverS && s.el === hoverS.el)) && s.end).map((s) => (
         <button type="button" key={s.i} className={"dev-tick" + (s.checked ? " on" : "")} data-dev-tick={s.i} aria-pressed={s.checked}
           title={s.checked ? "Checked: click to uncheck" : "Click when you have checked these words"}
-          style={{ left: s.r.right + 2, top: s.r.y }} onMouseEnter={() => setHoverS(s)} onClick={() => toggle(s)}>✓</button>
+          style={{ left: s.end.x + 1, top: s.end.y }} onClick={() => toggle(s)}>✓</button>
       )) : null}
       {hoverPart ? <div className="dev-part-name" style={{ left: hoverPart.x, top: hoverPart.y }}>{hoverPart.name}</div> : null}
       {editing ? <Editor s={editing} info={info} cfile={cfile} onDone={(saved, reload) => { setEditing(null); if (saved) { setNote("Saved"); if (reload) location.reload(); else setTimeout(load, 800); } }} /> : null}

@@ -766,14 +766,15 @@ function refreshCopies() {
 }
 
 /* one tool, three starters: the dashboard starter is the master. The report starter's tool/ (every file, items.css and
-   controls.css included; a tool/ file the master no longer has is deleted) and its package.json, vite.config.js, refresh.py,
-   requirements.txt and .gitignore are kept as the master's. The report starter's report.json, tables/, sections/, commentary/,
-   theme/ are never touched. The deck starter shares only DECK_SHARED; its own tool files (core.py, App.jsx, Section.jsx,
-   index.js, main.jsx, api.js, deck.css, measure.js, build.py, check.py, status.py, start.py, server.py, devapi.py, borrow.py,
-   dev/index.jsx, dev/plugin.js) and its deck.json, package.json, tables/, slides/, commentary/, theme/ are never touched.
-   Edit the tool in the dashboard starter only. */
-const SHARED = ['package.json', 'vite.config.js', 'refresh.py', 'requirements.txt', '.gitignore'];
-const DECK_SHARED = ['vite.config.js', 'refresh.py', 'requirements.txt', '.gitignore', 'tool/__init__.py', 'tool/browser.py', 'tool/devrun.py',
+   controls.css included; a tool/ file the master does not have is deleted) and its package.json, vite.config.js,
+   requirements.txt and .gitignore are kept as the master's. The report starter's report.json, analysis/, sections/,
+   commentary/, theme/ are never touched. The deck starter shares only DECK_SHARED; its own tool files (core.py, App.jsx,
+   Section.jsx, index.js, main.jsx, api.js, deck.css, measure.js, build.py, check.py, status.py, start.py, server.py, devapi.py,
+   borrow.py, dev/index.jsx, dev/plugin.js) and its deck.json, package.json, analysis/, slides/, commentary/, theme/ are never
+   touched. Edit the tool in the dashboard starter only. The pipeline starter (.claude/reference/pipeline/starter/) is not a
+   copy of anything and is never touched here. */
+const SHARED = ['package.json', 'vite.config.js', 'requirements.txt', '.gitignore'];
+const DECK_SHARED = ['vite.config.js', 'requirements.txt', '.gitignore', 'tool/__init__.py', 'tool/browser.py', 'tool/devrun.py',
   'tool/figure.py', 'tool/serve.py', 'tool/shot.py', 'tool/Chart.jsx', 'tool/Commentary.jsx', 'tool/runtime.js', 'tool/format.js',
   'tool/host-runtime.js', 'tool/items.css', 'tool/index.html', 'tool/baked-off.js', 'tool/dev/compile.mjs', 'tool/dev/off.js',
   'tool/dev/serve.mjs', 'tool/dev/dev.css', 'tool/visual.js', 'tool/visual-blocks.js'];

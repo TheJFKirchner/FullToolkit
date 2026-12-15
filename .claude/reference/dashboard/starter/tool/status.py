@@ -1,4 +1,4 @@
-# Lists the sections (id, tab, file, figure, purpose), commentary pieces and tables (rows, figures, filters followed).
+# Lists the sections (id, tab, file, figure, purpose), commentary pieces, data files and filters that reach only some files.
 # Run from the dashboard or report folder: python tool/status.py. Reads only; starts nothing.
 import re
 import sys
@@ -39,21 +39,23 @@ def main() -> int:
         for p in pieces:
             pid = str(p.get("id", "?"))
             print(f"  {pid:<4} in {placed.get(pid, '(none)'):<6} {p.get('writer', ''):<6} {p.get('about', '')}")
-    print("\nTables")
     d = core.Data()
-    fs = core.filters(m)
-    for t in core.table_names():
+    print("\nData files (" + str(core.data_dir(m)) + ")")
+    for n in d.used(m):
+        df = d.frame(m, n)
+        follows = [f["name"] for f in core.filters(m) if core.follows(f, df.columns)]
+        print(f"  {n:<16} {len(df):>10,} rows   follows: {', '.join(follows) or 'none'}")
+    print("\nFigures")
+    for fig in dict.fromkeys(s["figure"] for s in core.sections(m)):
         try:
-            figs = ", ".join(core.figures_of(core.load_table(t)))
+            files = d.figure(m, fig)[1]
+            r = d.reach(m, fig)
         except core.Problem as e:
-            figs = f"(does not load: {e})"
-        try:
-            df = d.frame(m, t)
-            rows = f"{len(df):,} rows"
-            follows = [f["name"] for f in fs if core.follows(f, df.columns)]
-        except core.Problem:
-            rows, follows = "no data (python refresh.py)", []
-        print(f"  {t:<10} {rows:<14} follows: {', '.join(follows) or 'none':<28} figures: {figs}")
+            print(f"  {fig:<26} PROBLEM: {e}")
+            continue
+        print(f"  {fig:<26} reads: {', '.join(files) or 'no data file'}; follows: {', '.join(r['follows']) or 'none'}")
+        for name, hit, miss in r["only_some"]:
+            print(f"    reaches only some: {name} narrows {', '.join(hit)}, not {', '.join(miss)}")
     by = m.get("commentary")
     if core.IS_REPORT:
         print(f"\nVersion: {m.get('version') or '(none)'}; words file in use: commentary/{core.words_name(m)}; files: "

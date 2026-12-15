@@ -1,6 +1,6 @@
 // A library masthead in place of the built-in page top. Its folder is copied from the design library, as it is, into
 // theme/masthead/ (theme/masthead/MH-03-report-cover/) and named in the map: "masthead": "report-cover" (its short name, its id
-// or its folder's name), or {"item": "lead-figure-trend", "figure": "<table>.<function>", "chart": "<table>.<function>"}.
+// or its folder's name), or {"item": "lead-figure-trend", "figure": "<script>.<function>", "chart": "<script>.<function>"}.
 // Its {{places}}: title and description from the map; date: when the data was refreshed; logo: theme/logo.svg if there is one;
 // period: through the item's period.visual.js, from the figure the map names, else the map's "version", else the last value
 // of the period filter. A box (a <place>.visual.js in the folder) draws the figure the map names for that place; any other

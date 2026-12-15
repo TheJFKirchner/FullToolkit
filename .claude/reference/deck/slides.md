@@ -41,7 +41,7 @@ export default function S5({ data }) {
 - A slide with a visual says what it shows, in its bullets or text.
 - Presented live: few words, strong visuals. Sent to be read: the slides carry the argument. Your job says which.
 - A bullet needs a number the figure does not return: add it to the figure, then use it. A borrowed figure: add the deck's own figure beside it. Never work a number out in the slide.
-- To see what a borrowed figure holds: `python tool/figure.py <table>.<function>`, run in the output it comes from.
+- To see what a borrowed figure holds: `python tool/figure.py <script>.<function>`, run in the output it comes from.
 - A slide that runs off the page or into the footnote: cut words, or split it. Too much white space: a layout made for less, never words added to fill.
 - A long deck gets a divider slide per section. The last slide asks for what the deck is for.
 

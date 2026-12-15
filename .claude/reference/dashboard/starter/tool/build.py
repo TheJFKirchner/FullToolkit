@@ -36,7 +36,7 @@ def answers(m: dict, problems: list) -> dict:
     d, out = core.Data(), {}
     for s in core.sections(m):
         fig = s["figure"]
-        if fig in out or not s["table"] or not s["function"]:
+        if fig in out or not s["script"] or not s["function"]:
             continue
         try:
             out[fig] = d.run(m, fig, {})
@@ -44,7 +44,7 @@ def answers(m: dict, problems: list) -> dict:
         except core.Problem as e:
             problems.append(f"{s['id']}: {e}")
         except Exception as e:  # noqa: BLE001 - reported with its figure
-            problems.append(f"tables/{s['table']}.py {s['function']}() failed ({s['id']}): {type(e).__name__}: {e}")
+            problems.append(f"analysis/{s['script']}.py {s['function']}() failed ({s['id']}): {type(e).__name__}: {e}")
     for place, fig in core.masthead_figures(m).items():   # a masthead box's figure (the lead figure, its trend)
         if fig in out:
             continue
@@ -67,7 +67,7 @@ def sent(m: dict, figs: dict) -> dict:
             for t in pm["tabs"]]
     words = core.commentary(m, {})
     items = [{"id": i.get("id"), "commentary": i.get("commentary")} for i in words["items"] if not i.get("filters")]
-    return {"map": {"map": keep, "kind": pm["kind"], "tabs": tabs, "single": pm["single"], "filters": [], "tables": {},
+    return {"map": {"map": keep, "kind": pm["kind"], "tabs": tabs, "single": pm["single"], "filters": [],
                     "refreshed": pm["refreshed"]},
             "figures": figs, "commentary": {"file": None, "items": items}}
 

@@ -23,7 +23,7 @@ except (AttributeError, ValueError):
     pass
 
 KIND = core.KIND
-SOURCES = ("sections", "slides", "tables", "theme", "commentary", "tool", "dashboard.json", "report.json", "deck.json",
+SOURCES = ("sections", "slides", "analysis", "theme", "commentary", "tool", "dashboard.json", "report.json", "deck.json",
            "package.json", "vite.config.js")
 
 PAGE_DRAWN = """(() => {

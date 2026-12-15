@@ -39,6 +39,17 @@ Think about the page as a whole, and say it in the plan. Ask only where there is
 - Which filters change it, and which do not.
 - How it works with the rest of the page. Today the filter bar is what connects sections. More than that (a click on one chart narrowing another) is new work on the dashboard itself: raise it only if the user asks, never plan it as a given.
 
+## New analysis
+
+For anything the dashboard does not already work out: a comparison, a ranking, a model. Ask only what the request, the plan and the wiki leave open.
+
+- What data it uses. Data the project lacks is its own brief item, first.
+- Which filters should change it, and which should not.
+- Whether it needs rows a filter takes away: an earlier period, a baseline, a model's history.
+- Its assumptions: a threshold, a method, a model's settings. Each one agreed is a Choice.
+- What it says when a choice leaves too little to answer from.
+- Whether it is slow to run. Slow: it is worked out ahead for a short list of options, and a filter picks one. Agree the list.
+
 ## A new dashboard, a new tab, or a new kind of content
 
 Not for a change to what is already there.
@@ -52,8 +63,9 @@ Not for a change to what is already there.
 
 - Its column, and its control: one value, several, or a period.
 - Where it opens: on all, or on its latest value.
-- Every filter is on the whole dashboard, and every figure is worked out again under it: totals, averages, medians, a top three.
-- A section whose data lacks the filter's column does not change and says so on the page. Ask whether those sections should follow it: the builder then adds the column to their data.
+- Every filter is on the whole dashboard, and every figure is worked out again under it, whatever it is.
+- A section whose data lacks the filter's column does not change and says so on the page. Ask whether those sections should follow it: the column is then added to their data.
+- A section that uses several data files: ask which of them the filter should narrow, when the answer is not plain.
 - Commentary that changes with a filter (a month, a "data as of" value): which filter. One at most. No commentary shows while that filter is on all.
 
 ## Say, never ask
@@ -67,4 +79,4 @@ Not for a change to what is already there.
 - What is wanted and where it goes. The storyline and the filters as agreed, word for word.
 - A library visual the user named: its id, nothing more. None named: the builder picks.
 - An existing section: its id. Never a new section's id, a file name, or how to build it: the builder names them and reports what it added and where.
-- A change to the data, then the sections, then the look: in that order, one builder at a time.
+- The data, then the analysis and its sections, then the look: in that order, one builder at a time. A change to the data is its own step, with its refresh.

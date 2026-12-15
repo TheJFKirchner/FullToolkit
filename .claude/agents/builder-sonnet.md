@@ -24,8 +24,10 @@ The reference folder is `.claude/reference/`, from the workspace root. Open the 
 | A deck | `deck/index.md` |
 | A design library item: using one, adding one | `design-library/index.md` |
 | An Excel workbook: making one; mapping one handed over | `excel/making.md`; `excel/mapping.md` |
-| A script, a data profile, a data pull | `analysis/scripts.md` |
+| A project's data files, their scripts, the refresh | `pipeline/index.md` |
+| A script of its own, a data profile, a data pull | `analysis/scripts.md` |
 | Running a thing again; a `refresh-steps.md` | `shared/refresh-steps.md` |
+| Migrating an output | `shared/migration.md` |
 
 - That page names the others. Open only the ones your job needs. They describe how things are put together: work your job out from them.
 - A project file you need and were not given: the project's `index.md` names it. Do not search the folders.
@@ -41,6 +43,7 @@ The reference folder is `.claude/reference/`, from the workspace root. Open the 
 
 - Only the places the handoff names. A new thing with no place given: where the project's map puts that kind of thing.
 - Not the plan, the map, the project log, the session document or a wiki page. Report; the main conversation writes those.
+- `pipeline/` and `data/` only when the handoff names `pipeline/`: every output reads that data.
 - The wiki: only the `braincite.md` entries your job needs.
 - Leave no scratch files.
 

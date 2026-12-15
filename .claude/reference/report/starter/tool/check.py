@@ -98,8 +98,8 @@ def check_map(m: dict, problems: list, notes: list):
     if by and not core.IS_REPORT and by not in fnames:
         problems.append(f'{M}: "commentary": "{by}" names no filter: name one of {", ".join(fnames) or "none"}, or remove the line')
     seen, listed = {}, set()
-    tables = set(core.table_names())
-    check_page_top(m, tables, problems)
+    scripts = set(core.script_names())
+    check_page_top(m, scripts, problems)
     where = lambda tab: "the page" if core.single_page(m) else f"tab {tab}"  # noqa: E731
     for s in core.sections(m):
         sid = s["id"]
@@ -119,14 +119,14 @@ def check_map(m: dict, problems: list, notes: list):
             listed.add(f.resolve())
         if not str(s["purpose"]).strip():
             problems.append(f'{M}: {sid} has no "purpose": say in a sentence what the section is for')
-        if not s["table"] or not s["function"]:
-            problems.append(f'{M}: {sid} "figure" is "{s["figure"]}": write it as "<table>.<function>" (a function in tables/<table>.py)')
-        elif s["table"] not in tables:
-            problems.append(f'{M}: {sid} reads "{s["figure"]}" but tables/{s["table"]}.py is missing: add it or correct the figure')
+        if not s["script"] or not s["function"]:
+            problems.append(f'{M}: {sid} "figure" is "{s["figure"]}": write it as "<script>.<function>" (a function in analysis/<script>.py)')
+        elif s["script"] not in scripts:
+            problems.append(f'{M}: {sid} reads "{s["figure"]}" but analysis/{s["script"]}.py is missing: add it or correct the figure')
         else:
             try:
-                if s["function"] not in core.figures_of(core.load_table(s["table"])):
-                    problems.append(f'{M}: {sid} reads "{s["figure"]}" but tables/{s["table"]}.py has no figure function {s["function"]}(rows): add it or correct the figure')
+                if s["function"] not in core.figures_of(core.load_script(m, s["script"])):
+                    problems.append(f'{M}: {sid} reads "{s["figure"]}" but analysis/{s["script"]}.py has no figure function {s["function"]}(): add it or correct the figure')
             except core.Problem as e:
                 problems.append(str(e))
     for f in sorted(core.SECTIONS.glob("**/*.jsx")) if core.SECTIONS.is_dir() else []:
@@ -151,7 +151,7 @@ LIBRARY_MASTHEADS = {n.split("-", 2)[2]: n for n in ("MH-01-lead-figure-trend", 
 LIBRARY_MASTHEADS.update({n.split("-", 2)[0].lower() + "-" + n.split("-", 2)[1]: n for n in LIBRARY_MASTHEADS.values()})
 
 
-def check_page_top(m: dict, tables: set, problems: list):
+def check_page_top(m: dict, scripts: set, problems: list):
     """"masthead": a library masthead copied into theme/masthead/<its folder>/, and the figure each of its boxes names; "nav": tabs or rail."""
     nav = m.get("nav")
     if nav is not None and nav not in core.NAVS:
@@ -163,7 +163,7 @@ def check_page_top(m: dict, tables: set, problems: list):
     item = mh.get("item")
     if not isinstance(raw, (str, dict)) or not isinstance(item, str) or not item.strip():
         problems.append(f'{M}: "masthead" is {json.dumps(raw)}: name a masthead ("masthead": "report-cover"), or with figures '
-                        '({"item": "lead-figure-trend", "figure": "<table>.<function>"}), or remove the line for the built-in page top')
+                        '({"item": "lead-figure-trend", "figure": "<script>.<function>"}), or remove the line for the built-in page top')
         return
     d = core.masthead_folder(item)
     if d is None:
@@ -184,15 +184,15 @@ def check_page_top(m: dict, tables: set, problems: list):
         elif not isinstance(v, str):
             problems.append(f'{M}: "masthead" "{k}" is {json.dumps(v)}: write it as text')
     for place, fig in core.masthead_figures(m).items():
-        table, _, fn = fig.partition(".")
-        if not table or not fn:
-            problems.append(f'{M}: the masthead\'s {place} is "{fig}": a box takes a figure, "<table>.<function>" (a function in tables/<table>.py)')
-        elif table not in tables:
-            problems.append(f'{M}: the masthead\'s {place} reads "{fig}" but tables/{table}.py is missing: add it or correct the figure')
+        script, _, fn = fig.partition(".")
+        if not script or not fn:
+            problems.append(f'{M}: the masthead\'s {place} is "{fig}": a box takes a figure, "<script>.<function>" (a function in analysis/<script>.py)')
+        elif script not in scripts:
+            problems.append(f'{M}: the masthead\'s {place} reads "{fig}" but analysis/{script}.py is missing: add it or correct the figure')
         else:
             try:
-                if fn not in core.figures_of(core.load_table(table)):
-                    problems.append(f'{M}: the masthead\'s {place} reads "{fig}" but tables/{table}.py has no figure function {fn}(rows): add it or correct the figure')
+                if fn not in core.figures_of(core.load_script(m, script)):
+                    problems.append(f'{M}: the masthead\'s {place} reads "{fig}" but analysis/{script}.py has no figure function {fn}(): add it or correct the figure')
             except core.Problem as e:
                 problems.append(str(e))
 
@@ -251,10 +251,9 @@ def check_commentary(m: dict, problems: list, notes: list):
     follows = {}
     for pid, (sid, rel, s) in placed.items():
         try:
-            cols = d.columns(m, s["table"])
+            follows[pid] = set(d.reach(m, s["figure"])["follows"])
         except core.Problem:
-            cols = []
-        follows[pid] = {f["name"] for f in core.filters(m) if core.follows(f, cols)}
+            follows[pid] = set()
     in_use = core.words_name(m) if core.IS_REPORT or not m.get("commentary") else None
     files = sorted(p for p in core.COMMENTARY.glob("*.json") if p.name != "shell.json") if core.COMMENTARY.is_dir() else []
     # the version shown now must hold every placed piece: the file in use, or (words by filter value) the newest file, by name
@@ -323,33 +322,34 @@ def check_commentary(m: dict, problems: list, notes: list):
                     problems.append(f"{rel} places commentary {pid} but {name} has no item {pid}: add it there (written by the commentary skill), or take the piece off the section")
 
 
-def check_figures(m: dict, problems: list, only: list = None) -> int:
-    """Each figure with no filter, then under each case of each filter it follows. only: those sections, one case per filter."""
+def check_figures(m: dict, problems: list, notes: list, only: list = None) -> int:
+    """Each figure with no filter, then under each case of each filter it follows. only: those sections, one case per filter.
+    A note for each filter that reaches only some of a figure's data files."""
     d, runs = core.Data(), 0
     d.fresh(m)
     fs = core.filters(m)
     for s in core.sections(m):
         if only and s["id"] not in only:
             continue
-        if not s["table"] or not s["function"] or s["table"] not in core.table_names():
+        if not s["script"] or not s["function"] or s["script"] not in core.script_names():
             continue
         try:
-            if s["function"] not in core.figures_of(core.load_table(s["table"])):
+            if s["function"] not in core.figures_of(core.load_script(m, s["script"])):
                 continue   # named once already by the map check
-        except core.Problem:
-            continue
-        try:
-            cols = d.columns(m, s["table"])
+            r = d.reach(m, s["figure"])
         except core.Problem as e:
             problems.append(f"{s['id']}: {e}")
             continue
+        for name, hit, miss in r["only_some"]:
+            notes.append(f"{s['id']} ({s['figure']}): filter {name} reaches only some of its data files: it narrows "
+                         f"{', '.join(hit)}, not {', '.join(miss)}")
         choices = [{}]
         for f in fs:
-            if core.follows(f, cols):
+            if f["name"] in r["follows"]:
                 vals = d.cases(m, f)
                 if not vals and f["control"] in ("range", "date-range"):
                     problems.append(f'{M}: filter {f["name"]} (a {f["control"]}): column {f["column"]} holds no '
-                                    + ("numbers" if f["control"] == "range" else "dates") + f" in data/{s['table']}.parquet: name a "
+                                    + ("numbers" if f["control"] == "range" else "dates") + f" in the data files {s['figure']} reads: name a "
                                     + ("number" if f["control"] == "range" else "date") + " column")
                     continue
                 choices += [{f["name"]: v} for v in (vals[:1] if only else vals)]
@@ -362,7 +362,7 @@ def check_figures(m: dict, problems: list, only: list = None) -> int:
                 break
             except Exception as e:  # noqa: BLE001 - reported with the figure and the filter choice
                 where = ", ".join(f"{k}={v}" for k, v in ch.items()) or "no filter"
-                problems.append(f"tables/{s['table']}.py {s['function']}() failed with {where} ({s['id']}): {type(e).__name__}: {e}")
+                problems.append(f"analysis/{s['script']}.py {s['function']}() failed with {where} ({s['id']}): {type(e).__name__}: {e}")
                 break
     return runs
 
@@ -592,13 +592,13 @@ def run(argv=None) -> int:
             return 1
     seen = check_map(m, problems, notes)
     check_commentary(m, problems, notes)
-    runs = check_figures(m, problems, only)
+    runs = check_figures(m, problems, notes, only)
     if only:
         where = "no page" if args.no_page else "the page" if core.single_page(m) else \
             ("tab: " if len(only_tabs(m, only)) == 1 else "tabs: ") + ", ".join(only_tabs(m, only))
         print(f"Checked only: {', '.join(only)} ({runs} figure run{'s' if runs != 1 else ''}; {where})")
     shape = "one page" if core.single_page(m) else f"{len(core.tabs(m))} tabs"
-    print(f"Map ({core.MAP_NAME}): {len(seen)} sections on {shape}, {len(core.table_names())} tables")
+    print(f"Map ({core.MAP_NAME}): {len(seen)} sections on {shape}, {len(core.script_names())} analysis scripts")
     if only:
         print(f"Figures: {runs} runs (" + ("each named section's figure once)" if core.IS_REPORT else
                                           "each named section's figure with no filter, then under the first test case of each filter it follows)"))

@@ -1,6 +1,6 @@
 ---
 name: dev-mode
-description: Entry point for dev mode, the author's view of a report, deck or dashboard. Use for "dev mode", "open X in dev mode", "show me the labels", a piece named by a dev label (S5, S5.chart, F1, C1), a pasted reference line (`S5 · paid-by-month, dashboard claims, file sections/overview/S5-paid-by-month.jsx, figure monthly.trend in tables/monthly.py`), or questions about the red, green or orange marks or checked text. Not for building or changing an output's content (that is a builder's job) beyond finding what a label names.
+description: Entry point for dev mode, the author's view of a report, deck or dashboard. Use for "dev mode", "open X in dev mode", "show me the labels", a piece named by a dev label (S5, S5.chart, F1, C1), a pasted reference line (`S5 · paid-by-month, dashboard claims, file sections/overview/S5-paid-by-month.jsx, figure monthly.trend in analysis/monthly.py`), or questions about the red, green or orange marks or checked text. Not for building or changing an output's content (that is a builder's job) beyond finding what a label names.
 ---
 
 # Dev mode
@@ -26,8 +26,8 @@ Run in the output's folder.
 
 - The label is the piece's permanent id. A slide's number on screen is its place in the map: match on the id.
 - Parts, named on hover: `S5.title`, `.chart` (a second: `.chart2`), `.cards`, `.table`, `.textbox`, `.text`, `.bullets`, `.commentary`; on a slide also `.kicker`, `.headline`, `.footnote`. All are in the piece's file.
-- Click a label: copies one line and pins its card: `S5 · status-by-month, dashboard <folder>, file <path>, figure monthly.status_mix in <table file>`. The card's buttons copy the same line for a part. A pasted line names the file: give it to a `reader` or a builder; never open it yourself.
-- The card: Data (the data file and when it changed, the figure). Pinned, under Details: File, Figure, Library items, Filters it follows and does not, Figures (each figure in its words: name, format, value now), Purpose, Built.
+- Click a label: copies one line and pins its card: `S5 · status-by-month, dashboard <folder>, file <path>, figure monthly.status_mix in <analysis script>`. The card's buttons copy the same line for a part. A pasted line names the file: give it to a `reader` or a builder; never open it yourself.
+- The card: Data (each data file the figure uses and when it changed, the figure). Pinned, under Details: File, Figure, Library items, Filters it follows and does not, Figures (each figure in its words: name, format, value now), Purpose, Built.
 
 ## Marks
 
@@ -36,18 +36,18 @@ Per title, sentence block, bullet or commentary line.
 | Look | Means |
 | --- | --- |
 | light green | holds a figure from the data; the figure itself is darker, and hover names it and its format |
-| light red | written, no figure. Every commentary line |
-| red number | typed into the words. Years are not marked |
-| orange | checked |
+| light red | a typed statement, no figure: a sentence, a bullet, a source note or footnote, a deck's headline. Every commentary line |
+| red number | typed into the words, a title's or kicker's too. Years are not marked |
+| orange | checked; its typed numbers a stronger orange. In green text or a title, only the typed number turns orange |
 
-- Not marked: text a card or table takes from its figure, axis names, legends, table headings.
+- Not marked: a title or a deck's kicker with no figure; text a card or table takes from its figure, axis names, legends, table headings.
 - Corner: "Dev marks: on / off", and the counts ("5 written (1 checked)"): click jumps to the next unchecked; green when all are.
 
 ## Checked ticks
 
-- Hover written or typed text, click its tick. Click again to uncheck.
+- Point at red text, click its tick. Click again to uncheck. The tick stays until other red text is pointed at.
 - Kept in `dev-checked.json` in the output's folder: never edit or delete; keep it when the output moves.
-- New data keeps a tick; changed words lose it. A renamed file starts unchecked.
+- Kept by the piece's id and its words: new data and a renamed or moved file keep a tick; changed words lose it. A section copied into another output starts unchecked there.
 - A commentary tick is kept per words file: one made on October's words does not carry to November's. Regenerated commentary is unchecked again.
 - A damaged file: nothing shows checked and it is never overwritten. Fix or delete it.
 

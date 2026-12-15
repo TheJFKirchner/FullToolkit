@@ -8,6 +8,7 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Personal wiki: `test-wiki/personal`
 - Wiki templates: `test-wiki/team/templates`
 - Wiki pages link with wiki links only: `[[name]]`. Session documents and saved queries too.
+- Notes from the wiki app, in the personal wiki: `raw/notes/open/` while being written (never ingested), `raw/notes/` once wrapped. Its note templates: `templates/notes/`, never page templates.
 
 ## Sample projects
 - Not in this repo. On the author's own computer they sit in the folder `Toolkit Samples`, beside this repo's folder. No other computer and no cloud session has them.
@@ -34,16 +35,19 @@ Read by every session and subagent in this repo. How the main conversation behav
 - Never open a file that holds fonts (`fonts.css`, `theme-fonts.css`, any `.css` in a font set). They hold whole fonts and are huge. Copy them.
 - `design-library/` and `brain/`: beside that `.claude` folder.
 - `connection-code/`: beside them. The one way to a database: `python connection-code/run_sql.py`. A table is queried only once it is onboarded (`new-table`): it has a data dictionary with its PHI columns confirmed.
+- `wiki-app/`: beside them. A desktop app that shows the wikis (pages, links, search) and takes notes. No AI in it. How it works: its `README.md`. Before changing it: its `CLAUDE.md`.
 - These are the working copies: edit them here.
 - A finished project holds no link back to `design-library/`: pieces are copied from it by hand and edited in the project. A project's shared drawing code is refreshed only when asked.
-- A report, a deck and a dashboard are written the same way: one map (`report.json`, `deck.json`, `dashboard.json`), one JSX file per section or slide with a permanent id (`S4`), one Python file per data table holding its figures, and a `tool/` folder copied in once. A section copies between a report and a dashboard unchanged.
-- Every number is worked out in Python, in a table file. A section or slide only shows.
+- A report, a deck and a dashboard are written the same way: one map (`report.json`, `deck.json`, `dashboard.json`), one JSX file per section or slide with a permanent id (`S4`), analysis scripts in `analysis/`, and a `tool/` folder copied in once. A section copies between a report and a dashboard unchanged.
+- Making the data and analyzing it are separate. `pipeline/` makes the project's data files, when new data arrives. An output's `analysis/` works out what it shows from them: in a dashboard, again on every filter change.
+- Every number is worked out in Python, in an analysis script. A section or slide only shows.
 
 ### Needed before first use (once per machine)
 - Reports, decks, dashboards: Python 3.10+ (each output's `requirements.txt`) and Node.js. `npm install` once in each output's folder.
 - Excel: openpyxl for `.xlsx` inputs and Excel exports.
 - SQL: `sqlglot` (`pip install sqlglot`), and each database's own connector library.
 - The checks and pictures: Chrome or Edge.
+- The wiki app: Python 3.11+. Its first start installs its own packages: internet, once.
 - A built report or deck opens with no internet. Looking through the design library's gallery: internet.
 - Agents: a sign-in that allows the `sonnet` and `haiku` models.
 - No environment variables, with one exception: a database's sign-in settings, in `connection-code/.env`. Never committed, never opened by an agent; the user fills it in by hand. Every other setting lives in its output's own files.
@@ -62,10 +66,10 @@ Read by every session and subagent in this repo. How the main conversation behav
 | `inputs/` | Files handed over, unchanged, even when one output uses them. A replacement keeps the name; add `Replaced <date>: <what changed>` to the map's `inputs/` row, which also states the data's window |
 | `docs/` | Saved briefs: one file per interview, with its run plan and updates |
 | `reports/`, `decks/` | One folder per report, per deck |
-| `dashboard/` | One dashboard. Its own `data/` holds the tables its refresh writes |
+| `dashboard/` | One dashboard |
 | `exports/` | Files handed out to people: Excel files and other tables. Nothing a script or another output reads |
-| `data/` | Every table a script or query writes for something else to read: query results (parquet), a data asset, the tables a deck, report or dashboard is filled from |
-| `pipeline/` | Every script and query of a data asset, always here |
+| `data/` | Every table a script or query writes for something else to read: query results (parquet), a data asset, the data files every report, deck and dashboard shares. Never in git |
+| `pipeline/` | Every script and query that makes a file in `data/`, one script per data file, and `refresh.py`, which runs them all in order |
 | `analytics/` | Scripts and one-off queries, one per purpose, and code shared by more than one output |
 | `versions/` | Rerun projects only. One folder per period: copies of what was handed out, named `<name>-<period>.<ext>`. Working copies stay in their own folders |
 
@@ -73,11 +77,11 @@ Read by every session and subagent in this repo. How the main conversation behav
 - A file pulled once by hand and not rerun is an input: `inputs/`.
 
 ### Scripts
-- One script per purpose: the thing someone asks to have run (the monthly analytics, the weekly analytics, the data load).
+- One script per purpose: the thing someone asks to have run (the monthly analytics, the weekly analytics). In `pipeline/`: one per data file.
 - A script may write several outputs or exports.
 - Split when two parts serve different purposes, run on different schedules, or one would be run without the other.
 - Never split by calculation: not one script for the mean, one for the minimum, one for the maximum.
-- Code two scripts share goes in `analytics/` and both import it.
+- Code two scripts or two outputs share goes in `analytics/` and both import it.
 - Name a script for its purpose.
 - A rerun project's script takes the period as an argument from the first build.
 - The script is the record of its figures. A figure a page or a note needs is one more metric in the kept script; no script is written just to record something.

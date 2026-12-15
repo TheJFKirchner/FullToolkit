@@ -47,6 +47,7 @@ A new project. Show the plan; on yes write `plan.md`, the map and the interview'
 ## Folders
 
 - Create only `inputs/`.
+- A report, deck or dashboard is planned: the map gets `pipeline/` and `data/` rows when the first builder makes them. The refresh keeps `data/` out of git by itself. A `data/` made any other way: a `.gitignore` in it holding `*`.
 - Propose the fewest the deliverables need. Workspace `CLAUDE.md`, "Project layout", is the default; the user's own names and places win.
 
 ## Map
@@ -64,6 +65,8 @@ The `## Map` section of the project's `CLAUDE.md`. Create the file as `# <plan t
 | --- | --- |
 | `inputs/` | `sales.csv` from finance, 2026-11-18: sales 2025-01 to 2026-10 |
 | `docs/` | Saved briefs: one per interview, each with its run plan and updates |
+| `pipeline/` | Makes every file in `data/`: one script each, and `refresh.py`, which runs them all |
+| `data/` | `sales.parquet`: one row per month, region and product. Read by the report |
 | `analytics/` | Scripts: the monthly analytics. Goal 1 |
 | [analytics/monthly.py](analytics/monthly.py) | The monthly analytics: every figure the report and the export show |
 | `exports/` | Excel hand-outs: sales, one row per month. Goal 1 |

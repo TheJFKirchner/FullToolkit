@@ -1,12 +1,14 @@
-# Reads the map, the table files and the data, and runs figure functions on rows narrowed by the filters.
+# Reads the map, the analysis scripts and the data files, and runs figures on rows narrowed by the filters.
 # One tool for both forms: a folder with dashboard.json is a dashboard, one with report.json a report (no filters; its
 # figures worked out once, at build). Used by every script in tool/. Never edited per dashboard or report.
+import copy
 import importlib.util
 import inspect
 import json
 import math
 import re
 import sys
+import threading
 from datetime import date, datetime
 from pathlib import Path
 
@@ -17,7 +19,7 @@ MAP_FILE = ROOT / f"{KIND}.json"
 MAP_NAME = MAP_FILE.name
 SINGLE_TAB = "main"                             # a map with "sections" and no "tabs": one page, files in sections/main/
 USER_TO_WRITE = "[user to write]"
-TABLES = ROOT / "tables"
+ANALYSIS = ROOT / "analysis"
 SECTIONS = ROOT / "sections"
 COMMENTARY = ROOT / "commentary"
 VALUE_CAP = 50                                  # the check runs each figure under at most this many values of a filter
@@ -62,10 +64,9 @@ def single_page(m: dict) -> bool:
 
 
 def data_dir(m: dict = None) -> Path:
-    """The data folder the map names ("data": default "data"), relative to the dashboard folder or a full path."""
+    """The data folder the map names ("data"), from the output's folder or a full path. The folder is the project's, shared."""
     m = m if m is not None else read_map()
-    p = Path(str(m.get("data") or "data"))
-    return p if p.is_absolute() else ROOT / p
+    return folder(m.get("data") or "data")
 
 
 def filters(m: dict) -> list:
@@ -86,7 +87,7 @@ def filters(m: dict) -> list:
 
 
 def follows(f: dict, cols) -> bool:
-    """A table follows a filter when it has the filter's column (a search: any of its columns)."""
+    """A data file follows a filter when it has the filter's column (a search: any of its columns)."""
     return any(c in cols for c in f["columns"])
 
 
@@ -161,14 +162,14 @@ def as_dates(s):
 
 
 def sections(m: dict) -> list:
-    """Every section in the map, in order: {id, tab, figure, purpose, table, function}."""
+    """Every section in the map, in order: {id, tab, figure, purpose, script, function}."""
     out = []
     for t in tabs(m):
         for s in t.get("sections") or []:
             fig = str(s.get("figure") or "")
-            table, _, fn = fig.partition(".")
+            script, _, fn = fig.partition(".")
             out.append({"id": s.get("id"), "tab": t.get("id"), "figure": fig, "purpose": s.get("purpose", ""),
-                        "table": table, "function": fn})
+                        "script": script, "function": fn})
     return out
 
 
@@ -210,114 +211,166 @@ def masthead_figures(m: dict) -> dict:
     return {k: str(v) for k, v in mh.items() if k != "item" and isinstance(v, str) and (d / f"{k}.visual.js").is_file()}
 
 
-def settings(m: dict, overrides: dict = None) -> dict:
-    """The map's "settings" with --set name=value overrides (numbers read as numbers)."""
-    s = dict(m.get("settings") or {})
-    for k, v in (overrides or {}).items():
-        s[k] = number(v)
-    return s
+# ------------------------------------------------------------------ the analysis scripts
 
-
-def number(v):
-    if not isinstance(v, str):
-        return v
-    try:
-        return int(v)
-    except ValueError:
-        try:
-            return float(v)
-        except ValueError:
-            return v
-
-
-# ------------------------------------------------------------------ the table files
-
-def table_names() -> list:
-    return sorted(p.stem for p in TABLES.glob("*.py") if not p.stem.startswith("_")) if TABLES.is_dir() else []
+def script_names() -> list:
+    return sorted(p.stem for p in ANALYSIS.glob("*.py") if not p.stem.startswith("_")) if ANALYSIS.is_dir() else []
 
 
 _modules = {}
 
 
-def load_table(name: str):
-    """tables/<name>.py as a module, reloaded when the file changes."""
-    path = TABLES / f"{name}.py"
+def load_script(m: dict, name: str):
+    """analysis/<name>.py as a module, reloaded when the file changes. The map's "analytics" folder is put on Python's path."""
+    path = ANALYSIS / f"{name}.py"
     if not path.is_file():
-        raise Problem(f"tables/{name}.py is missing: a figure names table \"{name}\"; add the file or correct the figure in {MAP_NAME}")
+        raise Problem(f"analysis/{name}.py is missing: a figure names script \"{name}\"; add the file or correct the figure in {MAP_NAME}")
+    for p in (ROOT, ANALYSIS, folder(m.get("analytics"))):
+        if p and str(p) not in sys.path:
+            sys.path.insert(0, str(p))
     stamp = path.stat().st_mtime_ns
     got = _modules.get(name)
     if got and got[0] == stamp:
         return got[1]
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
-    spec = importlib.util.spec_from_file_location(f"dash_tables_{name}", path)
+    spec = importlib.util.spec_from_file_location(f"analysis_{name}", path)
     mod = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(mod)
     except Exception as e:  # noqa: BLE001 - the person sees the error with its file
-        raise Problem(f"tables/{name}.py does not load: {type(e).__name__}: {e}")
+        raise Problem(f"analysis/{name}.py does not load: {type(e).__name__}: {e}")
     _modules[name] = (stamp, mod)
     return mod
 
 
+def folder(v):
+    """A folder the map names, from the output's folder (or a full path); None when the map names none."""
+    if not v:
+        return None
+    p = Path(str(v))
+    return (p if p.is_absolute() else ROOT / p).resolve()
+
+
 def figures_of(mod) -> dict:
-    """A table file's figures: every public function defined in it except build."""
+    """A script's figures: every public function defined in it."""
     return {n: f for n, f in inspect.getmembers(mod, inspect.isfunction)
-            if not n.startswith("_") and n != "build" and f.__module__ == mod.__name__}
+            if not n.startswith("_") and f.__module__ == mod.__name__}
+
+
+def all_figures(m: dict) -> list:
+    """Every figure in analysis/, as "<script>.<function>"."""
+    out = []
+    for s in script_names():
+        try:
+            out += [f"{s}.{n}" for n in figures_of(load_script(m, s))]
+        except Problem:
+            continue
+    return out
+
+
+RESERVED = ("settings", "chosen")
+
+
+def made_by_pipeline(m: dict, name: str) -> bool:
+    """The project's pipeline makes data file <name>: pipeline/<name>.py, or <name>.parquet named in pipeline/refresh.py."""
+    pipe = data_dir(m).parent / "pipeline"
+    steps = pipe / "refresh.py"
+    return (pipe / f"{name}.py").is_file() or (steps.is_file() and f"{name}.parquet" in steps.read_text(encoding="utf-8"))
+
+
+def no_data(name: str) -> str:
+    return f"data file {name}.parquet is missing: run python pipeline/refresh.py from the project folder"
 
 
 # ------------------------------------------------------------------ the data
 
 class Data:
-    """The Parquet files read into memory, read again when any of them (or a table file) changes."""
+    """The data files a figure names, read into memory; answers remembered per figure and filter choice until a data file,
+    an analysis script or the map changes."""
 
     def __init__(self):
-        self.stamp, self.frames, self.cache = None, {}, {}
+        self.stamp, self.frames, self.cache, self.working = None, {}, {}, {}
+        self.lock = threading.Lock()
 
     def current_stamp(self, m: dict):
-        files = sorted(data_dir(m).glob("*.parquet")) + sorted(TABLES.glob("*.py"))
-        return tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in files)
+        files = sorted(data_dir(m).glob("*.parquet")) + sorted(ANALYSIS.glob("*.py")) + [MAP_FILE]
+        return tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files if p.is_file())
 
     def fresh(self, m: dict):
         st = self.current_stamp(m)
-        if st != self.stamp:
-            self.stamp, self.frames, self.cache = st, {}, {}
+        with self.lock:
+            if st != self.stamp:
+                self.stamp, self.frames, self.cache, self.working = st, {}, {}, {}
 
-    def frame(self, m: dict, table: str):
+    def frame(self, m: dict, name: str):
         import pandas as pd
-        if table not in self.frames:
-            p = data_dir(m) / f"{table}.parquet"
+        if name not in self.frames:
+            p = data_dir(m) / f"{name}.parquet"
             if not p.is_file():
-                raise Problem(f"{p.name} is not in the data folder: run python refresh.py")
-            self.frames[table] = pd.read_parquet(p)
-        return self.frames[table]
+                raise Problem(no_data(name))
+            self.frames[name] = pd.read_parquet(p)
+        return self.frames[name]
 
-    def columns(self, m: dict, table: str) -> list:
-        return list(self.frame(m, table).columns)
+    def figure(self, m: dict, figure: str):
+        """A figure's function, the data files it names (in order) and its KEEPS filters."""
+        script, _, fn = figure.partition(".")
+        mod = load_script(m, script)
+        func = figures_of(mod).get(fn)
+        if func is None:
+            raise Problem(f"analysis/{script}.py has no figure function {fn}(): add it, or correct the figure in {MAP_NAME}")
+        there = sorted(p.stem for p in data_dir(m).glob("*.parquet"))
+        files = []
+        for arg in inspect.signature(func).parameters:
+            if arg in RESERVED:
+                continue
+            if arg not in there:
+                if made_by_pipeline(m, arg):
+                    raise Problem(no_data(arg))
+                raise Problem(f"analysis/{script}.py {fn}(): argument \"{arg}\" is not a data file, settings or chosen; "
+                              f"the data files are: {', '.join(there) or 'none (run python pipeline/refresh.py from the project folder)'}")
+            files.append(arg)
+        keeps = (getattr(mod, "KEEPS", None) or {}).get(fn) or []
+        return func, files, keeps
 
-    def values(self, m: dict, column: str) -> list:
-        """Every value of a column across the tables that have it, sorted."""
-        seen = set()
-        for t in table_names():
+    def used(self, m: dict) -> list:
+        """The data files this output's figures name (the data folder is shared and may hold others)."""
+        out = []
+        for fig in [s["figure"] for s in sections(m)] + list(masthead_figures(m).values()):
             try:
-                df = self.frame(m, t)
+                out += self.figure(m, fig)[1]
             except Problem:
                 continue
+        return list(dict.fromkeys(out))
+
+    def reach(self, m: dict, figure: str) -> dict:
+        """{follows, ignores, only_some}: the filters a figure follows (one of its data files has the column) and does not;
+        only_some: [(filter, files it narrows, files it does not)] for a filter that reaches some of its files, not in KEEPS."""
+        _, files, keeps = self.figure(m, figure)
+        cols = {n: self.frame(m, n).columns for n in files}
+        out = {"follows": [], "ignores": [], "only_some": []}
+        for f in filters(m):
+            hit = [n for n in files if follows(f, cols[n])]
+            out["follows" if hit else "ignores"].append(f["name"])
+            if hit and len(hit) < len(files) and f["name"] not in keeps:
+                out["only_some"].append((f["name"], hit, [n for n in files if n not in hit]))
+        return out
+
+    def values(self, m: dict, column: str) -> list:
+        """Every value of a column across the data files this output uses, sorted."""
+        seen = set()
+        for n in self.used(m):
+            df = self.frame(m, n)
             if column in df.columns:
                 seen.update(str(v) for v in df[column].dropna().unique())
         return sorted(seen)
 
     def span(self, m: dict, f: dict):
-        """A range's lowest and highest number, or a date-range's first and last day (ISO text), across the tables that
-        have its column; None when no table has it. A month column ("2026-09") ends on the month's last day."""
+        """A range's lowest and highest number, or a date-range's first and last day (ISO text), across the data files this
+        output uses; None when none has its column. A month column ("2026-09") ends on the month's last day."""
         import pandas as pd
         lo = hi = None
         months = True
-        for t in table_names():
-            try:
-                df = self.frame(m, t)
-            except Problem:
-                continue
+        for n in self.used(m):
+            df = self.frame(m, n)
             if f["column"] not in df.columns:
                 continue
             s = df[f["column"]].dropna()
@@ -368,30 +421,32 @@ class Data:
         return [f"{d(a)}..{d(mid)}", f"{d(mid + pd.Timedelta(days=1))}..{d(b)}", quick(f, sp, "3")]
 
     def run(self, m: dict, figure: str, chosen: dict) -> dict:
-        """{data, follows, ignores} for one figure under the filter choices; remembered per choice until the data changes."""
+        """{data, follows, ignores} for one figure under the filter choices. Each data file it names gets its rows narrowed by
+        the set filters whose column it has (none for a filter in its KEEPS); answers are remembered per choice."""
         self.fresh(m)
-        table, _, fn = figure.partition(".")
-        df = self.frame(m, table)
-        follow, ignores, used = [], [], []
-        fs = filters(m)
-        for f in fs:
-            v = normal(f, chosen.get(f["name"]))
-            if follows(f, df.columns):
-                follow.append(f["name"])
-                if v is not None:
-                    used.append((f["name"], v))
-            else:
-                ignores.append(f["name"])
+        func, files, keeps = self.figure(m, figure)
+        r = self.reach(m, figure)
+        fs = {f["name"]: f for f in filters(m)}
+        used = [(n, normal(fs[n], chosen.get(n))) for n in r["follows"] if normal(fs[n], chosen.get(n)) is not None]
         key = (figure, tuple(used))
-        if key not in self.cache:
-            rows = df
-            for name, v in used:
-                rows = narrow(rows, next(f for f in fs if f["name"] == name), v)
-            func = figures_of(load_table(table)).get(fn)
-            if func is None:
-                raise Problem(f"tables/{table}.py has no figure function {fn}(rows): add it, or correct the figure in {MAP_NAME}")
-            self.cache[key] = plain(func(rows.copy()))
-        return {"data": self.cache[key], "follows": follow, "ignores": ignores}
+        with self.lock:
+            if key in self.cache:
+                return {"data": self.cache[key], "follows": r["follows"], "ignores": r["ignores"]}
+            busy = self.working.setdefault(key, threading.Lock())
+        with busy:   # two requests for the same answer at once: the second waits for the first
+            if key not in self.cache:
+                args = {}
+                for n in files:
+                    rows = self.frame(m, n)
+                    for name, v in used:
+                        if name not in keeps and follows(fs[name], rows.columns):
+                            rows = narrow(rows, fs[name], v)
+                    args[n] = rows.copy()
+                args["settings"] = copy.deepcopy(m.get("settings") or {})
+                args["chosen"] = {name: chosen[name] for name, _ in used}
+                want = inspect.signature(func).parameters
+                self.cache[key] = plain(func(**{k: v for k, v in args.items() if k in want}))
+        return {"data": self.cache[key], "follows": r["follows"], "ignores": r["ignores"]}
 
 
 def num(x: float) -> str:
@@ -530,16 +585,11 @@ def shell() -> list:
 # ------------------------------------------------------------------ the page's map, for the server and the report build
 
 def page_map(m: dict, data: "Data") -> dict:
-    """The map, its tabs, each filter's values, each table's columns, and when the data was refreshed."""
+    """The map, its tabs, each filter's values, and when the data this output uses was last refreshed."""
     import time
     data.fresh(m)
-    tables = {}
-    for t in table_names():
-        try:
-            tables[t] = data.columns(m, t)
-        except Problem:
-            tables[t] = None
     fs = filter_info(m, data)
-    stamp = max((p.stat().st_mtime for p in data_dir(m).glob("*.parquet")), default=None)
-    return {"map": m, "kind": KIND, "tabs": tabs(m), "single": single_page(m), "filters": fs, "tables": tables,
+    files = [data_dir(m) / f"{n}.parquet" for n in data.used(m)]
+    stamp = max((p.stat().st_mtime for p in files), default=None)
+    return {"map": m, "kind": KIND, "tabs": tabs(m), "single": single_page(m), "filters": fs,
             "refreshed": time.strftime("%Y-%m-%d %H:%M", time.localtime(stamp)) if stamp else None}

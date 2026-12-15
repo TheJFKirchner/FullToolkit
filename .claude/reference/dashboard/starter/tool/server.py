@@ -1,5 +1,5 @@
 # The dashboard's small Python program: serves the built page and answers each section's figure under the filters.
-# Reads the map (dashboard.json or report.json), the data folder's Parquet files, tables/*.py, commentary/*.json; serves dist/.
+# Reads the map (dashboard.json or report.json), analysis/*.py, the data files they name, commentary/*.json; serves dist/.
 # Run: python tool/serve.py (Databricks Apps, the check) or python tool/start.py (a person, locally). A report uses it only
 # in dev mode; its sent file needs no server.
 import json
@@ -30,7 +30,7 @@ def health():
 
 @app.get("/api/map")
 def page_map():
-    """The map, each filter's values, each table's columns, and what the data covers."""
+    """The map, each filter's values, and when the data was refreshed."""
     try:
         return core.page_map(core.read_map(), data)
     except core.Problem as e:
@@ -45,8 +45,8 @@ def figure(name: str = Query(...), f: str = Query("{}")):
     except core.Problem as e:
         return JSONResponse({"error": str(e)}, status_code=500)
     except Exception as e:  # noqa: BLE001 - a figure's own error, shown in its section
-        table, _, fn = name.partition(".")
-        return JSONResponse({"error": f"tables/{table}.py {fn}() failed: {type(e).__name__}: {e}"}, status_code=500)
+        script, _, fn = name.partition(".")
+        return JSONResponse({"error": f"analysis/{script}.py {fn}() failed: {type(e).__name__}: {e}"}, status_code=500)
 
 
 @app.get("/api/commentary")

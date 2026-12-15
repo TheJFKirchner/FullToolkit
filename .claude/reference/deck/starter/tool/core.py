@@ -1,6 +1,8 @@
-# Reads a deck's map (deck.json), its own table files and data, and runs each slide's figure: the deck's own (tables/) or one
-# borrowed from a report or dashboard in the project, run by that output's own tool on its own data at the filter choices given.
-# Used by every script in tool/. Never edited per deck. Same names as the dashboard's tool/core.py where they mean the same.
+# Reads a deck's map (deck.json), its analysis scripts and the project's data files, and runs each slide's figure: the deck's
+# own (analysis/) or one borrowed from a report or dashboard in the project, run by that output's own tool on its own data at
+# the filter choices given. Used by every script in tool/. Never edited per deck. Same names as the dashboard's tool/core.py
+# where they mean the same.
+import copy
 import importlib.util
 import inspect
 import json
@@ -17,8 +19,8 @@ IS_REPORT = True                                # built like a report: no filter
 MAP_FILE = ROOT / "deck.json"
 MAP_NAME = MAP_FILE.name
 USER_TO_WRITE = "[user to write]"
-TABLES = ROOT / "tables"
-SECTIONS = ROOT / "slides"                      # the slide files (named SECTIONS so the shared tool files read them)
+ANALYSIS = ROOT / "analysis"
+SECTIONS = ROOT / "slides"                      # the slide files (named SECTIONS as in the dashboard's tool)
 SLIDES = SECTIONS
 COMMENTARY = ROOT / "commentary"
 MOTION = ROOT / "theme" / "motion"              # copied library motions (<name>.js) and slide effects (<name>.css)
@@ -61,143 +63,180 @@ def section_label(m: dict, sec: str) -> str:
 
 
 def slides(m: dict) -> list:
-    """Every slide in the map, in order: {id, section, figure, from, filters, purpose, table, function, number, line}."""
+    """Every slide in the map, in order: {id, section, figure, from, filters, purpose, script, function, number, line}."""
     out = []
     for i, s in enumerate(m.get("slides") or [], 1):
         if not isinstance(s, dict):
             s = {}
         fig = str(s.get("figure") or "")
-        table, _, fn = fig.partition(".")
+        script, _, fn = fig.partition(".")
         out.append({"id": s.get("id"), "section": s.get("section"), "figure": fig, "from": s.get("from"),
-                    "filters": s.get("filters") or {}, "purpose": s.get("purpose", ""), "table": table, "function": fn,
+                    "filters": s.get("filters") or {}, "purpose": s.get("purpose", ""), "script": script, "function": fn,
                     "number": i, "line": s})
     return out
-
-
-def sections(m: dict) -> list:
-    """The slides as the shared tool files read sections: "tab" is the slide's section folder."""
-    return [dict(s, tab=s["section"]) for s in slides(m)]
 
 
 def tabs(m: dict) -> list:
     return [{"id": "main", "label": "", "sections": [s["line"] for s in slides(m)]}]
 
 
-def section_files(sec: str, sid: str) -> list:
+def slide_files(sec: str, sid: str) -> list:
     folder = SLIDES / str(sec)
     return sorted(folder.glob(f"{sid}-*.jsx")) if folder.is_dir() and sec else []
 
 
-def slide_files(sec: str, sid: str) -> list:
-    return section_files(sec, sid)
-
-
 def data_dir(m: dict = None) -> Path:
+    """The data folder the map names ("data"), from the deck folder or a full path. The folder is the project's, shared."""
     m = m if m is not None else read_map()
-    p = Path(str(m.get("data") or "data"))
-    return p if p.is_absolute() else ROOT / p
-
-
-def settings(m: dict, overrides: dict = None) -> dict:
-    s = dict(m.get("settings") or {})
-    for k, v in (overrides or {}).items():
-        s[k] = number(v)
-    return s
-
-
-def number(v):
-    if not isinstance(v, str):
-        return v
-    try:
-        return int(v)
-    except ValueError:
-        try:
-            return float(v)
-        except ValueError:
-            return v
+    return folder(m.get("data") or "data")
 
 
 def borrowed_root(s: dict) -> Path:
     """The folder of the report or dashboard a slide borrows from ("from", relative to the deck folder)."""
-    p = Path(str(s["from"]))
+    return folder(s["from"])
+
+
+def folder(v):
+    """A folder the map names, from the deck folder (or a full path); None when the map names none."""
+    if not v:
+        return None
+    p = Path(str(v))
     return (p if p.is_absolute() else ROOT / p).resolve()
 
 
-# ------------------------------------------------------------------ the deck's own table files
+# ------------------------------------------------------------------ the deck's own analysis scripts
 
-def table_names() -> list:
-    return sorted(p.stem for p in TABLES.glob("*.py") if not p.stem.startswith("_")) if TABLES.is_dir() else []
+def script_names() -> list:
+    return sorted(p.stem for p in ANALYSIS.glob("*.py") if not p.stem.startswith("_")) if ANALYSIS.is_dir() else []
 
 
 _modules = {}
 
 
-def load_table(name: str):
-    path = TABLES / f"{name}.py"
+def load_script(m: dict, name: str):
+    """analysis/<name>.py as a module, reloaded when the file changes. The map's "analytics" folder is put on Python's path."""
+    path = ANALYSIS / f"{name}.py"
     if not path.is_file():
-        raise Problem(f"tables/{name}.py is missing: a slide names table \"{name}\"; add the file, or correct the figure (or its \"from\") in deck.json")
+        raise Problem(f"analysis/{name}.py is missing: a slide names script \"{name}\"; add the file, or correct the figure (or its \"from\") in {MAP_NAME}")
+    for p in (ROOT, ANALYSIS, folder(m.get("analytics"))):
+        if p and str(p) not in sys.path:
+            sys.path.insert(0, str(p))
     stamp = path.stat().st_mtime_ns
     got = _modules.get(name)
     if got and got[0] == stamp:
         return got[1]
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
-    spec = importlib.util.spec_from_file_location(f"deck_tables_{name}", path)
+    spec = importlib.util.spec_from_file_location(f"analysis_{name}", path)
     mod = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(mod)
     except Exception as e:  # noqa: BLE001 - the person sees the error with its file
-        raise Problem(f"tables/{name}.py does not load: {type(e).__name__}: {e}")
+        raise Problem(f"analysis/{name}.py does not load: {type(e).__name__}: {e}")
     _modules[name] = (stamp, mod)
     return mod
 
 
 def figures_of(mod) -> dict:
+    """A script's figures: every public function defined in it."""
     return {n: f for n, f in inspect.getmembers(mod, inspect.isfunction)
-            if not n.startswith("_") and n != "build" and f.__module__ == mod.__name__}
+            if not n.startswith("_") and f.__module__ == mod.__name__}
 
+
+def all_figures(m: dict) -> list:
+    """Every figure in analysis/, as "<script>.<function>"."""
+    out = []
+    for s in script_names():
+        try:
+            out += [f"{s}.{n}" for n in figures_of(load_script(m, s))]
+        except Problem:
+            continue
+    return out
+
+
+RESERVED = ("settings", "chosen")
+
+
+def made_by_pipeline(m: dict, name: str) -> bool:
+    """The project's pipeline makes data file <name>: pipeline/<name>.py, or <name>.parquet named in pipeline/refresh.py."""
+    pipe = data_dir(m).parent / "pipeline"
+    steps = pipe / "refresh.py"
+    return (pipe / f"{name}.py").is_file() or (steps.is_file() and f"{name}.parquet" in steps.read_text(encoding="utf-8"))
+
+
+def no_data(name: str) -> str:
+    return f"data file {name}.parquet is missing: run python pipeline/refresh.py from the project folder"
+
+
+# ------------------------------------------------------------------ the data
 
 class Data:
-    """The deck's own Parquet files, read into memory (the shared figure.py and refresh.py read them through this)."""
+    """The data files the deck's own figures name, read into memory; answers remembered per figure until a data file, an
+    analysis script or the map changes. A deck has no filters: each figure gets every row, "settings", and "chosen" empty."""
 
     def __init__(self):
         self.stamp, self.frames, self.cache = None, {}, {}
 
     def current_stamp(self, m: dict):
-        files = sorted(data_dir(m).glob("*.parquet")) + sorted(TABLES.glob("*.py"))
-        return tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in files)
+        files = sorted(data_dir(m).glob("*.parquet")) + sorted(ANALYSIS.glob("*.py")) + [MAP_FILE]
+        return tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files if p.is_file())
 
     def fresh(self, m: dict):
         st = self.current_stamp(m)
         if st != self.stamp:
             self.stamp, self.frames, self.cache = st, {}, {}
 
-    def frame(self, m: dict, table: str):
+    def frame(self, m: dict, name: str):
         import pandas as pd
-        if table not in self.frames:
-            p = data_dir(m) / f"{table}.parquet"
+        if name not in self.frames:
+            p = data_dir(m) / f"{name}.parquet"
             if not p.is_file():
-                raise Problem(f"{p.name} is not in the deck's data folder: run python refresh.py")
-            self.frames[table] = pd.read_parquet(p)
-        return self.frames[table]
+                raise Problem(no_data(name))
+            self.frames[name] = pd.read_parquet(p)
+        return self.frames[name]
 
-    def columns(self, m: dict, table: str) -> list:
-        return list(self.frame(m, table).columns)
+    def figure(self, m: dict, figure: str):
+        """A figure's function, the data files it names (in order) and its KEEPS filters."""
+        script, _, fn = figure.partition(".")
+        mod = load_script(m, script)
+        func = figures_of(mod).get(fn)
+        if func is None:
+            raise Problem(f"analysis/{script}.py has no figure function {fn}(): add it, or correct the figure in {MAP_NAME}")
+        there = sorted(p.stem for p in data_dir(m).glob("*.parquet"))
+        files = []
+        for arg in inspect.signature(func).parameters:
+            if arg in RESERVED:
+                continue
+            if arg not in there:
+                if made_by_pipeline(m, arg):
+                    raise Problem(no_data(arg))
+                raise Problem(f"analysis/{script}.py {fn}(): argument \"{arg}\" is not a data file, settings or chosen; "
+                              f"the data files are: {', '.join(there) or 'none (run python pipeline/refresh.py from the project folder)'}")
+            files.append(arg)
+        keeps = (getattr(mod, "KEEPS", None) or {}).get(fn) or []
+        return func, files, keeps
 
-    def values(self, m: dict, column: str) -> list:
-        return []
+    def used(self, m: dict) -> list:
+        """The data files the deck's own figures name (the data folder is shared and may hold others)."""
+        out = []
+        for s in slides(m):
+            if not s["figure"] or s["from"]:
+                continue
+            try:
+                out += self.figure(m, s["figure"])[1]
+            except Problem:
+                continue
+        return list(dict.fromkeys(out))
 
     def run(self, m: dict, figure: str, chosen: dict = None) -> dict:
+        """{data, follows, ignores} for one of the deck's own figures: each data file it names, every row."""
         self.fresh(m)
-        table, _, fn = figure.partition(".")
-        key = (figure, ())
-        if key not in self.cache:
-            df = self.frame(m, table)
-            func = figures_of(load_table(table)).get(fn)
-            if func is None:
-                raise Problem(f"tables/{table}.py has no figure function {fn}(rows): add it, or correct the figure in deck.json")
-            self.cache[key] = plain(func(df.copy()))
-        return {"data": self.cache[key], "follows": [], "ignores": []}
+        if figure not in self.cache:
+            func, files, _ = self.figure(m, figure)
+            args = {n: self.frame(m, n).copy() for n in files}
+            args["settings"] = copy.deepcopy(m.get("settings") or {})
+            args["chosen"] = {}
+            want = inspect.signature(func).parameters
+            self.cache[figure] = plain(func(**{k: v for k, v in args.items() if k in want}))
+        return {"data": self.cache[figure], "follows": [], "ignores": []}
 
 
 def plain(v):
@@ -237,12 +276,12 @@ def plain(v):
 
 # ------------------------------------------------------------------ every slide's figure
 
-def borrow(folder: Path, asks: list) -> list:
+def borrow(root: Path, asks: list) -> list:
     """Runs figures in another output's folder with its own tool (tool/borrow.py there as a separate process, so its tool
-    and tables never mix with the deck's): asks [{"figure", "filters"}] -> [{"data"} or {"error"}], one per ask."""
-    if not (folder / "tool" / "core.py").is_file():
-        return [{"error": f"{folder.name}: not a report or dashboard folder (no tool/core.py there)"} for _ in asks]
-    r = subprocess.run([sys.executable, str(ROOT / "tool" / "borrow.py"), str(folder)], input=json.dumps(asks),
+    and analysis scripts never mix with the deck's): asks [{"figure", "filters"}] -> [{"data"} or {"error"}], one per ask."""
+    if not (root / "tool" / "core.py").is_file():
+        return [{"error": f"{root.name}: not a report or dashboard folder (no tool/core.py there)"} for _ in asks]
+    r = subprocess.run([sys.executable, str(ROOT / "tool" / "borrow.py"), str(root)], input=json.dumps(asks),
                        capture_output=True, text=True, encoding="utf-8", errors="replace",
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
@@ -252,7 +291,7 @@ def borrow(folder: Path, asks: list) -> list:
     except (ValueError, IndexError):
         pass
     why = " | ".join([x for x in (r.stderr or r.stdout or "").splitlines() if x.strip()][-3:]) or "no answer"
-    return [{"error": f"{folder.name}: its tool did not answer: {why}"} for _ in asks]
+    return [{"error": f"{root.name}: its tool did not answer: {why}"} for _ in asks]
 
 
 def run_all(m: dict, only: list = None) -> dict:
@@ -266,8 +305,8 @@ def run_all(m: dict, only: list = None) -> dict:
         if not s["figure"]:
             out[sid] = {"data": None}
             continue
-        if not s["table"] or not s["function"]:
-            out[sid] = {"error": f'{sid} "figure" is "{s["figure"]}": write it as "<table>.<function>"'}
+        if not s["script"] or not s["function"]:
+            out[sid] = {"error": f'{sid} "figure" is "{s["figure"]}": write it as "<script>.<function>" (a function in analysis/<script>.py)'}
             continue
         if s["from"]:
             groups.setdefault(str(borrowed_root(s)), []).append(s)
@@ -278,9 +317,9 @@ def run_all(m: dict, only: list = None) -> dict:
         except Problem as e:
             out[sid] = {"error": str(e)}
         except Exception as e:  # noqa: BLE001 - reported with the slide
-            out[sid] = {"error": f"tables/{s['table']}.py {s['function']}() failed: {type(e).__name__}: {e}"}
-    for folder, ss in groups.items():
-        root = Path(folder)
+            out[sid] = {"error": f"analysis/{s['script']}.py {s['function']}() failed: {type(e).__name__}: {e}"}
+    for where, ss in groups.items():
+        root = Path(where)
         if not root.is_dir():
             for s in ss:
                 out[s["id"]] = {"error": f'"from": "{s["from"]}" is no folder (from the deck folder): correct the path to the report or dashboard'}
@@ -292,7 +331,8 @@ def run_all(m: dict, only: list = None) -> dict:
 
 
 def borrowed_stamp(m: dict) -> tuple:
-    """What a borrowed figure depends on: each borrowed folder's map, tables and data files, with their times."""
+    """What a borrowed figure depends on beyond the project's data files: each borrowed folder's map and analysis scripts,
+    with their times."""
     seen, out = set(), []
     for s in slides(m):
         if not s["from"]:
@@ -301,7 +341,7 @@ def borrowed_stamp(m: dict) -> tuple:
         if root in seen or not root.is_dir():
             continue
         seen.add(root)
-        for p in [root / "dashboard.json", root / "report.json"] + sorted((root / "tables").glob("*.py")) + sorted((root / "data").glob("*.parquet")):
+        for p in [root / "dashboard.json", root / "report.json"] + sorted((root / "analysis").glob("*.py")):
             if p.is_file():
                 out.append((str(p), p.stat().st_mtime_ns))
     return tuple(out)

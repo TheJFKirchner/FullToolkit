@@ -1,6 +1,6 @@
 # Prints what one figure returns, as plain text, for an agent writing commentary or a builder checking numbers.
-# Run from the dashboard or report folder: python tool/figure.py <table>.<function> [--filter name=value ...] [--by <filter name>]
-# Reads the data folder's Parquet files and tables/*.py; no server. --filter narrows as the page would (a multi-select: name=a,b);
+# Run from the dashboard, report or deck folder: python tool/figure.py <script>.<function> [--filter name=value ...] [--by <filter name>]
+# Reads analysis/*.py and the data files the figure names; no server. --filter narrows as the page would (a multi-select: name=a,b);
 # --by prints the result once for all, then once per value of that filter. Unknown figure or filter: one line; exit 1.
 import argparse
 import sys
@@ -15,16 +15,6 @@ except (AttributeError, ValueError):
     pass
 
 MAX_ROWS = 200
-
-
-def every_figure() -> list:
-    out = []
-    for t in core.table_names():
-        try:
-            out += [f"{t}.{n}" for n in core.figures_of(core.load_table(t))]
-        except core.Problem:
-            continue
-    return out
 
 
 def cell(v) -> str:
@@ -80,7 +70,7 @@ def said(chosen: dict) -> str:
 
 def main(argv=None) -> int:
     a = argparse.ArgumentParser(description="Print what one figure returns.")
-    a.add_argument("figure", help="<table>.<function>, as the map names it")
+    a.add_argument("figure", help="<script>.<function>, as the map names it")
     a.add_argument("--filter", action="append", default=[], metavar="NAME=VALUE", help="narrow as the page would; a multi-select: name=a,b")
     a.add_argument("--by", metavar="FILTER", help="print the result for all, then once per value of this filter")
     args = a.parse_args(argv)
@@ -91,9 +81,9 @@ def main(argv=None) -> int:
         return 1
     import os
     os.chdir(core.ROOT)
-    figs = every_figure()
+    figs = core.all_figures(m)
     if args.figure not in figs:
-        print(f"No figure {args.figure}: the figures are {', '.join(figs) or 'none (tables/ holds no figure function)'}")
+        print(f"No figure {args.figure}: the figures are {', '.join(figs) or 'none (analysis/ holds no figure function)'}")
         return 1
     fs = {f["name"]: f for f in core.filters(m)}
     names = f"the filters are {', '.join(fs)}" if fs else (f"a {core.KIND} has no filters" if core.IS_REPORT else f"{core.MAP_NAME} has no filters")
@@ -121,8 +111,8 @@ def main(argv=None) -> int:
             print(f"PROBLEM: {e}")
             return 1
         except Exception as e:  # noqa: BLE001 - the figure's own error, with its file
-            t, _, fn = args.figure.partition(".")
-            print(f"PROBLEM: tables/{t}.py {fn}() failed ({said(ch)}): {type(e).__name__}: {e}")
+            script, _, fn = args.figure.partition(".")
+            print(f"PROBLEM: analysis/{script}.py {fn}() failed ({said(ch)}): {type(e).__name__}: {e}")
             return 1
         if i:
             print()

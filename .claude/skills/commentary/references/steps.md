@@ -32,7 +32,7 @@ Opened when a step is run: add a piece, a new version, regenerate, audit. Never 
 | `writer` | `agent`: the subagent writes it. `user`: the user does |
 | `about` | What it is for and how to write it: the question, the length, how figures are written if it matters |
 | `sample` | Optional. A real example of a good one, given by the user. Never invented: none given, leave it out. Shape and tone only, never its figures |
-| `reads` | `agent` only. Commands to run: scripts the project already has. The agent reads what each prints, or the small file it says it wrote. Run from the project folder, so every path starts there (`python analytics/monthly.py ...`). A report's, deck's or dashboard's own figure: `python tool/figure.py <table>.<function>`, run from that output's folder. Never a data file |
+| `reads` | `agent` only. Commands to run: scripts the project already has. The agent reads what each prints, or the small file it says it wrote. Run from the project folder, so every path starts there (`python analytics/monthly.py ...`). A report's, deck's or dashboard's own figure: `python tool/figure.py <script>.<function>`, run from that output's folder. Never a data file |
 
 - Its `commentary` is always empty.
 - `<version>` in a `reads` command: the version being written. Never a period typed into the shell.

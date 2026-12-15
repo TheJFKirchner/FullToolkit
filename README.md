@@ -31,7 +31,7 @@ Each is a folder in `.claude/skills/`. Skills are for the main conversation. Wha
 | [cosmo-setup](.claude/skills/cosmo-setup) | First-time setup by interview: who you are, what you work on and where your wikis live; also changes an existing setup. You start it yourself with `/cosmo-setup` |
 | [dev-mode](.claude/skills/dev-mode) | The only way into dev mode for a report, deck or dashboard: labels on every piece, source cards, marked and checked text, rewording by clicking. One page for all three. Not for building or changing content |
 | [offline-html](.claude/skills/offline-html) | Checks whether any HTML page opens as one file with no internet; if not, packs it into a single-file copy and tests it with the network cut off. Reports and decks built by the toolkit are already one offline file |
-| [create-documentation-map](.claude/skills/create-documentation-map) | Builds or updates a one-page picture of how a project fits together, for a reader who does not know code: where the data comes from, what is built from it, what people see, and the lines between. A script collects, draws and checks; what the project already documents about itself is taken as it stands, and Haiku readers read only the code nothing describes; one HTML file that opens with no internet. Works on any folder. You start it yourself with `/create-documentation-map` |
+| [create-documentation-map](.claude/skills/create-documentation-map) | Builds or updates a one-page picture of how something fits together, for a senior reader: a project, a method, a process, who relies on whom. An interview settles what to show, and the categories are made for that map, never preset; a short script draws one HTML file that opens with no internet. You start it yourself with `/create-documentation-map` |
 | [brain-cite](.claude/skills/brain-cite) | Lists the wiki pages worth reading for an ask, in `braincite.md` |
 | [brain-file](.claude/skills/brain-file) | Files session documents into personal wiki pages, links them, updates each project page and marks the documents filed |
 | [brain-ingest](.claude/skills/brain-ingest) | Files the documents waiting in the personal wiki's `raw/` and the hand-written notes in `raw/notes/`. Notes and all but very large documents are read whole by the filer; only a very large document (over about 10,000 words or 20 PDF pages) is first cut down to its facts. A file that cannot be opened stays where it is |
@@ -47,7 +47,8 @@ Each is a folder in `.claude/skills/`. Skills are for the main conversation. Wha
 | [dashboard](.claude/reference/dashboard) | A dashboard: its files, its map (`dashboard.json`), its filters. `starter/` is the folder a new one is copied from |
 | [report](.claude/reference/report) | A report: one HTML file that opens with no internet. `starter/` is the folder a new one is copied from |
 | [deck](.claude/reference/deck) | A slide deck (reveal.js): slides, build steps and motion. `starter/` is the folder a new one is copied from |
-| [shared](.claude/reference/shared) | What all three have in common: a section file, tables and figures, commentary, the look (theme, fonts, masthead, tabs or rail), the three levels of check (none, one piece, full), and the `refresh-steps.md` file that says how to run a thing again |
+| [pipeline](.claude/reference/pipeline) | The scripts that make a project's data files, shared by its reports, decks and dashboards, and the one refresh that runs them. `starter/` is the folder a new project's is copied from |
+| [shared](.claude/reference/shared) | What all three have in common: a section file, an analysis script (what a chart shows, worked out from the data), commentary, the look (theme, fonts, masthead, tabs or rail), the three levels of check (none, one piece, full), the `refresh-steps.md` file that says how to run a thing again, and `migration.md`, read only for a migration |
 | [design-library](.claude/reference/design-library) | The design library: how it is laid out, how to use an item, how to add one, how a chart is written |
 | [excel](.claude/reference/excel) | Making an Excel hand-out in the house style, and mapping a workbook someone handed over |
 | [analysis](.claude/reference/analysis) | A kept analysis script and a data profile |
@@ -73,6 +74,7 @@ Each is one file in `.claude/agents/`.
 | --- | --- |
 | [design-library](design-library) | Shared pieces to copy from (183 items): slides; two slide effects; charts, tables, hero cards and six animated charts; motions added to a visual a project already has; text boxes; mastheads; one frame; controls and nav (tabs or rail); themes with a paired font set; card frames. A finished project holds no link back to the library: a piece is copied once and edited in the project. Every item is one `.jsx` file with its sample rows inside it; only mastheads, the shell and themes or font sets that carry a font are folders. Open `gallery.html` to see everything, with its pictures inside it, search, filters and sorting; `support/` holds the shared code, the build and one list per type; how to use it and how to add to it are in `.claude/reference/design-library/` |
 | [brain](brain) | Four scripts in `scripts/`: `filing.py`, which prepares and finishes a filing run (it sizes and routes each waiting file and never overwrites a file in `processed/`); `sessions.py`, which finds session documents not yet filed and marks them filed; `wiki_index.py`, which lists every page of one wiki for the brain agents; `wiki_move.py`, which moves wiki pages into folders from an approved list |
+| [wiki-app](wiki-app) | A desktop app that shows your wikis (a file tree, each page, a graph of how pages link, search) and takes your notes. A finished note waits in the personal wiki for brain-ingest. No AI in it. Start it with `WikiApp.cmd` (Windows) or `WikiApp.command` (Mac); its own README says how it works |
 | [cosmo-overview](cosmo-overview) | A small static website introducing Cosmo; open `index.html` in a browser |
 | [test-wiki](test-wiki) | A made-up sample team wiki and personal wiki (pages, templates, rules, raw documents, a session document and a sample project) for trying the brain skills |
 | [plans](plans) | Build plans, and the orchestration test (to run in a new conversation, with its made-up data and checks), and `export-tests/`: four unattended test scenarios, a driver that runs them as headless sessions with a stand-in user, and scripts that analyse their cost |
@@ -94,6 +96,8 @@ The two wikis must already have:
 | Personal wiki | Pages, `rules.md`, `tags.md` |
 | Personal wiki `raw/` | Documents waiting for brain-ingest; `processed/` holds them afterwards |
 | Personal wiki `raw/notes/` | Your own notes, waiting for brain-ingest; filed ones move to `processed/` too |
+| Personal wiki `raw/notes/open/` | Notes still being written in the wiki app. brain-ingest does not see them until you press Wrap note |
+| Personal wiki `templates/notes/` | Note templates you make in the wiki app |
 | Personal wiki `raw/sessions/` | Session documents, one per session (`<date>-<short-name>.md`: Goal, Facts, Corrections, Gaps, Outcome, and `filed: true` once filed), plus `unfiled.md` for lines to try again |
 
 To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"`.
@@ -105,6 +109,7 @@ To see what is waiting: `python brain/scripts/sessions.py list "<personal wiki>"
 | A report, dashboard or deck | Python 3.10+ with the packages in the output's `requirements.txt`; Node.js, and `npm install` once in each output's folder; Edge or Chrome for the checks and pictures |
 | design-library | Node.js to rebuild the gallery and indexes |
 | brain skills | Python |
+| wiki-app | Python 3.11+. Its first start installs its own packages (internet, once) |
 | The library's gallery | Internet when opened. A built report or deck needs none |
 | Agents | Sign-in that allows the `sonnet` and `haiku` models |
 

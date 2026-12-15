@@ -15,7 +15,7 @@ SKIP_PARTS = {"node_modules", "starter", "test-wiki", "plans", "Archive"}
 # Backticked paths starting with these are example project folders, not repo files.
 EXAMPLE_FOLDERS = (
     "inputs/", "exports/", "analytics/", "reports/", "decks/", "dashboard/", "data/",
-    "pipeline/", "docs/", "versions/", "tool/", "theme/", "sections/", "slides/", "tables/",
+    "pipeline/", "docs/", "versions/", "tool/", "theme/", "sections/", "slides/", "analysis/",
     "commentary/", "support/", "items/", "raw/",
     "brain-work/",  # a folder inside each wiki, not in this repo
 )

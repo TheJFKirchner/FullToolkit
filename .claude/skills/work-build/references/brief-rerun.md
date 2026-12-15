@@ -8,6 +8,7 @@ A new period or new inputs, and nothing else changes. No brief, no yes.
 2. Ask for each Supply value the request did not give. One message.
 3. One `builder-sonnet` per file, one at a time, in the order the First lines give.
    - Its handoff: the Job is "run the steps in `<the file's path>`"; Notes carry the Supply values; Read names `project-log.md`.
+   - The top-level file refreshes the data, once, for every deliverable. No deliverable's steps refresh it again.
    - It stops at a step that fails, and before a commentary step.
 4. A commentary step is yours: the `commentary` skill's `references/steps.md`, "Regenerate", for the new version. Then the same builder runs the rest.
 5. A step failed: tell the user the step and what it printed. Never skip it or carry on past it.

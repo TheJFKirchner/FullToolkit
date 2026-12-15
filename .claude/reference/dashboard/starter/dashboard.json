@@ -2,10 +2,8 @@
   "title": "Dashboard",
   "description": "",
   "source": "",
-  "data": "data",
-  "settings": {
-    "groups": 3
-  },
+  "data": "../data",
+  "settings": {},
   "filters": [
     {"name": "group", "label": "Group", "column": "group", "control": "dropdown", "all": "All groups"}
   ],

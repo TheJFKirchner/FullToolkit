@@ -1,6 +1,8 @@
 // Dev mode only (vite --mode dev): marks up each section file as the page is served, so the dev layer can label, mark,
 // tick and reword its text. Never part of the normal build. Every offset is into the file as it is on disk.
 //   <Section title="..">, <Text>, <li>, <p> holding words: data-dev-src="<file>|<start>|<end>|<file hash>" (the text's place),
+//     data-dev-id (the piece id the file name starts with, S5), data-dev-kind ("title": a title or kicker, no mark unless it
+//     holds a figure or a typed number; "text": every other words), data-dev-attr ("1": a title="..." string),
 //     data-dev-fp (fingerprint of its words, a figure counted as its name), data-dev-edit ("1": only words and figures),
 //     data-dev-text (its words and figures, for the editor).
 //   <Fig .../>, <NoteFig .../> (any element whose name ends in Fig): wrapped in <span data-fig-name data-fig-format data-fig-src>.
@@ -9,6 +11,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 
 const SENTENCE = new Set(["Text", "li", "p"]);
+const TITLED = new Set();   /* words that are a title (beside <Section title>): marked only for a figure or a typed number */
 const isFig = (n) => /Fig$/.test(n || "");
 const sha = (s, n) => crypto.createHash("sha1").update(s, "utf8").digest("hex").slice(0, n);
 const nameOf = (el) => (el.openingElement && el.openingElement.name && el.openingElement.name.type === "JSXIdentifier" ? el.openingElement.name.name : null);
@@ -25,6 +28,7 @@ export function annotate(code, rel) {
   let ast;
   try { ast = parseAst(code, { lang: "jsx" }); } catch { return null; }
   const hash = sha(code, 16), ins = [];
+  const pid = (path.posix.basename(rel).match(/^([A-Za-z]+\d+)-/) || [])[1] || "";
   const put = (at, text, order = 0) => ins.push({ at, text, order });
   const J = (v) => `{${JSON.stringify(v)}}`;
   const walk = (x) => {
@@ -36,7 +40,7 @@ export function annotate(code, rel) {
         const t = attr(x, "title");
         if (t && t.value && t.value.type === "Literal" && typeof t.value.value === "string") {
           const s = t.value.start + 1, e = t.value.end - 1, words = code.slice(s, e);
-          put(x.openingElement.name.end, ` data-dev-src=${J(`${rel}|${s}|${e}|${hash}`)} data-dev-fp=${J(sha(words.replace(/\s+/g, " ").trim(), 12))} data-dev-edit="1" data-dev-kind="title" data-dev-text=${J(JSON.stringify([{ t: words }]))}`);
+          put(x.openingElement.name.end, ` data-dev-src=${J(`${rel}|${s}|${e}|${hash}`)} data-dev-fp=${J(sha(words.replace(/\s+/g, " ").trim(), 12))} data-dev-id=${J(pid)} data-dev-edit="1" data-dev-kind="title" data-dev-attr="1" data-dev-text=${J(JSON.stringify([{ t: words }]))}`);
         }
       } else if (SENTENCE.has(n) && x.closingElement && x.children.some((c) => c.type === "JSXText" && c.value.trim())) {
         const s = x.openingElement.end, e = x.closingElement.start;
@@ -51,7 +55,7 @@ export function annotate(code, rel) {
         const norm = parts.map((p) => (p.t != null ? { t: p.t.replace(/\s+/g, " ") } : p));
         if (norm.length && norm[0].t != null) norm[0].t = norm[0].t.replace(/^ /, "");
         if (norm.length && norm[norm.length - 1].t != null) norm[norm.length - 1].t = norm[norm.length - 1].t.replace(/ $/, "");
-        put(x.openingElement.name.end, ` data-dev-src=${J(`${rel}|${s}|${e}|${hash}`)} data-dev-fp=${J(sha(fpText.replace(/\s+/g, " ").trim(), 12))} data-dev-edit=${J(edit ? "1" : "0")} data-dev-kind="text" data-dev-text=${J(JSON.stringify(edit ? norm : []))}`);
+        put(x.openingElement.name.end, ` data-dev-src=${J(`${rel}|${s}|${e}|${hash}`)} data-dev-fp=${J(sha(fpText.replace(/\s+/g, " ").trim(), 12))} data-dev-id=${J(pid)} data-dev-edit=${J(edit ? "1" : "0")} data-dev-kind=${J(TITLED.has(n) ? "title" : "text")} data-dev-text=${J(JSON.stringify(edit ? norm : []))}`);
       } else if (isFig(n)) {
         const fi = figInfo(code, x);
         put(x.start, `<span data-fig-name=${J(fi.name)} data-fig-format=${J(fi.f)}>`, 1);

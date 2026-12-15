@@ -39,7 +39,7 @@ def main(argv=None) -> int:
         print(f"PROBLEM: {e}")
         return 1
     if not list(core.data_dir(m).glob("*.parquet")):
-        print("No data yet: run python refresh.py first.")
+        print("No data yet: run python pipeline/refresh.py from the project folder first.")
         return 1
     if args.dev:
         return dev(args)

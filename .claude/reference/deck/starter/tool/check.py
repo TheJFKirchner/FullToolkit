@@ -95,7 +95,7 @@ def check_map(m: dict, problems: list, notes: list) -> int:
     if not sl:
         problems.append(f'{M}: no "slides": add at least one slide line {{"id": "S1", "section": "opening", "purpose": "..."}}')
     seen, listed = {}, set()
-    tables = set(core.table_names())
+    scripts = set(core.script_names())
     for s in sl:
         sid, line = s["id"], s["line"]
         if not sid or not core.SECTION_ID.match(str(sid)):
@@ -116,15 +116,15 @@ def check_map(m: dict, problems: list, notes: list) -> int:
         listed.update(f.resolve() for f in files)
         if not str(s["purpose"]).strip():
             problems.append(f'{M}: {sid} has no "purpose": say in a sentence what the slide is for')
-        if s["figure"] and (not s["table"] or not s["function"]):
-            problems.append(f'{M}: {sid} "figure" is "{s["figure"]}": write it as "<table>.<function>"')
+        if s["figure"] and (not s["script"] or not s["function"]):
+            problems.append(f'{M}: {sid} "figure" is "{s["figure"]}": write it as "<script>.<function>" (a function in analysis/<script>.py)')
         elif s["figure"] and not s["from"]:
-            if s["table"] not in tables:
-                problems.append(f'{M}: {sid} reads "{s["figure"]}" but tables/{s["table"]}.py is missing: add it, correct the figure, or add "from" to borrow it from a report or dashboard')
+            if s["script"] not in scripts:
+                problems.append(f'{M}: {sid} reads "{s["figure"]}" but analysis/{s["script"]}.py is missing: add it, correct the figure, or add "from" to borrow it from a report or dashboard')
             else:
                 try:
-                    if s["function"] not in core.figures_of(core.load_table(s["table"])):
-                        problems.append(f'{M}: {sid} reads "{s["figure"]}" but tables/{s["table"]}.py has no figure function {s["function"]}(rows): add it or correct the figure')
+                    if s["function"] not in core.figures_of(core.load_script(m, s["script"])):
+                        problems.append(f'{M}: {sid} reads "{s["figure"]}" but analysis/{s["script"]}.py has no figure function {s["function"]}(): add it or correct the figure')
                 except core.Problem as e:
                     problems.append(str(e))
             if line.get("filters"):
@@ -468,7 +468,7 @@ def run(argv=None) -> int:
     if only:
         runs = own + borrowed
         print(f"Checked only: {', '.join(only)} ({runs} figure run{'s' if runs != 1 else ''}; {'no page' if args.no_page else 'the built deck'})")
-    print(f"Map (deck.json): {n} slides in {len(dict.fromkeys(s['section'] for s in core.slides(m)))} sections, {len(core.table_names())} tables")
+    print(f"Map (deck.json): {n} slides in {len(dict.fromkeys(s['section'] for s in core.slides(m)))} sections, {len(core.script_names())} analysis scripts")
     print(f"Figures: {own} of the deck's own, {borrowed} borrowed, each worked out once" + (" (the named slides only)" if only else ""))
     if not args.no_page and not problems:
         from tool import build

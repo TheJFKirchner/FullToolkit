@@ -17,7 +17,7 @@ A folder with `dashboard.config.json`, `page-map.json` or `deck.config.json` is 
 ## Before you change anything
 
 - Read `../pipeline/index.md` and `analysis.md`.
-- Save what each figure prints today, outside the project: `python tool/figure.py <table>.<function>` for every figure the map names. A dashboard: again with `--by <filter>` for each filter, and once with two filters set.
+- Save what each figure prints today, outside the project: `python tool/figure.py <table>.<function>` for every figure the map names. A dashboard: again with `--by <filter>` for each filter, and once with two filters set. A deck's borrowed figure: in the output it comes from, with the filters the deck's map sets.
 - Another output borrows from this one (a deck's `"from"`): it must move too, after this one. Say so in your reply.
 
 ## The steps

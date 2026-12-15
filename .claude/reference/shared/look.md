@@ -47,7 +47,7 @@ For a dashboard or a report.
 Only when your job asks for it. It brings in fixes to the tool, and styles for library items newer than the output.
 
 - Copy from the output's own starter, file over file: `tool/`, `package.json`, `vite.config.js`, and where the starter has them `requirements.txt` and `app.yaml`. Nothing else.
-- Then `npm install`, and the check your job names.
+- `package.json` changed: `npm install`. Then the check your job names.
 
 ## Your reply
 

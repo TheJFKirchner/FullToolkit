@@ -3,152 +3,100 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Documentation map</title>
+<title>Map</title>
 <!--
-  DOCUMENTATION MAP TEMPLATE: one standalone page, no internet needed.
-  scripts/docmap.py copies this file and replaces only the JSON inside the map-data block; never edit a built page.
-  The sample data below is only there so the template opens on its own.
-
-  Everything shown comes from the JSON data block near the end (the script tag whose id is map-data).
-  Do not quote that tag in this comment: the filling script must find exactly one such tag outside comments.
-  Its shape:
-  {
-    "title":    string, the page title
-    "audience": string, who the page is for ("For ...")
-    "date":     string, shown as written
-    "intro":    [string, ...]  three or four plain sentences on how the project works
-    "stages":   [{"heading": string, "columns": number}, ...]  left to right; "columns" (default 1)
-                is how many flow columns the stage spans, so a middle stage can span several
-    "kinds":    {"<kind id>": {"label": string,
-                               "shape": "rounded" | "pill" | "hexagon" | "cylinder" | "folded-sheet" |
-                                        "wavy-sheet" | "grid" | "screen" | "slide",
-                               "colour": "fill-1" ... "fill-8" (the look's own palette) or any CSS colour}}
-    "boxes":    [{"id": string, "name": string (up to about five words), "kind": kind id,
-                  "column": number (0 = leftmost, counted across all stages), "order": number (top to bottom),
-                  "about": one plain sentence for the hover card,
-                  "stack": number (optional; 2 or more draws the shape as a stack with that count),
-                  "feeds": string (optional; the "what feeds this" paragraph, shown for outputs)}]
-    "links":    [{"from": box id, "to": box id}]  always left to right
-  }
-  A box in the last stage counts as an output.
-  URL switch: ?select=<box id> opens the page with that box already clicked.
-
-  When the columns cannot fit beside the side panel, the panel moves under the flow; past that the flow scrolls sideways
-  inside its own frame. Look: "Soft" (light sky background, gentle shadows, rounded corners).
+  One-page map template, no internet needed. scripts/build_map.py copies this file and puts the map data
+  in the data block near the end. Never edit a built page; change the map file and build again.
+  Shapes: rounded, pill, hexagon, cylinder, folded-sheet, grid. Line styles: solid, dashed, dotted.
 -->
 <style>
-/* LOOK START */
-/* Look B: Soft. Gentle depth, rounder corners, friendlier headings, sky accent (darkened where it carries text or lines). */
 :root {
   --bg: #F0F9FF; --card: #FFFFFF; --text: #0C4A6E; --text-2: #475569; --line: #BAE6FD; --muted: #E8F2F8;
   --trail: #0369A1; --trail-halo: rgba(14, 165, 233, .22); --focus: #0284C7; --chip: #E8F2F8;
   --link-idle: #8DB8CF; --link-w: 1.5px; --trail-w: 2.5px;
   --shape-stroke: #8CC3DE; --shape-stroke-w: 1.25px; --shape-stroke-hover: #0284C7;
-  --r: 12; --r-card: 18px; --r-focus: 14px;
+  --r-card: 18px; --r-focus: 14px;
   --card-shadow: 0 1px 2px rgba(12, 74, 110, .05), 0 10px 28px -10px rgba(12, 74, 110, .16);
-  --tip-shadow: 0 2px 4px rgba(12, 74, 110, .06), 0 16px 36px -10px rgba(12, 74, 110, .30);
+  --hover-shadow: 0 2px 4px rgba(12, 74, 110, .06), 0 16px 36px -10px rgba(12, 74, 110, .30);
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --title-size: 36px; --title-weight: 750; --title-track: -0.02em; --head-weight: 700; --box-weight: 600;
   --box-w: 176px; --box-h: 64px;
-  /* Suggested kind fills: soft pastels that sit on the pale sky background, all carry #0C4A6E text well above 4.5:1 */
-  --fill-1: #DCEFFC;  /* sky */
-  --fill-2: #DDF5E6;  /* mint */
-  --fill-3: #FDF1CF;  /* butter */
-  --fill-4: #E9E4FB;  /* lavender */
-  --fill-5: #FCE3E3;  /* blush */
-  --fill-6: #D5F3EF;  /* aqua */
-  --fill-7: #FDE8D6;  /* peach */
-  --fill-8: #E4E9FB;  /* periwinkle */
 }
-.page .top { align-items: center; background: var(--card); border-radius: 22px; padding: 28px 32px; box-shadow: var(--card-shadow); }
-.eyebrow { display: inline-block; padding: 3px 12px; border-radius: 999px; background: #E0F2FE; color: #075985; font-size: 12.5px; font-weight: 650; }
-h1 { font-family: var(--font-display); }
-.flow-wrap { background: var(--card); border-radius: 22px; padding-top: 10px; }
-.stage { background: var(--muted); border-radius: 16px; }
-.stage h2 { padding: 0 12px 0 14px; color: var(--text); font-size: 13.5px; }
-.stage.narrow h2 { font-size: 12.5px; padding: 0 8px 0 10px; }
-.stage h2::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #0EA5E9; margin-right: 8px; vertical-align: 1px; }
-.sep { display: none; }
-.card-title { font-size: 15px; font-weight: 700; color: var(--text); }
-.panel h2 { font-family: var(--font-display); }
-.box svg.shape { filter: drop-shadow(0 1px 1px rgba(12, 74, 110, .07)) drop-shadow(0 4px 8px rgba(12, 74, 110, .09)); }
-.box:hover { transform: translateY(-2px); }
-.box.lit:not(.sel) .sh.main { stroke: #38A3D6; stroke-width: 1.5px; }
-.box.sel .sh.main, .box.sel .sh.deco { stroke: var(--trail); stroke-width: 2.25px; }
-.box.sel svg.shape { filter: drop-shadow(0 0 6px rgba(14, 165, 233, .45)) drop-shadow(0 6px 12px rgba(12, 74, 110, .12)); }
-.clear { background: #E0F2FE; border-color: transparent; border-radius: 999px; }
-.clear:hover { background: #BAE6FD; border-color: transparent; }
-/* LOOK END */
-
-/* ---------- Shared: layout and behaviour, the same in every look ---------- */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.5; overflow-x: hidden; }
 .page { max-width: 1640px; margin: 0 auto; padding: 32px 40px 40px; }
 
-.top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 64px; align-items: end; }
-.eyebrow { margin: 0 0 10px; }
-h1 { margin: 0; font-size: var(--title-size); line-height: 1.12; font-weight: var(--title-weight); letter-spacing: var(--title-track); text-wrap: balance; }
-.meta { margin: 12px 0 0; color: var(--text-2); font-size: 14px; }
-.meta span + span::before { content: "\00B7"; margin: 0 8px; }
-.intro p { margin: 0 0 6px; color: var(--text-2); font-size: 15px; max-width: 70ch; }
-.intro p:first-child { color: var(--text); }
+.top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 64px; align-items: center;
+  background: var(--card); border-radius: 22px; padding: 28px 32px; box-shadow: var(--card-shadow); }
+.eyebrow { display: inline-block; margin: 0 0 10px; padding: 3px 12px; border-radius: 999px; background: #E0F2FE; color: #075985; font-size: 12.5px; font-weight: 650; }
+h1 { margin: 0; font-family: var(--font-display); font-size: 36px; line-height: 1.12; font-weight: 750; letter-spacing: -0.02em; text-wrap: balance; }
+.purpose { margin: 0; font-size: 16px; max-width: 70ch; }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; margin-top: 24px; align-items: start; }
-.flow-wrap { min-width: 0; padding: 4px 20px 12px; box-shadow: var(--card-shadow); }
-.flow-scroll { overflow-x: auto; overflow-y: hidden; }
-.flow { position: relative; }
-.flow svg.links { position: absolute; left: 0; top: 0; z-index: 1; overflow: visible; pointer-events: none; }
-.stage { position: absolute; top: 0; z-index: 0; }
-.stage h2 { margin: 12px 0 0; font-size: 13px; font-weight: var(--head-weight); line-height: 1.3; text-wrap: balance; }
-.layout.stacked { grid-template-columns: minmax(0, 1fr); }
-.layout.stacked .rail { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
-.sep { position: absolute; width: 1px; }
+.layout.panel-below { grid-template-columns: minmax(0, 1fr); }
+.map-card { min-width: 0; padding: 14px 20px 12px; background: var(--card); border-radius: 22px; box-shadow: var(--card-shadow); }
+.map-scroll { overflow-x: auto; overflow-y: hidden; }
+.map { position: relative; }
+.map svg.lines { position: absolute; left: 0; top: 0; z-index: 1; overflow: visible; pointer-events: none; }
+.stage { position: absolute; top: 0; z-index: 0; background: var(--muted); border-radius: 16px; }
+.stage h2 { margin: 12px 0 0; padding: 0 12px 0 14px; font-size: 13.5px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.stage.narrow h2 { font-size: 12.5px; padding: 0 8px 0 10px; }
+.stage h2::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #0EA5E9; margin-right: 8px; vertical-align: 1px; }
 
 .box { position: absolute; z-index: 2; width: var(--box-w); height: var(--box-h); padding: 0; margin: 0; border: 0; background: none;
   font: inherit; color: var(--text); cursor: pointer; text-align: center; transition: opacity .22s ease, transform .2s ease; }
-.box svg.shape { position: absolute; left: 0; top: 0; overflow: visible; }
+.box:hover { transform: translateY(-2px); }
+.box svg.shape { position: absolute; left: 0; top: 0; overflow: visible;
+  filter: drop-shadow(0 1px 1px rgba(12, 74, 110, .07)) drop-shadow(0 4px 8px rgba(12, 74, 110, .09)); }
 .box .label { position: absolute; display: flex; align-items: center; justify-content: center; }
 .box .label span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  font-size: 13.5px; line-height: 1.25; font-weight: var(--box-weight); }
+  font-size: 13.5px; line-height: 1.25; font-weight: 600; }
 .box:focus { outline: none; }
 .box:focus-visible { outline: 2px solid var(--focus); outline-offset: 5px; border-radius: var(--r-focus); }
-.sh { fill: var(--fill); stroke: var(--shape-stroke); stroke-width: var(--shape-stroke-w); vector-effect: non-scaling-stroke;
+.outline, .extra { fill: var(--fill); stroke: var(--shape-stroke); stroke-width: var(--shape-stroke-w); vector-effect: non-scaling-stroke;
   transition: stroke .2s ease, stroke-width .2s ease; }
-.sh.deco { fill: none; }
-.box:hover .sh.main, .box:hover .sh.deco { stroke: var(--shape-stroke-hover); }
-.badge circle { fill: var(--text); }
-.badge text { fill: #FFFFFF; font-size: 11px; font-weight: 700; font-family: var(--font); }
+.extra { fill: none; }
+.box:hover .outline, .box:hover .extra { stroke: var(--shape-stroke-hover); }
+.box.lit:not(.selected) .outline { stroke: #38A3D6; stroke-width: 1.5px; }
+.box.selected .outline, .box.selected .extra { stroke: var(--trail); stroke-width: 2.25px; }
+.box.selected svg.shape { filter: drop-shadow(0 0 6px rgba(14, 165, 233, .45)) drop-shadow(0 6px 12px rgba(12, 74, 110, .12)); }
+.notes-mark { fill: var(--link-idle); stroke: var(--card); stroke-width: 1.5px; }
 
-.link .ln { fill: none; stroke: var(--link-idle); stroke-width: var(--link-w); transition: stroke .2s ease, stroke-width .2s ease; }
-.link .halo { fill: none; stroke: transparent; stroke-width: 9px; transition: stroke .2s ease; }
+.line { fill: none; stroke: var(--link-idle); stroke-width: var(--link-w); transition: stroke .2s ease, stroke-width .2s ease; }
+.line.dashed { stroke-dasharray: 7 5; }
+.line.dotted { stroke-dasharray: 0.5 5; stroke-linecap: round; stroke-width: 2.25px; }
+.halo { fill: none; stroke: transparent; stroke-width: 9px; transition: stroke .2s ease; }
 .link { transition: opacity .22s ease; }
-.link.lit .ln { stroke: var(--trail); stroke-width: var(--trail-w); }
+.link.lit .line { stroke: var(--trail); stroke-width: var(--trail-w); }
+.link.lit .line.dotted { stroke-width: 3px; }
 .link.lit .halo { stroke: var(--trail-halo); }
-.ah { fill: var(--link-idle); }
-.ah-lit { fill: var(--trail); }
-.has-sel .link:not(.lit) { opacity: .14; }
-.has-sel .box:not(.lit) { opacity: .3; }
+.arrow { fill: var(--link-idle); }
+.arrow-lit { fill: var(--trail); }
+.has-selection .link:not(.lit) { opacity: .14; }
+.has-selection .box:not(.lit) { opacity: .3; }
 
 .rail { display: grid; gap: 16px; min-width: 0; }
 .card { background: var(--card); border-radius: var(--r-card); box-shadow: var(--card-shadow); padding: 18px 20px; }
-.card-title { margin: 0 0 12px; }
-.key { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.card-title { margin: 0 0 12px; font-size: 15px; font-weight: 700; color: var(--text); }
+.key { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px 24px; }
 .key li { display: flex; align-items: center; gap: 12px; font-size: 13.5px; line-height: 1.3; }
-.key svg.mini { width: 50px; height: 28px; flex: none; overflow: visible; }
-.key .note { color: var(--text-2); }
+.key svg { width: 50px; height: 28px; flex: none; overflow: visible; }
+.key b { font-weight: 600; }
+.key .means { display: block; color: var(--text-2); font-size: 12.5px; }
 
-.panel h2 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: var(--title-weight); }
-.panel h3 { margin: 16px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .08em; }
-.panel p { margin: 6px 0 0; font-size: 14px; color: var(--text); }
+.panel h2 { margin: 0; font-family: var(--font-display); font-size: 19px; line-height: 1.25; font-weight: 750; }
+.panel p, .panel li { margin: 6px 0 0; font-size: 14px; color: var(--text); }
+.panel ul { margin: 8px 0 0; padding-left: 18px; }
+.panel li { margin: 2px 0 0; color: var(--text-2); }
+.panel .linked { margin-top: 12px; }
 .panel .hint { color: var(--text-2); }
 .chip { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; padding: 2px 10px 2px 7px; border-radius: 999px;
   background: var(--chip); font-size: 12.5px; color: var(--text); }
-.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--shape-stroke); background: var(--fill); flex: none; }
-.clear { margin-top: 16px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--trail); background: transparent;
-  border: 1px solid var(--line); border-radius: var(--r-focus); cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
-.clear:hover { border-color: var(--trail); }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--shape-stroke); background: var(--fill); flex: none; }
+.clear { margin-top: 16px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--trail); background: #E0F2FE;
+  border: 0; border-radius: 999px; cursor: pointer; }
+.clear:hover { background: #BAE6FD; }
 .clear:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .panel.floating { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; border-radius: 18px 18px 0 0;
@@ -156,29 +104,26 @@ h1 { margin: 0; font-size: var(--title-size); line-height: 1.12; font-weight: va
   border-top: 1px solid var(--line); box-shadow: 0 -2px 6px rgba(12, 74, 110, .06), 0 -16px 40px -16px rgba(12, 74, 110, .30);
   column-count: 2; column-gap: 40px; column-fill: balance; }
 .panel.floating > * { break-inside: avoid; }
-.panel.floating > h3 { break-after: avoid; }
 @media (max-width: 760px) { .panel.floating { column-count: 1; } }
-.tip { position: fixed; z-index: 50; max-width: 290px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line);
-  border-radius: var(--r-card); box-shadow: var(--tip-shadow); pointer-events: none; opacity: 0; visibility: hidden;
+.hover-card { position: fixed; z-index: 50; max-width: 290px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-card); box-shadow: var(--hover-shadow); pointer-events: none; opacity: 0; visibility: hidden;
   transition: opacity .15s ease, visibility .15s ease; left: 0; top: 0; }
-.tip.on { opacity: 1; visibility: visible; }
-.tip .tip-name { font-weight: 650; font-size: 14.5px; line-height: 1.3; }
-.tip .chip { margin-top: 6px; }
-.tip p { margin: 8px 0 0; font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
+.hover-card.on { opacity: 1; visibility: visible; }
+.hover-card b { display: block; font-weight: 650; font-size: 14.5px; line-height: 1.3; }
+.hover-card .chip { margin-top: 6px; }
+.hover-card p { margin: 8px 0 0; font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
 
-.no-anim, .no-anim * { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .box:hover { transform: none !important; }
 }
 @media (max-width: 1040px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  .rail { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 }
 @media (max-width: 760px) {
   .page { padding: 20px 16px 28px; }
   .top { grid-template-columns: minmax(0, 1fr); }
-  h1 { font-size: calc(var(--title-size) * .75); }
+  h1 { font-size: 27px; }
 }
 </style>
 </head>
@@ -186,499 +131,610 @@ h1 { margin: 0; font-size: var(--title-size); line-height: 1.12; font-weight: va
 <div class="page">
   <header class="top">
     <div>
-      <p class="eyebrow">Documentation map</p>
+      <p class="eyebrow" id="for"></p>
       <h1 id="title"></h1>
-      <p class="meta"><span id="audience"></span><span id="date"></span></p>
     </div>
-    <div class="intro" id="intro"></div>
+    <p class="purpose" id="purpose"></p>
   </header>
-
   <main class="layout">
-    <section class="flow-wrap" aria-label="How the pieces link together">
-      <div class="flow-scroll" id="flowScroll">
-        <div class="flow" id="flow"></div>
+    <section class="map-card" aria-label="The map">
+      <div class="map-scroll" id="map-scroll">
+        <div class="map" id="map"></div>
       </div>
     </section>
     <aside class="rail">
       <section class="card panel" id="panel" aria-live="polite"></section>
-      <section class="card" aria-labelledby="keyTitle">
-        <h2 class="card-title" id="keyTitle">Key</h2>
+      <section class="card">
+        <h2 class="card-title">Key</h2>
         <ul class="key" id="key"></ul>
       </section>
     </aside>
   </main>
 </div>
-<div class="tip" id="tip" role="tooltip" aria-hidden="true"></div>
+<div class="hover-card" id="hover-card" role="tooltip" aria-hidden="true"></div>
 
-<script type="application/json" id="map-data">
-{
-  "title": "Claims cost project: how the pieces fit together",
-  "audience": "For the finance director and the claims leadership team",
-  "date": "14 December 2026",
-  "intro": [
-    "This project shows what the company spends on members' health claims, and why that spend moves from month to month.",
-    "It starts from records the company already keeps on claims, members and payments, plus two files handed over by colleagues and partners.",
-    "From these it builds a small set of tidy data files, each answering one plain question, such as what was paid each month.",
-    "Everything people see, the dashboard, the quarterly report, the board slides and the provider workbook, is drawn from those same files, so they always agree."
-  ],
-  "stages": [
-    {"heading": "Where the data comes from", "columns": 1},
-    {"heading": "What is built from it", "columns": 2},
-    {"heading": "What people see", "columns": 1}
-  ],
-  "kinds": {
-    "handed":    {"label": "File handed over", "shape": "folded-sheet", "colour": "fill-3"},
-    "table":     {"label": "Database table", "shape": "cylinder", "colour": "fill-1"},
-    "built":     {"label": "Data file the project builds", "shape": "rounded", "colour": "fill-2"},
-    "dashboard": {"label": "Dashboard", "shape": "screen", "colour": "fill-4"},
-    "report":    {"label": "Report", "shape": "wavy-sheet", "colour": "fill-6"},
-    "deck":      {"label": "Slide deck", "shape": "slide", "colour": "fill-5"},
-    "excel":     {"label": "Excel file", "shape": "grid", "colour": "fill-7"}
-  },
-  "boxes": [
-    {"id": "plan-benefits", "name": "Plan benefits sheet", "kind": "handed", "column": 0, "order": 1,
-     "about": "A spreadsheet from the product team listing what each health plan covers and what members pay themselves."},
-    {"id": "members", "name": "Member records", "kind": "table", "column": 0, "order": 2,
-     "about": "The company's own record of every member, the plan they are on and when their cover started."},
-    {"id": "claims", "name": "Claims records", "kind": "table", "column": 0, "order": 3,
-     "about": "Every claim sent in by a doctor or hospital, with what was asked for and what was decided."},
-    {"id": "payments", "name": "Payments ledger", "kind": "table", "column": 0, "order": 4,
-     "about": "The finance team's record of every payment actually made on a claim."},
-    {"id": "providers", "name": "Provider list from partners", "kind": "handed", "column": 0, "order": 5,
-     "about": "A list from our network partners of the hospitals and clinics we work with, and the group each belongs to."},
-
-    {"id": "members-plans", "name": "Members and their plans", "kind": "built", "column": 1, "order": 1,
-     "about": "One tidy list of members matched to the plan and benefits they had in each month."},
-    {"id": "paid-month", "name": "Claims paid, by month", "kind": "built", "column": 1, "order": 2,
-     "about": "What was paid out on claims in each month, split by type of care."},
-    {"id": "snapshots", "name": "Monthly claims snapshots", "kind": "built", "column": 1, "order": 3, "stack": 12,
-     "about": "A picture of every open and closed claim as it stood at each month end, one file per month for the past year."},
-
-    {"id": "cost-member", "name": "Cost per member, by plan", "kind": "built", "column": 2, "order": 1,
-     "about": "What claims cost for each member on each plan, so plans of different sizes can be compared fairly."},
-    {"id": "provider-cost", "name": "Provider cost summary", "kind": "built", "column": 2, "order": 2,
-     "about": "What was paid to each hospital and clinic group, set against the year before."},
-
-    {"id": "dashboard", "name": "Claims cost dashboard", "kind": "dashboard", "column": 3, "order": 1,
-     "about": "An interactive screen where managers look at claims cost by month, by plan and by type of care.",
-     "feeds": "The dashboard draws on three data files the project builds: claims paid by month, cost per member by plan, and the monthly claims snapshots. Behind those sit the claims records, the payments ledger, the member records and the plan benefits sheet."},
-    {"id": "report", "name": "Quarterly cost report", "kind": "report", "column": 3, "order": 2,
-     "about": "A written report each quarter explaining where claims cost went up or down, and why.",
-     "feeds": "The report draws on cost per member by plan, the provider cost summary and the monthly claims snapshots. Between them these reach back to every source on the left: claims, payments, members, plan benefits and the partners' provider list."},
-    {"id": "slides", "name": "Board update slides", "kind": "deck", "column": 3, "order": 3,
-     "about": "A short slide deck for the board with the headline cost trends.",
-     "feeds": "The slides use one data file, cost per member by plan, which is built from claims paid by month and from members and their plans. That keeps the board's view in step with the dashboard and the report."},
-    {"id": "workbook", "name": "Provider cost workbook", "kind": "excel", "column": 3, "order": 4,
-     "about": "An Excel file for the provider relations team, with costs for each hospital and clinic group.",
-     "feeds": "The workbook takes the provider cost summary, and also takes the partners' provider list directly, so every group is named the way partners know it. The summary itself comes from claims paid by month, the payments ledger and that same list."}
-  ],
-  "links": [
-    {"from": "claims", "to": "paid-month"},
-    {"from": "payments", "to": "paid-month"},
-    {"from": "claims", "to": "snapshots"},
-    {"from": "members", "to": "members-plans"},
-    {"from": "plan-benefits", "to": "members-plans"},
-    {"from": "paid-month", "to": "cost-member"},
-    {"from": "members-plans", "to": "cost-member"},
-    {"from": "providers", "to": "provider-cost"},
-    {"from": "paid-month", "to": "provider-cost"},
-    {"from": "payments", "to": "provider-cost"},
-    {"from": "snapshots", "to": "dashboard"},
-    {"from": "cost-member", "to": "dashboard"},
-    {"from": "paid-month", "to": "dashboard"},
-    {"from": "cost-member", "to": "report"},
-    {"from": "snapshots", "to": "report"},
-    {"from": "provider-cost", "to": "report"},
-    {"from": "cost-member", "to": "slides"},
-    {"from": "provider-cost", "to": "workbook"},
-    {"from": "providers", "to": "workbook"}
-  ]
-}
-</script>
+<script type="application/json" id="map-data">MAP_DATA</script>
 
 <script>
 (function () {
   'use strict';
-  const data = JSON.parse(document.getElementById('map-data').textContent);
-  const $ = (id) => document.getElementById(id);
-  const rootCss = getComputedStyle(document.documentElement);
-  const cssNum = (name, fallback) => { const v = parseFloat(rootCss.getPropertyValue(name)); return isNaN(v) ? fallback : v; };
-  const W = cssNum('--box-w', 176), H = cssNum('--box-h', 64), RAD = cssNum('--r', 4);
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const fillOf = (c) => (/^fill-\d+$/.test(c || '') ? 'var(--' + c + ')' : (c || '#FFFFFF'));
 
-  /* ---------- Header ---------- */
-  document.title = data.title + ' | Documentation map';
-  $('title').textContent = data.title;
-  $('audience').textContent = data.audience || '';
-  $('date').textContent = data.date || '';
-  (data.intro || []).forEach((s) => { const p = document.createElement('p'); p.textContent = s; $('intro').appendChild(p); });
+  /* ---------- Read the data ---------- */
 
-  /* ---------- Model ---------- */
-  const kinds = data.kinds || {};
-  const kindOf = (b) => kinds[b.kind] || { label: b.kind || 'Item', shape: 'rounded', colour: '#FFFFFF' };
-  const boxes = data.boxes || [];
-  const byId = {}; boxes.forEach((b) => { byId[b.id] = b; });
-  const links = (data.links || []).filter((l) => byId[l.from] && byId[l.to] && l.from !== l.to);
-  const stages = data.stages || [];
-  const stageCols = []; let colCount = 0;
-  stages.forEach((s) => { const n = Math.max(1, s.columns || 1); const cs = []; for (let i = 0; i < n; i++) cs.push(colCount++); stageCols.push(cs); });
-  const nCols = Math.max(colCount, ...boxes.map((b) => (b.column || 0) + 1), 1);
-  const cols = Array.from({ length: nCols }, () => []);
-  boxes.forEach((b) => cols[b.column || 0].push(b));
-  cols.forEach((c) => c.sort((a, b) => (a.order || 0) - (b.order || 0)));
-  const lastStageCols = new Set(stageCols.length ? stageCols[stageCols.length - 1] : [nCols - 1]);
-  const isOutput = (b) => lastStageCols.has(b.column || 0);
-  const ins = {}, outs = {};
-  boxes.forEach((b) => { ins[b.id] = []; outs[b.id] = []; });
-  links.forEach((l) => { outs[l.from].push(l); ins[l.to].push(l); });
+  const mapData = JSON.parse(document.getElementById('map-data').textContent);
+  const pageStyle = getComputedStyle(document.documentElement);
+  const BOX_WIDTH = parseFloat(pageStyle.getPropertyValue('--box-w'));
+  const BOX_HEIGHT = parseFloat(pageStyle.getPropertyValue('--box-h'));
 
-  /* ---------- Shapes (named by form, never by meaning) ---------- */
-  function rr(x, y, w, h, r) {
-    r = Math.max(0, Math.min(r, w / 2, h / 2));
-    if (!r) return `M${x},${y}H${x + w}V${y + h}H${x}Z`;
-    return `M${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h - r}A${r},${r} 0 0 1 ${x + w - r},${y + h}` +
-           `H${x + r}A${r},${r} 0 0 1 ${x},${y + h - r}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}Z`;
+  const categoryByName = {};
+  for (const category of mapData.categories) {
+    categoryByName[category.name] = category;
   }
-  // d: filled outline; deco: extra unfilled strokes; ins: text inset [top, right, bottom, left]; cy: where lines meet the shape.
-  function geom(shape, w, h, r) {
-    const R = Math.min(r, 10);
-    switch (shape) {
-      case 'pill': return { d: rr(0, 0, w, h, h / 2), deco: [], ins: [6, 20, 6, 20], cy: h / 2 };
-      case 'hexagon': { const k = 16; return { d: `M${k},0H${w - k}L${w},${h / 2}L${w - k},${h}H${k}L0,${h / 2}Z`, deco: [], ins: [6, 22, 6, 22], cy: h / 2 }; }
-      case 'cylinder': { const e = 7; return { d: `M0,${e}A${w / 2},${e} 0 0 1 ${w},${e}V${h - e}A${w / 2},${e} 0 0 1 0,${h - e}Z`,
-        deco: [`M0,${e}A${w / 2},${e} 0 0 0 ${w},${e}`], ins: [2 * e + 1, 12, e, 12], cy: h / 2 + e / 2 }; }
-      case 'folded-sheet': { const f = 14, q = Math.min(R, 8);
-        return { d: `M${q},0H${w - f}L${w},${f}V${h - q}Q${w},${h} ${w - q},${h}H${q}Q0,${h} 0,${h - q}V${q}Q0,0 ${q},0Z`,
-          deco: [`M${w - f},0V${f}H${w}`], ins: [6, 16, 6, 12], cy: h / 2 }; }
-      case 'wavy-sheet': { const q = Math.min(R, 8);
-        return { d: `M${q},0H${w - q}Q${w},0 ${w},${q}V${h - 7}C${w * 0.7},${h - 19} ${w * 0.3},${h + 5} 0,${h - 7}V${q}Q0,0 ${q},0Z`,
-          deco: [], ins: [5, 12, 13, 12], cy: (h - 7) / 2 }; }
-      case 'grid': { const t = 14, c = 18;
-        return { d: rr(0, 0, w, h, Math.min(R, 6)),
-          deco: [`M0,${t}H${w}`, `M${c},${t}V${h}`, `M${w * 0.4},0V${t}`, `M${w * 0.6},0V${t}`, `M${w * 0.8},0V${t}`, `M${c},0V${t}`],
-          ins: [t, 10, 3, c + 4], cy: t + (h - t) / 2 }; }
-      case 'screen': { const hb = h - 13;
-        return { d: rr(0, 0, w, hb, Math.min(R, 9)) + `M${w / 2 - 8},${hb}L${w / 2 - 11},${h - 3}H${w / 2 + 11}L${w / 2 + 8},${hb}Z` + rr(w / 2 - 24, h - 3, 48, 3, 1.5),
-          deco: [], ins: [4, 12, 17, 12], cy: hb / 2 }; }
-      case 'slide': { const t = 8;
-        return { d: rr(0, t, w, h - t, Math.min(R, 4)), deco: [`M-8,3.5H${w + 8}`, `M16,3.5V${t}`, `M${w - 16},3.5V${t}`],
-          ins: [t + 3, 12, 3, 12], cy: t + (h - t) / 2 }; }
-      default: return { d: rr(0, 0, w, h, R), deco: [], ins: [6, 12, 6, 12], cy: h / 2 };
+  const lineStyleByName = {};
+  for (const lineType of mapData.lines) {
+    lineStyleByName[lineType.name] = lineType.style;
+  }
+
+  const boxById = {};
+  const linksInto = {};
+  const linksOutOf = {};
+  for (const box of mapData.boxes) {
+    boxById[box.id] = box;
+    linksInto[box.id] = [];
+    linksOutOf[box.id] = [];
+  }
+  for (const link of mapData.links) {
+    linksOutOf[link.from].push(link);
+    linksInto[link.to].push(link);
+  }
+
+  let columnCount = 0;
+  for (const stage of mapData.stages) {
+    columnCount += stage.columns;
+  }
+  const boxesInColumn = [];
+  for (let column = 0; column < columnCount; column++) {
+    boxesInColumn.push([]);
+  }
+  for (const box of mapData.boxes) {
+    boxesInColumn[box.column].push(box);
+  }
+
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]));
+  }
+
+  function capitalise(text) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  document.title = mapData.title;
+  document.getElementById('title').textContent = mapData.title;
+  document.getElementById('for').textContent = 'For ' + mapData.for;
+  document.getElementById('purpose').textContent = mapData.purpose;
+
+  /* ---------- Shapes ---------- */
+
+  function roundedRectangle(x, y, width, height, radius) {
+    return `M${x + radius},${y} H${x + width - radius} A${radius},${radius} 0 0 1 ${x + width},${y + radius}` +
+      ` V${y + height - radius} A${radius},${radius} 0 0 1 ${x + width - radius},${y + height}` +
+      ` H${x + radius} A${radius},${radius} 0 0 1 ${x},${y + height - radius}` +
+      ` V${y + radius} A${radius},${radius} 0 0 1 ${x + radius},${y} Z`;
+  }
+
+  // outline: the filled shape. extras: lines drawn on top of it. textInset: space kept clear of the name,
+  // as [top, right, bottom, left]. middleY: the height where lines meet the shape.
+  function shapeParts(shape, width, height) {
+    if (shape === 'pill') {
+      return { outline: roundedRectangle(0, 0, width, height, height / 2), extras: [], textInset: [6, 20, 6, 20], middleY: height / 2 };
     }
+    if (shape === 'hexagon') {
+      const outline = `M16,0 H${width - 16} L${width},${height / 2} L${width - 16},${height} H16 L0,${height / 2} Z`;
+      return { outline, extras: [], textInset: [6, 22, 6, 22], middleY: height / 2 };
+    }
+    if (shape === 'cylinder') {
+      const lid = 7;
+      const outline = `M0,${lid} A${width / 2},${lid} 0 0 1 ${width},${lid} V${height - lid}` +
+        ` A${width / 2},${lid} 0 0 1 0,${height - lid} Z`;
+      const lidFront = `M0,${lid} A${width / 2},${lid} 0 0 0 ${width},${lid}`;
+      return { outline, extras: [lidFront], textInset: [2 * lid + 1, 12, lid, 12], middleY: height / 2 + lid / 2 };
+    }
+    if (shape === 'folded-sheet') {
+      const fold = 14;
+      const corner = 8;
+      const outline = `M${corner},0 H${width - fold} L${width},${fold} V${height - corner}` +
+        ` Q${width},${height} ${width - corner},${height} H${corner} Q0,${height} 0,${height - corner}` +
+        ` V${corner} Q0,0 ${corner},0 Z`;
+      const foldLine = `M${width - fold},0 V${fold} H${width}`;
+      return { outline, extras: [foldLine], textInset: [6, 16, 6, 12], middleY: height / 2 };
+    }
+    if (shape === 'grid') {
+      const headerRow = 14;
+      const firstColumn = 18;
+      const gridLines = [
+        `M0,${headerRow} H${width}`,
+        `M${firstColumn},0 V${height}`,
+        `M${width * 0.4},0 V${headerRow}`,
+        `M${width * 0.6},0 V${headerRow}`,
+        `M${width * 0.8},0 V${headerRow}`,
+      ];
+      const textInset = [headerRow, 10, 3, firstColumn + 4];
+      return { outline: roundedRectangle(0, 0, width, height, 6), extras: gridLines, textInset, middleY: headerRow + (height - headerRow) / 2 };
+    }
+    return { outline: roundedRectangle(0, 0, width, height, 10), extras: [], textInset: [6, 12, 6, 12], middleY: height / 2 };
   }
-  function edgeInset(shape, dy) {
-    const a = Math.abs(dy);
-    if (shape === 'hexagon') return 16 * a / (H / 2);
-    if (shape === 'pill') { const r = H / 2; return r - Math.sqrt(Math.max(0, r * r - a * a)); }
+
+  // A line meets a hexagon's slanted side, or a pill's round end, a little in from the box's edge.
+  function edgeInset(shape, distanceFromMiddle) {
+    if (shape === 'hexagon') {
+      return 16 * Math.abs(distanceFromMiddle) / (BOX_HEIGHT / 2);
+    }
+    if (shape === 'pill') {
+      const radius = BOX_HEIGHT / 2;
+      return radius - Math.sqrt(radius * radius - distanceFromMiddle * distanceFromMiddle);
+    }
     return 0;
   }
-  function shapeSvg(shape, stack, mini) {
-    // Key icons are drawn at a smaller natural size so the folds, caps and stands stay readable.
-    const w = mini ? 84 : W, h = mini ? 46 : H;
-    const g = geom(shape, w, h, RAD);
-    let s = '';
-    const copies = stack > 1 ? Math.min(2, stack - 1) : 0;
-    for (let i = copies; i >= 1; i--) s += `<path class="sh copy" transform="translate(${6 * i},${-6 * i})" d="${g.d}"/>`;
-    s += `<path class="sh main" d="${g.d}"/>`;
-    g.deco.forEach((d) => { s += `<path class="sh deco" d="${d}"/>`; });
-    if (stack > 1) {
-      s += mini ? `<g class="badge"><circle cx="${w - 2}" cy="0" r="8"/></g>`
-                : `<g class="badge"><circle cx="${w - 4}" cy="2" r="11"/><text x="${w - 4}" y="2" dy="0.36em" text-anchor="middle">${esc(stack)}</text></g>`;
+
+  function shapeSvg(shape, width, height) {
+    const parts = shapeParts(shape, width, height);
+    let svg = `<path class="outline" d="${parts.outline}"/>`;
+    for (const extra of parts.extras) {
+      svg += `<path class="extra" d="${extra}"/>`;
     }
-    return mini ? `<svg class="mini" viewBox="-10 -14 ${w + 22} ${h + 18}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${s}</svg>`
-                : `<svg class="shape" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}</svg>`;
+    return svg;
   }
 
-  /* ---------- Build elements once ---------- */
-  const flow = $('flow');
-  const SVGNS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(SVGNS, 'svg');
-  svg.setAttribute('class', 'links'); svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = '<defs>' +
-    '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path class="ah" d="M0,1L9,5L0,9Z"/></marker>' +
-    '<marker id="ah-lit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path class="ah-lit" d="M0,1L9,5L0,9Z"/></marker>' +
-    '</defs><g class="link-layer"></g>';
-  flow.appendChild(svg);
-  const linkLayer = svg.querySelector('.link-layer');
-
-  const stageEls = stages.map((s) => {
-    const el = document.createElement('div'); el.className = 'stage';
-    const h = document.createElement('h2'); h.textContent = s.heading || ''; el.appendChild(h);
-    flow.appendChild(el); return el;
-  });
-  const sepEls = stages.slice(1).map(() => { const el = document.createElement('div'); el.className = 'sep'; flow.appendChild(el); return el; });
-
-  const linkEls = links.map((l) => {
-    const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'link');
-    const halo = document.createElementNS(SVGNS, 'path'); halo.setAttribute('class', 'halo');
-    const ln = document.createElementNS(SVGNS, 'path'); ln.setAttribute('class', 'ln'); ln.setAttribute('marker-end', 'url(#ah)');
-    g.appendChild(halo); g.appendChild(ln); linkLayer.appendChild(g);
-    return { l, g, halo, ln };
-  });
-
-  const boxEls = {};
-  boxes.forEach((b) => {
-    const k = kindOf(b);
-    const el = document.createElement('button');
-    el.type = 'button'; el.className = 'box'; el.dataset.id = b.id;
-    el.style.setProperty('--fill', fillOf(k.colour));
-    el.setAttribute('aria-pressed', 'false');
-    el.setAttribute('aria-label', `${b.name}. ${k.label}.${b.stack > 1 ? ' ' + b.stack + ' alike, shown as one.' : ''} ${b.about || ''}`);
-    const g = geom(k.shape, W, H, RAD);
-    el.innerHTML = shapeSvg(k.shape, b.stack) +
-      `<span class="label" style="top:${g.ins[0]}px;right:${g.ins[1]}px;bottom:${g.ins[2]}px;left:${g.ins[3]}px"><span></span></span>`;
-    el.querySelector('.label span').textContent = b.name;
-    flow.appendChild(el);
-    boxEls[b.id] = el;
-    el.addEventListener('mouseenter', () => showTip(b));
-    el.addEventListener('mouseleave', () => { if (document.activeElement !== el || !el.matches(':focus-visible')) hideTip(); });
-    el.addEventListener('focus', () => showTip(b));
-    el.addEventListener('blur', hideTip);
-    el.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') showTip(b); });
-    el.addEventListener('click', () => select(state.sel === b.id ? null : b.id));
-  });
-
-  /* ---------- Key: only the kinds in use ---------- */
-  const used = [];
-  boxes.forEach((b) => { if (!used.includes(b.kind)) used.push(b.kind); });
-  const keyEl = $('key');
-  used.forEach((id) => {
-    const k = kindOf({ kind: id });
-    const li = document.createElement('li');
-    li.style.setProperty('--fill', fillOf(k.colour));
-    li.innerHTML = shapeSvg(k.shape, 0, true) + '<span></span>';
-    li.querySelector('span').textContent = k.label;
-    keyEl.appendChild(li);
-  });
-  if (boxes.some((b) => b.stack > 1)) {
-    const li = document.createElement('li');
-    li.style.setProperty('--fill', 'var(--card)');
-    li.innerHTML = shapeSvg('rounded', 3, true) + '<span class="note">Several alike, shown as one; the badge says how many</span>';
-    keyEl.appendChild(li);
+  function categoryChip(categoryName) {
+    const color = categoryByName[categoryName].color;
+    return `<span class="chip"><span class="swatch" style="--fill:${color}"></span>${escapeHtml(categoryName)}</span>`;
   }
 
-  /* ---------- Layout and line routing ---------- */
-  const scrollEl = $('flowScroll');
-  const pos = {};
-  let colX = [];
-  const layoutEl = document.querySelector('.layout');
-  // The side panel moves under the flow when the columns would not fit beside it at their closest spacing.
-  function placeRail() {
-    const pageW = layoutEl.clientWidth;
-    const need = (W + 60) * (nCols - 1) + W + 2 * 28 + 42;
-    layoutEl.classList.toggle('stacked', need > pageW - 324);
-  }
-  function layout() {
-    const avail = scrollEl.clientWidth;
-    // Once the panel has moved under the flow, columns may sit closer so a deep flow still fits the window.
-    const tight = layoutEl.classList.contains('stacked');
-    const padX = tight ? 20 : 28, headH = 58, padTop = 26, padBottom = 22, gapV = 30;
-    const minPitch = W + (tight ? 40 : 60), maxPitch = W + 190;
-    let pitch = nCols > 1 ? Math.max(minPitch, Math.min(maxPitch, (avail - 2 * padX - W) / (nCols - 1))) : 0;
-    const contentW = pitch * (nCols - 1) + W;
-    const totalW = Math.max(avail, contentW + 2 * padX);
-    const offX = Math.max(padX, (totalW - contentW) / 2);
-    colX = Array.from({ length: nCols }, (_, c) => offX + c * pitch);
+  /* ---------- Build the stages, lines and boxes ---------- */
 
-    const maxRows = Math.max(1, ...cols.map((c) => c.length));
-    const tallest = maxRows * H + (maxRows - 1) * gapV;
-    const bodyTop = headH + padTop;
-    cols.forEach((c, ci) => {
-      const n = c.length;
-      const step = n > 1 ? Math.min((tallest - H) / (n - 1), (H + gapV) * 1.6) : 0;
-      const span = (n - 1) * step + H;
-      const y0 = bodyTop + (tallest - span) / 2;
-      c.forEach((b, i) => {
-        const k = kindOf(b);
-        const g = geom(k.shape, W, H, RAD);
-        pos[b.id] = { x: colX[ci], y: y0 + i * step, col: ci, shape: k.shape, cy: g.cy };
-        const el = boxEls[b.id];
-        el.style.left = colX[ci] + 'px'; el.style.top = pos[b.id].y + 'px';
+  const mapElement = document.getElementById('map');
+  const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+  const linesSvg = document.createElementNS(SVG_NAMESPACE, 'svg');
+  linesSvg.setAttribute('class', 'lines');
+  linesSvg.innerHTML = '<defs>' +
+    '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">' +
+    '<path class="arrow" d="M0,1 L9,5 L0,9 Z"/></marker>' +
+    '<marker id="arrow-lit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">' +
+    '<path class="arrow-lit" d="M0,1 L9,5 L0,9 Z"/></marker>' +
+    '</defs>';
+  mapElement.appendChild(linesSvg);
+
+  const stageElements = [];
+  for (const stage of mapData.stages) {
+    const stageElement = document.createElement('div');
+    stageElement.className = 'stage';
+    stageElement.innerHTML = `<h2>${escapeHtml(stage.name)}</h2>`;
+    mapElement.appendChild(stageElement);
+    stageElements.push(stageElement);
+  }
+
+  // Each link is drawn twice: a wide see-through halo that glows when lit, and the line itself.
+  const linkElements = [];
+  for (const link of mapData.links) {
+    const group = document.createElementNS(SVG_NAMESPACE, 'g');
+    group.setAttribute('class', 'link');
+    group.innerHTML = `<path class="halo"/><path class="line ${lineStyleByName[link.line]}" marker-end="url(#arrow)"/>`;
+    linesSvg.appendChild(group);
+    linkElements.push({ link, group, halo: group.firstChild, line: group.lastChild });
+  }
+
+  const boxElements = {};
+  for (const box of mapData.boxes) {
+    const category = categoryByName[box.category];
+    const inset = shapeParts(category.shape, BOX_WIDTH, BOX_HEIGHT).textInset;
+    let svg = `<svg class="shape" width="${BOX_WIDTH}" height="${BOX_HEIGHT}" viewBox="0 0 ${BOX_WIDTH} ${BOX_HEIGHT}" aria-hidden="true">`;
+    svg += shapeSvg(category.shape, BOX_WIDTH, BOX_HEIGHT);
+    if (box.notes) {
+      svg += `<circle class="notes-mark" cx="${BOX_WIDTH - 4}" cy="4" r="4.5"/>`;
+    }
+    svg += '</svg>';
+    const labelPlace = `top:${inset[0]}px; right:${inset[1]}px; bottom:${inset[2]}px; left:${inset[3]}px`;
+
+    const boxElement = document.createElement('button');
+    boxElement.type = 'button';
+    boxElement.className = 'box';
+    boxElement.style.setProperty('--fill', category.color);
+    boxElement.setAttribute('aria-label', `${box.name}. ${box.category}. ${box.says}`);
+    boxElement.innerHTML = svg + `<span class="label" style="${labelPlace}"><span>${escapeHtml(box.name)}</span></span>`;
+    boxElement.addEventListener('mouseenter', () => showHoverCard(box));
+    boxElement.addEventListener('mouseleave', hideHoverCard);
+    boxElement.addEventListener('focus', () => showHoverCard(box));
+    boxElement.addEventListener('blur', hideHoverCard);
+    boxElement.addEventListener('click', () => select(selectedId === box.id ? null : box.id));
+    mapElement.appendChild(boxElement);
+    boxElements[box.id] = boxElement;
+  }
+
+  /* ---------- Key ---------- */
+
+  let keyHtml = '';
+  for (const category of mapData.categories) {
+    keyHtml += `<li style="--fill:${category.color}">`;
+    keyHtml += `<svg viewBox="-2 -2 88 50" aria-hidden="true">${shapeSvg(category.shape, 84, 46)}</svg>`;
+    keyHtml += `<span><b>${escapeHtml(category.name)}</b><span class="means">${escapeHtml(category.means)}</span></span></li>`;
+  }
+  for (const lineType of mapData.lines) {
+    keyHtml += '<li><svg viewBox="0 0 50 28" aria-hidden="true">';
+    keyHtml += `<path class="line ${lineType.style}" d="M2,14 H47" marker-end="url(#arrow)"/></svg>`;
+    keyHtml += `<span><b>${escapeHtml(capitalise(lineType.name))}</b></span></li>`;
+  }
+  if (mapData.boxes.some((box) => box.notes)) {
+    keyHtml += '<li><svg viewBox="0 0 50 28" aria-hidden="true"><circle class="notes-mark" cx="25" cy="14" r="4.5"/></svg>';
+    keyHtml += '<span>More to read when you click the box</span></li>';
+  }
+  document.getElementById('key').innerHTML = keyHtml;
+
+  /* ---------- Layout ---------- */
+
+  const scrollArea = document.getElementById('map-scroll');
+  const layoutElement = document.querySelector('.layout');
+  const boxPlace = {};
+  const columnX = [];
+
+  // The side panel moves under the map when the columns would not fit beside it at their closest spacing.
+  function placeSidePanel() {
+    const widthNeeded = (BOX_WIDTH + 60) * (columnCount - 1) + BOX_WIDTH + 98;
+    layoutElement.classList.toggle('panel-below', widthNeeded > layoutElement.clientWidth - 324);
+  }
+
+  function layOut() {
+    const panelBelow = layoutElement.classList.contains('panel-below');
+    const sidePadding = panelBelow ? 20 : 28;
+    const headingHeight = 58;
+    const firstBoxTop = headingHeight + 26;
+    const rowGap = 30;
+    const closest = BOX_WIDTH + (panelBelow ? 40 : 60);
+
+    // A map too wide for its frame shrinks as a whole, down to three quarters of full size.
+    // Past that it scrolls sideways.
+    const widthAtClosest = closest * (columnCount - 1) + BOX_WIDTH + 2 * sidePadding;
+    const scale = Math.max(0.75, Math.min(1, scrollArea.clientWidth / widthAtClosest));
+    mapElement.style.zoom = scale;
+    const availableWidth = Math.floor(scrollArea.clientWidth / scale);
+
+    // Columns spread out to fill the width, but stay close enough to look joined up,
+    // and far enough apart for lines to bend between them.
+    let columnStep = 0;
+    if (columnCount > 1) {
+      const furthest = BOX_WIDTH + 190;
+      const fitted = (availableWidth - 2 * sidePadding - BOX_WIDTH) / (columnCount - 1);
+      columnStep = Math.max(closest, Math.min(furthest, fitted));
+    }
+    const contentWidth = columnStep * (columnCount - 1) + BOX_WIDTH;
+    const mapWidth = Math.max(availableWidth, contentWidth + 2 * sidePadding);
+    const leftEdge = Math.max(sidePadding, (mapWidth - contentWidth) / 2);
+    for (let column = 0; column < columnCount; column++) {
+      columnX[column] = leftEdge + column * columnStep;
+    }
+
+    // Every column is centred on the tallest one. A shorter column spreads its boxes out,
+    // up to 1.6 times the usual spacing.
+    let mostRows = 1;
+    for (const boxes of boxesInColumn) {
+      mostRows = Math.max(mostRows, boxes.length);
+    }
+    const tallest = mostRows * BOX_HEIGHT + (mostRows - 1) * rowGap;
+    boxesInColumn.forEach((boxes, column) => {
+      let rowStep = 0;
+      if (boxes.length > 1) {
+        rowStep = Math.min((tallest - BOX_HEIGHT) / (boxes.length - 1), (BOX_HEIGHT + rowGap) * 1.6);
+      }
+      const columnHeight = (boxes.length - 1) * rowStep + BOX_HEIGHT;
+      const columnTop = firstBoxTop + (tallest - columnHeight) / 2;
+      boxes.forEach((box, row) => {
+        const shape = categoryByName[box.category].shape;
+        const y = columnTop + row * rowStep;
+        boxPlace[box.id] = { x: columnX[column], y, column, shape, middleY: shapeParts(shape, BOX_WIDTH, BOX_HEIGHT).middleY };
+        boxElements[box.id].style.left = columnX[column] + 'px';
+        boxElements[box.id].style.top = y + 'px';
       });
     });
-    const flowH = bodyTop + tallest + padBottom;
-    flow.style.width = totalW + 'px'; flow.style.height = flowH + 'px';
-    svg.setAttribute('width', totalW); svg.setAttribute('height', flowH);
 
-    const bp = Math.max(8, Math.min(24, (pitch - W) / 2 - 6));
-    stageEls.forEach((el, i) => {
-      const cs = stageCols[i]; if (!cs.length) return;
-      const left = colX[cs[0]] - bp, right = colX[cs[cs.length - 1]] + W + bp;
-      Object.assign(el.style, { left: left + 'px', width: (right - left) + 'px', height: flowH + 'px' });
-      el.classList.toggle('narrow', right - left < 250);
-    });
-    sepEls.forEach((el, i) => {
-      const a = stageCols[i], b = stageCols[i + 1];
-      const x = (colX[a[a.length - 1]] + W + colX[b[0]]) / 2;
-      Object.assign(el.style, { left: Math.round(x) + 'px', top: '12px', height: (flowH - 24) + 'px' });
+    const mapHeight = firstBoxTop + tallest + 22;
+    mapElement.style.width = mapWidth + 'px';
+    mapElement.style.height = mapHeight + 'px';
+    linesSvg.setAttribute('width', mapWidth);
+    linesSvg.setAttribute('height', mapHeight);
+
+    const stagePadding = Math.max(8, Math.min(24, (columnStep - BOX_WIDTH) / 2 - 6));
+    let firstColumn = 0;
+    mapData.stages.forEach((stage, index) => {
+      const lastColumn = firstColumn + stage.columns - 1;
+      const left = columnX[firstColumn] - stagePadding;
+      const right = columnX[lastColumn] + BOX_WIDTH + stagePadding;
+      const stageElement = stageElements[index];
+      stageElement.style.left = left + 'px';
+      stageElement.style.width = (right - left) + 'px';
+      stageElement.style.height = mapHeight + 'px';
+      stageElement.classList.toggle('narrow', right - left < 250);
+      firstColumn = lastColumn + 1;
     });
 
-    route(bodyTop, flowH, headH);
+    drawLines(mapHeight, headingHeight);
   }
 
-  function route(bodyTop, flowH, headH) {
-    // Free vertical gaps in each column, so long lines can pass between boxes instead of through them.
-    const gapsByCol = cols.map((c) => {
-      const gaps = []; let cur = headH + 6;
-      c.forEach((b) => { const p = pos[b.id]; gaps.push([cur, p.y - (b.stack > 1 ? 12 : 0)]); cur = p.y + H; });
-      gaps.push([cur, flowH - 4]);
+  /* ---------- Lines ---------- */
+
+  function drawLines(mapHeight, headingHeight) {
+    // The free space above, between and below the boxes of each column.
+    // A line that skips a column passes through one of these gaps, never through a box.
+    const gapsInColumn = boxesInColumn.map((boxes) => {
+      const gaps = [];
+      let gapTop = headingHeight + 6;
+      for (const box of boxes) {
+        gaps.push({ top: gapTop, bottom: boxPlace[box.id].y });
+        gapTop = boxPlace[box.id].y + BOX_HEIGHT;
+      }
+      gaps.push({ top: gapTop, bottom: mapHeight - 4 });
       return gaps;
     });
-    const plans = linkEls.map((le) => {
-      const A = pos[le.l.from], B = pos[le.l.to];
-      const ya = A.y + A.cy, yb = B.y + B.cy, xa = A.x + W, xb = B.x;
-      const via = [];
-      for (let k = A.col + 1; k < B.col; k++) {
-        const xm = colX[k] + W / 2;
-        const target = ya + (yb - ya) * ((xm - xa) / Math.max(1, xb - xa));
+
+    const routes = [];
+    for (const linkElement of linkElements) {
+      const start = boxPlace[linkElement.link.from];
+      const end = boxPlace[linkElement.link.to];
+      const startY = start.y + start.middleY;
+      const endY = end.y + end.middleY;
+      const passes = [];
+      for (let column = start.column + 1; column < end.column; column++) {
+        // Where a straight line would cross this column, then the nearest gap to that height.
+        const shareOfTheWay = (columnX[column] + BOX_WIDTH / 2 - (start.x + BOX_WIDTH)) / (end.x - (start.x + BOX_WIDTH));
+        const straightY = startY + (endY - startY) * shareOfTheWay;
         let best = null;
-        gapsByCol[k].forEach((g, gi) => {
-          const lo = g[0] + 10, hi = g[1] - 10; if (hi < lo) return;
-          const y = Math.max(lo, Math.min(hi, target)); const d = Math.abs(y - target);
-          if (!best || d < best.d) best = { d, y, gi, k, lo, hi, target };
+        gapsInColumn[column].forEach((gap, gapNumber) => {
+          const top = gap.top + 10;
+          const bottom = gap.bottom - 10;
+          if (bottom < top) {
+            return;
+          }
+          const y = Math.min(bottom, Math.max(top, straightY));
+          if (best === null || Math.abs(y - straightY) < Math.abs(best.y - straightY)) {
+            best = { column, gapNumber, top, bottom, straightY, y };
+          }
         });
-        via.push(best || { y: target, gi: -1, k, lo: -1e9, hi: 1e9, target });
+        passes.push(best);
       }
-      return { le, A, B, via, ya, yb };
-    });
-    // Lines sharing one gap sit side by side rather than on top of each other.
-    const groups = {};
-    plans.forEach((p) => p.via.forEach((v) => { (groups[v.k + ':' + v.gi] = groups[v.k + ':' + v.gi] || []).push(v); }));
-    Object.values(groups).forEach((vs) => {
-      vs.sort((a, b) => a.target - b.target);
-      const n = vs.length;
-      vs.forEach((v, i) => { v.y = Math.max(v.lo, Math.min(v.hi, v.y + (i - (n - 1) / 2) * 7)); });
-    });
-    // Spread several lines leaving or entering one box along its edge.
-    const outY = {}, inY = {};
-    boxes.forEach((b) => {
-      const o = plans.filter((q) => q.le.l.from === b.id).sort((q, r) => (q.via.length ? q.via[0].y : q.yb) - (r.via.length ? r.via[0].y : r.yb));
-      const so = o.length > 1 ? Math.min(9, (H * 0.45) / (o.length - 1)) : 0;
-      o.forEach((q, i) => { outY[q.le.l.from + '>' + q.le.l.to] = (i - (o.length - 1) / 2) * so; });
-      const n = plans.filter((q) => q.le.l.to === b.id).sort((q, r) => (q.via.length ? q.via[q.via.length - 1].y : q.ya) - (r.via.length ? r.via[r.via.length - 1].y : r.ya));
-      const si = n.length > 1 ? Math.min(9, (H * 0.45) / (n.length - 1)) : 0;
-      n.forEach((q, i) => { inY[q.le.l.from + '>' + q.le.l.to] = (i - (n.length - 1) / 2) * si; });
-    });
-    plans.forEach((q) => {
-      const key = q.le.l.from + '>' + q.le.l.to;
-      const dyA = outY[key] || 0, dyB = inY[key] || 0;
-      const pts = [[q.A.x + W - edgeInset(q.A.shape, dyA), q.A.y + q.A.cy + dyA]];
-      q.via.forEach((v) => { pts.push([colX[v.k] - 8, v.y]); pts.push([colX[v.k] + W + 8, v.y]); });
-      pts.push([q.B.x + edgeInset(q.B.shape, dyB) - 1, q.B.y + q.B.cy + dyB]);
-      let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
-      for (let i = 1; i < pts.length; i++) {
-        const [x1, y1] = pts[i - 1], [x2, y2] = pts[i];
-        if (Math.abs(y2 - y1) < 0.5) { d += `L${x2.toFixed(1)},${y2.toFixed(1)}`; continue; }
-        const dx = Math.max(24, (x2 - x1) * 0.5);
-        d += `C${(x1 + dx).toFixed(1)},${y1.toFixed(1)} ${(x2 - dx).toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
+      routes.push({ linkElement, start, end, startY, endY, passes, startShift: 0, endShift: 0 });
+    }
+
+    // Lines passing through the same gap sit side by side, 7px apart, not on top of each other.
+    const passesInGap = {};
+    for (const route of routes) {
+      for (const pass of route.passes) {
+        const gapName = pass.column + ':' + pass.gapNumber;
+        if (!passesInGap[gapName]) {
+          passesInGap[gapName] = [];
+        }
+        passesInGap[gapName].push(pass);
       }
-      q.le.ln.setAttribute('d', d); q.le.halo.setAttribute('d', d);
-    });
+    }
+    for (const passes of Object.values(passesInGap)) {
+      passes.sort((first, second) => first.straightY - second.straightY);
+      passes.forEach((pass, index) => {
+        const shift = (index - (passes.length - 1) / 2) * 7;
+        pass.y = Math.min(pass.bottom, Math.max(pass.top, pass.y + shift));
+      });
+    }
+
+    // Several lines leaving or entering one box spread along its edge, in the order they head off,
+    // so they do not cross as they leave.
+    function spreadAlongEdge(routesAtEdge, shiftName, headingY) {
+      routesAtEdge.sort((first, second) => headingY(first) - headingY(second));
+      let spacing = 0;
+      if (routesAtEdge.length > 1) {
+        spacing = Math.min(9, (BOX_HEIGHT * 0.45) / (routesAtEdge.length - 1));
+      }
+      routesAtEdge.forEach((route, index) => {
+        route[shiftName] = (index - (routesAtEdge.length - 1) / 2) * spacing;
+      });
+    }
+    for (const box of mapData.boxes) {
+      const leaving = routes.filter((route) => route.linkElement.link.from === box.id);
+      spreadAlongEdge(leaving, 'startShift', (route) => (route.passes.length ? route.passes[0].y : route.endY));
+      const entering = routes.filter((route) => route.linkElement.link.to === box.id);
+      spreadAlongEdge(entering, 'endShift', (route) => (route.passes.length ? route.passes[route.passes.length - 1].y : route.startY));
+    }
+
+    for (const route of routes) {
+      const points = [];
+      points.push([route.start.x + BOX_WIDTH - edgeInset(route.start.shape, route.startShift), route.startY + route.startShift]);
+      for (const pass of route.passes) {
+        points.push([columnX[pass.column] - 8, pass.y]);
+        points.push([columnX[pass.column] + BOX_WIDTH + 8, pass.y]);
+      }
+      points.push([route.end.x + edgeInset(route.end.shape, route.endShift) - 1, route.endY + route.endShift]);
+
+      // Straight where two points are level; otherwise a smooth S-bend that leaves and arrives flat.
+      let path = `M${points[0][0]},${points[0][1]}`;
+      for (let index = 1; index < points.length; index++) {
+        const [fromX, fromY] = points[index - 1];
+        const [toX, toY] = points[index];
+        if (Math.abs(toY - fromY) < 0.5) {
+          path += ` L${toX},${toY}`;
+        } else {
+          const bend = Math.max(24, (toX - fromX) / 2);
+          path += ` C${fromX + bend},${fromY} ${toX - bend},${toY} ${toX},${toY}`;
+        }
+      }
+      route.linkElement.line.setAttribute('d', path);
+      route.linkElement.halo.setAttribute('d', path);
+    }
   }
 
-  /* ---------- Hover card ---------- */
-  const tip = $('tip');
-  function chip(k) { return `<span class="chip"><span class="sw" style="--fill:${fillOf(k.colour)}"></span>${esc(k.label)}</span>`; }
-  function showTip(b) {
-    const k = kindOf(b), el = boxEls[b.id];
-    tip.innerHTML = `<div class="tip-name">${esc(b.name)}</div>${chip(k)}<p>${esc(b.about)}</p>`;
-    const r = el.getBoundingClientRect();
-    const tw = tip.offsetWidth, th = tip.offsetHeight;
-    let top = r.top - th - 12; if (top < 8) top = r.bottom + 12;
-    const left = Math.max(8, Math.min(window.innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
-    tip.style.left = left + 'px'; tip.style.top = top + 'px';
-    tip.classList.add('on');
-  }
-  function hideTip() { tip.classList.remove('on'); }
+  /* ---------- Hover ---------- */
 
-  /* ---------- Selection: light the trail ---------- */
-  const panel = $('panel');
-  const state = { sel: null };
-  const names = (ids) => ids.map((id) => byId[id].name).join('; ');
-  function renderPanel() {
-    if (!state.sel) {
+  const hoverCard = document.getElementById('hover-card');
+
+  function showHoverCard(box) {
+    hoverCard.innerHTML = `<b>${escapeHtml(box.name)}</b>${categoryChip(box.category)}<p>${escapeHtml(box.says)}</p>`;
+    const boxRect = boxElements[box.id].getBoundingClientRect();
+    let top = boxRect.top - hoverCard.offsetHeight - 12;
+    if (top < 8) {
+      top = boxRect.bottom + 12;
+    }
+    let left = boxRect.left + boxRect.width / 2 - hoverCard.offsetWidth / 2;
+    left = Math.max(8, Math.min(window.innerWidth - hoverCard.offsetWidth - 8, left));
+    hoverCard.style.left = left + 'px';
+    hoverCard.style.top = top + 'px';
+    hoverCard.classList.add('on');
+  }
+
+  function hideHoverCard() {
+    hoverCard.classList.remove('on');
+  }
+
+  /* ---------- Click ---------- */
+
+  const panel = document.getElementById('panel');
+  let selectedId = null;
+
+  function showPanel() {
+    if (selectedId === null) {
       panel.innerHTML = '<p class="card-title">Follow a trail</p>' +
-        '<p class="hint">Point at any box for a short description. Click a box to light up everything that feeds it and everything it feeds.</p>' +
+        '<p class="hint">Point at a box for a short description. Click a box to light up everything before and after it.</p>' +
         '<p class="hint">Click empty space or press Esc to clear.</p>';
       return;
     }
-    const b = byId[state.sel], k = kindOf(b);
-    let html = `<p class="card-title">Selected</p><h2>${esc(b.name)}</h2>${chip(k)}<p>${esc(b.about)}</p>`;
-    if (isOutput(b)) {
-      html += `<h3>What feeds this</h3><p>${esc(b.feeds || ('Fed by ' + names(ins[b.id].map((l) => l.from)) + '.'))}</p>`;
-    } else {
-      const from = ins[b.id].map((l) => l.from), to = outs[b.id].map((l) => l.to);
-      html += `<h3>Comes from</h3><p>${from.length ? esc(names(from)) : 'Nothing inside this project: this is where data comes in.'}</p>`;
-      html += `<h3>Goes into</h3><p>${to.length ? esc(names(to)) : 'Nothing yet.'}</p>`;
+    const box = boxById[selectedId];
+    let html = `<h2>${escapeHtml(box.name)}</h2>${categoryChip(box.category)}<p>${escapeHtml(box.says)}</p>`;
+    if (box.notes) {
+      html += '<ul>';
+      for (const note of box.notes) {
+        html += `<li>${escapeHtml(note)}</li>`;
+      }
+      html += '</ul>';
     }
-    html += '<button type="button" class="clear">Clear selection</button>';
+    // For a line from A to B named "holds up" with reverse "waits on": A says "Holds up: B", B says "Waits on: A".
+    html += '<div class="linked">';
+    for (const lineType of mapData.lines) {
+      const after = linksOutOf[box.id].filter((link) => link.line === lineType.name).map((link) => boxById[link.to].name);
+      const before = linksInto[box.id].filter((link) => link.line === lineType.name).map((link) => boxById[link.from].name);
+      if (after.length) {
+        html += `<p><b>${escapeHtml(capitalise(lineType.name))}:</b> ${escapeHtml(after.join(', '))}</p>`;
+      }
+      if (before.length) {
+        html += `<p><b>${escapeHtml(capitalise(lineType.reverse))}:</b> ${escapeHtml(before.join(', '))}</p>`;
+      }
+    }
+    html += '</div><button type="button" class="clear">Clear selection</button>';
     panel.innerHTML = html;
-    panel.querySelector('.clear').addEventListener('click', () => { const id = state.sel; select(null); if (boxEls[id]) boxEls[id].focus(); });
+    panel.querySelector('.clear').addEventListener('click', () => {
+      const boxToFocus = boxElements[selectedId];
+      select(null);
+      boxToFocus.focus();
+    });
   }
+
+  // Every box reached by following lines backwards, or forwards, from the given box.
+  function boxesReached(startId, linksOf, nextId) {
+    const reached = new Set();
+    const toVisit = [startId];
+    while (toVisit.length) {
+      for (const link of linksOf[toVisit.pop()]) {
+        const id = nextId(link);
+        if (!reached.has(id)) {
+          reached.add(id);
+          toVisit.push(id);
+        }
+      }
+    }
+    return reached;
+  }
+
   function select(id) {
-    state.sel = id && byId[id] ? id : null;
-    const up = new Set(), down = new Set();
-    if (state.sel) {
-      const walk = (x, edges, pick, set) => edges[x].forEach((l) => { const n = pick(l); if (!set.has(n)) { set.add(n); walk(n, edges, pick, set); } });
-      walk(state.sel, ins, (l) => l.from, up);
-      walk(state.sel, outs, (l) => l.to, down);
+    selectedId = id;
+    let before = new Set();
+    let after = new Set();
+    if (id !== null) {
+      before = boxesReached(id, linksInto, (link) => link.from);
+      after = boxesReached(id, linksOutOf, (link) => link.to);
     }
-    const lit = new Set([state.sel, ...up, ...down]);
-    flow.classList.toggle('has-sel', !!state.sel);
-    boxes.forEach((b) => {
-      const el = boxEls[b.id];
-      el.classList.toggle('lit', !!state.sel && lit.has(b.id));
-      el.classList.toggle('sel', b.id === state.sel);
-      el.setAttribute('aria-pressed', b.id === state.sel ? 'true' : 'false');
-    });
-    linkEls.forEach((le) => {
-      const { from, to } = le.l;
-      const on = !!state.sel && ((up.has(from) && (to === state.sel || up.has(to))) || ((from === state.sel || down.has(from)) && down.has(to)));
-      le.g.classList.toggle('lit', on);
-      le.ln.setAttribute('marker-end', on ? 'url(#ah-lit)' : 'url(#ah)');
-      if (on) linkLayer.appendChild(le.g);
-    });
-    renderPanel();
-    floatPanel();
+    mapElement.classList.toggle('has-selection', id !== null);
+
+    for (const box of mapData.boxes) {
+      const isLit = box.id === id || before.has(box.id) || after.has(box.id);
+      boxElements[box.id].classList.toggle('lit', isLit);
+      boxElements[box.id].classList.toggle('selected', box.id === id);
+    }
+
+    // A line is lit when it is part of the trail into the box or the trail out of it.
+    for (const linkElement of linkElements) {
+      const from = linkElement.link.from;
+      const to = linkElement.link.to;
+      const onTrailIn = before.has(from) && (to === id || before.has(to));
+      const onTrailOut = (from === id || after.has(from)) && after.has(to);
+      const isLit = onTrailIn || onTrailOut;
+      linkElement.group.classList.toggle('lit', isLit);
+      linkElement.line.setAttribute('marker-end', isLit ? 'url(#arrow-lit)' : 'url(#arrow)');
+      if (isLit) {
+        linesSvg.appendChild(linkElement.group);
+      }
+    }
+    showPanel();
+    placePanel();
   }
 
-  // When the side panel sits under the flow, an open panel becomes a bar along the bottom of the window.
-  // The page gets as much padding at its foot as the bar is tall, so every box can be scrolled clear of it,
-  // and the clicked box is scrolled into view above the bar.
-  const railEl = document.querySelector('.rail'), wrapEl = document.querySelector('.flow-wrap');
-  function floatPanel() {
-    const below = railEl.getBoundingClientRect().top >= wrapEl.getBoundingClientRect().bottom - 1;
-    const on = !!state.sel && below;
-    panel.classList.toggle('floating', on);
-    document.body.style.paddingBottom = on ? (panel.offsetHeight + 16) + 'px' : '';
-    if (on) {
-      const r = boxEls[state.sel].getBoundingClientRect(), barTop = window.innerHeight - panel.offsetHeight;
-      if (r.bottom > barTop - 12) window.scrollBy({ top: r.bottom - barTop + 24, behavior: 'auto' });
+  // When the side panel sits under the map, an open panel becomes a bar along the bottom of the window,
+  // and the clicked box is scrolled clear of it.
+  const rail = document.querySelector('.rail');
+  const mapCard = document.querySelector('.map-card');
+  function placePanel() {
+    const railIsBelowMap = rail.getBoundingClientRect().top >= mapCard.getBoundingClientRect().bottom - 1;
+    const floating = selectedId !== null && railIsBelowMap;
+    panel.classList.toggle('floating', floating);
+    document.body.style.paddingBottom = floating ? (panel.offsetHeight + 16) + 'px' : '';
+    if (floating) {
+      const boxBottom = boxElements[selectedId].getBoundingClientRect().bottom;
+      const barTop = window.innerHeight - panel.offsetHeight;
+      if (boxBottom > barTop - 12) {
+        window.scrollBy(0, boxBottom - barTop + 24);
+      }
     }
   }
 
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('.box') || e.target.closest('.rail')) return;
-    if (state.sel) select(null);
-    hideTip();
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('.box') || event.target.closest('.rail')) {
+      return;
+    }
+    if (selectedId !== null) {
+      select(null);
+    }
+    hideHoverCard();
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideTip(); if (state.sel) select(null); } });
-  scrollEl.addEventListener('scroll', hideTip, { passive: true });
-  window.addEventListener('scroll', hideTip, { passive: true });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      hideHoverCard();
+      if (selectedId !== null) {
+        select(null);
+      }
+    }
+  });
+  window.addEventListener('scroll', hideHoverCard, { passive: true });
+  scrollArea.addEventListener('scroll', hideHoverCard, { passive: true });
 
   /* ---------- Start ---------- */
-  document.body.classList.add('no-anim');
-  placeRail();
-  layout();
-  // React to width only: the floating panel changes the page's height, which must not set this off again.
-  let railW = layoutEl.clientWidth;
-  new ResizeObserver(() => { const w = layoutEl.clientWidth; if (Math.abs(w - railW) > 0.5) { railW = w; placeRail(); floatPanel(); } }).observe(layoutEl);
-  const want = new URLSearchParams(location.search).get('select');
-  select(want && byId[want] ? want : null);
-  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('no-anim')));
-  let lastW = scrollEl.clientWidth;
-  new ResizeObserver(() => { const w = scrollEl.clientWidth; if (Math.abs(w - lastW) > 0.5) { lastW = w; hideTip(); layout(); } }).observe(scrollEl);
+
+  placeSidePanel();
+  layOut();
+  select(null);
+
+  // Redraw when the page gets wider or narrower. Height is ignored: the floating panel changes it.
+  let lastWidth = layoutElement.clientWidth;
+  new ResizeObserver(() => {
+    if (Math.abs(layoutElement.clientWidth - lastWidth) < 0.5) {
+      return;
+    }
+    lastWidth = layoutElement.clientWidth;
+    hideHoverCard();
+    placeSidePanel();
+    layOut();
+    placePanel();
+  }).observe(layoutElement);
 })();
 </script>
 </body>

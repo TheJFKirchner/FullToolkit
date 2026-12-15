@@ -1,0 +1,20 @@
+/* MH-07 ledger-strip, copied from the design library. Edit freely. Dark band, title left, a ledger of facts on the right. */
+.ls { --gut: max(32px, calc((100% - var(--page-width, 1040px)) / 2)); font-family: var(--body-font); display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px 56px; align-items: end; box-sizing: border-box; padding: 36px var(--gut) 32px; background: var(--band); color: var(--on-band); border-bottom: 5px solid var(--orange); }
+.ls-logo { margin-bottom: 14px; color: var(--on-band); }
+.ls-logo:empty { display: none; }
+.ls-logo > * { display: block; width: auto; height: 28px; max-width: 160px; }
+.ls h1 { margin: 0; font-family: var(--heading-font); font-weight: var(--heading-weight); font-style: italic; font-size: 38px; line-height: 1.12; letter-spacing: 0; color: var(--on-band); text-wrap: balance; overflow-wrap: break-word; }
+.ls-desc { margin: 12px 0 0; max-width: 34em; font-size: 16px; line-height: 1.5; color: color-mix(in srgb, var(--on-band) 78%, var(--band)); text-wrap: pretty; }
+.ls-desc:empty { display: none; }
+.ls-ledger { margin: 0; padding: 0 0 0 20px; border-left: 2px solid var(--orange); display: flex; flex-direction: column; gap: 12px; }
+.ls-row { display: flex; flex-direction: column; gap: 2px; }
+.ls-row:has(dd:empty) { display: none; }
+.ls-ledger:not(:has(dd:not(:empty))) { display: none; }
+.ls dt { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--orange); }
+.ls dd { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 500; color: var(--on-band); }
+@media (max-width: 800px) {
+  .ls { grid-template-columns: 1fr; padding-top: 28px; }
+  .ls-ledger { padding: 14px 0 0; border-left: 0; border-top: 2px solid var(--orange); flex-direction: row; flex-wrap: wrap; gap: 12px 28px; }
+  .ls h1 { font-size: 30px; }
+}
+@media (max-width: 640px) { .ls { --gut: 16px; } }

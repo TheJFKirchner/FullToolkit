@@ -1,143 +1,136 @@
 ---
 name: create-documentation-map
-description: Build or update a one-page picture of how a project fits together - where its data comes from, what is built from it, what people see - for a reader who does not know code. Started only by the user (`/create-documentation-map`, `/create-documentation-map <folder>`, `/create-documentation-map what feeds the dashboard`).
+description: Build or update a one-page picture of how something fits together - a project, a method, a process, who relies on whom - for a senior reader. The categories are made for each map in an interview, never preset. Started only by the user (`/create-documentation-map`, `/create-documentation-map the reserving method`, `/create-documentation-map what feeds the dashboard`).
 disable-model-invocation: true
 ---
 
 # Create documentation map
 
-One HTML page that opens in a browser with no internet. A flow read left to right: where the data comes from, what is built from it, what people see. Lines join them.
+One HTML page that opens in a browser with no internet: boxes in named stages, read left to right, joined by lines. It can map anything the user wants to show.
 
-The reader is senior and does not know code. They want to trust how the work fits together, not learn how it runs.
+- No preset categories. First learn what the thing is, then make categories that fit it and the relationship the user wants to see.
+- You interview, choose what goes on, and write the map file. A script draws the page from it.
 
-- A script collects, draws and checks.
-- What the project already says about itself is taken as it stands.
-- Haiku readers read only the code nothing describes.
-- You ask, decide what is shown as what, and correct.
-- You open no script, query or data file. You read what the script prints, the choices file, the words file, and a document `look` names (a README, a plan, a map, an index, refresh steps).
-
-`<skill>` = this skill's folder. `<map>` = `<folder>/documentation-map/<name>.json`, the map file kept beside the page. Every path in a command: full, in quotes.
-
-| To do this | Run |
-| --- | --- |
-| See what a folder holds. Saves nothing | `python <skill>/scripts/docmap.py look "<folder>"` |
-| Start a map | `python <skill>/scripts/docmap.py start "<folder>" --name <name>` |
-| Build it, or update it | `python <skill>/scripts/docmap.py build "<map>"` |
-| Write the choices file out again | `python <skill>/scripts/docmap.py choices "<map>"` |
-| Finish | `python <skill>/scripts/docmap.py finish "<map>"` |
-
-## Ask
-
-One message, after `look`. Only what the user has not said.
-
-- Which part. Name what `look` found, so they pick from real names:
-  - everything, or
-  - one thing and what feeds it ("what feeds the Excel pack"), or
-  - one thing and where it goes ("where does the claims file end up").
-- The title, and who the page is for. Suggest both.
-- What the project is for, in a sentence, when no document `look` names says it.
-- Copies and trial versions of a thing: recommend leaving them off.
-- More than about 30 things to show: recommend one part.
-- A map of that part already exists: say so, and update it ("An update").
+`<skill>` = this skill's folder. `<map>` = `<folder>/documentation-map/<name>.json`. The user says where to put it: there. `<folder>`: the folder the user named; none, the project's folder; no project, the folder the session is in. `<name>`: two or three plain words with dashes.
 
 ## Steps
 
-1. `look`. The folder is the project: the smallest folder that holds all of the work. The user named a project, or a part inside one ("the Excel file in client-d"): that project's folder. None named: the folder the session is in.
-2. Ask.
-3. `start`. `<name>`: two or three plain words for the part, with dashes (`whole-project`, `claims-dashboard`). It writes the choices file and prints where.
-4. Read the choices file and set it ("The choices file"): the title, who it is for, the purpose, the part to show. Check every output, every kind and what is ignored. Then "Documentation first".
-5. `build`. It lists the readers to send, or writes the page.
-   - Readers to send: send them ("Readers"), then `build` again.
-   - Repeat until it writes the page.
-6. Read what `build` prints.
-   - A failed check: fix it in the choices file, `build` again.
-   - Not placed, and it belongs on the map: `build` says why. A wrong `what`, `kind` or `ignore` is yours to fix. A reader's doubt is not: leave it off.
-   - Two rounds of fixes at most; then tell the user what still fails.
-   - An output that still cannot be placed: ask the user. Leave it off (`what: skip`), or stop there.
-7. The checks pass and `build` says wording waits for a check: send one word check ("Readers"). Then write the rewording file `build` named, and `build` again.
-   - Each change that keeps the meaning: its line, as the reader gave it. Over a limit (five words for a name, 20 for a sentence): shorten it first.
-   - Nothing to change: the one line `all clear`.
-   - The word check failed twice: the one line `not checked`, and say so in your reply.
-8. `finish`. Reply: the page as a link, what it shows in one line, what was left off and why, each doubt a reader had, what came from documentation and was not checked against the code, and on an update what changed.
-   - Say only what `build` and `finish` printed. Never describe a file you did not see.
+1. **Ask**, then **Understand**.
+2. **Propose**. Wait for yes.
+3. Write `<map>` ("The map file").
+4. `python "<skill>/scripts/build_map.py" "<map>"`. It writes the page beside the map file and prints how many columns wide it is, or says what to fix. Over eight columns: shorten the longest chain (merge two steps, or make one a note) and build again.
+5. Reply: the page as a link, what it shows in one line, what was left off, and which boxes rest only on the user's word.
 
-## Documentation first
+## Ask
 
-What the project says about itself wins over a reader. Never send a reader to confirm it.
+One message. Only what the user has not said, each with your recommendation.
 
-- The script takes for itself: a code file's top comment that says what it reads and writes, and an output's own map or settings file that names what it takes in. `build` lists these as settled.
-- Yours: a document `look` names that says what feeds what. Read it. Each link it states goes in `links`; each code file or output it settles goes in `documented`. Only what it says outright, nothing inferred.
-- A reader goes only to what is left.
-- A settled thing's `name` and `says`: the document's own words for it. None: the script's plain default stands.
-- The user says "check it against the code": `python <skill>/scripts/docmap.py build "<map>" --read-all`. Every file gets a reader, the code wins, and `build` lists where the two differ. Pass that on.
+- What to map, and where it is described: a folder, documents, their own account, or a mix.
+- The relationship to show: what relies on what, who hands to whom, what drives the answer.
+- What must be on it, and what must stay off.
+- Who it is for. Default: the user's manager's manager.
 
-## The choices file
+A map of it already exists: "An update".
 
-`start` fills it with its best guess. Change what is wrong. Whatever you change is kept through every later update.
+## Understand
 
-`build` writes it afresh: read it again before each change.
+Before you think of a category.
 
-| Field | Set it to |
-| --- | --- |
-| `title`, `for` | As agreed with the user |
-| `purpose` | One plain sentence, 20 words at most: what the project is for. From the user or a document, never a guess. The script writes the rest of the words at the top, and each output's "what feeds this", from the map |
-| `show` | `everything`, or a list of the paths of the things the user named, as `things` gives them. Each brings what feeds it and what it feeds |
-| `things` | One entry per thing that could be a box. See below |
-| `kinds` | Each kind's shape and colour |
-| `links` | `add` and `remove`, each a list of `[from, to]` pairs, by path or by box name: a line the script missed, or one that is wrong. Only what a document or the user says |
-| `documented` | Code files and output folders whose links a document gives. No reader goes to them |
-| `ignore` | Folders and files that are no part of the work: old copies, scratch, tests |
+- A document (a README, a plan, a memo): read it yourself.
+- Code, a large folder or a very long document: "Readers".
+- What nothing written says (which team supplies it, who signs off, why a method was chosen): ask the user, in one second message.
+- Still unknown: leave it off and say so. Never draw a guess.
 
-A thing:
+## What to flag
 
-- `what`: `source` (where data starts), `built` (a data file the project makes), `output` (what people see), `skip` (no part of the work: it and its lines go).
-- An output is one box. Mark its folder `output` and everything inside is hidden.
-- `kind`: what this reader would call it ("Database table", "File from finance", "Prepared data", "Dashboard", "Excel pack"). Yours to choose, folder by folder. Three to seven kinds on a page.
-- `name`: five words at most, as the reader would say it. Never a file name. No two boxes share one.
-- `says`: one sentence, 20 words at most. What it is. Never how the code works.
-- `show`: `auto`, `yes` or `no`. On `auto` the script leaves out a file that exists only on the way to another file, and shows a set of alike files as one stack. On `no` the box is hidden and its lines pass through.
+What the user asked for comes first. Then add what the reader would ask about, or need in order to trust the work. Often:
 
-A kind:
+- key methodology
+- key steps
+- key assumption tables
+- key reliances on other teams
 
-- One shape and one light colour, the same everywhere on the page. No two kinds alike.
-- Any colour. The shapes on offer, and colours that go together, are listed in the choices file.
+A prompt for your thinking, not a list of categories. Skip what this subject does not have.
 
-The readers fill `name` and `says`; for a settled thing the script does. Change one only to the words the user or a document uses for that thing, or to fix a failed check. Never describe a thing from its file name alone.
+- The thing being explained (the result, the decision, the hand-out) is a box too: the lines lead to it.
+- Leave out, notes included: file names, code, minor steps, routine checks and their tolerances, workarounds, one-off fixes, results, and anything that changes each period (a date, a setting, a current value).
+- A step is key when it changes the answer, or hands the work to someone else. A check that only confirms the answer is routine.
+- A box: the reader would ask about it by name, or more than one thing depends on it. Anything else worth saying: a note on the box it belongs to.
+- An assumption: what it is, what it drives, who owns it. Its value only when it is a settled choice of method.
+- 8 to 25 boxes. More: merge, or recommend mapping one part.
+
+## Propose
+
+In chat, before any file is written:
+
+- The title, the reader, and the purpose in a sentence.
+- Categories: a table of category, what it marks, the boxes in it. Three to six.
+- Stages, left to right. Two to six. Whatever orders this subject: steps, phases, teams, levels of detail.
+- Lines: what each kind means. One to three.
+- Left off, and why.
+
+Test each category:
+
+- It is in words the reader uses for this subject.
+- It marks a difference the reader cares about.
+- Every box fits exactly one.
+- The whole set would suit any other subject just as well ("Inputs, Steps, Outputs"): too general. Make it again.
+
+## The map file
+
+The example shows the form only. Never borrow its categories, stages or lines.
+
+```json
+{
+  "title": "How a new cafe opens",
+  "for": "Regional director",
+  "purpose": "Shows what must be settled before opening day, and who settles it.",
+  "stages": ["Choose the site", "Get ready"],
+  "categories": [
+    {"name": "Sign-off", "means": "Someone outside the team must agree", "shape": "hexagon", "color": "#FDE8D6"},
+    {"name": "Our work", "means": "The opening team does it", "shape": "rounded", "color": "#DCEFFC"}
+  ],
+  "lines": [
+    {"name": "holds up", "reverse": "waits on", "style": "solid"}
+  ],
+  "boxes": [
+    {"id": "lease", "name": "Lease signed", "category": "Sign-off", "stage": "Choose the site",
+     "says": "The landlord agrees the terms for ten years.",
+     "notes": ["Legal reads it first"], "source": "user"},
+    {"id": "fit-out", "name": "Kitchen fitted", "category": "Our work", "stage": "Get ready",
+     "says": "The kitchen is built to the standard layout.", "source": "docs/opening-plan.md"}
+  ],
+  "links": [
+    {"from": "lease", "to": "fit-out", "line": "holds up"}
+  ]
+}
+```
+
+- `name` of a box: five words at most, as the reader would say it. No two the same.
+- `says`: what it is and why it matters, 20 words at most.
+- `says`, `notes` and lines hold only what the source or the user said. Never fill in from general knowledge.
+- `notes`: up to three short ones, shown when the box is clicked. Leave the field out when there are none.
+- `source`: the file or document it came from, or `user`. Kept for updates, never shown on the page.
+- A line reads "<from> <name> <to>": "Lease signed holds up Kitchen fitted". `reverse` is the same line read from the other end. Read each line aloud both ways: not a true sentence, use another kind of line or drop it. A box with no line is a question for the user.
+- A line stays in its stage or goes to a later one, and never loops back. Work that comes back is a note.
+- Inside a stage the script places a box one column after the ones that lead to it. Plan for six columns in all, eight at most: keep chains inside a stage short.
+- Plain words throughout: nothing the reader would have to look up.
+- Categories: one shape and one light colour each. Shapes: `rounded`, `pill`, `hexagon`, `cylinder`, `folded-sheet`, `grid`. Colours that go together: `#DCEFFC` sky, `#DDF5E6` mint, `#FDF1CF` butter, `#E9E4FB` lavender, `#FCE3E3` blush, `#D5F3EF` aqua, `#FDE8D6` peach.
+- `style`: `solid`, `dashed` or `dotted`.
 
 ## Readers
 
-Plain Haiku agents: the Agent tool, `general-purpose`, `model: haiku`.
+Agent tool, `general-purpose`, `model: sonnet`. One per part of the work, all in one message. More than five: say how many and wait for yes.
 
-- One reader per prompt `build` prints. Send each prompt as it is. All in one message.
-- More than 20: say how many and wait for yes.
-- `build` says a reader left no answer: send that prompt once more. Still none: leave it.
-- A reader replies `stuck`: leave it. `build` lists that file as not placed.
-- The word check: one reader. Prompt: `Read <skill>/word-check-brief.md and do what it says. Words file: <the file build named>.`
-- Never read a file for a reader. Never write or change a reader's answer, or the words file.
+Prompt: `Read <skill>/reader-brief.md and do what it says. Subject: <what is being mapped>. Look in: <the folder or document>. Wanted: <what the user asked to see>.`
 
-## A correction
+## A correction or an update
 
-"Rename that box", "that sentence is wrong", "that line is wrong", "leave that out":
-
-1. `choices`, then change it in the choices file.
-2. `build`, then `finish`. No readers.
-
-## An update
-
-"Update the map", or the part asked for already has a map:
-
-1. `build`. Only what is new or changed, and not settled by documentation, gets a reader. Nothing changed: no reader runs.
-2. Steps 5 to 8. `build` prints what was added, removed and reworded: pass that on.
-
-## Rules
-
-- Files, never data: no figures, no rows, no findings.
-- No file name, command or code word on the page.
-- Nothing in the folder changes except its `documentation-map/` folder. After `finish` it holds the page and the map file, nothing else.
-- Never edit the page or the map file. The page is rebuilt from the map file.
-- A thing the map cannot place is left off and listed to the user. Never drawn on a guess.
+- "Rename that box", "that line is wrong", "leave that out": change the map file, build. No readers, no proposal.
+- "Update the map": read the map file. One reader checks the boxes against their `source`: prompt as above, with the boxes and sources under `Wanted:`. Ask the user about the ones whose source is `user`. Show what would change, wait for yes, then change the map file and build.
+- Never edit the page: the next build replaces it.
 
 ## Needs
 
 - Python 3.10 or later; nothing to install.
-- A sign-in that allows the `haiku` model.
+- A sign-in that allows the `sonnet` model.

@@ -1,55 +1,37 @@
 # Reader brief
 
-Your prompt gives three things:
+Your prompt gives:
 
-- `Project:` the project's folder.
-- `Read:` the one thing in it for you to read. A code file, or a folder.
-- where to write your answer.
+- `Subject:` what is being mapped.
+- `Look in:` the folder or document to read.
+- `Wanted:` what the user asked to see, or boxes of an existing map to check.
 
-Your answer feeds a picture for a senior manager who does not know code.
+Your reply feeds a one-page picture for a senior manager. Report what is there. Someone else chooses the categories.
 
-## `Read:` is a code file
+## Read
 
-Read that one file. Say what it takes in and what it makes.
+- Start with what describes the work: a README, a plan, the notes at the top of a code file. Then the few files that carry the main steps.
+- Do not read everything. Open no data file.
 
-- Everything the file takes in: a data file, or a database table.
-- Everything it makes: a data file, a spreadsheet, a page, a picture.
-- Only what this file does. Another code file it runs or borrows from: a `calls:` line. Do not open it.
+## Report
 
-## `Read:` is a folder
+What is `Wanted:` first. Then, where the subject has it:
 
-The folder is one finished thing people see: a dashboard, a report, a deck, a site. Say what it is and what it takes in from outside itself.
+- What the thing is for, in a sentence.
+- The main steps, in order.
+- Each method chosen, and the reason if one is written down.
+- Each assumption or table of assumptions: what it drives, and who sets it.
+- Each thing that comes from another team or system.
+- What depends on what.
 
-- Look only inside that folder. Search it (Grep) for the data it reads. Open only the few files that name data or say what the thing is: its settings, its main page, the code that loads data.
-- Everything it takes in from outside that folder: one `takes:` line each. Another finished thing it borrows from counts. Files inside the folder are part of it: leave them out.
-- One `makes:` line, for the folder itself: its path, its name, what it is. Never the project.
-
-## Both
-
-- Not data: settings, logs, temporary files. Leave them out.
-- Check each path with Glob. Not there yet because the code makes it: keep it, as the code writes it.
-- A name built from parts (a month in the file name): write the pattern, `data/paid_*.csv`.
-- Open no data file.
-
-## Write
-
-The answer file, in exactly this form. One thing per line. A line with nothing to say is left out.
-
-```
-file: <the Read: path>
-takes: <path, or database <name>.<table>> | <name> | <what it is>
-makes: <path> | <name> | <what it is>
-calls: <path>
-unsure: <a thing it takes or makes that you could not pin down>
-```
-
-- Every path starts at the project folder: `reports/claims-review/`, not the full path and not `.`. Forward slashes.
-- Name: five words at most, as a manager would say it ("Claims paid, by month"). Never a file name. Two things never get the same name.
-- What it is: one sentence, 20 words at most. What the thing holds. For a thing made: what it is built from. Never how the code works.
-- Read `banned-words.txt`, beside this page, first. Use no word in it.
-- `unsure:` only when you cannot tell which thing is taken or made, or where. Never for a detail of what a file holds. Do not guess.
-- Write the answer file before you reply. Nothing to report: write it with the `file:` line alone.
+Boxes to check: say only which no longer hold, and what important thing is missing.
 
 ## Reply
 
-One line: `done`, or `stuck: <why>`. Nothing else.
+At most 40 lines, one thing per line:
+
+`<plain name>: <what it is and why it matters> (<file>)`
+
+- The main things only. Leave out minor steps, code details and results.
+- Not written down, or you could not tell: say so under `Unsure:`. Never guess.
+- Change nothing, write no files.

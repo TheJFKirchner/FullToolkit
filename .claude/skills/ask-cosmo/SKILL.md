@@ -63,7 +63,7 @@ Explains. Starts nothing, writes nothing. Done once the user knows what to type 
 - Excel: "put that in Excel". Handed a workbook: "what does this spreadsheet do?"
 - Before one is built you agree its storyline: the question, who reads it, one point per section or slide.
 - To change one, name the piece and what it becomes: "move the trend chart to the top", "drop slide 4", "add a region filter".
-- "Open it in dev mode": every piece gets a label (S5, C1), written text stays marked until you tick it as checked, and a click rewords it. Then ask by label: "S5: make it a bar chart".
+- "Open it in dev mode": every piece gets a label (S5, C1), a typed statement stays marked until you tick it as checked, and a click rewords it. Then ask by label: "S5: make it a bar chart".
 - "Make this one file I can email": a copy that opens with no internet, tested.
 - Words that change each version: "add commentary under this chart", "regenerate the commentary". Each piece is yours to write or the agent's; you choose.
 - To see the charts and slides on offer: open `design-library/gallery.html`.

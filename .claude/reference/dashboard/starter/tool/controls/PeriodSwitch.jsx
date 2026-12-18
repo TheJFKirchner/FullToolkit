@@ -6,7 +6,8 @@
 export function PeriodSwitch({ name, label, options, value, onChange, all = "All", few = 6 }) {
   const at = options.findIndex((o) => o.value === value);
   const press = (v) => { if (v !== value) onChange(v); };
-  const allButton = <button type="button" aria-pressed={at === -1 ? "true" : "false"} onClick={() => press(null)}>{all}</button>;
+  const allButton = all == null ? null   /* an exported report with no all choice */
+    : <button type="button" aria-pressed={at === -1 ? "true" : "false"} onClick={() => press(null)}>{all}</button>;
   if (options.length <= few) {
     return (
       <div className="cl-period" data-control="period" data-name={name}>
@@ -23,7 +24,7 @@ export function PeriodSwitch({ name, label, options, value, onChange, all = "All
     <div className="cl-period" data-control="period" data-name={name}>
       <span className="cl-label">{label}</span>
       <div className="cl-period-row">
-        <div className="lib-seg" role="group" aria-label={`${label}: all`}>{allButton}</div>
+        {allButton ? <div className="lib-seg" role="group" aria-label={`${label}: all`}>{allButton}</div> : null}
         <div className="lib-seg" role="group" aria-label={`${label}: one`}>
           {at === -1 ? (
             <button type="button" aria-pressed="false" onClick={() => press(last.value)}>Choose {String(label).toLowerCase()}</button>

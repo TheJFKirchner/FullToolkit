@@ -1,0 +1,27 @@
+{
+  "asset": "claims_member_month",
+  "platform": "databricks",
+  "names_approved": "",
+  "live": false,
+  "final_schema": "analytics.claims",
+  "working_schema": "analytics.claims_work",
+  "backup_schema": "analytics.claims_backup",
+  "load": "month",
+  "loads": {},
+  "values": {},
+  "row_limit": 80000000,
+  "backups_kept": 3,
+  "sources": [
+    "raw.claims.claim_lines"
+  ],
+  "steps": [
+    "silver/claims.sql"
+  ],
+  "final_tables": {
+    "claims_member_month": {
+      "key": ["member_id", "paid_month"],
+      "rows_may_change_by": 0.2,
+      "compare": ["claims", "paid_amt"]
+    }
+  }
+}

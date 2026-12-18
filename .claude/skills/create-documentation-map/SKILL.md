@@ -106,6 +106,7 @@ The example shows the form only. Never borrow its categories, stages or lines.
 }
 ```
 
+- `for`: the reader. It guides the wording; never shown on the page.
 - `name` of a box: five words at most, as the reader would say it. No two the same.
 - `says`: what it is and why it matters, 20 words at most.
 - `says`, `notes` and lines hold only what the source or the user said. Never fill in from general knowledge.

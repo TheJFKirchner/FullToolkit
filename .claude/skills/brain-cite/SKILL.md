@@ -13,7 +13,7 @@ Lists, in the project's `braincite.md`, the wiki pages worth reading for the wor
    - It builds the indexes, picks the entries, writes them into `braincite.md` and replies with the count, the "For the plan" lines and any `no page` lines.
 3. **Use the reply**:
    - "For the plan" lines: what the plan or the interview must take from the wiki. Use them as given; each names its page.
-   - `no page | <name>`: tell the user "The wiki has no page for <name>", and add a Gaps line to the session document.
+   - `no page | <name>`: load `new-metric`. The user puts it off: a Gaps line.
    - Tell the user in one line how many entries were added. Nothing added: say so and suggest a fuller ask.
 
 ## braincite.md

@@ -1,6 +1,6 @@
 # Interview: any other deliverable
 
-Something handed out that is not a report, a deck, a dashboard or an Excel workbook. Those four each have a skill of their own.
+Something handed out that is not a report, a deck, a dashboard, an Excel workbook or a data pipeline. Those five each have a skill of their own.
 
 ## Clear requests
 

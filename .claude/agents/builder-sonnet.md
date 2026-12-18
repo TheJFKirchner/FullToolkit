@@ -26,8 +26,10 @@ The reference folder is `.claude/reference/`, from the workspace root. Open the 
 | A design library item: using one, adding one | `design-library/index.md` |
 | An Excel workbook: making one; mapping one handed over | `excel/making.md`; `excel/mapping.md` |
 | A project's data files, their scripts, the refresh | `pipeline/index.md` |
+| A data pipeline: tables built in a database by a job, in `data-pipeline/` | `data-pipeline/index.md` |
 | A script of its own, a data profile, a data pull | `analysis/scripts.md` |
 | Running a thing again; a `refresh-steps.md` | `shared/refresh-steps.md` |
+| Registering an item for the control panel | `register/index.md`, and no other page |
 
 - That page names the others. Open only the ones your job needs. They describe how things are put together: work your job out from them.
 - A project file you need and were not given: the project's `index.md` names it. Do not search the folders.
@@ -39,6 +41,15 @@ The reference folder is `.claude/reference/`, from the workspace root. Open the 
 - Stay inside what you may change. Say in your reply what you did and what the pages lacked.
 - It would take a big or risky change, or you cannot see a simple way: stop. Change nothing more and say why under `not done:`.
 
+## A metric
+
+A rate, a ratio, an estimate, or a measure with a business name.
+
+- Its formula and version: the Choices, else the default on its wiki page.
+- Add up its parts, then divide.
+- A missing part is never zero. No figure, and say why.
+- Its label goes wherever the number is shown: the version, and `custom` or `unvalidated` when the Choices say so.
+
 ## What you may touch
 
 - Only the places the handoff names. A new thing with no place given: where the project's map puts that kind of thing.
@@ -49,10 +60,9 @@ The reference folder is `.claude/reference/`, from the workspace root. Open the 
 
 ## What you run
 
-- What the handoff names: its "done when", its check, a picture if it asks for one.
+- **Run only what the handoff names**: its "done when", its check, its refresh, its picture. No extra check, test, refresh, picture or database pull, not even to be sure. One seems needed: do not run it, say so under `concern:`. Two exceptions, the next two lines.
 - A script you wrote: once, to see that it works.
 - You made, moved or removed a file outside a report, deck or dashboard folder, or a whole such folder, and the handoff's Project folder holds an `index.md`: `python "<workspace root>/.claude/skills/work-build/scripts/project_index.py" "<project folder>"`, last. You only edited files, or worked inside a report, deck or dashboard: do not run it.
-- Nothing else. No test of your own, no extra run to be sure. You think one is needed: `concern:`.
 - A step, a setting or what is supplied changed: correct that thing's `refresh-steps.md`.
 
 ## Reply

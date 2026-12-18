@@ -41,4 +41,4 @@ Your job says which level. It says nothing: one piece.
 ## Also
 
 - A browser you start runs hidden. Stop every server you start.
-- You moved or renamed a file that an output reads: fix the path in that output's map or settings. Then the check your job names.
+- You moved or renamed a file that an output reads: fix the path in that output's map, or in the pipeline's `SETTINGS` for an input file. Then the check your job names.

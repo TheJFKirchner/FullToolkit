@@ -35,8 +35,8 @@ Explains. Starts nothing, writes nothing. Done once the user knows what to type 
 - You get questions, then a plan. Nothing is built until you say yes.
 - Then ask: an analysis, "write it up" for a report, a deck, a dashboard, "put that in Excel".
 - Changes are just asked for: "make the title shorter", "add paid by month".
-- The session notes what it learns as it goes. "File my sessions" (`/brain-file`) puts that in your wiki.
-- Topics: getting started, asking for work, reports and decks and dashboards, your wiki, handy phrases.
+- The session notes what it learns as it goes. When the work is done it offers to put that in your wiki; "file my sessions" (`/brain-file`) does it any time.
+- Topics: getting started, asking for work, reports and decks and dashboards, tables in the database, your wiki, handy phrases.
 
 ## Getting started
 
@@ -68,11 +68,19 @@ Explains. Starts nothing, writes nothing. Done once the user knows what to type 
 - Words that change each version: "add commentary under this chart", "regenerate the commentary". Each piece is yours to write or the agent's; you choose.
 - To see the charts and slides on offer: open `design-library/gallery.html`.
 
+## Tables in the database
+
+- "Build a data pipeline for <X>", "I need a table of <X> that refreshes every month": a table in your database that others can query, rebuilt by a job.
+- You settle the final table first, column by column, then where each one comes from.
+- You see every table's name before anything runs. The first run is a test, beside the real tables.
+- You start the job yourself. Run the same month twice by accident and it stops.
+- "Could we rebuild this from scratch?": a seed run makes it again from history, beside the live one, and shows what differs.
+
 ## Your wiki
 
 - Two wikis: yours and the team's. Work reads both and writes only to yours.
 - While you work, the session writes down what is worth keeping: how a table behaves, what a term means. You do nothing.
-- "File my sessions" (`/brain-file`): puts those on your wiki pages, links them and updates each project's page. At the end of a session, or when a few have piled up. It never runs by itself.
+- "File my sessions" (`/brain-file`): puts those on your wiki pages, links them and updates each project's page. When the work is done you are shown what was noted and asked whether to file it. Say no and it waits; it never runs without your yes.
 - A memo or notice worth keeping: drop it in your wiki's `raw/` folder. Your own notes: `raw/notes/`. Then "ingest my documents" (`/brain-ingest`).
 - A page is wrong: say so while you work. Your page is fixed at the next filing. A team page is never overwritten: the disagreement is kept beside it.
 - "Promote <page> to the team wiki" (`/brain-promote`): moves a whole page of yours across. It shows anything that looks personal first, and asks once.

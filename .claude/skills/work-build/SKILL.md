@@ -44,6 +44,7 @@ Written when the interview ends. Shown to the user. Saved on their yes: `docs/<Y
 - Beyond that line, only: a `concern:`, a `not done:`, a decision that is theirs.
 - A step's "done when" not met: the same builder, with what is missing.
 - All steps done: what was made and where, and the figures asked for. Short.
+- A `custom` metric version was used: ask once whether to add it to the metric's page. Yes: a Facts line, worded as a version of the metric.
 
 ## A project update
 

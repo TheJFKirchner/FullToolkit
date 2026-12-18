@@ -5,7 +5,7 @@ description: File the documents and hand-written notes waiting in the personal w
 
 # brain-ingest
 
-Files what the user dropped in the personal wiki: documents in `raw/`, notes they wrote in `raw/notes/`. Filed the same way as session documents. Asks the user nothing, except about a file that cannot be opened.
+Files what the user dropped in the personal wiki: documents in `raw/`, notes they wrote in `raw/notes/`. Filed the same way as session documents. Asks the user nothing until the end, except about a file that cannot be opened.
 
 1. **Prepare.** Run `python "<workspace root>/brain/scripts/filing.py" prepare "<workspace root>"` (the workspace root is the folder holding `.claude`).
    - It finds the wikis (`CLAUDE.local.md`, else `CLAUDE.md`), builds both indexes, lists the template names, and lists each waiting document and note with its size and route.
@@ -32,7 +32,9 @@ Files what the user dropped in the personal wiki: documents in `raw/`, notes the
    - One filer per group, one after another.
 4. **Finish.** Only once every filer has reported; if one did not finish, run nothing and tell the user. Run `python "<workspace root>/brain/scripts/filing.py" finish "<workspace root>" --ingest` with the filer's reply on standard input (several filers: their replies one after another; no filer ran: the line `nothing to file`).
    - It moves what was filed to `raw/processed/` and keeps each `not filed` line for the next `brain-file`.
-5. **Tell the user**, briefly, under the heading `🗂️ Facts filed`: new pages created first; then, for each document and note, what went onto which page, in plain words; then each folder the filer created and any `WARNING:` line the prepare step printed; then any fact not filed and why; last, each file that could not be opened, to plan with the user.
+5. **Tell the user**, briefly, under the heading `🗂️ Facts filed`: new pages created first; then, for each document and note, what went onto which page, in plain words; then each folder the filer created and any `WARNING:` line the prepare step printed; then any fact not filed and why; then each file that could not be opened, to plan with the user.
+   - Last, under "Suggested additions", the filers' `suggested:` lines, numbered, five at most: the addition, its page and why. Say the documents do not state these and they are not in the wiki, then ask which to add.
+   - Yes to one: a Facts line in this session's document, as the user confirmed or reworded it. It goes in at the next `brain-file`. No, or no answer: dropped.
 
 Do not open or change wiki pages yourself; the filer does all of it.
 

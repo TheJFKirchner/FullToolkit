@@ -48,6 +48,7 @@ From the pages you opened, pull only what the person planning the work must know
 
 - A method, definition or default the wiki settles for this ask (one line naming the pages that make up the standard method).
 - Every default, threshold or period the wiki sets for a measure on the `Metrics:` line, with its value, and whether the wiki lets someone change it.
+- A metric whose page is a draft, or is only in the personal wiki: say which.
 - A rule on what may or may not be shown.
 - A fact about this client, group or source (a date something changed, a population that joined).
 - Where the wiki cannot be followed as written for this ask, or two pages disagree.

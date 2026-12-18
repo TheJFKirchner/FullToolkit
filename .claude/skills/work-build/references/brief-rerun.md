@@ -36,8 +36,11 @@ The step that runs the scripts also:
 - Reports on each project log row with a Checked date.
 - Corrected inputs for a rerun project: runs each delivered period, the latest last.
 
-## Handing out a period
+## Keeping a final
 
-- The last step of a deliverable's refresh steps copies each file handed out (the report page, the deck, Excel exports) into `versions/<period>/`.
-- The same version rerun, or a small change to the latest version's page: overwrite that version's copies.
-- An earlier version's copies are never changed.
+- A final: a copy of what an item hands out, in the project's `versions/<name>/`. `<name>` is the period, unless the user gives another.
+- Made only by the keep command, never by a rerun. The panel's "Keep as final" button runs it; so do you, on the user's yes.
+- After a rerun of a registered item, ask once: "Keep this as the final for `<period>`?"
+- Yes: `python control-panel/keep.py "register/<project>/<item id>/item.json"`, from the workspace root. `--name "<name>"` for another name; `--file "<file name>"` for one file of several; `--note "<the user's words>"`.
+- It says that name is already kept: tell the user. Replace only on their yes: `--replace`.
+- An item not registered has no final: offer to register it.

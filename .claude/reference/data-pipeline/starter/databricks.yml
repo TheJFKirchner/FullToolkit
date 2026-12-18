@@ -1,0 +1,58 @@
+# The job that runs this pipeline: one task, run.py, one run at a time, no automatic retry.
+# The schedule stays PAUSED until the user turns it on. Deploying and starting it is the user's.
+bundle:
+  name: claims_member_month
+
+resources:
+  jobs:
+    claims_member_month:
+      name: claims_member_month
+      max_concurrent_runs: 1
+      email_notifications:
+        on_failure:
+          - owner@example.com            # the owner's address, from the map
+      schedule:
+        quartz_cron_expression: "0 0 6 3 * ?"   # the map's schedule: here 06:00 on the 3rd of each month
+        timezone_id: UTC
+        pause_status: PAUSED
+      parameters:
+        - name: mode
+          default: load
+        - name: load_id
+          default: ""
+        - name: from
+          default: ""
+        - name: to
+          default: ""
+        - name: missing
+          default: ""
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"
+      tasks:
+        - task_key: run
+          max_retries: 0
+          environment_key: default
+          spark_python_task:
+            python_file: ./run.py
+            parameters:
+              - --folder
+              - ${workspace.file_path}
+              - --mode
+              - "{{job.parameters.mode}}"
+              - --load-id
+              - "{{job.parameters.load_id}}"
+              - --from
+              - "{{job.parameters.from}}"
+              - --to
+              - "{{job.parameters.to}}"
+              - --missing
+              - "{{job.parameters.missing}}"
+
+targets:
+  prod:
+    mode: production
+    default: true
+    workspace:
+      host: https://your-workspace.cloud.databricks.com

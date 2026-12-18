@@ -19,8 +19,8 @@ A new project. Show the plan; on yes write `plan.md`, the map and the interview'
 
 - Rerun:
   - `no`: built once.
-  - `in place`: rebuilt when inputs arrive, nothing handed out per period. No `versions/`.
-  - `yes`: each period's hand-outs kept in `versions/`. Period, window and naming come from the project.
+  - `in place`: rebuilt when inputs arrive, nothing handed out per period.
+  - `yes`: handed out each period. Period, window and naming come from the project.
   - A dashboard with a version filter, whatever the Rerun: `Versions:` says how its values are named and how many are kept.
 - Scope: what defines the project (population, line of business, client, what is out). Also a rule on what may not be shown that changes no figure, with who and when. Never also a Choice.
 - No P ids in the plan except inside Choices.
@@ -46,7 +46,7 @@ A new project. Show the plan; on yes write `plan.md`, the map and the interview'
 
 ## Folders
 
-- Create only `inputs/`.
+- Create only `inputs/`, and only once a file is handed over.
 - A report, deck or dashboard is planned: the map gets `pipeline/` and `data/` rows when the first builder makes them. The refresh keeps `data/` out of git by itself. A `data/` made any other way: a `.gitignore` in it holding `*`.
 - Propose the fewest the deliverables need. Workspace `CLAUDE.md`, "Project layout", is the default; the user's own names and places win.
 
@@ -76,9 +76,29 @@ The `## Map` section of the project's `CLAUDE.md`. Create the file as `# <plan t
 - Lines above the table: each only once its file exists. A rerun project adds `- Latest version: <period>`.
 - The run order is not on the map: it is in each `refresh-steps.md`, on its First line.
 - A folder's row: what it holds, in a line, and its goal.
-- A key file's row: the file as a link.
-- Each report, deck and dashboard folder: its own row, ending `Rerun:` and a link to its `refresh-steps.md`.
+- A key file's row: the file as a link. A key file: the project cannot be understood without it (the three scripts of a data flow, a model's training script). Five at most.
+- Every other file is in `index.md` or in its output's own map.
+- Each report, deck, dashboard and data pipeline folder: its own row, ending `Rerun:` and a link to its `refresh-steps.md`.
 - A new folder gets its row when its first file is made.
 - The map is where a new thing's place is looked up: a row for every kind of thing the project keeps (inputs, queries, prep, scripts, tables, each output).
 - `inputs/` row: each file's source, the date it came, the window it covers.
 - Relative paths only.
+
+## Project log
+
+`project-log.md`, beside the plan. What the data or process does, true across versions. What a row may hold, and how one is kept up to date: the main rules, "Recording".
+
+```markdown
+| ID | Holds true | Plan item | Source | Checked |
+| --- | --- | --- | --- | --- |
+| P1 | The claims file has one row per adjustment, so a claim id repeats. | All | `inputs/claims.csv`, columns `claim_id`, `adjustment_no` | |
+```
+
+## Notes
+
+`## Notes` in `plan.md`.
+
+- A line only when the user says "note that", or an analysis ends with nothing built that shows its answer.
+- `- YYYY-MM-DD: <one sentence, at most three figures, its period and basis> (<script and command, file and column, or who said it>)`.
+- Already there: say so, add nothing. Never one per group or metric.
+- A line later data proves wrong: rewrite or delete it; tell the user.

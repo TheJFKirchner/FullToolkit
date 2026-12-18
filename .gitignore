@@ -17,6 +17,8 @@ env/
 !.env.example
 **/.claude/settings.local.json
 CLAUDE.local.md
+/register/
+*.lnk
 *.log
 
 # Editors and OS

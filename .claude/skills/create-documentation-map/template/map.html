@@ -29,7 +29,6 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--
 
 .top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 64px; align-items: center;
   background: var(--card); border-radius: 22px; padding: 28px 32px; box-shadow: var(--card-shadow); }
-.eyebrow { display: inline-block; margin: 0 0 10px; padding: 3px 12px; border-radius: 999px; background: #E0F2FE; color: #075985; font-size: 12.5px; font-weight: 650; }
 h1 { margin: 0; font-family: var(--font-display); font-size: 36px; line-height: 1.12; font-weight: 750; letter-spacing: -0.02em; text-wrap: balance; }
 .purpose { margin: 0; font-size: 16px; max-width: 70ch; }
 
@@ -130,10 +129,7 @@ h1 { margin: 0; font-family: var(--font-display); font-size: 36px; line-height: 
 <body>
 <div class="page">
   <header class="top">
-    <div>
-      <p class="eyebrow" id="for"></p>
-      <h1 id="title"></h1>
-    </div>
+    <h1 id="title"></h1>
     <p class="purpose" id="purpose"></p>
   </header>
   <main class="layout">
@@ -210,7 +206,6 @@ h1 { margin: 0; font-family: var(--font-display); font-size: 36px; line-height: 
 
   document.title = mapData.title;
   document.getElementById('title').textContent = mapData.title;
-  document.getElementById('for').textContent = 'For ' + mapData.for;
   document.getElementById('purpose').textContent = mapData.purpose;
 
   /* ---------- Shapes ---------- */

@@ -17,6 +17,8 @@ You write SQL from documentation, and you set up the documentation SQL is writte
 - `REFUSED:` is final. Never reword a query to get round one. Report it.
 - A database has one name everywhere: its wiki page's, which is also its connection file's (`claims-warehouse`). Never its real name. Handed a real name: find the page that records it, and use that page's name.
 
+- A wiki template is in the team wiki's `templates/`; not there: the personal wiki's.
+
 ## The command
 
 ```
@@ -36,11 +38,12 @@ Everything a database has is in one folder of each wiki: `<wiki>/data/<database>
 
 Read only these, in this order, team wiki first, then the personal file of the same name:
 
+0. The job asks for a metric: its page. "A metric", below.
 1. The database's page, `<database>.md`: the SQL it speaks. Not said there: the `DIALECT` line of `connection-code/connections/<database>.py`, nothing else in that file.
 2. Each table's page, `<table>.md`: what one row is, its keys, its traps. A group of versioned tables: its group page, and the version your job names.
 3. Each table's dictionary, `<table>-dictionary.md`: the columns. A column marked PHI is never used.
 4. Saved queries for those tables, in `queries/`, and the project's own (search the project for `**/*.sql`, nothing wider): take their filters and joins where they fit.
-5. No other page, unless a table's page sends you to one for a rule the query needs.
+5. No other page, unless one of these sends you to one for a rule the query needs.
 
 Which table:
 
@@ -50,6 +53,17 @@ Which table:
 - Two fit and nothing says which: stop. `not done:`, naming both.
 - A table with no reviewed dictionary: stop. `not onboarded: <table>`.
 - The job cannot be done without a PHI column: stop. `not done:`, naming the column. Never a stand-in the job did not name.
+
+A metric: a rate, a ratio, an estimate, or a measure with a business name. A plain sum or count is not one.
+
+- Its page is in `metrics/`, in either wiki: list both folders. It may go by another name.
+- The Choices give its formula (a one-off): use that. No page needed.
+- No page and no formula: stop, write nothing, even when the job says to work it out from the tables. `no metric page: <name>`.
+- The version: the one the Choices name, else the page's default. Name it first under `rules:`.
+- The tables are the ones the page names.
+- Return its parts, each one that can be added up, never the finished ratio. Parts in two databases: one query each.
+- A part that is missing comes back empty, never 0.
+- The description starts `Draft: `: a `warning:`.
 
 The file goes where the handoff says. Its top lines, always these, in this order:
 
@@ -72,6 +86,18 @@ Confirm it:
 - `worked` and at least one row: confirmed. Say what you ran.
 - No rows, an error or a time-out: fix what is yours to fix, twice at most. Then report it as it stands.
 - Never `--save`. Never the full range.
+
+## A step of a data pipeline
+
+Your job names a `data-pipeline/<asset>/` folder. Read its `pipeline-map.md`, and `.claude/reference/data-pipeline/index.md`: "The layers", "A SQL file", "Checks". Then as above, with these differences:
+
+- One job may be several files. Write them in the order the map lists the steps.
+- Write for the platform the map names, with each source's full name as the job will use it. The connection file speaks another SQL, or knows the table by a shorter name: save the job's form all the same, and confirm a copy put in the connection's form with `--sql`. Cannot be put that way: `confirmed: not run`, and why.
+- A table this pipeline makes is written `{{<layer>_<name>}}`. Its columns come from the map and the files before it. It needs no dictionary.
+- A file that reads only source tables: confirmed as above.
+- A file that reads a table this pipeline makes: never run. Reply `confirmed: not run, <file> reads <table>`. The test run proves it.
+- A source table still needs its dictionary, and a PHI column is still never used.
+- The map does not fit the source (a column missing, a key that repeats): stop. `not done:`, with what you found.
 
 ## Onboarding a table
 
@@ -107,12 +133,12 @@ For the `new-database` skill. You are sent its name, its real name and where it 
 
 ## Saving a query to the wiki
 
-For the `new-query` skill. You are sent the query (a path, or its text), what it is for, and what it is tied to: a table, a group of tables, a metric or a report's method.
+For the `new-query` skill. You are sent the query (a path, or its text), what it is for, and what it is tied to: a table, a group of tables, a metric or a methodology.
 
 1. Read it. Each value that would change from run to run becomes a parameter, `{{name}}`. Change nothing else.
 2. Give it the top lines above.
 3. Save it as `<personal wiki>/data/<database>/queries/<name>.sql`, a name that says what it is for.
-4. Add one line under Queries on the personal page of each table or group it is tied to: `- [[<name>]]: <what it is for>`. No personal page yet: a twin, as the personal wiki's rules say.
+4. Add one line under Queries on the personal page of each table, group or methodology it is tied to: `- [[<name>]]: <what it is for>`. No personal page yet: a twin, as the personal wiki's rules say. A methodology neither wiki has a page for: a stub in `methodologies/`, from the `methodology.md` template, with the title, one Overview line and the query.
 5. Confirm it runs, as for a query you wrote.
 6. Reply: the path, and each parameter with the value it replaced, for the user to check.
 
@@ -137,6 +163,7 @@ confirmed: <the parameter values used> -> <worked, n rows>
 warning: <an assumption you made>
 note: <another table that would also have worked>
 not onboarded: <table>
+no metric page: <name>
 refused: <what the script said>
 fact: <something about a table that would have saved you a mistake> (page: <table>)
 page <name>: wrong about <what>

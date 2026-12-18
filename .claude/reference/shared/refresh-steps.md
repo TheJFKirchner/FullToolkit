@@ -30,7 +30,7 @@
 - The top-level file: one numbered list per purpose, in the order they depend on each other. The data comes first: `python pipeline/refresh.py`, one step for all of it. Its Supply names each file or date the refresh needs.
 - An output that reads the project's data: its First line links the top-level file. Its own steps never refresh the data.
 - A dashboard shows new data by itself. Its steps are only what is left: commentary, a version, a check.
-- A rerun project's deliverable: the last step copies what is handed out into `versions/<period>/`.
+- No step copies a hand-out into `versions/`. A final is kept by itself, on the user's say.
 
 ## Writing one
 

@@ -117,6 +117,7 @@ def page_data(map_data):
         page_stages.append({"name": name, "columns": width})
 
     page = dict(map_data)
+    del page["for"]
     page["stages"] = page_stages
     page["boxes"] = page_boxes
     return page

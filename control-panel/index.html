@@ -1,0 +1,1223 @@
+<!-- The control panel page: registered items, their runs, and what is running on ports. -->
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control panel</title>
+<link rel="icon" href="/icon.ico">
+<style>
+  :root {
+    --sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, Menlo, monospace;
+    --bg: #0F172A; --card: #1B2336; --muted: #272F42; --border: #475569; --line: rgba(71, 85, 105, .55);
+    --text: #F8FAFC; --text-muted: #94A3B8; --danger: #EF4444; --danger-text: #FCA5A5;
+    --open: #60A5FA; --run: #4ADE80; --ai: #A78BFA; --amber: #FBBF24; --term: #0B1220;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+  }
+  [data-theme="light"] {
+    --bg: #F1F5F9; --card: #FFFFFF; --muted: #F1F5F9; --border: #CBD5E1; --line: #E2E8F0;
+    --text: #0F172A; --text-muted: #475569; --danger: #DC2626; --danger-text: #B91C1C;
+    --open: #2563EB; --run: #15803D; --ai: #7C3AED; --amber: #B45309; --term: #0F172A;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font: 15px/1.5 var(--sans); color: var(--text); background: var(--bg); }
+  .mono, code, pre, kbd { font-family: var(--mono); }
+  svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2;
+        stroke-linecap: round; stroke-linejoin: round; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; transition: background-color .17s, border-color .17s, color .17s, opacity .17s; }
+  :focus-visible { outline: 2px solid var(--open); outline-offset: 2px; }
+  a { color: var(--open); }
+
+  /* Header */
+  .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+         padding: 10px 20px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px);
+         border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; white-space: nowrap; }
+  .brand .logo { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+                 background: color-mix(in srgb, var(--open) 18%, transparent); color: var(--open); }
+  .search { flex: 1; min-width: 200px; max-width: 440px; display: flex; align-items: center; gap: 8px;
+            padding: 7px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+            color: var(--text-muted); transition: border-color .17s; }
+  .search:focus-within { border-color: var(--open); }
+  .search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; color: var(--text); }
+  .counts { color: var(--text-muted); font-size: 13px; white-space: nowrap; }
+  .top .spacer { flex: 1; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 8px;
+         border: 1px solid var(--line); background: var(--card); font-size: 14px; }
+  .btn:hover { border-color: var(--border); background: var(--muted); }
+  .btn.primary { background: var(--open); border-color: var(--open); color: #0B1220; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.1); }
+  .btn.ai { background: var(--ai); border-color: var(--ai); color: #0B1220; font-weight: 600; }
+  .btn.danger { border-color: color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger-text); background: transparent; }
+  .btn.danger:hover, .btn.danger.armed { background: var(--danger); border-color: var(--danger); color: #fff; }
+  [data-theme="light"] .btn.primary, [data-theme="light"] .btn.ai { color: #fff; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .subbar { padding: 6px 20px; font-size: 12px; color: var(--text-muted); border-bottom: 1px solid var(--line);
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Layout */
+  .shell { display: grid; grid-template-columns: 200px minmax(0, 1fr) 460px; gap: 20px; padding: 20px; align-items: start; }
+  .rail { position: sticky; top: 96px; display: flex; flex-direction: column; gap: 4px; }
+  .tab { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; border: 1px solid transparent;
+         background: transparent; color: var(--text-muted); text-align: left; }
+  .tab:hover { background: var(--card); color: var(--text); }
+  .tab.on { background: var(--card); color: var(--text); border-color: var(--line); }
+  .tab .n { margin-left: auto; font-family: var(--mono); font-size: 12px; padding: 0 7px; border-radius: 10px; background: var(--muted); }
+
+  /* Items */
+  .project-name { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; font-family: var(--mono); font-size: 13px;
+                  letter-spacing: .03em; color: var(--text-muted); text-transform: uppercase; }
+  .project-name::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .project { margin-bottom: 26px; }
+  .card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 6px;
+          margin-bottom: 16px; box-shadow: var(--shadow); overflow: hidden; }
+  .card::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px; background: var(--type); }
+  .card-head { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .badge { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-family: var(--mono);
+           font-weight: 700; font-size: 16px; background: color-mix(in srgb, var(--type) 20%, transparent);
+           border: 1px solid color-mix(in srgb, var(--type) 45%, transparent); }
+  .card h3 { margin: 0; font-size: 17px; }
+  .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--text-muted); font-size: 13px; margin-top: 2px; }
+  .type-chip { font-family: var(--mono); font-size: 12px; padding: 1px 8px; border-radius: 6px; background: var(--muted); color: var(--text); }
+  .name-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .type-label { font-size: 13px; font-weight: 600; padding: 1px 9px; border-radius: 6px; color: var(--text);
+                background: color-mix(in srgb, var(--type) 22%, transparent); border: 1px solid color-mix(in srgb, var(--type) 55%, transparent); }
+  .updated { position: sticky; top: 0; z-index: 50; padding: 10px 20px; font-weight: 600; text-align: center;
+             background: var(--amber); color: #0B1220; }
+  .chips { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .live-chip { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 12px; padding: 3px 10px;
+               border-radius: 20px; border: 1px solid color-mix(in srgb, var(--run) 50%, transparent);
+               background: color-mix(in srgb, var(--run) 12%, transparent); color: var(--text); }
+  .live-chip:hover { background: color-mix(in srgb, var(--run) 24%, transparent); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--text-muted); flex-shrink: 0; }
+  .dot.live { background: var(--run); box-shadow: 0 0 0 3px color-mix(in srgb, var(--run) 25%, transparent); }
+
+  .banner { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0 4px; padding: 10px 12px; border-radius: 8px;
+            border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent); background: color-mix(in srgb, var(--amber) 12%, transparent); }
+  .banner .warn { display: flex; gap: 8px; align-items: center; color: var(--amber); font-weight: 600; }
+  .banner p { margin: 0; flex: 1; min-width: 200px; font-size: 14px; }
+  .banner.bad { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .banner.bad .warn { color: var(--danger-text); }
+  .banner ul { margin: 0; padding-left: 18px; flex-basis: 100%; font-size: 13px; }
+  .card.broken { --type: var(--danger); padding-bottom: 14px; }
+
+  .facts { display: flex; gap: 4px 16px; flex-wrap: wrap; align-items: center; margin: 10px 0 0; font-size: 12.5px; color: var(--text-muted); }
+  .facts b { font-weight: 600; color: var(--text); }
+  .facts .done { color: var(--run); } .facts .failed { color: var(--danger-text); }
+  .state { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 15px; font-weight: 600; color: var(--text); }
+  .state .unchecked { font-weight: 400; color: var(--text-muted); }
+  .icon-only { display: inline-flex; padding: 2px; border: 0; border-radius: 5px; background: transparent; color: var(--text-muted); }
+  .icon-only:hover { color: var(--text); background: var(--muted); }
+  .icon-only svg { width: 13px; height: 13px; }
+
+  .sec { margin: 16px 0 12px; }
+  .sec-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .sec-name { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--sec); }
+  .sec-head svg { color: var(--sec); }
+  .sec-note { font-size: 13px; color: var(--text-muted); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+  .tile { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px 12px; border-radius: 10px;
+          background: var(--muted); border: 1px solid var(--line); border-left: 3px solid var(--sec); min-height: 64px; }
+  .tile:hover:not(:disabled) { border-color: var(--sec); background: color-mix(in srgb, var(--sec) 10%, var(--muted)); }
+  .tile:focus-visible { outline-color: var(--sec); }
+  .tile .ic { color: var(--sec); margin-top: 2px; }
+  .tile-label { display: block; font-weight: 600; font-size: 14px; }
+  .tile-does { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+               font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+  .tile:hover .tile-does, .tile:focus-visible .tile-does { -webkit-line-clamp: unset; }
+  .tile:disabled { opacity: .45; cursor: not-allowed; }
+  .tile.refresh { grid-column: 1 / -1; border: 1px solid var(--sec); border-left-width: 3px;
+                  background: color-mix(in srgb, var(--sec) 14%, var(--muted)); }
+  .tile.refresh .tile-label { font-size: 15px; }
+  .quiet { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .quiet .btn { font-size: 13px; padding: 5px 10px; color: var(--text-muted); background: transparent; }
+  .quiet .btn:hover { color: var(--text); }
+  .finals { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+  .final-head { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+  .final-block { padding-left: 10px; border-left: 2px solid var(--line); }
+  .final-block .none { color: var(--text-muted); font-size: 13px; }
+  .final-line .more { margin-left: 6px; font-size: 12px; vertical-align: middle; }
+  .final-details { margin: 2px 0 4px 12px; font-size: 13px; color: var(--text-muted); }
+  .keep-form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-top: 10px; }
+  .keep-files { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .keep-file .muted { color: var(--text-muted); font-size: 13px; }
+  .keep-file .stale { color: var(--amber); font-size: 13px; margin-left: 8px; }
+  .keep-file.off { opacity: .5; }
+  .keep-form .field { margin: 0; }
+  .keep-form .confirm { margin-top: 4px; }
+  code.inline { font-size: 12.5px; padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--text-muted) 18%, transparent); }
+  .empty { padding: 28px; border: 1px dashed var(--border); border-radius: 12px; color: var(--text-muted); text-align: center; }
+
+  /* Run panel */
+  .panel { position: sticky; top: 96px; height: calc(100vh - 116px); display: flex; flex-direction: column;
+           background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+  .panel-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start; }
+  .panel-head .kicker { font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+  .panel-head h2 { margin: 2px 0 0; font-size: 17px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .panel-head .close { margin-left: auto; display: none; }
+  .panel-body { flex: 1; overflow: auto; padding: 14px 16px; }
+  .panel-foot { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .panel-foot:empty { display: none; }
+  .placeholder { height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--text-muted); text-align: center; }
+  .placeholder svg { width: 32px; height: 32px; }
+  .kind { font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 6px; }
+  .kind.no-ai { color: var(--run); background: color-mix(in srgb, var(--run) 14%, transparent); }
+  .kind.ai { color: var(--ai); background: color-mix(in srgb, var(--ai) 14%, transparent); }
+  .does { margin: 0 0 14px; }
+  .cost { display: flex; gap: 8px; align-items: center; color: var(--ai); margin: 0 0 14px; font-size: 14px; }
+  .first { border: 1px solid var(--line); background: var(--muted); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 14px; }
+  .first b { display: block; margin-bottom: 4px; }
+  .first ul { margin: 0; padding-left: 18px; }
+  .field { display: block; margin: 0 0 12px; font-size: 14px; }
+  .field input { display: block; margin-top: 5px; width: 100%; max-width: 260px; padding: 8px 10px; border-radius: 8px;
+                 border: 1px solid var(--line); background: var(--bg); font-family: var(--mono); }
+  .field input:focus { border-color: var(--open); outline: none; }
+  .confirm { color: var(--amber); font-size: 14px; margin: 0; flex-basis: 100%; }
+  .note-box { padding: 10px 12px; border-radius: 8px; margin: 12px 0; font-size: 14px; display: flex; gap: 8px; align-items: flex-start; }
+  .note-box.ok { background: color-mix(in srgb, var(--run) 12%, transparent); border: 1px solid color-mix(in srgb, var(--run) 40%, transparent); }
+  .note-box.bad { background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); }
+  .note-box.plain { background: var(--muted); border: 1px solid var(--line); }
+  .note-box.amber { background: color-mix(in srgb, var(--amber) 12%, transparent); border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); }
+  .note-box .links { display: flex; gap: 6px 14px; flex-wrap: wrap; margin-top: 6px; }
+  .back-to-session { margin: 0 0 14px; font-size: 14px; }
+  .linkish { background: none; border: 0; padding: 0; color: var(--open); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+
+  .steps { list-style: none; margin: 0; padding: 0; }
+  .step { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+  .step-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--muted); flex-wrap: wrap; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; min-width: 74px; color: var(--text-muted); }
+  .s-running .status { color: var(--open); } .s-running .dot { background: var(--open); animation: pulse 1.2s ease-in-out infinite; }
+  .s-done .status { color: var(--run); } .s-done .dot { background: var(--run); }
+  .s-failed .status { color: var(--danger-text); } .s-failed .dot { background: var(--danger); }
+  .s-failed { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+  .s-waiting .dot { background: transparent; border: 1.5px solid var(--text-muted); }
+  .step-does { flex: 1; min-width: 140px; font-size: 14px; }
+  .elapsed { font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+  .cmd { display: block; padding: 6px 12px; font-size: 12px; color: var(--text-muted); border-top: 1px solid var(--line); word-break: break-all; }
+  .term { margin: 0; padding: 10px 12px; background: var(--term); color: #E2E8F0; font-size: 12.5px; line-height: 1.55;
+          white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow: auto; }
+  .term:empty { display: none; }
+  .term a { color: #93C5FD; }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  .chat { display: flex; flex-direction: column; gap: 8px; }
+  .bubble { max-width: 88%; padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+  .bubble.claude { align-self: flex-start; background: color-mix(in srgb, var(--ai) 14%, var(--muted)); border-bottom-left-radius: 4px; }
+  .bubble.you { align-self: flex-end; background: color-mix(in srgb, var(--open) 18%, var(--muted)); border-bottom-right-radius: 4px; }
+  .bubble.error { align-self: stretch; max-width: none; background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger-text); }
+  .who { font-family: var(--mono); font-size: 12px; color: var(--text-muted); margin-bottom: 2px; }
+  .action-line { display: flex; gap: 8px; align-items: flex-start; font-family: var(--mono); font-size: 12px; color: var(--text-muted);
+                 padding: 2px 4px; word-break: break-all; }
+  .action-line.note { padding-left: 22px; }
+  .reply { flex: 1 1 100%; min-height: 64px; resize: vertical; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+  .reply:focus { border-color: var(--ai); outline: none; }
+  .working { color: var(--text-muted); font-size: 14px; display: flex; gap: 8px; align-items: center; margin-right: auto; }
+  .working .dot { background: var(--open); animation: pulse 1.2s ease-in-out infinite; }
+
+  /* Running view */
+  .view-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .view-head h2 { margin: 0; font-size: 20px; }
+  .view-head .muted { color: var(--text-muted); font-size: 13px; }
+  .view-head .btn { margin-left: auto; }
+  .pgroup { margin-bottom: 22px; }
+  .pgroup h3, .pgroup summary { font-family: var(--mono); font-size: 13px; letter-spacing: .03em; text-transform: uppercase;
+                                color: var(--text-muted); margin: 0 0 10px; }
+  .pgroup summary { cursor: pointer; padding: 6px 0; }
+  .pgroup .hint { color: var(--text-muted); font-size: 14px; margin: 0 0 10px; }
+  .prow { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 14px;
+          background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+  .port { font-family: var(--mono); font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .ptitle { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ptitle .none { font-weight: 400; color: var(--text-muted); }
+  .pmeta, .pcmd { font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+  .pcmd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pactions { display: flex; gap: 6px; }
+  .item-chip { font-size: 12px; font-weight: 400; padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, var(--open) 16%, transparent); }
+
+  .backdrop { display: none; }
+
+  @media (max-width: 1180px) {
+    .shell { grid-template-columns: minmax(0, 1fr); }
+    .rail { position: static; flex-direction: row; }
+    .panel { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; height: auto; width: min(560px, 100vw); border-radius: 0;
+             transform: translateX(105%); transition: transform .2s ease-out; }
+    .panel.open { transform: none; }
+    .panel-head .close { display: inline-flex; }
+    .backdrop.open { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(2, 6, 23, .55); }
+  }
+  @media (max-width: 640px) {
+    .top { padding: 10px 12px; }
+    .search { order: 5; max-width: none; flex-basis: 100%; }
+    .shell { padding: 12px; }
+    .tiles { grid-template-columns: 1fr; }
+    .prow { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="updated" id="updated" hidden>The control panel was updated. Close this window and open it again.</div>
+<header class="top">
+  <div class="brand"><span class="logo" data-icon="logo"></span>Control panel</div>
+  <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Search by name, type or project" aria-label="Search items"></label>
+  <span class="counts" id="counts"></span>
+  <span class="spacer"></span>
+  <button class="btn" id="theme" aria-label="Switch light or dark theme"><span data-icon="sun"></span><span>Light</span></button>
+  <button class="btn" id="reload"><span data-icon="refresh"></span>Reload the register</button>
+</header>
+<div class="subbar mono" id="where"></div>
+<div class="shell">
+  <nav class="rail" aria-label="Views">
+    <button class="tab on" data-view="items"><span data-icon="grid"></span>Items<span class="n" id="n-items">0</span></button>
+    <button class="tab" data-view="running"><span data-icon="activity"></span>Running<span class="n" id="n-running">0</span></button>
+  </nav>
+  <main>
+    <section id="view-items"></section>
+    <section id="view-running" hidden></section>
+  </main>
+  <aside class="panel" id="panel" aria-label="Run panel">
+    <div class="panel-head">
+      <div><div class="kicker" id="p-kicker"></div><h2 id="p-title"></h2></div>
+      <button class="btn close" id="p-close" aria-label="Close the run panel"><span data-icon="x"></span>Close</button>
+    </div>
+    <div class="panel-body" id="p-body"></div>
+    <div class="panel-foot" id="p-foot"></div>
+  </aside>
+</div>
+<div class="backdrop" id="backdrop"></div>
+<script>
+const ICONS = {
+  logo: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  external: '<path d="M14 3h7v7"/><path d="M10 14L21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>',
+  zap: '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
+  sparkles: '<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>',
+  warning: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  terminal: '<path d="M4 17l6-6-6-6M12 19h8"/>',
+  send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  archive: '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/>',
+};
+const TYPE_COLOURS = ["#38BDF8", "#F472B6", "#FB923C", "#34D399", "#A78BFA", "#FACC15", "#F87171"];
+const GROUP_COLOURS = ["#2DD4BF", "#F472B6", "#FB923C", "#38BDF8"];
+const ALLOWANCE = "This starts a Claude Code session and uses your Claude allowance.";
+const PAGE_VERSION = "__PAGE_VERSION__";   // filled in by the server from the panel files on disk
+
+let items = [];
+let ports = [];
+let view = "items";
+let shown = null;        // the run now in the panel
+const live = {};         // "item|button" -> run id, for runs still going
+const waiting = {};      // "item|button" -> run id, for a Claude session still open after its turn
+let portTimer = null;
+let armedPid = null;     // a port's Stop that was clicked once and waits for the second click
+
+// ---- Small helpers ----
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function icon(name) {
+  const span = el("span", "ic");
+  span.style.display = "inline-flex";
+  span.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + "</svg>";
+  return span;
+}
+
+function iconButton(className, iconName, label) {
+  const button = el("button", className);
+  button.append(icon(iconName), label);
+  return button;
+}
+
+async function api(path, body) {
+  const options = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const response = await fetch(path, options);
+  return response.json();
+}
+
+// Register text: what sits between backticks shows as small code.
+function withCode(text) {
+  const box = document.createDocumentFragment();
+  text.split("`").forEach((part, i) => box.append(i % 2 === 1 ? el("code", "inline", part) : part));
+  return box;
+}
+
+function textLine(tag, className, text) {
+  const node = el(tag, className);
+  node.append(withCode(text));
+  return node;
+}
+
+// Text where any local address becomes a link.
+function linked(text) {
+  const box = document.createDocumentFragment();
+  text.split(/(https?:\/\/(?:localhost|127\.0\.0\.1)[^\s"'<>)\]]*)/).forEach((part, i) => {
+    if (i % 2 === 1) {
+      const a = el("a", "", part);
+      a.href = part.replace(/[.,;]$/, "");
+      a.target = "_blank";
+      box.append(a);
+    } else {
+      box.append(part);
+    }
+  });
+  return box;
+}
+
+function kindTag(kind) {
+  return el("span", "kind " + kind, kind === "ai" ? "AI" : "No AI");
+}
+
+// "hand-out" -> "Hand out": what kind of thing the item is, in words.
+function typeName(type) {
+  const words = type.replace(/-/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function nameRow(item) {
+  const row = el("div", "name-row");
+  row.append(el("h3", "", item.name), el("span", "type-label", typeName(item.type)));
+  return row;
+}
+
+function typeColour(type) {
+  let sum = 0;
+  for (const letter of type) sum += letter.charCodeAt(0);
+  return TYPE_COLOURS[sum % TYPE_COLOURS.length];
+}
+
+function openThing(itemId, what, index, file) {
+  api("/api/open", { item: itemId, what: what, index: index, file: file }).then(answer => {
+    if (answer.error) alert(answer.error);
+  });
+}
+
+function fillIcons() {
+  document.querySelectorAll("[data-icon]").forEach(node => node.replaceWith(icon(node.dataset.icon)));
+}
+
+// ---- Which section a button belongs to: from its own fields only ----
+
+function isOpenButton(button) {
+  return button.kind === "no-ai" && (button.steps || []).some(step => step.keeps_running);
+}
+
+function sectionOf(button) {
+  if (button.kind === "ai") return "ai";
+  if (button.refresh) return "run";
+  if (isOpenButton(button)) return "open";
+  if (button.group) return "group:" + button.group;
+  return "run";
+}
+
+// ---- Items view ----
+
+async function loadRegister() {
+  const data = await api("/api/register");
+  document.getElementById("where").textContent = "Reading the list from: " + data.path;
+  items = data.items;
+  drawItems();
+  drawCounts();
+}
+
+function drawCounts() {
+  const running = ports.filter(row => row.group !== "other" && row.title !== "This control panel").length;
+  document.getElementById("counts").textContent = items.length + (items.length === 1 ? " item" : " items") + " · " + running + " running";
+  document.getElementById("n-items").textContent = items.length;
+  document.getElementById("n-running").textContent = running;
+}
+
+function drawItems() {
+  const box = document.getElementById("view-items");
+  box.innerHTML = "";
+  if (items.length === 0) {
+    box.append(el("div", "empty", "Nothing is registered yet. In Claude Code, say: register this dashboard"));
+    return;
+  }
+  const words = document.getElementById("search").value.trim().toLowerCase();
+  const shownItems = items.filter(item => (item.name + " " + item.type + " " + item.project).toLowerCase().includes(words));
+  if (shownItems.length === 0) {
+    box.append(el("div", "empty", "No items match the search."));
+    return;
+  }
+  const projects = {};
+  shownItems.forEach(item => (projects[item.project] = projects[item.project] || []).push(item));
+  for (const project in projects) {
+    const block = el("div", "project");
+    block.append(el("div", "project-name", project));
+    projects[project].forEach(item => block.append(drawCard(item)));
+    box.append(block);
+  }
+}
+
+function when(date) {
+  return date.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+// One line of facts: the last run, when the results changed.
+function drawFacts(item) {
+  const facts = el("div", "facts");
+  const last = item.last_run;
+  if (last) {
+    const line = el("span");
+    const values = Object.values(last.values || {}).join(", ");
+    line.append("Last run: ", el("b", "", last.button), " · " + when(new Date(last.started)) + (values ? " · " + values : "") + " · ",
+                el("span", last.result, last.result));
+    facts.append(line);
+  }
+  if (item.results_changed) facts.append(el("span", "", "Results changed: " + when(new Date(item.results_changed * 1000))));
+  return facts;
+}
+
+// Where the item stands: which period or version a person is looking at.
+// A value is read on every list load; a command runs only after a run or on the refresh icon.
+function drawState(item) {
+  const state = el("div", "state");
+  if (item.state_line) state.append(item.state_line);
+  else state.append(item.state.does + ": ", el("span", "unchecked", "not checked yet"));
+  if (item.state.run) {
+    const again = el("button", "icon-only");
+    again.append(icon("refresh"));
+    again.title = "Check again: " + item.state.run;
+    again.setAttribute("aria-label", "Check where it stands again");
+    again.onclick = async () => {
+      again.disabled = true;
+      const answer = await api("/api/state", { item: item.id });
+      if (answer.error) alert(answer.error);
+      loadRegister();
+    };
+    state.append(again);
+  }
+  return state;
+}
+
+// An entry that failed the register check: its problems, and nothing to run.
+function drawBroken(item) {
+  const card = el("article", "card broken");
+  const head = el("div", "card-head");
+  head.append(el("div", "badge", "!"));
+  const title = el("div");
+  title.append(nameRow(item));
+  head.append(title);
+  card.append(head);
+  const banner = el("div", "banner bad");
+  const warn = el("span", "warn");
+  warn.append(icon("warning"), "Needs registering again");
+  banner.append(warn, el("p", "", "Its runs are off until it is registered again. In Claude Code, say: register this again."));
+  const list = el("ul");
+  item.problems.forEach(line => list.append(textLine("li", "", line)));
+  banner.append(list);
+  card.append(banner);
+  return card;
+}
+
+function drawCard(item) {
+  if (item.problems) return drawBroken(item);
+  const amber = item.changed.length > 0;
+  const card = el("article", "card");
+  card.style.setProperty("--type", typeColour(item.type));
+
+  const head = el("div", "card-head");
+  head.append(el("div", "badge", item.type.charAt(0).toUpperCase()));
+  const title = el("div");
+  const meta = el("div", "meta");
+  const instant = item.buttons.filter(b => b.kind === "no-ai").length;
+  const withClaude = item.buttons.filter(b => b.kind === "ai").length;
+  const counts = [];
+  if (instant) counts.push(instant + " instant");
+  if (withClaude) counts.push(withClaude + " with Claude");
+  meta.append(el("span", "", counts.join(" · ")));
+  title.append(nameRow(item), meta);
+  head.append(title);
+  const chips = el("div", "chips");
+  ports.filter(row => row.item === item.id && row.group !== "other").forEach(row => {
+    const chip = el("button", "live-chip");
+    chip.append(el("span", "dot live"), "Running on :" + row.port);
+    chip.title = "Open " + row.url;
+    chip.onclick = () => window.open(row.url, "_blank");
+    chips.append(chip);
+  });
+  head.append(chips);
+  card.append(head);
+  card.append(drawState(item), drawFacts(item));
+
+  if (amber) {
+    const banner = el("div", "banner");
+    const warn = el("span", "warn");
+    warn.append(icon("warning"), "Recipe changed");
+    banner.append(warn, el("p", "", "Its recipe changed since it was registered, so its runs are locked until it is registered again. Open still works."));
+    const again = iconButton("btn ai", "sparkles", "Register again");
+    again.onclick = () => showRegisterAgain(item);
+    banner.append(again);
+    card.append(banner);
+  }
+
+  // Sections in a fixed order: Open, Run, each group, With Claude.
+  const sections = { open: [], run: [] };
+  const groupNames = [];
+  item.buttons.forEach((button, index) => {
+    const name = sectionOf(button);
+    if (name.startsWith("group:") && !groupNames.includes(name)) groupNames.push(name);
+    sections[name] = sections[name] || [];
+    // The refresh button goes first in its section.
+    if (button.refresh) sections[name].unshift(index);
+    else sections[name].push(index);
+  });
+
+  const open = section("Open", "To look at", "eye", "var(--open)");
+  sections.open.forEach(index => open.tiles.append(tile(item, index, "play", false)));
+  (item.links || []).forEach((link, index) => {
+    const node = tileShape("file", link.label, link.open.split(/[\\/]/).pop(), link.open);
+    node.onclick = () => openThing(item.id, "link", index);
+    open.tiles.append(node);
+  });
+  const quiet = el("div", "quiet");
+  const results = iconButton("btn", "folder", "Results folder");
+  results.onclick = () => openThing(item.id, "results");
+  const folder = iconButton("btn", "folder", "Item folder");
+  folder.onclick = () => openThing(item.id, "folder");
+  quiet.append(results, folder);
+  open.box.append(quiet);
+  card.append(open.box);
+
+  if (sections.run.length) {
+    const run = section("Run", "Runs instantly, no AI", "zap", "var(--run)");
+    sections.run.forEach(index => run.tiles.append(tile(item, index, "zap", amber)));
+    card.append(run.box);
+  }
+  groupNames.forEach((name, i) => {
+    const group = section(name.slice(6), "Runs instantly, no AI", "file", GROUP_COLOURS[i % GROUP_COLOURS.length]);
+    sections[name].forEach(index => group.tiles.append(tile(item, index, "file", amber)));
+    card.append(group.box);
+  });
+  if (sections.ai) {
+    const ai = section("With Claude", "Starts a Claude session", "sparkles", "var(--ai)");
+    sections.ai.forEach(index => ai.tiles.append(tile(item, index, "sparkles", amber)));
+    card.append(ai.box);
+  }
+  if (item.versions || item.hands_out) card.append(drawVersions(item));
+  return card;
+}
+
+// ---- Versions: the finals kept for this item, and "Keep as final" (no AI) ----
+
+function day(date) {
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+// One block per file the item hands out, each with its own kept finals, newest first.
+function drawVersions(item) {
+  const sec = section("Versions", "Final copies kept, no AI", "archive", "var(--text-muted)");
+  sec.tiles.className = "finals";
+  (item.finals || []).forEach(block => {
+    const box = el("div", "final-block");
+    box.append(el("div", "final-head", block.stem.replace(/[-_]/g, " ")));
+    if (block.kept.length === 0) box.append(el("span", "none", "No final kept yet"));
+    block.kept.forEach((version, i) => {
+      const line = el("div", "final-line");
+      // Newest four show; the rest after "all".
+      line.hidden = i >= 4;
+      const record = version.record;
+      const link = el("button", "linkish", version.name + (record ? " · kept " + day(new Date(record.kept)) : ""));
+      link.title = version.path;
+      link.onclick = () => openThing(item.id, "version", undefined, version.path);
+      line.append(link);
+      // A final kept with a record has a small expander for what it was built from; older ones show the link only.
+      if (record) {
+        const more = el("button", "icon-only more", "▸");
+        more.setAttribute("aria-label", "What this final was built from");
+        const details = el("div", "final-details");
+        details.hidden = true;
+        const run = record.run;
+        const runLine = run ? [run.button, Object.values(run.values || {}).join(", "), when(new Date(run.when))].filter(Boolean).join(" · ")
+                            : "run outside the panel";
+        details.append(el("div", "", "built " + when(new Date(record.built))), el("div", "", runLine));
+        if (record.state) details.append(el("div", "", record.state));
+        if (record.note) details.append(el("div", "", "\u201C" + record.note + "\u201D"));
+        more.onclick = () => {
+          details.hidden = !details.hidden;
+          more.textContent = details.hidden ? "▸" : "▾";
+        };
+        line.append(more, details);
+      }
+      box.append(line);
+    });
+    if (block.kept.length > 4) {
+      const all = el("button", "linkish", "all (" + block.kept.length + ")");
+      all.onclick = () => {
+        box.querySelectorAll(".final-line").forEach(line => line.hidden = false);
+        all.hidden = true;
+      };
+      box.append(all);
+    }
+    sec.tiles.append(box);
+  });
+  if (item.hands_out) {
+    const quiet = el("div", "quiet");
+    const start = iconButton("btn", "archive", "Keep as final");
+    start.title = "Copies what this item hands out into the versions folder: " + item.versions;
+    start.onclick = async () => {
+      if (sec.box.querySelector(".keep-form")) return;
+      let name = item.keep_name;
+      // A state command not checked yet runs now, for the current period.
+      if (name === undefined && item.state.run) name = (await api("/api/state", { item: item.id })).line;
+      sec.box.append(keepForm(item, name || ""));
+    };
+    quiet.append(start);
+    sec.box.append(quiet);
+  }
+  return sec.box;
+}
+
+// The keep form: a tick box per file the item hands out (one not built yet cannot be ticked), a name and a note.
+function keepForm(item, name) {
+  const form = el("div", "keep-form");
+  const list = el("div", "keep-files");
+  const boxes = [];
+  (item.finals || []).forEach(block => {
+    const row = el("label", "keep-file");
+    const box = el("input");
+    box.type = "checkbox";
+    box.value = block.file;
+    row.append(box, " " + block.file + " ");
+    if (block.built) {
+      box.checked = true;
+      row.append(el("span", "muted", "built " + when(new Date(block.built))));
+      // Still allowed: the file may be the one wanted, but the last run did not rebuild it.
+      if (block.before_last_run) row.append(el("span", "stale", "built before the last run"));
+      boxes.push(box);
+    } else {
+      box.disabled = true;
+      row.className = "keep-file off";
+      row.append(el("span", "muted", "not built yet"));
+    }
+    list.append(row);
+  });
+  const label = el("label", "field", "Name of this final");
+  const input = el("input");
+  input.value = name;
+  label.append(input);
+  const noteLabel = el("label", "field", "Note (optional)");
+  const note = el("input");
+  noteLabel.append(note);
+  const keepButton = iconButton("btn primary", "archive", "Keep");
+  const message = el("p", "confirm");
+  keepButton.onclick = () => {
+    if (!input.value.trim()) return input.focus();
+    const files = boxes.filter(box => box.checked).map(box => box.value);
+    if (files.length === 0) return message.textContent = "Tick at least one file to keep.";
+    sendKeep(item, { name: input.value.trim(), note: note.value.trim(), files: files }, false, form, message);
+  };
+  form.append(list, label, noteLabel, keepButton, message);
+  return form;
+}
+
+async function sendKeep(item, ask, replace, form, message) {
+  form.querySelectorAll("button").forEach(button => button.disabled = true);
+  const answer = await api("/api/keep", Object.assign({ item: item.id, replace: replace }, ask));
+  message.innerHTML = "";
+  if (answer.code === 0) return loadRegister();
+  form.querySelectorAll("button").forEach(button => button.disabled = false);
+  if (answer.code === 3) {
+    // The answer names the files already in that version.
+    message.append(answer.lines[0].replace("already kept", "Already kept") + ". Replace? ");
+    const yes = el("button", "btn danger", "Replace");
+    yes.onclick = () => sendKeep(item, ask, true, form, message);
+    const no = el("button", "btn", "Cancel");
+    no.onclick = () => form.remove();
+    message.append(yes, " ", no);
+    return;
+  }
+  message.append((answer.lines || [answer.error]).join(" "));
+}
+
+function section(name, note, iconName, colour) {
+  const box = el("section", "sec");
+  box.style.setProperty("--sec", colour);
+  const head = el("div", "sec-head");
+  head.append(icon(iconName), el("span", "sec-name", name), el("span", "sec-note", note));
+  const tiles = el("div", "tiles");
+  box.append(head, tiles);
+  return { box: box, tiles: tiles };
+}
+
+function tileShape(iconName, label, does, hover) {
+  const node = el("button", "tile");
+  const text = el("span");
+  text.append(el("span", "tile-label", label));
+  const doesLine = el("span", "tile-does");
+  doesLine.append(withCode(does || ""));
+  text.append(doesLine);
+  node.title = hover || does || "";
+  node.append(icon(iconName), text);
+  return node;
+}
+
+function tile(item, index, iconName, locked) {
+  const button = item.buttons[index];
+  const node = tileShape(iconName, button.label, button.does, button.does);
+  if (button.refresh) {
+    node.classList.add("refresh");
+    node.title = "Brings the item up to date. " + (button.does || "");
+  }
+  if (locked) {
+    node.disabled = true;
+    node.title = "Locked: the recipe changed since it was registered.";
+  }
+  node.onclick = () => showButton(item, index);
+  return node;
+}
+
+// ---- Run panel ----
+
+function openPanel(kicker, title, kind) {
+  shown = null;
+  document.getElementById("p-kicker").textContent = kicker;
+  const heading = document.getElementById("p-title");
+  heading.textContent = title;
+  if (kind) heading.append(kindTag(kind));
+  document.getElementById("p-body").innerHTML = "";
+  document.getElementById("p-foot").innerHTML = "";
+  document.getElementById("panel").classList.add("open");
+  document.getElementById("backdrop").classList.add("open");
+  return { body: document.getElementById("p-body"), foot: document.getElementById("p-foot") };
+}
+
+function closePanel() {
+  document.getElementById("panel").classList.remove("open");
+  document.getElementById("backdrop").classList.remove("open");
+}
+
+function emptyPanel() {
+  document.getElementById("p-kicker").textContent = "";
+  document.getElementById("p-title").textContent = "";
+  const body = document.getElementById("p-body");
+  body.innerHTML = "";
+  const box = el("div", "placeholder");
+  box.append(icon("terminal"), el("div", "", "Pick a button to see what it does and run it."));
+  body.append(box);
+}
+
+function showButton(item, index) {
+  const key = item.id + "|" + index;
+  // A run still going opens its progress; otherwise the button's own panel, with its Run button.
+  if (live[key]) return showRun(live[key]);
+  const button = item.buttons[index];
+  const { body, foot } = openPanel(item.name, button.label, button.kind);
+  body.append(textLine("p", "does", button.does || ""));
+  if (waiting[key]) {
+    const back = el("p", "back-to-session");
+    const link = el("button", "linkish", "Go back to the last Claude session for this button");
+    link.onclick = () => showRun(waiting[key]);
+    back.append("The last Claude session for this button is still open. ", link, ", or start a new run below.");
+    body.append(back);
+  }
+  if (button.kind === "ai") {
+    const cost = el("p", "cost");
+    cost.append(icon("sparkles"), ALLOWANCE);
+    body.append(cost);
+  }
+  if (button.first && button.first.length) {
+    const first = el("div", "first");
+    first.append(el("b", "", "Before you run, do this yourself:"));
+    const list = el("ul");
+    button.first.forEach(line => list.append(textLine("li", "", line)));
+    first.append(list);
+    body.append(first);
+  }
+  const inputs = {};
+  (button.form || []).forEach(field => {
+    const label = el("label", "field", field.label);
+    const input = el("input");
+    input.placeholder = "e.g. " + field.example;
+    inputs[field.name] = input;
+    label.append(input);
+    body.append(label);
+  });
+
+  if (item.changed.length && !isOpenButton(button)) {
+    const box = el("div", "note-box amber");
+    box.append(icon("warning"), el("div", "", "The recipe changed since it was registered. Register it again before running."));
+    body.append(box);
+    const again = iconButton("btn ai", "sparkles", "Register again");
+    again.onclick = () => showRegisterAgain(item);
+    foot.append(again);
+    return;
+  }
+
+  const confirmLine = el("p", "confirm");
+  const run = iconButton("btn " + (button.kind === "ai" ? "ai" : "primary"), button.kind === "ai" ? "sparkles" : "play",
+                         button.kind === "ai" ? "Run with Claude" : "Run");
+  let confirmed = !button.confirm;
+  run.onclick = async () => {
+    const values = {};
+    for (const name in inputs) {
+      values[name] = inputs[name].value.trim();
+      if (!values[name]) { inputs[name].focus(); return; }
+    }
+    if (!confirmed) {
+      confirmLine.append(icon("warning"), " ", withCode(button.confirm));
+      run.lastChild.textContent = "Yes, run it";
+      confirmed = true;
+      return;
+    }
+    run.disabled = true;
+    const answer = await api("/api/run", { item: item.id, button: index, values: values });
+    if (answer.error) {
+      const box = el("div", "note-box bad");
+      box.append(icon("warning"), el("div", "", answer.error));
+      body.append(box);
+      return;
+    }
+    live[key] = answer.run;
+    delete waiting[key];
+    if (isOpenButton(button)) setTimeout(scanPorts, 4000);
+    showRun(answer.run);
+  };
+  foot.append(confirmLine, run);
+}
+
+function showRegisterAgain(item) {
+  const { body, foot } = openPanel(item.name, "Register again", "ai");
+  body.append(el("p", "does", "Starts Claude Code to record the item again, so its buttons can run. Recipes that changed:"));
+  const list = el("ul", "mono");
+  item.changed.forEach(file => list.append(el("li", "", file)));
+  body.append(list);
+  const cost = el("p", "cost");
+  cost.append(icon("sparkles"), ALLOWANCE);
+  body.append(cost);
+  const run = iconButton("btn ai", "sparkles", "Run with Claude");
+  run.onclick = async () => {
+    run.disabled = true;
+    const answer = await api("/api/run", { item: item.id, register_again: true });
+    if (answer.error) { body.append(el("div", "note-box bad", answer.error)); return; }
+    showRun(answer.run);
+  };
+  foot.append(run);
+}
+
+// ---- A run: draw its events as they arrive ----
+
+function showRun(runId) {
+  const { body, foot } = openPanel("", "", "");
+  const view = { id: runId, next: 0, body: body, foot: foot, steps: [], current: null, offset: 0, drawn: false };
+  shown = view;
+  poll(view);
+}
+
+async function poll(view) {
+  if (shown !== view) return;
+  const data = await api("/api/run/" + view.id + "?since=" + view.next);
+  if (shown !== view) return;
+  view.offset = data.now * 1000 - Date.now();
+  if (!view.drawn) firstDraw(view, data);
+  data.events.forEach(event => drawEvent(view, data, event));
+  view.next = data.next;
+  tick(view);
+  drawFoot(view, data);
+  if (data.state === "running") setTimeout(() => poll(view), 400);
+  else {
+    // The run (or this Claude turn) ended: its card's last-run line has changed.
+    loadRegister();
+    for (const key in live) {
+      if (live[key] !== view.id) continue;
+      delete live[key];
+      // A Claude session waiting for a reply stays reachable from its button's panel.
+      if (data.state === "waiting") waiting[key] = view.id;
+    }
+    if (data.state !== "waiting") for (const key in waiting) if (waiting[key] === view.id) delete waiting[key];
+  }
+}
+
+function firstDraw(view, data) {
+  view.drawn = true;
+  document.getElementById("p-kicker").textContent = data.name;
+  const heading = document.getElementById("p-title");
+  heading.textContent = data.title;
+  heading.append(kindTag(data.ai ? "ai" : "no-ai"));
+  if (data.ai) {
+    view.chat = el("div", "chat");
+    view.body.append(view.chat);
+    return;
+  }
+  const list = el("ol", "steps");
+  data.steps.forEach((does, i) => {
+    const step = { box: el("li", "step s-waiting"), status: el("span", "status"), elapsed: el("span", "elapsed"),
+                   output: el("pre", "term"), start: null, end: null };
+    step.status.append(el("span", "dot"), el("span", "", "waiting"));
+    const row = el("div", "step-row");
+    row.append(step.status, el("span", "step-does", "Step " + (i + 1) + " · " + does), step.elapsed);
+    step.box.append(row);
+    step.cmd = el("code", "cmd");
+    step.box.append(step.cmd, step.output);
+    list.append(step.box);
+    view.steps.push(step);
+  });
+  view.body.append(list);
+  view.result = el("div");
+  view.body.append(view.result);
+}
+
+function setStatus(step, name) {
+  step.box.className = "step s-" + name;
+  step.status.lastChild.textContent = name;
+}
+
+function finishCurrent(view, at, name) {
+  const step = view.current;
+  if (!step) return;
+  step.end = at;
+  setStatus(step, name);
+}
+
+function drawEvent(view, data, event) {
+  if (event.kind === "step") {
+    finishCurrent(view, event.at, "done");
+    view.current = view.steps[event.number - 1];
+    view.current.start = event.at;
+    view.current.cmd.textContent = "$ " + event.run;
+    setStatus(view.current, "running");
+  } else if (event.kind === "out") {
+    view.current.output.append(linked(event.text + "\n"));
+    view.current.output.scrollTop = view.current.output.scrollHeight;
+    const address = event.text.match(/https?:\/\/(?:localhost|127\.0\.0\.1)[^\s"'<>)\]]*/);
+    if (address) view.address = address[0].replace(/[.,;]$/, "");
+  } else if (event.kind === "finished") {
+    finishCurrent(view, event.at, "done");
+    const box = el("div", "note-box ok");
+    const inner = el("div");
+    inner.append(el("b", "", "Done."), itemLinks(data.item));
+    box.append(icon("check"), inner);
+    view.result.append(box);
+  } else if (event.kind === "failed") {
+    finishCurrent(view, event.at, "failed");
+    const box = el("div", "note-box bad");
+    const inner = el("div");
+    inner.append(el("div", "", "Step " + event.number + " failed: " + event.does + ". What it printed is above."), el("div", "", event.fix));
+    box.append(icon("warning"), inner);
+    view.result.append(box);
+  } else if (event.kind === "stopped") {
+    finishCurrent(view, event.at, "stopped");
+    const box = el("div", "note-box plain");
+    box.append(icon("stop"), el("div", "", "Stopped. Nothing from this run is still running."));
+    (view.result || view.chat).append(box);
+  } else if (event.kind === "claude" || event.kind === "you" || event.kind === "error") {
+    const bubble = el("div", "bubble " + event.kind);
+    if (event.kind !== "error") bubble.append(el("div", "who", event.kind === "claude" ? "Claude" : "You"));
+    bubble.append(linked(event.text));
+    view.chat.append(bubble);
+  } else {
+    const line = el("div", "action-line " + event.kind);
+    line.append(icon(event.kind === "note" || event.text.startsWith("Sub-agent") ? "person" : "terminal"), event.text);
+    view.chat.append(line);
+  }
+  view.body.scrollTop = view.body.scrollHeight;
+}
+
+function tick(view) {
+  if (shown !== view) return;
+  const now = (Date.now() + view.offset) / 1000;
+  view.steps.forEach(step => {
+    if (step.start) step.elapsed.textContent = ((step.end || now) - step.start).toFixed(1) + "s";
+  });
+  if (view.steps.some(step => step.start && !step.end)) setTimeout(() => tick(view), 1000);
+}
+
+function itemLinks(itemId) {
+  const item = items.find(i => i.id === itemId);
+  const row = el("div", "links");
+  (item ? item.links || [] : []).forEach((link, index) => {
+    const a = el("button", "linkish", link.label);
+    a.onclick = () => openThing(itemId, "link", index);
+    row.append(a);
+  });
+  if (item && item.results) {
+    const results = el("button", "linkish", "Results folder");
+    results.onclick = () => openThing(itemId, "results");
+    row.append(results);
+  }
+  return row;
+}
+
+function drawFoot(view, data) {
+  const foot = view.foot;
+  foot.innerHTML = "";
+  if (data.state === "running") {
+    const working = el("span", "working");
+    working.append(el("span", "dot"), data.ai ? "Claude is working..." : "Running...");
+    foot.append(working);
+    if (view.address) {
+      const open = iconButton("btn primary", "external", "Open " + view.address.replace(/^https?:\/\//, ""));
+      open.onclick = () => window.open(view.address, "_blank");
+      foot.append(open);
+    }
+    const stop = iconButton("btn danger", "stop", "Stop");
+    stop.onclick = () => api("/api/stop", { run: view.id });
+    foot.append(stop);
+  }
+  if (data.ai && data.state === "waiting") {
+    const reply = el("textarea", "reply");
+    reply.placeholder = "Answer Claude here. This chat is only for this run's questions and answers.";
+    const send = iconButton("btn ai", "send", "Send");
+    send.onclick = async () => {
+      if (!reply.value.trim()) return;
+      send.disabled = true;
+      await api("/api/reply", { run: view.id, text: reply.value.trim() });
+      poll(view);
+    };
+    const end = iconButton("btn", "x", "End this session");
+    end.onclick = async () => { await api("/api/stop", { run: view.id }); poll(view); };
+    foot.append(reply, send, end);
+  }
+}
+
+// ---- Running view: everything listening on a port ----
+
+async function scanPorts() {
+  const data = await api("/api/ports");
+  ports = data.rows;
+  drawCounts();
+  drawItems();
+  if (view === "running") drawRunning(data.scanned);
+}
+
+function drawRunning(scanned) {
+  const box = document.getElementById("view-running");
+  box.innerHTML = "";
+  const head = el("div", "view-head");
+  head.append(el("h2", "", "Running on this computer"), el("span", "muted", scanned ? "Checked at " + scanned : "Checking..."));
+  const refresh = iconButton("btn", "refresh", "Refresh");
+  refresh.onclick = scanPorts;
+  head.append(refresh);
+  box.append(head);
+
+  const groups = [
+    ["panel", "Started from this panel", "Pages and servers the panel started, and the panel itself."],
+    ["yours", "Looks like yours", "Python or Node programs, or a program started from a registered item's folder."],
+  ];
+  groups.forEach(([name, title, hint]) => {
+    const rows = ports.filter(row => row.group === name);
+    const section = el("section", "pgroup");
+    section.append(el("h3", "", title + " (" + rows.length + ")"), el("p", "hint", hint));
+    if (rows.length === 0) section.append(el("div", "empty", "Nothing here right now."));
+    rows.forEach(row => section.append(portRow(row)));
+    box.append(section);
+  });
+  const others = ports.filter(row => row.group === "other");
+  const details = el("details", "pgroup");
+  details.append(el("summary", "", "Other (" + others.length + "): system services and other programs"));
+  others.forEach(row => details.append(portRow(row)));
+  box.append(details);
+}
+
+function portRow(row) {
+  const box = el("div", "prow");
+  const port = el("div", "port");
+  port.append(el("span", row.group === "other" ? "dot" : "dot live"), ":" + row.port);
+  const main = el("div");
+  const title = el("div", "ptitle");
+  if (row.title) title.append(row.title);
+  else title.append(el("span", "none", row.group === "other" ? "Not checked" : "No page title"));
+  if (row.item_name) title.append(el("span", "item-chip", row.item_name));
+  const command = el("div", "pcmd", row.command || "(command line not available)");
+  command.title = row.command;
+  main.append(title, el("div", "pmeta", (row.name || "unknown") + " · pid " + row.pid + " · " + row.url), command);
+  const actions = el("div", "pactions");
+  const open = iconButton("btn", "external", "Open");
+  open.onclick = () => window.open(row.url, "_blank");
+  actions.append(open);
+  if (row.stoppable) {
+    // The first click arms Stop; it stays armed across a refresh of the list.
+    const armed = armedPid === row.pid;
+    const stop = iconButton("btn danger" + (armed ? " armed" : ""), "stop", armed ? "Confirm stop" : "Stop");
+    stop.onclick = async () => {
+      if (armedPid !== row.pid) {
+        armedPid = row.pid;
+        stop.classList.add("armed");
+        stop.lastChild.textContent = "Confirm stop";
+        return;
+      }
+      armedPid = null;
+      stop.disabled = true;
+      const answer = await api("/api/ports/stop", { pid: row.pid });
+      if (answer.error) alert(answer.error);
+      setTimeout(scanPorts, 1000);
+    };
+    actions.append(stop);
+  }
+  box.append(port, main, actions);
+  return box;
+}
+
+function showView(name) {
+  view = name;
+  document.querySelectorAll(".tab").forEach(tab => tab.classList.toggle("on", tab.dataset.view === name));
+  document.getElementById("view-items").hidden = name !== "items";
+  document.getElementById("view-running").hidden = name !== "running";
+  clearInterval(portTimer);
+  if (name === "running") {
+    drawRunning("");
+    scanPorts();
+    portTimer = setInterval(scanPorts, 15000);
+  }
+}
+
+// ---- Theme ----
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("panel-theme", theme);
+  const button = document.getElementById("theme");
+  button.innerHTML = "";
+  button.append(icon(theme === "dark" ? "sun" : "moon"), theme === "dark" ? "Light" : "Dark");
+}
+
+// ---- Start ----
+
+fillIcons();
+setTheme(localStorage.getItem("panel-theme") || "dark");
+document.getElementById("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+document.getElementById("reload").onclick = loadRegister;
+document.getElementById("search").oninput = drawItems;
+document.getElementById("p-close").onclick = closePanel;
+document.getElementById("backdrop").onclick = closePanel;
+document.querySelectorAll(".tab").forEach(tab => tab.onclick = () => showView(tab.dataset.view));
+emptyPanel();
+loadRegister().then(scanPorts);
+
+// A server started before the panel files changed answers with another version (an old one does not answer at all).
+api("/api/hello").then(hello => {
+  if (hello.version !== PAGE_VERSION) document.getElementById("updated").hidden = false;
+});
+
+// Tells the server every 2 seconds that this window is open; it stops a few seconds after they end.
+// A worker, because browsers slow down the page's own timers when the window is in the background.
+const beat = "setInterval(() => fetch('" + location.origin + "/api/heartbeat').catch(() => {}), 2000);";
+new Worker(URL.createObjectURL(new Blob([beat], { type: "text/javascript" })));
+fetch("/api/heartbeat");
+</script>
+</body>
+</html>

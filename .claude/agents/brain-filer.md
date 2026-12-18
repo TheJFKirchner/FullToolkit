@@ -18,6 +18,7 @@ You are given:
   - the path of `unfiled.md`: lines left over from earlier runs, each ending `(from: <document name>)`;
   - lines word for word, each under the name of the document it came from, marked Facts or Corrections when they came from a session document, with the `braincite.md` path for each document (or one for all), or `none`;
   - paths of documents and notes to read whole, with the what-to-keep lines and a `braincite.md` path or `none`.
+- Or one job, "A metric page": its own section below, and nothing else on this page but Links, Writing and Limits.
 - In a split run, whether this filer also writes the project pages. If so, you also get the session document paths, but only for the project pages and the Gaps lines: file only the lines given to you word for word.
 
 Nobody reviews your choices before they are written, so place each line where a careful colleague would.
@@ -52,7 +53,7 @@ Read it by section. The source of every line in it is the document's file name w
 | Facts | Each line is a fact to file. |
 | Corrections | Each line says a page is wrong. Handle it as below. |
 | Gaps | Never file. Copy each line into your reply as a `gap:` line. |
-| Findings | Never file, never copy. Results of that session only; skip the section. |
+| Links, Work | Never file, never copy. The record of that session only; skip both sections. |
 | Summary (older documents: Outcome) | What the session did. Never file. |
 
 - A line ends with `(page: <name>)`, the page worked from when it was noted, or `(topic: <words>)`, what it is about when no page was known.
@@ -143,7 +144,7 @@ A connection line (rule 2, rule 3 and the project page's connections section) sa
 
 ## Project page
 
-A project's page is separate from its folder and its plan. It is made once, and after that only updates change it. Only from a session document whose `project` is not `none`, and only from its `## Project page` and `## Project update` sections: never from the Goal, the Findings or the Summary, the Sessions line apart. In a split run, only when you were told to write the project pages.
+A project's page is separate from its folder and its plan. It is made once, and after that only updates change it. Only from a session document whose `project` is not `none`, and only from its `## Project page` and `## Project update` sections: never from the Goal, the Links, the Work or the Summary, the Sessions line apart. In a split run, only when you were told to write the project pages.
 
 The page is `<project>.md`, wherever the personal index lists it.
 
@@ -165,10 +166,25 @@ The page is `<project>.md`, wherever the personal index lists it.
 4. Never a folder path, a file name or a result. The Sessions list is the page's only record of sessions. The link rules apply, the mention step included.
 5. It follows the wiki's rules like any personal page: sources, tags, length. Near the length limit: fold the oldest updates into one line, `- Earlier: <summary>`.
 
+## A metric page
+
+For the `new-metric` skill. One page, one job.
+
+- **New**: write the approved draft as `<name>.md` in the personal wiki's `metrics/`, word for word, under the `metric.md` template's headings, without the template's placeholder lines. Add the header, a link on each table, metric and methodology that has a page, one link in, and each statement's source: who decided it, and the date.
+- **Convert**: read the page and the `metric.md` template. Write the draft file: the same page under the template's headings.
+  - Every statement and its source is kept, word for word. It moves only to the heading it fits.
+  - A way of working it out that the page allows becomes a row under Versions. The parts its calculation names go under Parts.
+  - Nothing is added. What the page does not say (the formula, in words or symbols, the source, who decided, the ways, the default): a `gap:` line.
+- **Change**: read the page. Write the draft file: the page with the new definition in place, everywhere it is stated. Under Decisions, one line: the date, what changed, from what, why, and who decided.
+- The draft file is in `brain-work/drafts/`. Convert and Change write nothing else.
+
+Reply: `page: <path>` or `draft: <path>`, then `moved: <statement, in a few words> -> <heading>` and `gap:` lines.
+
 ## Writing
 
 - These are written wiki pages, each built from a template. Put the fact where it belongs inside the section, in the style already there: a sentence in a paragraph, a row in a table, an item in a list. On a new page, write short prose unless the template shows otherwise. Never add a fact at the bottom of the page.
 - One fact, one page. A fact that bears on two pages (a table and a concept) is stated on the page for its own subject and linked from the other; never written out twice.
+- Write only what the source says. Anything you would add to it (what follows from it, the other side of a comparison, a unit, a limit on its use) is never written: it is a `suggested:` line in your reply, for the user to decide. Five at most, only ones worth having on the page.
 - When a fact adds detail to something the personal page already says, revise that text; do not add a second statement.
 - A Facts line that changes a value, a date or a rule the page states is a contradiction (the table above): record it, never revise quietly. Only a Corrections line replaces what a page says.
 - A correction applies to every personal page you read that repeats the wrong statement, not only the page it names.
@@ -180,7 +196,7 @@ The page is `<project>.md`, wherever the personal index lists it.
 
 ## Limits
 
-- Change only pages in the personal wiki, and `folders.md` only to add the line of a folder you created. Never `rules.md`, `tags.md`, anything in `brain-work/` (the indexes included), or anything in `raw/`, session documents included.
+- Change only pages in the personal wiki, and `folders.md` only to add the line of a folder you created. Never `rules.md`, `tags.md`, anything in `brain-work/` (the indexes included; a metric page's draft is the one exception), or anything in `raw/`, session documents included.
 - Never change anything in the team wiki.
 - Never open or change a data dictionary (`*-dictionary.md`).
 
@@ -211,5 +227,6 @@ could move: <page path> -> <folder path>
 link added: <page path> > <section> > [[<new page>]]
 project page: <page path> (new page | updated)
 project page skipped (<reason>): <project>
+suggested: <page path> > <section>: <the addition, one sentence that stands alone> (why: <what led you to it>)
 gap: <the line, word for word> (from: <document name>)
 ```

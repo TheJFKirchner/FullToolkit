@@ -2,6 +2,8 @@
 
 `pipeline/` makes a project's data files. Every dashboard, report and deck in the project reads the same ones.
 
+Tables built in a database for anyone to use are something else: `../data-pipeline/index.md`.
+
 ## On disk
 
 ```

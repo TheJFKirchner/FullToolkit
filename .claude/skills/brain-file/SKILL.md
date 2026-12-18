@@ -1,17 +1,17 @@
 ---
 name: brain-file
-description: File the session documents waiting in the personal wiki into personal wiki pages, update each project's page and mark the documents filed, with no questions asked. Run only when the user asks, usually at the end of a session or when documents have piled up.
+description: File the session documents waiting in the personal wiki into personal wiki pages, update each project's page and mark the documents filed. Asks nothing until the end, then shows any addition the filer suggests. Run only when the user asks, or says yes to the offer to file at the end of a session.
 ---
 
 # brain-file
 
-Sessions write session documents as they go. This is the separate step that puts what they learned into the personal wiki. It runs start to finish without asking the user anything: three steps, then the report.
+Sessions write session documents as they go. This is the separate step that puts what they learned into the personal wiki. It runs start to finish without asking the user anything: three steps, then the report, which may end with suggested additions.
 
 1. **Prepare.** Run `python "<workspace root>/brain/scripts/filing.py" prepare "<workspace root>"` (the workspace root is the folder holding `.claude`).
    - It finds the wikis (`CLAUDE.local.md`, else `CLAUDE.md`), builds both indexes, finds the session documents not yet filed and the lines left over from last time, lists the template names, and prints the filer's brief.
    - `Nothing to file.`: say so and stop. Only documents or notes are waiting: say they need `brain-ingest`, and stop.
    - Do not read the session documents or the indexes yourself.
-2. **Hand the brief to one `brain-filer` sub-agent**: the printed block from `Personal wiki:` down to `Unfiled lines:`, as it is. The filer reads the documents by section, files the facts and corrections (never the Findings lines, which stay in their session document), links the pages it touches and writes each project page, with one line per session under its Sessions heading.
+2. **Hand the brief to one `brain-filer` sub-agent**: the printed block from `Personal wiki:` down to `Unfiled lines:`, as it is. The filer reads the documents by section, files the facts and corrections (never the Links or the Work entries, which stay in their session document), links the pages it touches and writes each project page, with one line per session under its Sessions heading.
    - The block says `SPLIT`: read the documents and group the lines by what they are about, judged from the lines alone. Never read an index or a page to do it.
      - A group is one subject: a table or feed, a metric, a client, a process, a kind of information. Lines noted for the same page are one subject.
      - Lines on the same subject go together whichever session they came from; a session's lines on one subject stay together.
@@ -27,6 +27,9 @@ Sessions write session documents as they go. This is the separate step that puts
    - each folder the filer created, with its line, and each `could move` line;
    - any `WARNING:` line the prepare step printed (a folder over its page limit, a name used twice), with a split or rename you would suggest. Move nothing unasked;
    - any line not filed and why; those are tried again next time;
-   - last, under "Gaps", each gap line word for word. Gaps are not filed; they stay in their session document.
+   - under "Gaps", each gap line word for word. Gaps are not filed; they stay in their session document;
+   - last, under "Suggested additions", the `suggested:` lines, numbered, five at most: the addition, its page and why. Say nobody stated these and they are not in the wiki, then ask which to add.
+     - Yes to one: a Facts line in this session's document, as the user confirmed or reworded it. It goes in at the next filing.
+     - No, or no answer: dropped.
 
 Do not open or change wiki pages yourself; the filer does all of it.

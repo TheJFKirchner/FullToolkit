@@ -10,6 +10,7 @@ Tabs, filters and charts on live data. A React page with a small Python program 
   analysis/<script>.py             one file per subject; works out what the sections show
   sections/<tab>/S<n>-<name>.jsx   one file per section
   commentary/                      written words that change each version
+  reports/<name>.py                one script per report made from it
   theme/                           the look: theme.css, fonts.css
   tool/                            the code that draws the page and checks it
   refresh-steps.md                 how to run it again
@@ -61,6 +62,7 @@ Its data is the project's: `data/`, made by `pipeline/`, shared with every other
 | An analysis script and its figures, settings | `../shared/analysis.md` |
 | New data, a new column, the refresh | `../pipeline/index.md` |
 | A filter | `filters.md` |
+| A report from it: one HTML file to send, its filters narrowed | `export.md` |
 | Theme, fonts, the page top, tabs or a rail | `../shared/look.md` |
 | A piece from the design library | `../design-library/using-an-item.md` |
 | Commentary | `../shared/commentary.md` |

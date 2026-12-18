@@ -10,7 +10,7 @@ Where the wikis go, what goes in them, and setting them up. Formats: `starter-fi
   - Whether there is a team wiki, and where. None is fine.
 - **A team wiki that exists already** (the folder holds a `folders.md`, a `rules.md` or pages; an empty folder is a new one): point at it. Create nothing in it and change nothing in it. Read its `folders.md`, `tags.md` and the names of its templates; the personal wiki follows them.
   - It has no `folders.md`: the personal wiki's folders come from the interview.
-  - Its templates lack one of the six (step 3): the templates folder is the personal wiki's `templates/`. Copy the team's templates there unchanged, add the missing ones, and tell the user which the team wiki lacks.
+  - Its templates lack one of the nine (`starter-files.md`, "Templates"): the templates folder is the personal wiki's `templates/`. Copy the team's templates there unchanged, add the missing ones, and tell the user which the team wiki lacks.
   - The user asks for a change to it by name (a folder line, a template): show the difference and ask. Nothing else in it changes.
 - Templates folder: the team wiki's `templates/` when there is a team wiki, else the personal wiki's. The user may name another.
 
@@ -24,6 +24,7 @@ Ask until you could describe their week. More than one round is normal. Start fr
   - The tables they use most in each, and what each is for.
   - The kinds of information those hold (claims, membership), and which kinds come from more than one source.
 - The metrics they calculate or report, and which are easiest to get wrong.
+- The methodologies or reporting bases they follow, which team owns each, and which get confused.
 - What they look up most, and what a typical page would be about.
 - A wiki that has pages already: run `python "<workspace root>/brain/scripts/wiki_index.py" "<wiki>"` and read its `brain-work/index.md` (names and descriptions; open no page).
 
@@ -31,11 +32,11 @@ Ask until you could describe their week. More than one round is normal. Start fr
 
 Part of the one proposal (`SKILL.md`, step 4).
 
-- **Folders**: `data/`, `metrics/`, `projects/` and `concepts/`. That is a complete first setup.
+- **Folders**: `data/`, `metrics/`, `methodologies/`, `projects/` and `concepts/`. That is a complete first setup.
   - More only when the user asks for one. Never offer or suggest one unasked, whatever their role. Asked: take its line from "Example folders" when one fits.
   - Say once that folders can be added later by asking, and that the filer reports when pages pile up on one subject.
 - **Data**: each database as its plain-words folder name beside its real name, and the hubs to start with (one per kind of information that has more than one source). You suggest each plain name from what the database covers; the user confirms or renames it here.
-- **Templates**: `project`, `database`, `table`, `hub`, `metric`, `concept`. More only when the user asks for a kind of page, or for a folder whose pages need one; take it from "Example templates" when one fits; each as its list of headings. Never offered unasked.
+- **Templates**: the nine in `starter-files.md`. More only when the user asks for a kind of page, or for a folder whose pages need one; take it from "Example templates" when one fits; each as its list of headings. Never offered unasked.
 - **Tags**: subjects only (the kinds of information, lines of business, cycles). Never a kind of statement.
 - **Existing pages**: where each would move, `<page> -> <folder>`. A page that fits nowhere stays at the top level.
 - **An existing `rules.md` or `tags.md`**: the starter lines it lacks, as additions for the user to approve. Tags that name a kind of statement: suggest subject tags beside them; remove nothing.
@@ -53,7 +54,6 @@ For when the user asks for one. Never a default, never offered unasked.
 
 | Folder | What belongs in it |
 | --- | --- |
-| `methodologies` | How a calculation or analysis is done, step by step |
 | `reports` | Recurring reports: what each shows, who gets it, when |
 | `regulations` | Filings, rules and their deadlines |
 | `products` | Plan designs and what distinguishes them |
@@ -69,7 +69,6 @@ Each also gets `## How it fits`, then `## Conflicts`.
 
 | Template | Headings | Usually sits in |
 | --- | --- | --- |
-| `methodology` | Purpose, Steps, Inputs, Checks, When not to use | `methodologies` |
 | `report` | What it shows, Audience, Schedule, Sources, Known quirks | `reports` |
 | `regulation` | What it requires, Who it applies to, Deadlines, What we do | `regulations` |
 | `assumption` | Value in use, Basis, Who set it and when, Review cycle | `assumptions` |

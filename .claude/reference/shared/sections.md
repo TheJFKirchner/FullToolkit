@@ -53,7 +53,8 @@ export default function S2({ data }) {
 - A title says what the data shows. A bullet adds something the title does not.
 - Write only what the figures support. A cause or a reason goes in only when your job gives it.
 - A recommendation needs evidence in the data. Without it, say what to look at next.
-- A source note is one line: what data, what period, what was left out. No file paths or script names on a page.
+- A source note is one line: what data, what period, what was left out ("Comes from claims data, January to December 2026; denied claims left out"). One per table or set of figures, never one per figure.
+- No file paths, script names or project log ids (`P2`) on a page.
 
 ## Changing one
 

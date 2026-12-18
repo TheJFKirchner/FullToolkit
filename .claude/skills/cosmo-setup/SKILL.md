@@ -27,7 +27,7 @@ Interview, propose, set up. Nothing is written until the user says yes to the pr
 
 ## Rules
 
-- Start small. A first setup is the four folders and six templates every brain has. More only when the user asks for it; never offered unasked.
+- Start small. A first setup is the five folders and nine templates every brain has. More only when the user asks for it; never offered unasked.
 - The brain is about the work. Nothing for Claude Code, skills or this toolkit: no folder, template or tag.
 - A file that exists already is never overwritten: show the difference and ask.
 - Everything lives in this workspace or where the user says. No rule about where a folder may not be.

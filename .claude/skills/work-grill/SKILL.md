@@ -1,6 +1,6 @@
 ---
 name: work-grill
-description: The interview. Use for a work request - new work in an existing project, a new report, deck, dashboard or Excel hand-out, a new section, slide or other content in one, an Excel workbook to understand, a change to a project's goals ("let's work on X", "can we look at ...", "build a script that ...", "start over on the scope"). Interviews the user and settles the brief; work-build then shows the run plan and builds. A new project starts in work-new-project. Not for a tiny change the main agent instructions send straight to a builder.
+description: The interview. Use for a work request - new work in an existing project, a new report, deck, dashboard or Excel hand-out, a data pipeline that builds tables in a database, a new section, slide or other content in one, an Excel workbook to understand, a change to a project's goals ("let's work on X", "can we look at ...", "build a script that ...", "start over on the scope"). Interviews the user and settles the brief; work-build then shows the run plan and builds. A new project starts in work-new-project. Not for a tiny change the main agent instructions send straight to a builder.
 ---
 
 # Work: interview
@@ -17,7 +17,7 @@ One message, nothing waited on.
 The wiki search's reply:
 
 - "For the plan" lines: what the wiki settles. Use as given, each with its page. Not questions.
-- `no page | <name>`: tell the user; a Gaps line.
+- `no page | <name>`: load `new-metric`.
 - A default or threshold the lines do not give: one `reader`, sent with the questions.
 
 ## The skill for what is being made
@@ -47,17 +47,13 @@ Strict. The interview shows what is being made, and that thing has a skill of it
 
 - An assumption is never asked as a question. Not corrected: it stands.
 - A question is only what changes what gets made and could not be guessed.
-- One round: every question whose prerequisites are settled. Number each, give your recommended answer, word it so "yes" accepts. Then wait.
-
-```
-❓ **Q1** - **<title>**: <question; choices where there are some>
-➡️ <recommended answer>
-```
+- One round: every question whose prerequisites are settled. Number each, give your recommended answer, word it so "yes" accepts, in the question form the main rules give. Then wait.
 
 - Next round: only what the answers opened.
 - Done: nothing left unasked or assumed.
 - Never ask what the request, the map, the plan or the "For the plan" lines answer.
 - The wiki settles a method, definition or threshold: state it in the plan with its page. A default the wiki lets someone change is still the default.
+- A metric's version: the page's default, under Assumed. No default fits: ask. Not on the page: a Choice marked `custom`.
 - The wiki is silent, contradicts the user, or cannot be followed with this data: ask, stating the wiki's position.
 
 ## Cover
@@ -75,6 +71,7 @@ Strict. The interview shows what is being made, and that thing has a skill of it
 ## Facts: looked up, never asked
 
 - Whether the data a request needs is on hand (the table, the column, the period): one `reader`, given the question, the project's `index.md` and the output's folder, sent with the questions. Never assumed, never asked of the user. Not there: say so; getting it is its own brief item, first.
+- A database table new to the project: one `reader`, whether it is onboarded. Not: `/new-table` first, the user's to run.
 - A figure from the data: the `builder-haiku` gets the project folder, the figures wanted as a list, and "run inline, save nothing".
 - Never wait on a lookup: ask the rest, say what is held and why.
 - Seen in the file itself (grain, a missing field, a fixed past event) and a Choice rests on it: a `project-log.md` row, written with the plan.

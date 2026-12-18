@@ -68,6 +68,19 @@ Not for a change to what is already there.
 - A section that uses several data files: ask which of them the filter should narrow, when the answer is not plain.
 - Commentary that changes with a filter (a month, a "data as of" value): which filter. One at most. No commentary shows while that filter is on all.
 
+## A report from the dashboard
+
+One HTML file to send: the dashboard, its filters narrowed to a few values. A script writes it, and writes it again on a rerun.
+
+- Read `.claude/reference/dashboard/export.md`. Yours, for this request only.
+- Ask only what the request leaves open:
+  - Which tabs or sections it holds. Not said: all.
+  - Each filter it keeps, and the values it keeps. Whether "all" stays a choice.
+  - A value that should move with the data (the latest three months): say so in the brief.
+- Over 100 combinations: say so, and ask which filter to narrow.
+- Something the page does not cover: say it is not covered, and agree what the report should do. The builder writes it in the report's script.
+- The brief: the report's name, the filters and their values as agreed, word for word.
+
 ## Say, never ask
 
 - Every chart, table and figure is worked out from the data. Nothing is typed.

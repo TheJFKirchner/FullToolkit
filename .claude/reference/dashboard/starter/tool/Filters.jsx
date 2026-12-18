@@ -5,6 +5,7 @@
 // rows whose column holds "leaves_out" are left out), search (text in any of "columns", case ignored).
 // The value each sends is plain text the address can hold: a range "low..high", a date-range "YYYY-MM-DD..YYYY-MM-DD",
 // a toggle "off"; nothing (null, [] or "") is no filter.
+// "all" null (an exported report whose script leaves out the all choice): no All option.
 import { Dropdown } from "./controls/Dropdown.jsx";
 import { MultiSelect } from "./controls/MultiSelect.jsx";
 import { PeriodSwitch } from "./controls/PeriodSwitch.jsx";
@@ -44,13 +45,14 @@ export function said(f, v) {
 
 function control(f, value, set) {
   const opts = f.values.map((v) => ({ value: v, label: shown(f, v) }));
+  const all = f.all != null ? [{ value: null, label: f.all }] : [];
   switch (f.control) {
     case "multi-select":
       return <MultiSelect name={f.name} label={f.label} all={f.all} options={opts} value={value || []} onChange={set} />;
     case "period":
       return <PeriodSwitch name={f.name} label={f.label} all={f.all} options={opts} value={value ?? null} onChange={set} />;
     case "buttons":
-      return <Buttons name={f.name} label={f.label} options={[{ value: null, label: f.all }, ...opts]} value={value ?? null} onChange={set} />;
+      return <Buttons name={f.name} label={f.label} options={[...all, ...opts]} value={value ?? null} onChange={set} />;
     case "range": {
       const lo = +f.min, hi = +f.max, p = pair(value);
       return <RangeGate name={f.name} label={f.label} min={lo} max={hi} step={+f.step || 1}
@@ -68,7 +70,7 @@ function control(f, value, set) {
     case "search":
       return <SearchBox name={f.name} label={f.label} placeholder={f.placeholder || "Search"} value={value || ""} onChange={(t) => set(t || null)} />;
     default:
-      return <Dropdown name={f.name} label={f.label} options={[{ value: null, label: f.all }, ...opts]} value={value ?? null} onChange={set} />;
+      return <Dropdown name={f.name} label={f.label} options={[...all, ...opts]} value={value ?? null} onChange={set} />;
   }
 }
 
